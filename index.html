@@ -1805,8 +1805,11 @@ function rollNeck(){
   // while a drill plays the whole neck, it zooms to about 7 frets that follow the line; stopped, every fret fits the width,
   // and frets never get narrower than 48px: a narrow window scrolls the neck sideways instead
   const n=zoom[1]-zoom[0]+1, port=!wide&&!land, w=neck.parentElement;
+  // a single position picked in Drill, Explore or the quiz shows its frets full size (the box and a fret either side, at least 7)
+  // and the rest of the neck scrolls; keepInView brings the box into view and, while a drill plays, follows the line
   const run=st.mode==='drill'&&cur.whole&&!picking()&&(st.playing||st.paused), fit=!port&&!run&&w.clientWidth>0&&n*48>w.clientWidth;
-  const mw=port&&n>7?n*58+'px':run&&n>7?n*Math.max(64,Math.round(w.clientWidth/7))+'px':fit?n*48+'px':'';
+  const bn=Math.max(7,cur.hi-cur.lo+3), box=!port&&!run&&!cur.whole&&!picking()&&['drill','explore','name','find'].includes(st.mode)&&w.clientWidth>0&&n>bn;
+  const mw=port&&n>7?n*58+'px':run&&n>7?n*Math.max(64,Math.round(w.clientWidth/7))+'px':box?n*Math.max(64,Math.round(w.clientWidth/bn))+'px':fit?n*48+'px':'';
   w.classList.toggle('roll',!!mw);
   if(mw!==neck.style.minWidth){neck.style.minWidth=mw; sizeDots();}
 }
