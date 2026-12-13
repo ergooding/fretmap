@@ -385,5 +385,31 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }
+  // the tutor's tab exercises: the song's bars as tab (simplified in code), checked, drawn on the card, played on the highway, then the song comes back
+  for(const wide of [true,false]){
+    const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    const calls=[], replies=[]; w.fetch=async(url,o)=>{calls.push({b:JSON.parse(o.body)}); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'}; return {ok:true,status:200,json:async()=>({usage:{input_tokens:1,output_tokens:1},...r})};};
+    d.querySelector('[data-mode=drill]').click(); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5');
+    const real=X.tuSongInfo({what:'tab',from_bar:5,to_bar:6}), easy=X.tuSongInfo({what:'tab',from_bar:5,to_bar:6,simplify:['beats','no_effects']});
+    ok(real.bars.join(' | ')==='8:1/8h 8:1/5 8:2/8h 8:2/5 8:3/7h 8:3/5 8:4/7h 8:4/5 | 2:3/7b2 4:3/5pm 4:4/7pm'&&real.tempo===84&&real.time==='4/4',`${L} tab from the song`,JSON.stringify(real.bars));
+    ok(easy.bars.join(' | ')==='4:1/8 4:2/8 4:3/7 4:4/7 | 2:3/7 4:3/5 4:4/7'&&/^e /.test(easy.tab),`${L} tab simplified in code`,JSON.stringify(easy));
+    const it={ex:'tab',title:'Lick, on the beat',tempo:84,time:'4/4',bars:easy.bars,from:60,to:100,step:5,why:'The notes on the beat.'};
+    const ce=b=>X.tuCheck({name:'x',items:[{...it,bars:b}],claims:[]}).errs.join(' ');
+    ok(!ce(easy.bars)&&/adds up to 3 beats/.test(ce(['4:1/5 4:1/7 4:1/8']))&&/two notes on string 2/.test(ce(['4:2/5+2/7 2.:r']))&&/span 7 frets/.test(ce(['4:6/1+1/8 2.:r']))&&/has h, but no next note on string 3/.test(ce(['4:3/5h 4:2/5 2:r']))&&/isn't <length>:<notes>/.test(ce(['3:1/5'])),`${L} tab checks`,[ce(['4:1/5 4:1/7 4:1/8']),ce(['3:1/5'])].join(' / '));
+    X.tuShow(true);
+    replies.push({content:[{type:'tool_use',id:'tb1',name:'song_info',input:{what:'tab',from_bar:5,to_bar:6,simplify:['beats','no_effects']}}],stop_reason:'tool_use'});
+    replies.push({content:[{type:'tool_use',id:'tb2',name:'edit_draft',input:{ops:[{op:'name',value:'Lick steps'},{op:'add',ex:'tab',fields:it},{op:'add',ex:'gploop',fields:{a:5,b:6,from:60,to:85,step:5,why:'The real part.'}}]}}],stop_reason:'tool_use'});
+    replies.push({content:[{type:'text',text:'On the beat first, then the real thing.'},{type:'tool_use',id:'tb3',name:'propose_session',input:{use_draft:true,claims:[]}}],stop_reason:'tool_use'});
+    await X.tuSend('I can’t play the lick'); await wait(30);
+    const back=JSON.parse(calls[1].b.messages.at(-1).content[0].content), card=d.querySelector('.tu-prop'), pre=card&&card.querySelector('pre.tu-tab');
+    ok(back.bars&&back.bars.length===2&&pre&&pre.textContent.split('\n').length===6&&/^e \|8-/.test(pre.textContent)&&/Lick, on the beat/.test(card.textContent)&&/2 bars of 4\/4, 84 bpm at 100%/.test(card.textContent),`${L} tab card drawn from the built tab`,card&&card.textContent.slice(0,300));
+    d.querySelector('[data-tu=accept]').click(); await wait(20);
+    const g=X.gp; ok(X.st.ex&&X.st.ex.ex==='tab'&&g&&g.tab&&g.keep&&g.keep.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden&&g.bars.length===2&&g.loop.join()==='0,1'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9&&d.querySelector('#exhead .tu-tab'),`${L} tab plays on the highway`,JSON.stringify([X.st.ex&&X.st.ex.ex,g&&g.name,g&&g.loop]));
+    ok(X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' ')==='1/8 2/8 3/7 4/7 3/7 3/5 4/7'&&/Tab: Lick/.test(X.tuScreen().highway.file),`${L} the highway plays the tab's notes`,X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' '));
+    d.querySelector('[data-act=exnext]').click(); await wait(10);
+    ok(X.st.ex&&X.st.ex.ex==='gploop'&&X.gp&&!X.gp.tab&&X.gp.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden,`${L} the song comes back after the tab`,JSON.stringify([X.gp&&X.gp.name,X.st.ex&&X.st.ex.ex]));
+    ok(!errs.length,`${L} tab errors`,errs.join(' | ')); w.close();
+  }
   console.log('smoke checks done, bad',bad); process.exit(bad?1:0);
 })();

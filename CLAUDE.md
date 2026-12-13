@@ -235,6 +235,15 @@ future feature that listens to the guitar.
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
   can't reach the API.
+- Tab exercises (`TAB_EX`, id `tab`, the `// ---------- a tab exercise` block): a tab `{name, tempo, time, tuning, capo, bars}` whose
+  bars are text beats `<length>:<notes>` (`8:6/0+5/2`, string 1 the highest; h, s, b1, ~, pm, =, x). `tabParse` checks it
+  (bar sums, one note a string, a hold-able span, h/s need a next note); `tabSong` makes a gpRead-shaped song, `tabOpen` puts
+  it on the highway as `st.gp` with `tab:true`, keeping the open song file in `st.gp.keep`; `tabPutBack` (from `exEnd`, the
+  next exercise, ✕ or opening a file) restores the file, key and tuning. `gpLoopS`/`gpLoopApply`/`gpLoopClean` serve both
+  song loops and tabs. The tutor: item `ex:'tab'` (title, tempo, time, bars, from, to, step; `tuSetOf` adds the neck's
+  tuning and the track's capo), `song_info` what `tab` (`tabFromSong`: the open track's bars as tab, `simplify` beats,
+  first_note, top_note, bass_note, no_effects done in code), `tabAscii` draws it on the card and in the builder. Tools and
+  `tuContext` read the song file (`st.gp.keep`) while a tab plays. Evan asked for this to build up to hard songs step by step.
 - Tools besides `propose_session` (`TU_TOOLS_MORE`, run in `tuRunTool`; `tuCall` loops, up to 12 rounds a message): `song_info`
   (`tuSongInfo`: chords each once and the song order, hardest changes, strum feel with each pattern's steps), `exercise_options`
   (`tuOptions`), `edit_draft` (`tuDraftOps` on `st.tu.draft`: name, progression_from_song, progression, add, set, unset,
