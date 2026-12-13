@@ -6821,6 +6821,43 @@ function tuBarGrid(beats,h,fx){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 8t
   out.push(`${head}: ${voice(v0)}`); if(v1.length) out.push(`second voice: ${voice(beats.filter(b=>b.voice))}`);
   return out.join(' || ');
 }
+// ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
+function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
+  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
+  const nm=cbNameIt(fr); if(!nm) return null;
+  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+  return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
+}
+const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
+function tuStdFr(tr,notes){ // a beat's notes as frets on a standard-tuned neck that sound the same pitch classes
+  const fr=[null,null,null,null,null,null], as=[null,null,null,null,null,null];
+  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-GP_STD[n.s-1])%12)+12)%12; }
+  return {fr,as};
+}
+function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar: each change with its count, or what an arpeggio spells
+  const unit=GP_TPQ*4/h.den, out=[]; let last='';
+  const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
+  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm||nm===last) continue;
+    out.push(`${out.length?`${nm} (${tuFretTxt(as)}) on ${tuCount(b.t-h.start,unit)}`:`${nm} (${tuFretTxt(as)})`}`); last=nm; }
+  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(); // an arpeggio: every note the bar holds
+    for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i];}});}
+    const nm=tuChordName(fr); if(nm) out.push(`${nm}, arpeggiated (${tuFretTxt(as)})`); }
+  return out.join(', then ');
+}
+function tuSongFacts(g,tr){
+  const s=g.song, B=s.bars, K=g.guess||gpKeyGuess(s), barAt=t=>{let i=0; while(i+1<B.length&&B[i+1].start<=t) i++; return i+1;};
+  const sig=K.ks===0?'no sharps or flats':`${Math.abs(K.ks)} ${K.ks>0?'sharp':'flat'}${Math.abs(K.ks)>1?'s':''}`;
+  const meters=[]; B.forEach((h,i)=>{const m=`${h.num}/${h.den}`; if(!i||m!==`${B[i-1].num}/${B[i-1].den}`) meters.push(`${m} from bar ${i+1}`);});
+  const tempos=(s.tempos||[]).filter((x,i,a)=>x.bpm>0&&(!i||x.bpm!==a[i-1].bpm)).map(x=>`${x.bpm} bpm at bar ${barAt(x.t)}`);
+  const mk=B.map((h,i)=>({n:h.marker,i})).filter(x=>x.n), sections=mk.map((x,j)=>`${x.n}: bars ${x.i+1}–${j+1<mk.length?mk[j+1].i:B.length}`);
+  const order=[]; let r=null; for(const b of g.bars){ if(r&&b.bi===r[1]+1) r[1]=b.bi; else {r=[b.bi,b.bi]; order.push(r);} }
+  const times=order.length>1?order.map(([a,b])=>a===b?`${a+1}`:`${a+1}–${b+1}`).join(', '):'';
+  return {key:`The key signature has ${sig} (${noteName(K.maj,K.maj)} major or ${noteName(K.min,K.min)} minor), and the notes center on ${noteName(K.key,K.key)}, so fretmap reads it as ${noteName(K.key,K.key)} ${K.minor?'minor':'major'}. That is a guess from the notes; the key at the top (focus) is what every drill plays in, whatever the song is in.`,
+    tuning:gpTuneName(tr)+(tr.capo?`, capo on fret ${tr.capo}: frets here count from the capo, and it sounds ${tr.capo} half step${tr.capo>1?'s':''} higher than the shapes`:', no capo'),
+    tempo:`${s.tempo} bpm${tempos.length>1?`; changes: ${tempos.slice(1).join(', ')}`:''}`, meter:meters.join(', '),
+    sections:sections.length?sections:'The file has no section markers.',
+    playOrder:times?`bars ${times} (repeats as written; D.S. and coda jumps are not followed)`:`bars 1–${B.length} straight through`};
+}
 function tuContext(){
   const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
     positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
@@ -6833,13 +6870,12 @@ function tuContext(){
     const bars={}, chords={}, other=g.song.tracks.find((t,i)=>i!==g.ti&&gpSix(t));
     for(const bi of bis){
       bars[`bar ${bi+1}`]=tuBarGrid(tr.beats.filter(b=>b.bar===bi),g.song.bars[bi],fx);
-      if(other){const b=other.beats.find(b=>b.bar===bi&&b.notes.length); if(b){const fr=[6,5,4,3,2,1].map(s=>{const n=b.notes.find(n=>n.s===s); return n?n.f:'x';}); chords[`bar ${bi+1}`]=fr.join(fr.some(f=>f>9)?'-':'');}}
+      if(other){const c=tuBarChords(other,other.beats.filter(b=>b.bar===bi),g.song.bars[bi]); if(c) chords[`bar ${bi+1}`]=c;}
     }
-    const mk=g.bars.filter(b=>b.marker&&b.pass===1).map(b=>`${b.marker}: bar ${b.bi+1}`);
-    c.song={file:g.name,title:g.song.title||'',track:tr.name||`Track ${g.ti+1}`,bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
-      looping:!!g.loop,parts:mk,tempo:g.song.tempo,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
+    c.song={file:g.name,title:g.song.title||'',artist:g.song.artist||'',track:tr.name||`Track ${g.ti+1}`,...tuSongFacts(g,tr),bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
+      looping:!!g.loop,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
       noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = high e; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
-    if(other) c.song[`chordsOn_${other.name||'the other track'}`]=chords;
+    if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets low E to high e as played on that track; a change inside a bar has its count.',...chords};
   } else c.drill=buildText(captureBuild());
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
   return c;
@@ -7230,7 +7266,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
+Object.assign(window.__fretDebug,{tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

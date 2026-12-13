@@ -130,6 +130,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const v2=G(H(4,4),[B(0,1920,2),B(1920,1920,2),{...B(960,960,4),voice:1,notes:[{s:6,f:3}]}]);
       ok(v2==='4/4: 1 = {3,5}, half | 3 = {3,5}, half || second voice: 1 = nothing written until 2 | 2 = {6,3}, quarter | 3 = nothing written to the end of the bar',`${L} grid: second voice`,v2);
     }
+    { // chord names for the other guitar: a change inside a bar, an arpeggio, a slash chord, drop D
+      const STD=[64,59,55,50,45,40], tr={tuning:STD,capo:0}, H={num:4,den:4,start:0,len:3840};
+      const sh=(t,d,frets)=>({bar:0,t,d,voice:0,notes:frets.split('').map((f,i)=>f==='x'?null:{s:6-i,f:+f}).filter(Boolean)});
+      const two=X.tuBarChords(tr,[sh(0,1920,'x32010'),sh(1920,960,'320003'),sh(2880,960,'320003')],H);
+      ok(two==='C (x32010), then G (320003) on 3',`${L} chords: a change inside the bar`,two);
+      const arp=X.tuBarChords(tr,[0,1,2,3].map(i=>({bar:0,t:i*960,d:960,voice:0,notes:[[5,3],[4,2],[3,0],[2,1]].map(([s,f])=>({s,f})).slice(i,i+1)})),H);
+      ok(arp==='C, arpeggiated (x3201x)',`${L} chords: an arpeggio`,arp);
+      const sl=X.tuBarChords(tr,[sh(0,3840,'332010')],H); ok(sl==='C/G (332010)',`${L} chords: a slash chord`,sl);
+      const dd=X.tuBarChords({tuning:[64,59,55,50,45,38],capo:0},[sh(0,3840,'000232')],H); ok(dd==='D (000232)',`${L} chords: drop D`,dd);
+    }
     { // the system prompt's examples are fretmap's own verdicts
       const E=X.TU_EXAMPLES; ok(E.ok.every(it=>!X.tuCheck({name:'x',items:[it],claims:[]}).errs.length||it.ex==='gploop'),`${L} tutor examples pass`,JSON.stringify(E.ok.map(it=>X.tuCheck({name:'x',items:[it],claims:[]}).errs)));
       const bad=E.bad.filter(x=>!X.tuCheck({name:'x',items:[x.item],claims:[]}).errs.includes(x.err)); ok(!bad.length,`${L} tutor rejected examples`,JSON.stringify(bad.map(x=>[x.err,X.tuCheck({name:'x',items:[x.item],claims:[]}).errs])));
@@ -146,7 +156,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
     const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');
-    ok(/"bar 5":"4\/4: 1 = \{1,8\} slur to next, 8th \| 1 & = \{1,5\}, 8th/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"133211"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,400));
+    ok(/"bar 5":"4\/4: 1 = \{1,8\} slur to next, 8th \| 1 & = \{1,5\}, 8th/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"F \(133211\)"/.test(sent)&&/reads it as A minor/.test(sent)&&/"tuning":"standard, no capo"/.test(sent)&&/"sections":\["Riff: bars 1–4","Lick: bars 5–8"\]/.test(sent)&&/"playOrder":"bars 1–4, 1–8 \(repeats/.test(sent)&&/"tempo":"84 bpm"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,600));
     ok(!/sk-ant-test/.test(JSON.stringify(c0.b)),`${L} key not in the body`);
     const prop=q('.tu-prop'); ok(prop&&/Lick: pull-offs/.test(prop.textContent)&&q('.tu-ok')&&/6 checks pass/.test(q('.tu-ok').textContent),`${L} tutor card`,prop&&q('.tu-ok')?.textContent);
     const tn=q('.tu-msg.ai:last-of-type .tun')||T().querySelectorAll('.tu-msg.ai .tun')[0]; ok(tn&&tn.textContent==='♭3C',`${L} tutor names notes`,tn&&tn.textContent);

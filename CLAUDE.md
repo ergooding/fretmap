@@ -179,7 +179,9 @@ future feature that listens to the guitar.
   can't reach the API.
 - Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
   "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
-  guitar track's chord frets, Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)
+  guitar track's chords per bar (`tuBarChords`: named with Explore's `cbNameIt`, changes inside a bar with their count,
+  arpeggios, any tuning), the song's facts (`tuSongFacts`: key signature and fretmap's key guess, tuning, capo, tempo
+  changes, meters, sections from markers, play order with repeats), Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)
   lasts for the visit.
 - Output: the tool `propose_session` (`TU_TOOL`). `tuCheck` validates it (fields per exercise in `TU_FIELDS`, values
   from the builder's lists, positions from `positions(cur.key)`, `tuChordErr` for chord names against frets, claims
