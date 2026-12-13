@@ -186,7 +186,9 @@ future feature that listens to the guitar.
   maj7add11 too.
 - Shapes: a reply line "Shape: <frets> | bar <n> | <caption>" is drawn by `tuShape` with `uprightSVG` and `fingering()`, only if
   it's within four frets and four fingers and, with a bar, every fretted note is played in that bar on the open track;
-  otherwise a short refusal shows instead.
+  otherwise a quiet "Shape not drawn: why" note shows, the rest of the line stays as text, and the tutor is asked once
+  (as fretmap, not the player) for the corrected Shape lines. `tuFindFrets` finds the six frets anywhere in the line
+  (dashed, spaced or compact; two-digit frets need separators) and refuses none, two, more than six values or all x.
 - Keys: `typingIn(target)` (text inputs, textareas, selects, contenteditable, anything in `#tutor`) stops the global
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy

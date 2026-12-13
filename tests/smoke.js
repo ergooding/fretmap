@@ -225,9 +225,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(nb.errs&&/bar 1 on Lead doesn’t play \{5,8\}/.test(nb.errs[0]),`${L} shape: a note not in the bar is refused`,JSON.stringify(nb.errs));
         ok(wide4.errs&&/spans frets 1–9/.test(wide4.errs.join()),`${L} shape: an unplayable stretch is refused`,JSON.stringify(wide4.errs));
         ok(b9.errs&&/no bar 99/.test(b9.errs.join()),`${L} shape: a bar the song doesn't have is refused`);
+        { const F=X.tuShape, ex=F('x-x-x-x-x-x placeholders aside, here are the two shapes the verse leans on.');
+          ok(ex.errs&&/all x, a placeholder/.test(ex.errs[0])&&ex.cap==='placeholders aside, here are the two shapes the verse leans on.',`${L} shape: the placeholder line from a real reply`,JSON.stringify(ex));
+          const pr=F('Hold this: x-x-11-10-9-x through bar 10'); ok(pr.fr&&pr.fr.join()===',,11,10,9,'&&/Hold this/.test(pr.cap),`${L} shape: frets found inside words`,JSON.stringify(pr.errs||pr.fr));
+          ok(F('x02210 | Am').name==='Am'&&F('x 0 2 2 1 0').name==='Am',`${L} shape: compact and spaced frets`);
+          ok(/more than one set/.test((F('x02210 or x32010').errs||[''])[0]),`${L} shape: two patterns are refused`);
+          ok(/7 values/.test((F('5-7-7-5-5-5-5').errs||[''])[0]),`${L} shape: seven values are refused`);
+          ok(/no six frets/.test((F('the usual shape | bar 3').errs||[''])[0]),`${L} shape: no frets is refused`);
+          ok(/spans frets/.test((F('1-x-x-x-x-9').errs||[''])[0]),`${L} shape: still strict on stretches`); }
         replies.push({content:[{type:'text',text:'Hold one shape.\n\nShape: 5-7-7-x-x-x | bar 1 | Hold it\nShape: 5-8-7-x-x-x | bar 1'}],stop_reason:'end_turn'});
         q('#tuIn').value='shape?'; click(q('[data-tu=send]')); await wait(30);
-        const m=[...T().querySelectorAll('.tu-msg.ai')].pop(); ok(m.querySelectorAll('.tu-shape svg').length===1&&/Every note is in bar 1/.test(m.textContent)&&m.querySelectorAll('.tu-shx').length===1&&!/Shape:/.test(m.textContent),`${L} tutor draws only checked shapes`,m.innerHTML.slice(0,300)); }
+        const m=[...T().querySelectorAll('.tu-msg.ai')].at(-2), rq=calls.at(-1).b.messages.at(-1).content[0].text||'';
+        ok(/From fretmap, not the player/.test(rq)&&/"5-8-7-x-x-x \| bar 1": bar 1 on Lead doesn’t play \{5,8\}/.test(rq)&&[...T().querySelectorAll('.tu-msg.ai')].pop().textContent==='OK.',`${L} tutor is asked once for a corrected shape`,rq);
+        ok(m.querySelectorAll('.tu-shape svg').length===1&&/Every note is in bar 1/.test(m.textContent)&&m.querySelectorAll('.tu-shx').length===1&&!/Shape:/.test(m.textContent),`${L} tutor draws only checked shapes`,m.innerHTML.slice(0,300)); }
+      replies.push({content:[{type:'text',text:'The verse is two shapes.\n\nShape: x-x-x-x-x-x placeholders aside, here are the two shapes the verse leans on.\n- Keep them loose.'}],stop_reason:'end_turn'},{content:[{type:'text',text:'Shape: x-0-2-2-1-0 | Verse shape'}],stop_reason:'end_turn'});
+      q('#tuIn').value='verse shapes?'; click(q('[data-tu=send]')); await wait(40);
+      { const ms=[...T().querySelectorAll('.tu-msg.ai')], m1=ms.at(-2), m2=ms.at(-1);
+        ok(/placeholders aside, here are the two shapes/.test(m1.textContent)&&/Shape not drawn: the frets were all x, a placeholder/.test(m1.querySelector('.tu-shx').textContent)&&!m1.querySelector('.tu-err')&&/Keep them loose/.test(m1.textContent)&&m2.querySelector('.tu-shape svg'),`${L} a placeholder shape: the text stays, a quiet note, then the corrected shape`,m1.innerHTML.slice(0,300)); }
       replies.push({content:[{type:'text',text:'Ok.\n\nOffer: Loop bars 1–2 from 30%.'}],stop_reason:'end_turn'}); q('#tuIn').value='ok'; click(q('[data-tu=send]')); await wait(30);
       const last2=[...T().querySelectorAll('.tu-msg.ai')].pop();
       const n=calls.length; click(last2.querySelector('[data-tu=offer]')); await wait(30);

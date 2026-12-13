@@ -1141,7 +1141,7 @@ html:not(.wide) .tu-grip{display:none}
 .tu-shape figcaption{display:flex;flex-direction:column;gap:3px;font-size:.88em}
 .tu-shape figcaption b{font-size:1.1em}
 .tu-shok{color:var(--good);font-size:.85em;font-weight:600}
-.tu-shx{font-size:.85em;margin:0 0 9px}
+.tu-msg.ai p.tu-shx{font-size:.82em;margin:0 0 9px;color:var(--muted);font-weight:400}
 </style>
 </head>
 <body>
@@ -6808,11 +6808,25 @@ const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,
 const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 // a "Shape:" line: frets low E to high e, an optional bar and a caption. fretmap draws it only if it checks out: playable
 // (four frets, four fingers), named from its notes, and, with a bar, every fretted note is one the open track plays there
+// the six frets in a Shape line, wherever they sit: "x-x-11-10-9-x", "x 0 2 2 1 0" or "x02210" (two-digit frets need
+// separators). Nothing is guessed: no pattern, an all-x placeholder, two patterns or a run of more than six values is refused
+function tuFindFrets(spec){
+  const T='(?<![A-Za-z0-9])(?:[xX]|\\d{1,2})(?![A-Za-z0-9])', runs=[...spec.matchAll(new RegExp(`${T}(?:(?:\\s*-\\s*|\\s+)${T})+`,'g'))].map(m=>m[0]);
+  const cand=[];
+  for(const r of runs){ const n=r.split(/\s*-\s*|\s+/).length; if(n>6) return {why:`“${r}” has ${n} values, not six`}; if(n===6) cand.push(r); }
+  for(const m of spec.matchAll(/(?<![A-Za-z0-9-])[xX0-9]{6}(?![A-Za-z0-9-])/g)) cand.push(m[0]);
+  const ph=cand.filter(c=>/^[xX\s-]+$/.test(c)), real=cand.filter(c=>!ph.includes(c));
+  if(ph.length&&!real.length) return {why:'the frets were all x, a placeholder', rest:spec.replace(ph[0],'')};
+  const frs=[...new Map(real.map(c=>{const fr=parseFrets(c); return fr?[fretText(fr),{c,fr}]:null;}).filter(Boolean)).values()];
+  if(!frs.length) return {why:'the line has no six frets (low E to high e)'};
+  if(frs.length>1) return {why:`the line has more than one set of frets (${frs.map(x=>x.c).join(' and ')})`};
+  return {fr:frs[0].fr,rest:spec.replace(frs[0].c,'')};
+}
 function tuShape(spec){
-  const parts=spec.split('|').map(x=>x.trim()), fr=parseFrets(parts[0]||''), bar=+((parts.find(x=>/^bar\s+\d+$/i.test(x))||'').replace(/\D/g,''))||0;
-  const cap=parts.slice(1).filter(x=>!/^bar\s+\d+$/i.test(x)).join(' · ');
-  const errs=[];
-  if(!fr) return {errs:[`“${parts[0]}” isn’t six frets, low E to high e.`]};
+  const F=tuFindFrets(spec), parts=(F.rest==null?spec:F.rest).split('|').map(x=>x.trim()).filter(Boolean), isBar=x=>/^bar\s+\d+$/i.test(x);
+  const bar=+((parts.find(isBar)||'').replace(/\D/g,''))||0, cap=parts.filter(x=>!isBar(x)).join(' · ').replace(/^[\s,.;:–—-]+/,'');
+  if(!F.fr) return {errs:[F.why],cap,quiet:true};
+  const fr=F.fr, errs=[];
   const fz=fr.filter(f=>f!=null&&f>0), FG=fingering(fr), used=FG?new Set(FG.fing.filter(n=>n>0)).size:0;
   if(fr.filter(f=>f!=null).length<2) errs.push('it plays fewer than two strings');
   if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) errs.push(`it spans frets ${Math.min(...fz)}–${Math.max(...fz)}, more than one hand position`);
@@ -6825,7 +6839,7 @@ function tuShape(spec){
   return {fr,bar,cap,name,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
 }
 function tuShapeHTML(spec){ const k=tuShape(spec);
-  if(k.errs) return `<div class="tu-err tu-shx">fretmap didn’t draw a shape the tutor gave, because ${esc(k.errs.join('; '))}.</div>`;
+  if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Shape not drawn: ${esc(k.errs.join('; '))}.</p>`;
   return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
 function tuParas(t,live){
   const out=[]; let list=null, para=[], offer='';
@@ -7021,7 +7035,7 @@ How to write:
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
-  - To show where the fingers go, add a line on its own: "Shape: <frets low E to high e, like x-x-11-10-9-x> | bar <n> | <a few words>". The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
+  - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, low E to high e, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 
@@ -7186,7 +7200,7 @@ async function tuPost(body){
   }
   return j;
 }
-async function tuCall(tries){
+async function tuCall(tries,shapeTry=0){
   // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
   // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
   // cache, since you play between messages and 5 minutes would often run out.
@@ -7198,7 +7212,12 @@ async function tuCall(tries){
   if(j.stop_reason==='refusal'){st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
   const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session');
   if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
-  if(!tool){ if(text) st.tu.msgs.push({who:'ai',t:text}); return; }
+  if(!tool){ if(text) st.tu.msgs.push({who:'ai',t:text});
+    const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
+    if(bad.length&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
+      st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets low E to high e, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
+      return tuCall(tries,1); }
+    return; }
   const P={...tool.input,reply:text}, k=tuCheck(P);
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
