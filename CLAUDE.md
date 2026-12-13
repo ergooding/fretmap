@@ -36,7 +36,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 
 | Command | What | Time | When |
 | --- | --- | --- | --- |
-| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js` then `tests/tuning.js` (drop D, DADGAD, open G, half step down, standard: names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit` in turn | about 15 min | after a deploy |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
@@ -268,3 +268,20 @@ future feature that listens to the guitar.
   `gpLoopNeedHTML` asks for it and `gpOpenFile` hands back to `gpLoopOpened`.
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
+
+## Tuning
+
+- Added 2026-12-13 (Evan: drop D files were read as standard). `OPEN` (pitch classes) and `MIDI` (open strings, low to high)
+  hold the guitar's tuning and are changed in place by `setTuning(midi)`; never treat them as constants or write
+  `[40,45,50,55,59,64]` anywhere else (`STD_MIDI`). `saved.tune` keeps it; `tuneTo(m)` sets it, saves and refreshes.
+  `TUNINGS` is the named list; `tunLabel()` ("drop D (D A D G B E)"), `tunLH()` ("low D to high E, ..."), `STR_NAME`
+  and `STR_LET` follow the tuning: use them for any text naming strings or the order frets are written in.
+- CAGED (`tunKind()`): 'std' and 'shift' (every string moved alike) use the shapes as they are; 'drop' reads them on
+  the standard-intervals neck `REF_OPEN` (`pcRef`, `refToAct`, `actToRef`) and adds the low string only where the root
+  stays lowest; 'other' (DADGAD, open tunings) has no shape names: `positions()` gives five-fret windows and
+  `findVoicing` skips `SHAPES` and searches. `tunKeyNote()` puts a line in every "What the neck shows" when not standard.
+- Guitar Pro: `gpSetTune()` sets the neck to the open track's tuning on open and track change; `st.gp.prev.tune` is put
+  back by `gpClose`. A track's frets are shown as played; to name a chord from another track, map each pitch onto
+  `MIDI` (as `tuStdFr` and `gpChordFr` do). Pickers: `#selTune` (focus grid, `fillSelects`) and `#gpTune` (`gpTuneOpts`).
+- The tutor's context (`focus.tuning`) and screen (`tuning`) name it; its prompt numbers strings 6 to 1 instead of
+  naming them.

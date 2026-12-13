@@ -32,6 +32,7 @@ const fr=t=>t.split('').map(c=>c==='x'?null:+c);
     for(const m of ['explore','quiz','drill','practice','songs']){d.querySelector(`[data-mode=${m}]`).dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));}
     ok(!errs.length,`${k} tabs render`,errs.join(' | '));
     ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),`${k} text`);
+    ok(k==='std'?!/Tuned /.test(d.querySelector('.app').textContent):/Tuned /.test(d.querySelector('.app').textContent),`${k} neck key names the tuning`);
     P[k]={pos:X.positions(2).map(p=>[p.lo,p.shape||'']),X,dom,errs};
   }
   // standard is unchanged: D major's CAGED boxes

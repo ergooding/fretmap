@@ -3,8 +3,9 @@
   "private": true,
   "description": "Guitar fretboard trainer: intervals, scales, modes, positions, and chord-aware drills.",
   "scripts": {
-    "test": "node tests/smoke.js",
-    "test:smoke": "node tests/smoke.js",
+    "test": "node tests/smoke.js && node tests/tuning.js",
+    "test:smoke": "node tests/smoke.js && node tests/tuning.js",
+    "test:tuning": "node tests/tuning.js",
     "test:regression": "node tests/boot.js && node tests/tips.js && node tests/rhythm.js && node tests/log.js && node tests/audit.js",
     "test:boot": "node tests/boot.js",
     "test:tips": "node tests/tips.js",

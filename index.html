@@ -1279,6 +1279,10 @@ function setTuning(m){
   if(neckBuilt) relabelNeck();
   return MIDI.slice();
 }
+function tunKeyNote(){ // the line "What the neck shows" starts with when the guitar isn't in standard tuning
+  const k=tunKind(); if(k==='std') return '';
+  return `<p class="hint">Tuned ${esc(tunLabel())}: every dot, fret and chord shape is as played in it. ${k==='shift'?'The CAGED shapes are the same as in standard, each note lower.':k==='drop'?'The CAGED shapes hold on the top five strings; the lowest string is a whole step lower, so its notes sit two frets higher than in the shape.':'The CAGED shapes are standard-tuning shapes and don’t apply here, so the positions are five-fret windows named by their frets.'}</p>`;
+}
 const pcRef=(s,f)=>(REF_OPEN[s]+f)%12; // the note a CAGED shape's fret names, on the standard-intervals neck
 const dropOff=()=>tunKind()==='drop'?((OPEN[0]-REF_OPEN[0]+12)%12===10?2:0):0; // a drop tuning's lowest string: two frets higher for the same note
 function refToAct(fr,lo=0,hi=NF){ // a CAGED shape's frets (read on the standard-intervals neck) as played in this tuning; a drop string out of reach is left out
@@ -3012,7 +3016,7 @@ function quizKey(){ // the quiz's key, from the dots it draws
   const seen=new Map();
   for(let s=0;s<6;s++)for(let f=0;f<=NF;f++){const d=quizDot(s,f); if(d&&!seen.has(d.cls)) seen.set(d.cls,d);}
   const g=k=>seen.has(k)?[seen.get(k)]:[], L=lab(q.iv), name=st.mode==='name';
-  return fold('vdots','What the neck shows',`<div class="nkey">
+  return fold('vdots','What the neck shows',`${tunKeyNote()}<div class="nkey">
     ${nkRow(g('root'),`${keyName(q.key)}, the root. Count up from here, in any octave.`)}
     ${nkRow(g('ask'),'The note to name: which degree of the scale is it?')}
     ${nkRow(g('right'),name?'Right: the dot shows its degree, ringed green.':`Your ${tapWord(false)}, ringed green: right.`)}
@@ -3570,7 +3574,7 @@ function dotsFold(){ // the key for a scale line, folded until you open it
   const ring=all.filter(d=>has(d,'home')), out=all.filter(d=>has(d,'outk')), hn=noteName(home);
   const ends=root.some(d=>d.p===home)?`, where each pass starts and ends`:'';
   const scale=F.fam==='chrom'?'the chromatic scale':dset()!==cur.set?'the scale':`${keyName()} ${modeName()}`;
-  return fold('vdots','What the neck shows',`<div class="nkey">
+  return fold('vdots','What the neck shows',`${tunKeyNote()}<div class="nkey">
     ${row(root,`${noteName(root[0]?root[0].p:home)}, ${D.ref==='chord'?'the root of '+cur.chord.name:'the root of the key'}${ends}.`)}
     ${row(tones,`${root.length?'The other':'The'} ${term('chordtone','chord tones')} of ${cur.chord.name}, each degree in its own color.`)}
     ${row(pass,`${term('passing','Passing tones')}: the rest of ${scale}, in pearl.`)}
@@ -3594,7 +3598,7 @@ function fingKey(){ // the key for a strummed or picked chord with Fingers on, f
   const nx=nextProg(), nxOn=nx&&nx.voicing&&nx.ch.name!==ch.name&&D.guide!=='blind';
   const nf=nxOn&&fingering(nx.voicing.frets), nfin=nf?nf.fing.find(x=>x>0)||1:1;
   const outNames=[...new Set(out.map(d=>noteName(d.p)))], and=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l[l.length-1]:l[0]||'';
-  return fold('vdots','What the neck shows',`<div class="nkey">
+  return fold('vdots','What the neck shows',`${tunKeyNote()}<div class="nkey">
     ${nkRow(first(root),`${noteName(root[0]?root[0].p:ch.root)}, ${rootTxt}. ${fnum}`)}
     ${nkRow(first(tones),`The ${root.length?'other ':''}notes of ${ch.name}, each degree in its own color.${root.length?'':' '+fnum}`)}
     ${nkRow(first(open),'An open string: let it ring without fretting it.')}
@@ -3797,7 +3801,7 @@ function lkChordsHTML(tabbed){
     return `<button class="shape xshape" data-act="lkch" data-k="${esc(x.ch.name)}" aria-pressed="${on}">${x.v?voiceSVG(x.v,x.ch.root,x.ch,null,p,w.lo):`<span class="xnone">No shape with ${esc(x.ch.name)}’s root in the bass fits frets ${w.lo}–${w.hi}.</span>`}
       <b>${esc(x.ch.name)}<span class="rn">${esc(x.ch.roman)}</span></b>
       ${p===null?`<span class="xrole">${x.ch.rel.map(r=>noteName((x.ch.root+r)%12)).join(' · ')}</span>`:`<span class="xrole"><span class="hdeg" style="--c:${COL[x.ci]}">${R_[0]}</span>${n} is its ${x.ci?R_[1]:'root'}</span>`}${x.v?`<code>${fretText(x.v.frets)}</code>`:''}</button>`;}).join('');
-  return `<div class="xch"><div class="xch-top"><div>${tabbed&&p===null?'':`<b>${p===null?`Chords of ${esc(from)}`:`Chords in ${esc(from)} that use ${n}`}</b>`}${p===null?`<p class="hint">${fcOn()?`${wide?'Click':'Tap'} a chord to start from it, then change its notes on the neck.`:`${wide?'Click':'Tap'} a note on the neck to see the ones that use it.`}</p>`:''}${tri.length?`<p class="hint">Same note, different job: ${n} is ${lkAnd(tri)}.</p>`:''}</div>
+  return `<div class="xch"><div class="xch-top"><div>${tabbed&&p===null?'':`<b>${p===null?`Chords of ${esc(from)}`:`Chords in ${esc(from)} that use ${n}`}</b>`}${p===null?`<p class="hint">${fcOn()?`${wide?'Click':'Tap'} a chord to start from it, then change its notes on the neck.`:`${wide?'Click':'Tap'} a note on the neck to see the ones that use it.`}${tunKind()==='std'?'':` Shapes and frets are in ${esc(tunLabel())} tuning.`}</p>`:''}${tri.length?`<p class="hint">Same note, different job: ${n} is ${lkAnd(tri)}.</p>`:''}</div>
     <span class="xsw"><button class="chip" data-act="cpnew" data-id="explore" data-tip="Type a few chords and hear them loop. Nothing is saved until you ask.">Sketch a progression</button><span class="swl">Add 7ths<button class="sw sm" data-act="lksev" aria-pressed="${!!saved.lkSev}" aria-label="Add 7ths"></button></span></span></div>
     ${par?`<p class="hint">${esc(lkScale())} sits inside ${esc(from)}, so these are its chords.</p>`:''}
     <div class="shapes xshapes">${cards}</div>
@@ -3850,7 +3854,7 @@ function exploreKey(){ // Explore's key, from the dots it draws
   const root=all.filter(d=>nkHas(d,'root')), tones=all.filter(d=>!nkHas(d,'root')&&!nkHas(d,'pass')), pass=all.filter(d=>nkHas(d,'pass'));
   const scale=F.fam==='chrom'?'the chromatic scale':`${keyName()} ${modeName()}`, rel=[0,...chordTones()], name=keyName()+qname(QUAL[rel.slice(1).join(',')]??null,rel);
   const hid=chord?[]:cur.allowed.filter(i=>!st.visible.has(i)).map(i=>lab(i)[0]), list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
-  return fold('vdots','What the neck shows',`<div class="nkey">
+  return fold('vdots','What the neck shows',`${tunKeyNote()}<div class="nkey">
     ${nkRow(root,`${keyName()}, the root of the key.`)}
     ${nkRow(tones,chord?`The ${root.length?'other ':''}${term('chordtone','chord tones')} of ${name}, the chord built on ${keyName()}, each degree in its own color.`:`The ${root.length?'other ':''}notes of ${scale}, each degree in its own color.`)}
     ${nkRow(pass,`${term('passing','Passing tones')}: the rest of ${scale}, in pearl.`)}
