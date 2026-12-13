@@ -159,7 +159,11 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   from markers, and parts in playing order whose chords come from the chord track (`gpChordTrack`, named by the
   tutor's `tuBarChordList` plus power chords, spelled in the song's key by `gpInKey`, squeezed by `gpSqueeze`). The
   song keeps a small summary in `sk.gp` (synced; no bytes). Linking a typed song fills only empty fields.
-  `gpOpenSong(id)` opens a song's file on the highway. The import UI is still to come.
+  `gpOpenSong(id)` opens a song's file on the highway.
+- Songs tab UI: `songsPage` is a one-line-per-song table (`songRows`, search `st.songQ`) beside the pane: the song editor
+  (with its file row: Play along, Replace file, Remove file), the import results (`st.songPane='imp'`, `gpRunImport`,
+  `gpImpHTML`) or the stored files (`'files'`, `gpFilesHTML`, `st.gpFiles` from `gpFilesLoad`). `#gpFiles` takes many
+  files; dropping files on the Songs tab imports them. A file opened from Drill's Play dropdown is added as a song too.
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
 - The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.

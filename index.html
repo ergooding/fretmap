@@ -618,7 +618,38 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .sl-item[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 .sl-add{color:var(--muted);justify-content:center}
 .song-ed{display:flex;flex-direction:column;gap:10px;min-width:0}
-.app.wide .songs{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+.app.wide .songs{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr);gap:20px;align-items:start}
+/* the song list: a line per song, with a search box (Evan, 2026-12-13) */
+.songlist.sl2{display:flex;flex-direction:column;gap:6px;overflow:visible}
+.sl-find{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 9px;min-height:36px;font-size:.9rem;width:100%}
+.sl-wrap{max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.app.wide .sl-wrap{max-height:calc(100vh - 240px)}
+.sl-t{width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed}
+.sl-t th:nth-child(1){width:42%}.sl-t th:nth-child(2){width:22%}.sl-t th:nth-child(3){width:12%}.sl-t th:nth-child(4){width:11%}.sl-t th:nth-child(5){width:13%}
+.app:not(.wide) .sl-t th:nth-child(1){width:70%}.app:not(.wide) .sl-t th:nth-child(3),.app:not(.wide) .sl-t th:nth-child(5){width:15%}
+.sl-t th{position:sticky;top:0;background:var(--surface);font-size:.72rem;color:var(--muted);font-weight:600;text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sl-t td{padding:0 8px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:31px}
+.sl-t tr:last-child td{border-bottom:0}
+.sl-t tbody tr{cursor:pointer}.sl-t tbody tr:hover td{background:color-mix(in srgb,var(--gold) 8%,var(--surface))}
+.sl-t tr.on td{background:color-mix(in srgb,var(--gold) 18%,var(--surface))}.sl-t tr.on td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+.sl-b{border:0;background:none;padding:0;font:inherit;font-weight:600;cursor:pointer;color:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.sl-t tr.new .sl-b::after{content:" new";color:var(--good,#2f7d55);font-size:.7rem;font-weight:700}
+.sl-t .m{color:var(--muted)}.sl-t .n{text-align:right;font-variant-numeric:tabular-nums}
+.app:not(.wide) .sl-t .c-a,.app:not(.wide) .sl-t .c-b{display:none}
+.gpb{display:inline-block;font-size:.66rem;font-weight:700;border-radius:6px;padding:0 6px;background:var(--wood);color:var(--pearl);line-height:1.5;vertical-align:1px}
+.sl-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.songs.drop-on .song-ed,.songs.drop-on .sl-wrap{outline:2px dashed var(--gold);outline-offset:3px}
+.gp-imp .gp-prog{height:8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:6px 0 2px}
+.gp-imp .gp-prog i{display:block;height:100%;background:var(--gold)}
+.gp-r{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:.85rem}
+.gp-r>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-r small{color:var(--muted);margin-left:6px}
+.gp-r .ic{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:.68rem;font-weight:700;color:var(--surface);background:var(--line)}
+.gp-r.added .ic,.gp-r.linked .ic{background:#2f7d55}.gp-r.fail .ic{background:var(--bad)}.gp-r.dup .ic,.gp-r.clash .ic{background:#9a6a10}
+.gp-r .acts{display:flex;gap:6px}.gp-r .chip{min-height:28px;padding:2px 10px}
+.gp-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--wood) 7%,var(--surface))}
+.gp-file small{color:var(--muted)}.gp-file .sp{flex:1}.gp-file .btn,.gp-file .chip{white-space:nowrap;flex:none}.gp-file b{overflow-wrap:anywhere}
+.gp-ft{width:100%;border-collapse:collapse;font-size:.88rem}.gp-ft th,.gp-ft td{text-align:left;padding:6px;border-bottom:1px solid var(--line)}.gp-ft th{color:var(--muted);font-size:.74rem;font-weight:600}.gp-ft .n{text-align:right}
 .app.wide .songlist{flex-direction:column;overflow:visible}
 .app.wide .songlist .st-lab{display:block;margin-top:0!important}
 .app.wide .songlist .st-lab~.st-lab{margin-top:12px!important}
@@ -1189,7 +1220,7 @@ html:not(.wide) .tu-grip{display:none}
   <div class="panel" id="panel"></div>
 </div>
 
-<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5" hidden>
+<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gp,.gpx" multiple hidden>
 <aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
@@ -4720,6 +4751,10 @@ function songEditor(id){
       <label class="field">Major or minor<select data-sf="minor"><option value="0">Major</option><option value="1"${sk.minor?' selected':''}>Minor</option></select></label>
       <span class="field">How well you play it<span class="stars" role="group" aria-label="How well you play it">${rate}</span></span>
       ${sk.link?`<a class="se-link" href="${esc(sk.link)}" target="_blank" rel="noopener" data-tip="Open the tab in Songsterr">Open in Songsterr ↗</a>`:''}</div>`;
+  const G=sk.gp, has=G&&(st.gpFiles||[]).some(f=>f.id===G.id), kb=G&&Math.max(1,Math.round(G.size/1024));
+  const fileRow=!G?'':`<div class="gp-file"><span class="gpb">${esc((G.file.match(/\.(gp\d?)$/i)||[,'GP'])[1].toUpperCase())}</span><b>${esc(G.file)}</b><small>${kb} KB · ${has?'kept in this browser':st.gpFiles?'not in this browser: it was added on another device, or removed':''}</small><span class="sp"></span>
+      ${has?`<button class="btn primary" data-act="gpplay" data-id="${esc(id)}" data-tip="Open the file on Drill’s note highway.">▶ Play along</button>`:''}<button class="chip" data-act="gprepl" data-id="${esc(id)}">${has?'Replace file…':'Add the file…'}</button>${has?`<button class="chip" data-act="gpfdel" data-id="${esc(G.id)}" data-tip="Remove the file from this browser. The song keeps its chords and parts.">Remove file</button>`:''}</div>
+    <p class="hint">${[`Tuning ${esc(G.tuning||'standard')}`,G.meters&&G.meters.length?`Time ${esc(G.meters.join(', '))}`:'',G.tempos&&G.tempos.length>1?`Tempo changes ${esc(G.tempos.join(', '))} bpm`:'',G.tracks?`Tracks ${G.tracks.map(t=>esc(t[0]||'Untitled')).join(', ')}`:'',G.album?`Album ${esc(G.album)}`:''].filter(Boolean).join(' · ')}${G.chordsFrom==='notes'&&G.tracks&&G.tracks[G.chordTrack]?`. The chords were worked out from the notes on the ${esc(G.tracks[G.chordTrack][0]||'guitar')} track, so check them against the recording.`:G.chordsFrom==='file'?'. The chords are the file’s own chord names.':G.chordsFrom==='none'?'. The file has no chords fretmap could find: practice it with Play along.':''}</p>`;
   const partsHTML=parts.map((p,k)=>{
     const pc=parseChords(p.text), n=pc.bars.length;
     return `<section class="sbox"><div class="sb-top"><input class="pname" data-part-name="${k}" value="${esc(p.name)}" aria-label="Part name" autocomplete="off"><small id="pbars${k}">${n?`${n} bar${n>1?'s':''}`:'type its chords'}</small>${parts.length>1?`<button class="chip" data-act="partdel" data-part="${k}">Remove</button>`:''}</div>
@@ -4734,7 +4769,7 @@ function songEditor(id){
     ${strumEditor(sk.strum,-1)}</section>`;
   const noChords=!parts.some(p=>parseChords(p.text).chords.length);
   const progPick=noChords?`<label class="field se-prog">Until you type chords, practice<select data-sf="prog">${PROGS.map(([pid,name])=>`<option value="${pid}"${pid===sk.prog?' selected':''}>${name}</option>`).join('')}</select></label>`:'';
-  return `${head}${partsHTML}<div class="row"><button class="chip" data-act="partadd">+ Add a part</button></div>
+  return `${head}${fileRow}${partsHTML}<div class="row"><button class="chip" data-act="partadd">+ Add a part</button></div>
     <p class="hint">Each chord is one bar, so write a chord twice to hold it for two bars. Square brackets share a bar: [C G] gives each chord two beats, and [C . . G] gives C three beats and G one. Round brackets with x2 repeat a phrase. Parts play one after another when you practice.</p>${progPick}${strumBox}`;
 }
 function strumEditor(sp,k){ // pick and edit a strum pattern: the song's (k = -1) or a part's own
@@ -4760,9 +4795,21 @@ function songsPage(){
   const list=songSteps();
   if(st.song&&!(LOG.skills[st.song]&&!LOG.skills[st.song].gone)) st.song=null;
   if(!st.song&&!st.newSong&&list.length) st.song=list[0].id;
-  const items=list.map(({id,s})=>`<button class="sl-item" data-act="songopen" data-id="${esc(id)}" aria-pressed="${id===st.song&&!st.newSong}"><b>${esc(s.name)}</b><small>${[s.artist&&esc(s.artist),songKey(s).replace(' major','')].filter(Boolean).join(' · ')}</small></button>`).join('');
-  return `<div class="songs"><nav class="songlist" aria-label="Your songs"><p class="st-lab">Your songs</p>${items}<button class="sl-item sl-add" data-act="songform" aria-pressed="${!!(st.newSong||!list.length)}">+ Add a song</button>${gpSongItem()}</nav>
-    <div class="song-ed">${st.newSong||!st.song?newSongHTML():songEditor(st.song)}</div></div>`;
+  if(st.gpFiles===undefined) gpFilesLoad();
+  const pane=st.songPane==='imp'&&st.imp?gpImpHTML():st.songPane==='files'?gpFilesHTML():st.newSong||!st.song?newSongHTML():songEditor(st.song);
+  const nf=(st.gpFiles||[]).length;
+  return `<div class="songs${st.gpDrop?' drop-on':''}"><nav class="songlist sl2" aria-label="Your songs">
+    <input type="search" class="sl-find" id="slFind" placeholder="Find a song (${list.length})" value="${esc(st.songQ||'')}" aria-label="Find a song" autocomplete="off">
+    <div class="sl-wrap"><table class="sl-t"><thead><tr><th>Song</th><th class="c-a">Artist</th><th>Key</th><th class="c-b n">bpm</th><th>File</th></tr></thead><tbody id="slRows">${songRows(list)}</tbody></table></div>
+    <div class="sl-acts"><button class="chip" data-act="songform" aria-pressed="${!!(st.newSong&&!st.songPane||!list.length)}">+ Add a song</button><button class="chip" data-act="gpadd" data-tip="Pick one or many .gp3, .gp4 or .gp5 files. Each becomes a song, filled in from the file; the files are kept in this browser, never uploaded."><b>+ Add Guitar Pro files…</b></button>${nf?`<button class="chip" data-act="gpfiles" aria-pressed="${st.songPane==='files'}">Files (${nf})</button>`:''}</div>
+    <p class="hint">or drop Guitar Pro files on this tab</p></nav>
+    <div class="song-ed">${pane}</div></div>`;
+}
+function songRows(list){ // a line per song, by title; the search matches title or artist
+  const q=(st.songQ||'').trim().toLowerCase(), short=sk=>songKey(sk).replace(' major','').replace(' minor','m');
+  const rows=list.slice().sort((a,b)=>a.s.name.localeCompare(b.s.name)).filter(({s})=>!q||`${s.name} ${s.artist||''}`.toLowerCase().includes(q));
+  return rows.map(({id,s})=>`<tr class="${id===st.song&&!st.newSong&&!st.songPane?'on':''}${st.gpNew&&st.gpNew.has(id)?' new':''}"><td><button class="sl-b" data-act="songopen" data-id="${esc(id)}" title="${esc(s.name)}">${esc(s.name)}</button></td><td class="c-a m">${esc(s.artist||'')}</td><td>${esc(short(s))}</td><td class="c-b n">${s.tempo||''}</td><td>${s.gp?'<span class="gpb" data-tip="Has a Guitar Pro file">GP</span>':''}</td></tr>`).join('')
+    ||`<tr><td colspan="5" class="m">${list.length?'No song matches.':'No songs yet.'}</td></tr>`;
 }
 function syncHTML(){
   const backup=`<p class="st-lab">Backup</p>
@@ -5160,10 +5207,10 @@ const onClick=e=>{
       st.exDel=null; Object.assign(u,{gone:true,updated:now()}); routines().forEach(r=>{const n=r.items.length; r.items=r.items.filter(x=>x.ex!==id); if(r.items.length!==n) r.updated=now();});
       if(st.ex&&st.ex.ex===id) st.ex=null; saveLog(); render(); return;}
     case 'exadd':{const r=openRoutine()||exNewRoutine('My session'); r.items.push({uid:newUid(),ex:b.dataset.ex,set:{}}); touch(r); render(); return;}
-    case 'songopen': st.song=b.dataset.id; st.newSong=false; st.vpick=null;
+    case 'songopen': st.song=b.dataset.id; st.newSong=false; st.vpick=null; st.songPane=null; if(st.gpNew) st.gpNew.delete(st.song);
       if(focusSong()&&saved.fsong!==st.song){setFocusSong(st.song);} // in Song mode, the open song is the focus
       if(st.mode!=='songs') setMode('songs'); else render(); return;
-    case 'songform': st.newSong=true; st.prefill=null; st.vpick=null; if(st.mode!=='songs') setMode('songs'); else render(); {const el=document.getElementById('sgName'); if(el) el.focus();} return;
+    case 'songform': st.newSong=true; st.songPane=null; st.prefill=null; st.vpick=null; if(st.mode!=='songs') setMode('songs'); else render(); {const el=document.getElementById('sgName'); if(el) el.focus();} return;
     case 'songcancel': st.newSong=false; st.prefill=null; render(); return;
     case 'songadd':{
       const val=id=>{const el=document.getElementById(id); return el?el.value:'';};
@@ -5265,6 +5312,8 @@ const onClick=e=>{
   save(); render();
 };
 [panel,sheetEl,exHeadEl,exStripEl].forEach(el=>el.addEventListener('click',onClick));
+panel.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('.sl-t tbody tr'); if(tr&&!e.target.closest('button')){const b=tr.querySelector('.sl-b'); if(b) b.click();}});
+panel.addEventListener('input',e=>{if(e.target.id!=='slFind') return; st.songQ=e.target.value; const t=document.getElementById('slRows'); if(t) t.innerHTML=songRows(songSteps());});
 function hearFrets(f){ try{ensureAC(); let j=0; f.forEach((x,s)=>{if(x!==null) toneAt(MIDI[s]+capo()+x,ac.currentTime+0.02+(j++)*0.03,0.16);});}catch(err){} }
 function strumNow(){ if(!cur.voicing) return; try{ensureAC(); strum(ac.currentTime+0.02,0.2);}catch(err){} st.flashUntil=Date.now()+1600; renderBoard(); setTimeout(renderBoard,1650); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.sheet&&document.getElementById('gloss').hidden){st.sheet=false; render(); const g=document.querySelector('[data-act="sheet"]'); if(g) g.focus();} });
@@ -6682,7 +6731,7 @@ function gpSwap(on){ // Play swaps between the highway and Drill's own setup; th
 }
 function gpPickFile(){const i=document.getElementById('gpFile'); if(i){i.value=''; i.click();}}
 document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0]; if(!f) return;
-  const rd=new FileReader(); rd.onload=()=>gpOpenFile(rd.result,f.name); rd.onerror=()=>{if(gpView()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
+  const rd=new FileReader(); rd.onload=()=>{const buf=rd.result.slice(0); if(gpOpenFile(rd.result,f.name)) gpImport([{name:f.name,buf}]).then(gpFilesLoad);}; rd.onerror=()=>{if(gpView()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
 document.addEventListener('change',e=>{
   if(!gpOn()) return;
   if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); render();} // the key stays: it's the song's
@@ -6692,7 +6741,17 @@ function gpAct(act,b){
   const g=st.gp;
   switch(act){
     case 'gpopen': if(gpOn()&&st.gp.off) gpSwap(true); else gpPickFile(); return true;
-    case 'gpsong': if(!gpOn()){gpPickFile(); return true;} if(st.gp.off) gpSwap(true); if(st.mode!=='drill') setMode('drill'); else render(); return true; // from the Songs tab: back to the open file, or pick one
+    case 'gpadd': st.gpInto=null; {const i=document.getElementById('gpFiles'); i.value=''; i.multiple=true; i.click();} return true;
+    case 'gprepl': st.gpInto=b.dataset.id; {const i=document.getElementById('gpFiles'); i.value=''; i.multiple=false; i.click();} return true;
+    case 'gpfiles': st.songPane=st.songPane==='files'?null:'files'; st.gpClearAsk=false; gpFilesLoad(); render(); return true;
+    case 'gpimpx': st.songPane=null; render(); return true;
+    case 'gpshow': st.song=b.dataset.id; st.songPane=null; st.newSong=false; if(st.gpNew) st.gpNew.delete(st.song); render(); return true;
+    case 'gpplay': gpOpenSong(b.dataset.id); return true;
+    case 'gpimpnew':{const r=st.imp&&st.imp.res[+b.dataset.i], buf=r&&st.imp.bufs[r.file]; if(!buf) return true;
+      gpImport([{name:r.file,buf}],null,{asNew:true}).then(([x])=>{st.imp.res[+b.dataset.i]=x; if(x.status==='added') (st.gpNew=st.gpNew||new Set()).add(x.song); gpFilesLoad(); render();}); return true;}
+    case 'gpfdel':{const id=b.dataset.id; gpDbDel(id).catch(()=>{}).then(gpFilesLoad); return true;}
+    case 'gpfclear': if(!st.gpClearAsk){st.gpClearAsk=true; render(); return true;} st.gpClearAsk=false; gpDbClear().catch(()=>{}).then(gpFilesLoad); return true;
+    case 'gpfkeep': st.gpClearAsk=false; render(); return true;
     case 'gpclose': gpClose(); return true;
     case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
     case 'gpslow': case 'gpfast': saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
@@ -6729,10 +6788,6 @@ if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill')
 // The open file stays in this browser between visits (Evan, 2026-12-13): its bytes and where you were, under their own
 // keys, never synced or exported. Last change wins; ✕ (gpClose) forgets it.
 const GP_FILE_KEY='fret-gp-file-v1', GP_PLACE_KEY='fret-gp-place-v1';
-function gpSongItem(){
-  const g=gpOn()?st.gp:null, t=g?(g.song.title||g.name):'';
-  return `<p class="st-lab">From a file</p><button class="sl-item sl-gp" data-act="gpsong" data-tip="${g?`Back to ${esc(g.name)} on Drill’s note highway, where you left it.`:'Open a .gp3, .gp4 or .gp5 file from this computer and play along on Drill’s note highway. It’s read here and never uploaded.'}">${g?`<b>${esc(t)}</b><small>Guitar Pro file · on the highway</small>`:'Open a Guitar Pro file…'}</button>`;
-}
 function gpKeepFile(bytes,name){ // the open file goes to this browser's file store; the place notes which file it is
   const id=gpHash(bytes); if(st.gp) st.gp.fid=id; gpKept=null; gpKeepPlace();
   gpDbGet(id).then(r=>r||gpDbPut({id,name,size:bytes.length,added:now(),bytes:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)})).catch(()=>{}); // no store: it stays open for this visit only
@@ -6827,35 +6882,85 @@ function gpSongInfo(s){ // everything fretmap can read from a file for its Songs
     tempos:[...new Set((s.tempos||[]).map(t=>t.bpm).filter(x=>x>0))],capo:tr.capo||0,tuning:gpTuneName(tr),meters:[...new Set(meters)],bars:s.bars.length,
     tracks:s.tracks.map(t=>[t.name,gpSix(t)?1:0]),chordTrack:ct.i,sections:s.bars.map((h,i)=>h.marker?[h.marker,i+1]:null).filter(Boolean),
     parts,chordsFrom:any?(tr.beats.some(b=>b.chordName)?'file':'notes'):'none'};}
-async function gpImport(files,onEach){ // files: [{name, buf}]; one result each, and one file failing never stops the rest
+async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one result each, and one file failing never stops the rest
+  // opt.asNew: add it as its own song even when one has its title; opt.into: the song this file is for (replace or add its file)
   const out=[];
   for(const f of files){ const r={file:f.name}; out.push(r);
     try{
       if(!/\.gp[345]$/i.test(f.name)) throw new Error(/\.gpx$/i.test(f.name)?'Guitar Pro 6 files (.gpx) can’t be read yet':/\.gp$/i.test(f.name)?'Guitar Pro 7 and 8 files (.gp) can’t be read yet':'it isn’t a .gp3, .gp4 or .gp5 file');
       const u=new Uint8Array(f.buf), id=gpHash(u), had=gpSongOf(id);
-      if(had){r.status='dup'; r.song=had; r.msg=`already in your songs as ${LOG.skills[had].name}`; continue;}
+      if(had&&!(opt.into&&had===opt.into)){r.status='dup'; r.song=had; r.msg=`already in your songs as ${LOG.skills[had].name}`; continue;}
       let song; try{song=gpRead(u.buffer.slice(u.byteOffset,u.byteOffset+u.length));}catch(e){throw new Error(e.message);}
-      const I=gpSongInfo(song), name=(I.name||f.name.replace(/\.gp\d$/i,'').replace(/[_]+/g,' ')).trim().slice(0,80);
-      const slug=(name+' '+I.artist).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), sid=`song:${slug}`, o=LOG.skills[sid];
-      if(o&&!o.gone&&o.gp){r.status='clash'; r.song=sid; r.msg=`${o.name} already has a different file (${o.gp.file})`; continue;}
+      const I=gpSongInfo(song); let name=(I.name||f.name.replace(/\.gp\d$/i,'').replace(/[_]+/g,' ')).trim().slice(0,80);
+      const slugOf=n=>'song:'+(n+' '+I.artist).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      let sid=opt.into||slugOf(name), o=LOG.skills[sid];
+      if(!opt.into&&o&&!o.gone&&o.gp){
+        if(!opt.asNew){r.status='clash'; r.song=sid; r.msg=`${o.name} already has a different file (${o.gp.file})`; continue;}
+        for(let k=2;;k++){const n2=`${name} (${k})`; if(!(LOG.skills[slugOf(n2)]&&!LOG.skills[slugOf(n2)].gone)){name=n2; sid=slugOf(n2); o=LOG.skills[sid]; break;}}
+      }
       await gpDbPut({id,name:f.name,size:u.length,added:now(),bytes:u.buffer.slice(u.byteOffset,u.byteOffset+u.length)});
       const gp={id,file:f.name,size:u.length,tuning:I.tuning,album:I.album||undefined,meters:I.meters,tempos:I.tempos,bars:I.bars,tracks:I.tracks,chordTrack:I.chordTrack,sections:I.sections,chordsFrom:I.chordsFrom};
-      if(o&&!o.gone){ // a song you typed: link the file, and fill only what's empty
-        const typed=!!(o.chords&&o.chords.length);
+      if(o&&!o.gone){ // a song already here: link the file, and fill only what's empty
+        const old=o.gp&&o.gp.id, typed=!!(o.chords&&o.chords.length);
         if(!typed&&I.parts.some(p=>p.text)) saveParts(sid,I.parts);
-        setSong(sid,{gp,...(o.artist?{}:{artist:I.artist}),...(o.tempo?{}:{tempo:I.tempo}),...(o.capo?{}:{capo:I.capo}),...(typed?{}:{key:I.key,minor:I.minor})});
-        r.status='linked';
+        setSong(sid,{gp,...(o.artist?{}:{artist:I.artist}),...(o.tempo?{}:{tempo:I.tempo}),...(o.capo?{}:{capo:Math.min(9,I.capo)}),...(typed?{}:{key:I.key,minor:I.minor})});
+        if(old&&old!==id&&!gpSongOf(old)) await gpDbDel(old).catch(()=>{}); // the file it replaced, unless another song keeps it
+        r.status='linked'; r.msg=opt.into?'its file is now this one':`linked to your song ${o.name}`;
       }else{
         const nid=addSong(name,I.artist,'',I.key,I.minor?1:0,'pop','',{}); if(!nid) throw new Error('it has no title');
         if(I.parts.some(p=>p.text)) saveParts(nid,I.parts);
-        setSong(nid,{gp,key:I.key,minor:I.minor,tempo:I.tempo||undefined,capo:Math.min(9,I.capo)});
+        setSong(nid,{gp,key:I.key,minor:I.minor,tempo:I.tempo||undefined,capo:Math.min(9,I.capo)}); sid=nid;
         r.status='added';
       }
       r.song=sid; r.info=I;
     }catch(e){r.status='fail'; r.msg=`couldn’t read it: ${String(e&&e.message||e).replace(/\.$/,'')}`;}
-    if(onEach) onEach(r,out.length,files.length);
+    finally{ if(onEach) onEach(r,out.length,files.length); }
   }
-  return out;}
+  gpFilesLoad(); return out;}
+function gpFilesLoad(){ // the files kept in this browser, for the list and the Files view
+  if(st.gpFiles===undefined) st.gpFiles=null;
+  return gpDbList().catch(()=>[]).then(l=>{st.gpFiles=l.sort((a,b)=>(b.added||0)-(a.added||0)); if(st.mode==='songs') render();});}
+const gpBuf=f=>f.arrayBuffer?f.arrayBuffer():new Promise((ok,no)=>{const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>no(r.error); r.readAsArrayBuffer(f);}); // a picked or dropped file's bytes
+const gpMB=n=>n<1024*1024?`${Math.max(1,Math.round(n/1024))} KB`:`${(n/1048576).toFixed(1)} MB`;
+async function gpRunImport(list,into){ // files picked or dropped on the Songs tab
+  const fs=[...list]; if(!fs.length) return;
+  if(into){ const f=fs[0], buf=await gpBuf(f).catch(()=>new ArrayBuffer(0)); const [r]=await gpImport([{name:f.name,buf}],null,{into});
+    st.songPane=null; st.song=into; if(r.status==='fail'||r.status==='dup') st.bmsg=esc(`${f.name}: ${r.msg}.`); await gpFilesLoad(); render(); return; }
+  st.imp={total:fs.length,res:[],bufs:{},names:fs.map(f=>f.name)}; st.songPane='imp'; st.newSong=false; st.gpNew=st.gpNew||new Set();
+  if(st.mode!=='songs') setMode('songs'); else render();
+  const items=[]; for(const f of fs){ let buf; try{buf=await gpBuf(f);}catch(e){buf=new ArrayBuffer(0);} items.push({name:f.name,buf}); st.imp.bufs[f.name]=buf; }
+  await gpImport(items,r=>{st.imp.res.push(r); if(r.status==='added') st.gpNew.add(r.song); if(st.mode==='songs'&&st.songPane==='imp') render();});
+  await gpFilesLoad(); render();}
+function gpImpHTML(){
+  const I=st.imp, n=I.res.length, c=k=>I.res.filter(r=>r.status===k).length;
+  const sum=[[c('added'),'added'],[c('linked'),'linked'],[c('dup'),'already here'],[c('clash'),'need a choice'],[c('fail'),'couldn’t be read']].filter(x=>x[0]).map(x=>x.join(' ')).join(', ');
+  const det=r=>{const X=r.info; if(!X) return ''; const sk=LOG.skills[r.song]||{};
+    const ch=X.chordsFrom==='file'?'the file’s own chord names':X.chordsFrom==='notes'?`chords from the ${(X.tracks[X.chordTrack]||['guitar'])[0]||'guitar'} track`:'no chords found: practice it with Play along';
+    return [songKey(sk),X.tempo?`${X.tempo} bpm`:'',X.tuning!=='standard'?X.tuning:'',X.capo?`capo ${X.capo}`:'',`${X.parts.length} part${X.parts.length===1?'':'s'}`,ch].filter(Boolean).join(' · ');};
+  const ic={added:'✓',linked:'✓',dup:'!',clash:'!',fail:'✕'};
+  const rows=I.res.map((r,i)=>{const sk=r.song&&LOG.skills[r.song], nm=sk?esc(sk.name):'';
+    const t=r.status==='added'?`Added · ${nm}${sk&&sk.artist?' — '+esc(sk.artist):''}`:r.status==='linked'?`Linked · ${esc(r.msg)}`:r.status==='dup'?`Already in your songs as ${nm}`:r.status==='clash'?esc(r.msg[0].toUpperCase()+r.msg.slice(1)):`Couldn’t read it: ${esc(r.msg.replace(/^couldn’t read it: /,''))}`;
+    const small=esc(r.file)+(r.status==='added'||r.status==='linked'?' · '+esc(det(r)):r.status==='fail'&&/\.gp\b|Guitar Pro 7/.test(r.msg)?' · save it as .gp5 from Guitar Pro, then add it again':'');
+    const acts=r.status==='added'||r.status==='linked'||r.status==='dup'?`<button class="chip" data-act="gpshow" data-id="${esc(r.song)}">${r.status==='dup'?'Show song':'Open'}</button>`:r.status==='clash'?`<button class="chip" data-act="gpimpnew" data-i="${i}">Add as its own song</button><button class="chip" data-act="gpshow" data-id="${esc(r.song)}">Show song</button>`:'';
+    return `<div class="gp-r ${r.status}"><span class="ic">${ic[r.status]}</span><span><b>${t}</b><small>${small}</small></span><span class="acts">${acts}</span></div>`;}).join('')
+    +I.names.slice(n).map((f,k)=>`<div class="gp-r"><span class="ic">…</span><span><b>${k?'Waiting':'Reading…'}</b><small>${esc(f)}</small></span><span></span></div>`).join('');
+  return `<section class="sbox gp-imp"><div class="sb-top"><b>Adding ${I.total} Guitar Pro file${I.total>1?'s':''}</b><button class="chip" data-act="gpimpx" aria-label="Close">✕</button></div>
+    <p class="hint">Each file becomes a song, filled in from the file. Nothing is uploaded: the files are kept in this browser.</p>
+    <div class="gp-prog"><i style="width:${Math.round(n/I.total*100)}%"></i></div><p class="hint">${n<I.total?`${n} of ${I.total}`:'Done'}${sum?' · '+sum:''}</p>
+    <div>${rows}</div>${gpStoreLine()}</section>`;}
+function gpStoreLine(){const L=st.gpFiles||[]; return L.length?`<div class="row"><small class="hint">Files kept in this browser: ${L.length} · ${gpMB(L.reduce((a,f)=>a+(f.size||0),0))}</small><button class="chip" data-act="gpfiles">Manage files</button></div>`:'';}
+function gpFilesHTML(){
+  const L=st.gpFiles||[], tot=gpMB(L.reduce((a,f)=>a+(f.size||0),0));
+  const rows=L.map(f=>{const sid=gpSongOf(f.id), sk=sid&&LOG.skills[sid]; return `<tr><td>${esc(f.name)}</td><td>${sk?`<button class="sl-b" data-act="gpshow" data-id="${esc(sid)}">${esc(sk.name)}</button>`:'<span class="hint">no song</span>'}</td><td class="n">${gpMB(f.size||0)}</td><td><button class="chip" data-act="gpfdel" data-id="${esc(f.id)}">Remove</button></td></tr>`;}).join('');
+  return `<section class="sbox"><div class="sb-top"><b>Guitar Pro files kept in this browser</b><button class="chip" data-act="gpimpx" aria-label="Close">✕</button></div>
+    <p class="hint">${L.length} file${L.length===1?'':'s'} · ${tot}. They stay on this computer, in this browser’s storage for fretmap: never uploaded, synced to your gist or put in a backup. Clearing this site’s data in the browser removes them too.</p>
+    ${L.length?`<table class="gp-ft"><thead><tr><th>File</th><th>Song</th><th class="n">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="row">${st.gpClearAsk?`<b>Remove all ${L.length} files?</b> <button class="btn" data-act="gpfclear">Remove all</button><button class="btn" data-act="gpfkeep">Keep them</button>`:'<button class="btn" data-act="gpfclear">Remove all files</button>'}<small class="hint">Songs keep their chords and parts; only Play along needs the file.</small></div>`:'<p class="hint">No files yet.</p>'}</section>`;}
+document.getElementById('gpFiles').addEventListener('change',e=>{const into=st.gpInto; st.gpInto=null; gpRunImport(e.target.files||[],into);});
+document.addEventListener('dragover',e=>{ if(st.mode!=='songs'||!e.dataTransfer||![...(e.dataTransfer.types||[])].includes('Files')) return; e.preventDefault();
+  if(!st.gpDrop){st.gpDrop=true; const el=document.querySelector('.songs'); if(el) el.classList.add('drop-on');} });
+document.addEventListener('dragleave',e=>{ if(e.relatedTarget||!st.gpDrop) return; st.gpDrop=false; const el=document.querySelector('.songs'); if(el) el.classList.remove('drop-on'); });
+document.addEventListener('drop',e=>{ if(st.mode!=='songs'||!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length) return; e.preventDefault(); st.gpDrop=false; gpRunImport(e.dataTransfer.files); });
 async function gpOpenSong(id){ // a song's file, on Drill's highway
   const sk=LOG.skills[id]; if(!sk||!sk.gp) return false;
   let rec=null; try{rec=await gpDbGet(sk.gp.id);}catch(e){}
@@ -7841,7 +7946,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();

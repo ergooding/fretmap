@@ -93,17 +93,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       {const raw={}; for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i); raw[k]=w.localStorage.getItem(k);}
         const r=mk(true,null,raw), w2=r.dom.window, d2=w2.document; await wait(60); const X2=w2.__fretDebug, g2=X2.gp;
         ok(!r.errs.length&&g2&&g2.name==='highway-demo.gp5'&&g2.off&&g2.loop&&g2.loop.join()==='8,11'&&Math.abs(g2.cur-g2.bars[9].q0)<1e-3&&g2.prev&&g2.prev.key===key0,'gp restored',r.errs.join()+JSON.stringify(g2&&{off:g2.off,loop:g2.loop,cur:g2.cur}));
-        d2.querySelector('[data-mode=songs]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
-        const it=d2.querySelector('.songlist [data-act=gpsong]'); ok(it&&/highway-demo|Guitar Pro/.test(it.textContent),'gp in Songs',it&&it.textContent);
-        it&&it.dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
-        ok(X2.st.mode==='drill'&&!X2.gp.off&&!d2.getElementById('hw').hidden&&X2.F.key===9&&Math.abs(X2.gp.cur-g2.bars[9].q0)<1e-3,'gp from Songs',[X2.st.mode,X2.gp.off,X2.F.key]);
+        d2.querySelector('[data-mode=drill]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        d2.querySelector('#exhead [data-row=plan][data-act=gpopen]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        ok(X2.st.mode==='drill'&&!X2.gp.off&&!d2.getElementById('hw').hidden&&X2.F.key===9&&Math.abs(X2.gp.cur-g2.bars[9].q0)<1e-3,'gp back after a reload',[X2.st.mode,X2.gp.off,X2.F.key]);
         const t2=d2.querySelector('.app').textContent; ok(!BAD_TEXT.test(t2),'gp restored text');
         d2.querySelector('[data-act=gpclose]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
         ok(!X2.gp&&X2.F.key===key0&&!w2.localStorage.getItem(X2.GP_FILE_KEY)&&!w2.localStorage.getItem(X2.GP_PLACE_KEY),'gp close forgets',X2.F.key);
         await wait(30); ok(!(await X2.gpDbGet(fid)),'gp close drops the stored file');
         d2.querySelector('[data-mode=songs]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
-        ok(/Open a Guitar Pro file/.test(d2.querySelector('.songlist [data-act=gpsong]')?.textContent||''),'gp Songs entry when closed');
-        w2.close();}
+        ok(/Add Guitar Pro files/.test(d2.querySelector('.songlist [data-act=gpadd]')?.textContent||''),'gp Songs entry');
+        await wait(40); w2.close();}
       click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]'));
       click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
       // Guitar Pro files become songs: several at once, each stored once, one failing never stops the rest
@@ -116,6 +115,22 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         mode('songs'); text('gp songs');
         await X.gpOpenSong(R[0].song); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.st.mode==='drill','gp opens from its song');
         click(d.querySelector('[data-act=gpclose]')); await wait(30); ok((await X.gpDbList()).length===2,'gp close keeps a song’s file');
+        // the Songs tab: a line per song with a search, a song's file and Play along, files picked or dropped, the Files view
+        mode('songs'); await wait(30);
+        const rows=()=>[...d.querySelectorAll('#slRows tr')].map(r=>r.textContent);
+        ok(rows().some(t=>/Highway demo in A minor.*Am.*84.*GP/.test(t)),'songs list line',rows().join(' | '));
+        const fi=d.getElementById('slFind'); fi.value='riff'; fi.dispatchEvent(new w.Event('input',{bubbles:true})); ok(rows().length===1&&/test riff/i.test(rows()[0]),'songs search',rows().join(' | '));
+        fi.value=''; fi.dispatchEvent(new w.Event('input',{bubbles:true}));
+        click(d.querySelector(`.sl-b[data-id="${R[0].song}"]`)); await wait(20);
+        ok(/highway-demo\.gp5/.test(d.querySelector('.gp-file')?.textContent||'')&&d.querySelector('.gp-file [data-act=gpplay]'),'song page file row',d.querySelector('.gp-file')?.textContent);
+        click(d.querySelector('.gp-file [data-act=gpplay]')); await wait(30); ok(X.gp&&X.st.mode==='drill','Play along opens the highway'); click(d.querySelector('[data-act=gpclose]')); await wait(20);
+        mode('songs'); const F2=(f,n)=>new w.File([require('fs').readFileSync(require('path').join(__dirname,'fixtures',f))],n||f);
+        await X.gpRunImport([F2('test-riff-repeat.gp3','another.gp3'),new w.File([new Uint8Array([80,75,3,4])],'later.gp')]); await wait(30);
+        const imp=d.querySelector('.gp-imp')?.textContent||''; ok(/Done/.test(imp)&&/already has a different file/.test(imp)&&/Guitar Pro 7 and 8/.test(imp),'import panel',imp.slice(0,300)); text('import panel');
+        click(d.querySelector('[data-act=gpimpnew]')); await wait(40); ok(Object.values(X.LOG.skills).some(sk=>sk.name==='Fretmap test riff (2)'&&sk.gp),'clash added as its own song');
+        click(d.querySelector('.songlist [data-act=gpfiles]')); await wait(20); ok(/Guitar Pro files kept in this browser/.test(d.querySelector('.song-ed').textContent)&&d.querySelectorAll('.gp-ft tbody tr').length===3,'files view',d.querySelectorAll('.gp-ft tbody tr').length); text('files view');
+        click(d.querySelector('[data-act=gpfclear]')); click(d.querySelector('[data-act=gpfclear]')); await wait(40); ok((await X.gpDbList()).length===0&&!d.querySelector('.songlist [data-act=gpfiles]'),'remove all files');
+        click(d.querySelector(`.sl-b[data-id="${R[0].song}"]`)); await wait(20); ok(/not in this browser/.test(d.querySelector('.gp-file')?.textContent||'')&&!d.querySelector('.gp-file [data-act=gpplay]'),'song without its file');
         await X.gpDbClear();}
     }
     ok(!errs.length,`${L} errors`,errs.join(' | '));
