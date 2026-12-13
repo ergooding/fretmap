@@ -1089,6 +1089,7 @@ html.land,html.land body{height:auto}
 .app:not(.wide) .hw{height:190px}
 .gpacc{flex-wrap:wrap;border-radius:14px;justify-self:start;max-width:100%}
 .gprow.gpaccr{grid-template-columns:4.2em minmax(0,1fr)}
+.gpsound{font-size:.8rem;color:var(--muted);white-space:nowrap}
 .gprow{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
 label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -6543,11 +6544,22 @@ function gpOn(){return !!(st.gp&&st.gp.song);}
 function gpView(){return gpOn()&&(st.gp.tab?!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
 function gpShow(v){const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('gpov').hidden=!v; document.getElementById('hwh').hidden=!v; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
+// A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is
+// read as standard shapes, as tabs for those songs are written (Evan chose this, 2026-12-13): a G shape is named G, the key
+// and degrees follow the shapes, and the header says how it really sounds. t.shift (semitones, -2 for a whole step down)
+// keeps the real pitch for the sound, so playback still matches the recording; t.realTuning is the file's own.
+function gpShapeTune(song){
+  for(const t of song.tracks){ if(t.perc||!t.tuning||t.tuning.length!==6) continue;
+    const d=t.tuning[0]-GP_STD[0]; if(!d||d<-6||d>5||!t.tuning.every((m,i)=>m-GP_STD[i]===d)) continue;
+    t.shift=d; t.realTuning=t.tuning.slice(); t.tuning=GP_STD.slice(); }
+  return song;
+}
+const gpShiftWords=d=>{const a=Math.abs(d), w=a===1?'a half step':a===2?'a whole step':a===3?'a step and a half':`${a} half steps`; return `${w} ${d<0?'lower':'higher'}`;};
 // Drill's Play dropdown (From a file) opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
 // uploaded; a copy stays in this browser's localStorage (its own key, never synced) until ✕ closes it. Its notes scroll along six string lanes toward a gold now
 // line, above the neck, which lights what to play now and shows the next notes as dark dots. Colors are degrees in the
 // focus key, which opening a file sets from the file (closing it puts your key back).
-const GP_TPQ=960;
+const GP_TPQ=960, GP_STD=[64,59,55,50,45,40]; // GP_STD: standard tuning, high e first, as Guitar Pro lists strings
 const gpTr=()=>st.gp.acc&&st.gp.accTr?st.gp.accTr:st.gp.song.tracks[st.gp.ti]; // the simplified accompaniment, when one is picked, plays in the track's place
 const gpSix=t=>!t.perc&&t.tuning.length===6;
 function gpKeyGuess(song){
@@ -6562,7 +6574,7 @@ function gpKeyGuess(song){
 function gpOpenFile(buf,name,acc){
   let song; const bytes=new Uint8Array(buf.slice?buf.slice(0):buf); // a copy to keep in this browser
   const fail=m=>{if(gpView()) st.gpErr=m; else st.bmsg=esc(m); render(); return false;}; // shown in the file's rows, or Drill's own
-  try{song=gpRead(buf);}catch(e){return fail(`Couldn’t read ${name}: ${e.message}.`);}
+  try{song=gpShapeTune(gpRead(buf));}catch(e){return fail(`Couldn’t read ${name}: ${e.message}.`);}
   const ti=song.tracks.findIndex(gpSix);
   if(ti<0) return fail(`${name} has no 6-string guitar track to show.`);
   gpStop();
@@ -6715,7 +6727,7 @@ function gpAccTrack(kind){ // the accompaniment as a track gpBuild plays and the
   const g=st.gp, s=g.song, ct=gpChordTrack(s), A=GP_ACC.find(x=>x[0]===kind); if(!ct||!A||!kind) return null;
   const tr=ct.t, own=s.tracks[g.ti], M=tr.tuning.slice().reverse().map(m=>m+(tr.capo||0));
   const by=t=>{const o={}; t.beats.forEach(b=>{ if(!b.voice&&!b.rest&&b.notes.length) (o[b.bar]=o[b.bar]||[]).push(b); }); return o;}, byBar=by(tr), byOwn=own&&own!==tr&&gpSix(own)?by(own):null;
-  const T={name:`Simplified: ${A[1].toLowerCase()}`,perc:false,tuning:tr.tuning.slice(),capo:tr.capo||0,frets:24,beats:[],acc:kind,from:tr.name||`Track ${ct.i+1}`,fell:false,skipped:[]};
+  const T={name:`Simplified: ${A[1].toLowerCase()}`,perc:false,tuning:tr.tuning.slice(),...(tr.shift?{shift:tr.shift,realTuning:tr.realTuning.slice()}:{}),capo:tr.capo||0,frets:24,beats:[],acc:kind,from:tr.name||`Track ${ct.i+1}`,fell:false,skipped:[]};
   const shape={}; let last=null, near=null;
   const voice=name=>{ if(name in shape) return shape[name]; const P=parseChord(name), fr=P&&gpAccVoice(M,P,kind,near);
     if(!fr){ if(!T.skipped.includes(name)) T.skipped.push(name); return shape[name]=null; }
@@ -6813,7 +6825,7 @@ function gpQueue(L,a,b){
 function gpTone(n,t,dur){
   // Drill's plucked tone, bending and sliding with the note
   try{
-    const f=440*Math.pow(2,(gpMidi(n)-69)/12), o=ac.createOscillator(), o2=ac.createOscillator(), g=ac.createGain(), lp=ac.createBiquadFilter(), g2=ac.createGain();
+    const f=440*Math.pow(2,(gpMidi(n)+(gpTr().shift||0)-69)/12), o=ac.createOscillator(), o2=ac.createOscillator(), g=ac.createGain(), lp=ac.createBiquadFilter(), g2=ac.createGain();
     o.type='triangle'; o2.type='sine'; g2.gain.value=0.25;
     const glide=(hz,at)=>{o.frequency.linearRampToValueAtTime(hz,at); o2.frequency.linearRampToValueAtTime(hz*2,at);};
     o.frequency.setValueAtTime(f,t); o2.frequency.setValueAtTime(f*2,t);
@@ -6982,6 +6994,7 @@ function gpHeadHTML(){ // the top bar while the highway shows: the song, the key
   return `<span class="gpsong" title="${esc(s.title||g.name)}">${esc(s.title||g.name)}${s.artist?` <small>· ${esc(s.artist)}</small>`:''}</span><span class="sp"></span>
     <label class="gpk2"><span class="lab">Key </span><select class="bsel" id="gpKey" aria-label="Key" data-tip="The key the colors are degrees in. Fretmap reads it from the file; change it if that’s wrong.">${opts}</select></label>
     <label class="gpk2"><span class="lab">Tuning </span><select class="bsel" id="gpTune" aria-label="Tuning" data-tip="The tuning the neck is drawn in. Fretmap takes it from the file’s track; change it to your guitar’s if that’s different (the file’s frets stay as written).">${gpTuneOpts()}</select></label>
+    ${gpTr().shift?`<span class="gpsound" data-tip="${esc(`The file is tuned ${tunLabel(gpTr().realTuning.slice().reverse())}. Fretmap names its chords, key and degrees by the shapes you fret, as a tab would; tune your guitar to match the recording.`)}">Tuned ${esc(tunLabel(gpTr().realTuning.slice().reverse()))} · sounds in ${esc(`${(F.mode===5?MIN_N:MAJ_N)[((F.key+gpTr().shift)%12+12)%12]} ${F.mode===5?'minor':'major'}`)}</span>`:''}
     ${seg('Dots show','gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab())}`;
 }
 function gpHwhHTML(){
@@ -6999,8 +7012,8 @@ function gpHead(){
 }
 
 // ---------- the builder rows and the panel ----------
-const GP_STD=[64,59,55,50,45,40];
 function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G A D)", "custom (…)"
+  if(t.shift&&t.realTuning) return `standard shapes, tuned ${tunLabel(t.realTuning.slice().reverse())}: it sounds ${gpShiftWords(t.shift)} than the shapes`;
   if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
   return tunLabel(t.tuning.slice().reverse());
 }
@@ -7164,7 +7177,7 @@ async function gpRestore(){
       localStorage.removeItem(GP_FILE_KEY); localStorage.setItem(GP_PLACE_KEY,JSON.stringify(pl));}
   }catch(e){}
   if(!pl.fid||st.gp) return false;
-  let rec, song; try{rec=await gpDbGet(pl.fid); if(!rec) throw 0; song=gpRead(rec.bytes);}catch(e){try{localStorage.removeItem(GP_PLACE_KEY);}catch(_){} return false;}
+  let rec, song; try{rec=await gpDbGet(pl.fid); if(!rec) throw 0; song=gpShapeTune(gpRead(rec.bytes));}catch(e){try{localStorage.removeItem(GP_PLACE_KEY);}catch(_){} return false;}
   if(st.gp) return false; // a file was opened meanwhile
   const six=song.tracks.map((t,i)=>gpSix(t)?i:-1).filter(i=>i>=0); if(!six.length) return false;
   const ti=six.includes(pl.ti)?pl.ti:six[0];
@@ -7250,7 +7263,7 @@ async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one resul
       if(!/\.gp[345]$/i.test(f.name)) throw new Error(/\.gpx$/i.test(f.name)?'Guitar Pro 6 files (.gpx) can’t be read yet':/\.gp$/i.test(f.name)?'Guitar Pro 7 and 8 files (.gp) can’t be read yet':'it isn’t a .gp3, .gp4 or .gp5 file');
       const u=new Uint8Array(f.buf), id=gpHash(u), had=gpSongOf(id);
       if(had&&!(opt.into&&had===opt.into)){r.status='dup'; r.song=had; r.msg=`already in your songs as ${LOG.skills[had].name}`; continue;}
-      let song; try{song=gpRead(u.buffer.slice(u.byteOffset,u.byteOffset+u.length));}catch(e){throw new Error(e.message);}
+      let song; try{song=gpShapeTune(gpRead(u.buffer.slice(u.byteOffset,u.byteOffset+u.length)));}catch(e){throw new Error(e.message);}
       const I=gpNameFromFile(gpSongInfo(song),f.name); let name=(I.name||f.name.replace(/\.gp\d$/i,'').replace(/[_]+/g,' ')).trim().slice(0,80);
       const slugOf=n=>'song:'+(n+' '+I.artist).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
       let sid=opt.into||slugOf(name), o=LOG.skills[sid];
@@ -8674,7 +8687,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

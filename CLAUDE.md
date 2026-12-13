@@ -338,6 +338,11 @@ future feature that listens to the guitar.
   the standard-intervals neck `REF_OPEN` (`pcRef`, `refToAct`, `actToRef`) and adds the low string only where the root
   stays lowest; 'other' (DADGAD, open tunings) has no shape names: `positions()` gives five-fret windows and
   `findVoicing` skips `SHAPES` and searches. `tunKeyNote()` puts a line in every "What the neck shows" when not standard.
+- Tuned-down files (Evan chose shape names, 2026-12-13): `gpShapeTune(song)` (run on every `gpRead` result in `gpOpenFile`,
+  `gpRestore`, `gpImport`) reads a track tuned evenly from standard (half or whole step down…) as standard: `t.tuning` =
+  `GP_STD`, `t.shift` (−2 for a whole step down), `t.realTuning`. So a G shape is named G, and the key, degrees and chord lane
+  follow the shapes; `gpTone` adds `shift` so the sound matches the recording; `gpTuneName` and the header's `.gpsound` say how
+  it is tuned and the key it really sounds in. Drop and open tunings stay sounding.
 - Guitar Pro: `gpSetTune()` sets the neck to the open track's tuning on open and track change; `st.gp.prev.tune` is put
   back by `gpClose`. A track's frets are shown as played; to name a chord from another track, map each pitch onto
   `MIDI` (as `tuStdFr` and `gpChordFr` do). Pickers: `#selTune` (focus grid, `fillSelects`) and `#gpTune` (`gpTuneOpts`).

@@ -68,6 +68,11 @@ const fr=t=>t.split('').map(c=>c==='x'?null:+c);
     ok(X.tuMidi(6,0)===38&&S.tuMidi(6,0)===40,'tutor notes on the neck follow the tuning');
     ok(/drop D/.test(X.tuContext().focus.tuning)&&X.tuScreen().tuning==="drop D (D A D G B E)",'tutor told the tuning',X.tuContext().focus.tuning);
   }
+  // a whole step down file (Pale Blue Eyes, Evan 2026-12-13): read as standard shapes, a G shape is G, the header says how it sounds
+  {const X=P.std.X, so={tracks:[{tuning:[62,57,53,48,43,38],capo:0,beats:[]},{tuning:[64,59,55,50,45,38],capo:0,beats:[]}]}; X.gpShapeTune(so);
+    const t=so.tracks[0]; ok(t.shift===-2&&t.tuning.join()==='64,59,55,50,45,40'&&t.realTuning[5]===38&&!so.tracks[1].shift,'whole step down file read as shapes',JSON.stringify(so.tracks));
+    ok(/^standard shapes, tuned whole step down.*sounds a whole step lower/.test(X.gpTuneName(t)),'whole step down named',X.gpTuneName(t));
+    const L=X.gpBarChordList(t,[{t:0,notes:[{s:6,f:3},{s:5,f:2},{s:4,f:0},{s:3,f:0},{s:2,f:0},{s:1,f:3}]}]); ok(L.length===1&&L[0].name==='G','G shape is G',JSON.stringify(L));}
   {const {dom,errs,X}=mk(T.std); await wait(60); const d=dom.window.document;
     const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures','highway-demo.gp5')), buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
     X.gpOpenFile(buf,'highway-demo.gp5'); await wait(30);
