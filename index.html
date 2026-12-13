@@ -1052,7 +1052,7 @@ html.land,html.land body{height:auto}
 .hw{display:block;width:100%;height:clamp(180px,30vh,330px);border-radius:10px;cursor:grab;touch-action:none;margin:0 0 10px;flex:none}
 .hw[hidden]{display:none}
 .app.wide .neck-box.gp{height:auto}
-.neck-box.gp .neck-wrap{flex:none;height:clamp(170px,24vh,280px)}
+.neck-box.gp .neck-wrap{flex:none;height:clamp(200px,32vh,300px)} /* tall enough for readable dots on a short desktop window */
 .app:not(.wide) .hw{height:190px}
 .gprow{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
 label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
@@ -1856,7 +1856,7 @@ function setZoom(a,b,force){
 let cmapK='', cmapN=2;
 function drawCmap(){ // the CAGED map under the neck in Explore: a button for each shape's box, lined up with its frets, in two lanes so overlaps show
   // in Drill it shows while triads play; a gold dot marks each box that holds a triad of the chord (Drill's chord now, Explore's triad view)
-  const dr=st.mode==='drill'&&D.line==='prog'&&D.plan==='triads'&&!!cur.prog&&!picking();
+  const dr=st.mode==='drill'&&D.line==='prog'&&D.plan==='triads'&&!!cur.prog&&!picking()&&!gpView();
   const on=(st.mode==='explore'&&!exSong()||dr)&&cur.pos.some(p=>p.shape);
   const tch=!on?null:dr?{ch:cur.prog[cur.pci].ch,str:D.tstr}:(()=>{const X=lkShown(); return X&&X.tri?{ch:X.ch,str:saved.lkTstr}:null;})();
   const TL=tch?triadList(tch.ch,tch.str):[], has=p=>TL.some(v=>triadInBox(v,p.lo,p.hi));
@@ -1886,6 +1886,7 @@ function rollNeck(){
   const n=zoom[1]-zoom[0]+1, port=!wide&&!land, w=neck.parentElement;
   // a single position picked in Drill, Explore or the quiz shows its frets full size (the box and a fret either side, at least 7)
   // and the rest of the neck scrolls; keepInView brings the box into view and, while a drill plays, follows the line
+  if(st.mode==='drill'&&gpView()){w.classList.remove('roll'); if(neck.style.minWidth){neck.style.minWidth=''; sizeDots();} w.scrollLeft=0; return;} // the highway's neck is its own ~7-fret window that follows the music: it fits the width, never scrolls
   const run=st.mode==='drill'&&cur.whole&&!picking()&&(st.playing||st.paused), fit=!port&&!run&&w.clientWidth>0&&n*48>w.clientWidth;
   const bn=Math.max(7,cur.hi-cur.lo+3), box=!port&&!run&&!cur.whole&&!picking()&&['drill','explore','name','find'].includes(st.mode)&&w.clientWidth>0&&n>bn;
   const mw=port&&n>7?n*58+'px':run&&n>7?n*Math.max(64,Math.round(w.clientWidth/7))+'px':box?n*Math.max(64,Math.round(w.clientWidth/bn))+'px':fit?n*48+'px':'';
@@ -2910,7 +2911,7 @@ function snapFret(w,R,x){ // the nearest fret edge to a scroll position, so the 
 function keepInView(){
   // when the neck scrolls sideways: keep the hand's reach in view while the drill plays (the note now and the next few),
   // and show the focus box, or the start of a whole-neck run, when the view changes
-  const w=neck.parentElement; if(w.scrollWidth<=w.clientWidth+1) return;
+  const w=neck.parentElement; if(w.scrollWidth<=w.clientWidth+1||st.mode==='drill'&&gpView()) return;
   const R=w.getBoundingClientRect(), key=`${st.mode}:${zoom}:${cur.lo}`;
   const to=x=>{try{w.scrollTo({left:x,behavior:'smooth'});}catch(e){w.scrollLeft=x;}};
   if((st.playing||st.paused)&&st.idx>=0&&st.seq&&st.seq.length){
@@ -6574,6 +6575,7 @@ function gpNeck(){
   // the neck: about 7 frets that follow the music, the notes sounding now in their degree colors, the next ones as dark dots
   const g=st.gp, cp=gpTr().capo;
   g.win=gpWinFor(g.cur,g.win); setZoom(g.win,Math.min(NF,g.win+7));
+  drawCmap(); rollNeck(); // no CAGED bands and no sideways scroll left over from Drill's own neck: the window fits the width
   fnums[0].textContent=cp?`capo ${cp}`:'open';
   const nowE=g.ev.filter(e=>g.cur>=e.q0-1e-9&&g.cur<e.q1), nq=(g.ev.find(e=>e.q0>g.cur+1e-6)||{}).q0, nextE=nq==null?[]:g.ev.filter(e=>Math.abs(e.q0-nq)<1e-6);
   const at={}, put=(n,d)=>{ if(n.s<1||n.s>6) return; at[(6-n.s)+':'+n.f]=d; };
