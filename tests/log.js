@@ -446,7 +446,7 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
       ok(!bad.length&&!typed.length&&X.autoVoicing('E+',0).join()==='0,3,2,1,1,0','audit-voicings-fingered',bad.slice(0,4).join(' | ')+' typed: '+typed.join(' ')); }
     // the Drill neck matches its text: no dot the scale line skips, chord tones solid, the start and end note ringed
     Object.assign(X.F,{key:0,fam:'major',mode:0,pos:0}); Object.assign(X.D,{prog:'one',plan:'line',chord:1,resolve:'key',pattern:'updown',tech:'any',sev:false}); X.saved.fmode='key'; X.refresh(); mode('drill');
-    const dt=(s,f)=>d.querySelector(`.cell[data-s="${s}"][data-f="${f}"] .dot`), per=(/Notes on each string, low E to high e: ([\d ]+)\./.exec(d.getElementById('sheet').textContent+d.getElementById('voiceCard').textContent)||[])[1]; // on desktop the chord card holds the neck key
+    const dt=(s,f)=>d.querySelector(`.cell[data-s="${s}"][data-f="${f}"] .dot`), per=(/Notes on each string, low E to high [eE]: ([\d ]+)\./.exec(d.getElementById('sheet').textContent+d.getElementById('voiceCard').textContent)||[])[1]; // on desktop the chord card holds the neck key
     ok(!dt(3,4)&&dt(4,0)&&per==='3 3 3 2 3 3','audit-neck-unison',per);
     ok(/\bpass\b/.test(dt(4,1).className)&&/\bhome\b/.test(dt(4,1).className)&&!/\bpass\b/.test(dt(2,3).className),'audit-neck-chord-tones',dt(4,1).className+' / '+dt(2,3).className);
     // positions are the CAGED shapes of the home chord, and the whole neck runs up through all of them
