@@ -182,6 +182,9 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   the chord guitar is silent; `gpBarChordList` names a bar (file chord names, else `tuChordName` of the sounding pitches put
   on the neck's current strings by `gpChordFr`, so tuning and capo name right; power chords; a bar of single notes = arp).
   Drawn in a 22px lane at the top of `#hw` (derived names slanted), explained in About this file, sent in `tuScreen`.
+- Arpeggio bands (Evan picked the Band look, 2026-12-13; mockup https://claude.ai/artifact/Qp854JdJfPD81q5nuzDRib):
+  `gpArpFind(ev, chords, end, midiOf)` → `g.arps` `{name, root, a, b, s0, s1, n}`; conservative rule in its comment and in
+  About this file. Drawn behind the notes in the chord root's color; `tuScreen` lists `arpeggiosInView`.
 
 ## Evan's rig
 

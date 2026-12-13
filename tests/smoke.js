@@ -68,6 +68,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(d.querySelector('.neck .cell[data-s="0"][data-f="5"] .dot')?.textContent==='5','gp frets by default');
       // chord names above the highway: worked out from the Rhythm guitar, named once where each starts, spelled in the key
       ok(g.chords.map(c=>c.name+(c.src==='notes'?'':'!')).join()==='Am,F,G,Am,F,G,Am,F,G'&&Math.abs(g.chords[1].q-g.bars[2].q0)<1e-6&&g.chordSrc.track==='Rhythm'&&g.chordSrc.from==='notes','gp chord lane',JSON.stringify(g.chords));
+      { // arpeggio bands: only the notes of one chord played one at a time; a scale run, a melody and a strummed chord aren't grouped
+        const T=[64,59,55,50,45,40], M=n=>T[n.s-1]+n.f, ev=[], run=(q0,st,len,ns)=>ns.forEach(([s_,f],i)=>ev.push({q0:q0+i*st,q1:q0+i*st+len,notes:[{s:s_,f}]}));
+        run(0,.5,1.4,[[5,0],[4,2],[3,2],[2,1],[1,0],[2,1],[3,2],[4,2]]); run(4,.5,.45,[[4,2],[4,3],[4,5],[3,2],[3,4],[3,5],[2,3],[2,5]]);
+        run(8,.5,.45,[[1,0],[2,1],[2,3],[1,0],[1,3],[1,1],[1,0],[2,3]]); ev.push({q0:12,q1:14,notes:[[5,0],[4,2],[3,2],[2,1],[1,0]].map(([s_,f])=>({s:s_,f}))});
+        run(16,2/3,1.3,[[6,0],[5,2],[4,2],[3,1],[2,0],[1,0]]);
+        const A=X.gpArpFind(ev,[{q:0,name:'Am'},{q:4,name:'Am'},{q:8,name:'C'},{q:12,name:'Am'},{q:16,name:'E'}],20,M);
+        ok(A.map(x=>`${x.name}:${x.a}-${x.b}:${x.n}:${x.s0}${x.s1}`).join()==='Am:0-3.5:8:15,E:16-19.333333333333332:6:16','gp arpeggio bands',JSON.stringify(A));
+        ok(Array.isArray(g.arps)&&/A band behind notes marks an arpeggio/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp arpeggio rule explained');}
       ok(/Chord names above the highway:.*worked out from the notes Rhythm plays/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp chord names explained');
       {const H=X.tuScreen().highway; ok(/^Am at bar 1, F at bar 3, G at bar 4/.test(H.chordsAboveHighway)&&/Rhythm's notes/.test(H.chordNamesFrom),'gp tutor sees the chord names',JSON.stringify(H));}
       {const tr=X.gp.song.tracks[1], pw=X.gpBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7}]},{t:960,notes:[{s:6,f:5},{s:5,f:5}]}]); ok(pw.map(c=>c.name).join()==='A5'&&!pw[0].arp,'gp power chord, and a 4th is not one',JSON.stringify(pw));
