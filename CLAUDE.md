@@ -117,6 +117,9 @@ Everything is kept in the browser's `localStorage`; there is no server.
   local only, never in `LOG`, so never synced or exported (Evan's choice). Optionally mirrored to a JSON file the player
   picks (File System Access, `tuF`; the handle is kept in IndexedDB `fretmap-files`). The context sends the last 12
   entries from before this conversation plus proposals with their progress since (`tuHLine`).
+  Kinds: `said` (`c` conversation id, `x` the message, `about` from `tuAbout`, `a` the answer's gist, `note`), `prop`
+  (with `c`, `rid`), `res` (a song loop or tab step reached). `TUH.links` maps practice entry ids to conversation ids,
+  so `LOG` itself is never touched. Up to `TU_HMAX` (1,500) items. See "Memory" in the Tutor section.
 - `fret-tutor-log-v1` (`TU_LKEY`): the tutor's developer log when kept in the browser (`saved.tuLog==='mem'`); with
   `saved.tuLog==='file'` it's appended to a .jsonl file the player picked (`tuL`, handle in IndexedDB). Local only; it holds
   the player's messages. One line per call (`kind:'call'`: conv, turn, call, retry, model, prompt {v,hash,chars}, sent,
@@ -278,6 +281,16 @@ future feature that listens to the guitar.
   numbers), `from`/`to`/`step` (% of the file's tempo), `now`. `gpView` shows the highway for it; `gpLoopApply` sets the
   track, loop and speed; `gpLoopClean` steps the speed and marks the item done at the top; without the file,
   `gpLoopNeedHTML` asks for it and `gpOpenFile` hands back to `gpLoopOpened`.
+- Memory (Evan, 2026-12-13: leverage the conversations, not just the exercise history, with an easy way to correlate the
+  two; block `// ---- the tutor's memory`). `tuAbout()` tags each message with what was open (song id and name, file, the loop's
+  or view's bars, the chords in them, Drill's skill id, the session item, `after` = a result played in the last 20 minutes).
+  `tuSend` passes the reply to `tuHReply`, which keeps its gist (`a`) and the reply's `Note: ` line (`note`); `tuParas` shows
+  that line as "Remembered: …". Results link back: `logStop` calls `tuLinkEntry` (the conversation whose proposal the running
+  session came from, otherwise one within `GAP` before it) and `gpLoopClean` calls `tuLinkLoop`. Tools `practice_history`
+  (`tuPractice`: recent, tempo_trend, stale, hardest_changes, each worked out from `LOG` plus the notes) and `recall`
+  (`tuRecall`: BM25 over said, answer, note and tags, other conversations only, each with `tuConvResults`). The context's
+  `notesAboutWhatIsOpen` (`tuNotesHere`) carries earlier notes about the open song or drill. Embedding hooks `tuEmbedSoon`
+  and `tuEmbedRank` are empty until Evan picks how (keep everything local: never in `LOG`, Gist or the repo).
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

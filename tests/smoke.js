@@ -295,12 +295,39 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
       const lsH=JSON.parse(w.localStorage.getItem('fret-tutor-history-v1')||'{}');
       ok(lsH.items&&lsH.items.length===X.tuHist().length&&!('tuhist' in X.LOG)&&!/pull-offs in bar 5/.test(JSON.stringify(X.LOG)),`${L} tutor history stays out of the practice log`);
+      { // the tutor's memory: each exchange tagged with what was open, its answer and Note kept; results linked both ways; recall and progress tools
+        const pend=X.tu.pending; X.tu.pending=null; // the refused proposal's answer still goes with the next message after this block
+        const s0=X.tuHist().find(h=>h.k==='said'&&/pull-offs in bar 5/.test(h.x));
+        ok(s0&&s0.c&&s0.about&&s0.about.file&&s0.about.bars&&s0.about.bars[0]===5&&s0.about.chords&&s0.about.chords.length&&/Bar 5 pulls off/.test(s0.a||''),`${L} memory: an exchange is tagged and its answer kept`,JSON.stringify(s0));
+        replies.push({content:[{type:'text',text:'Keep the thumb low behind the neck.\nNote: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre'}],stop_reason:'end_turn'});
+        q('#tuIn').value='the F to C change drags'; click(q('[data-tu=send]')); await wait(30);
+        const s1=X.tuHist().filter(h=>h.k==='said').pop(), rem=[...T().querySelectorAll('.tu-note')].pop();
+        ok(s1&&/^F to C in bars 5–6 still slow/.test(s1.note||'')&&/Keep the thumb low/.test(s1.a)&&!/Note:/.test(s1.a),`${L} memory: the Note is kept`,JSON.stringify(s1));
+        ok(rem&&/^Remembered: F to C/.test(rem.textContent)&&!/Note:/.test(T().textContent),`${L} memory: the Note shows as remembered`,rem&&rem.textContent);
+        ok(!/thumb drags/.test(JSON.stringify(X.LOG))&&/thumb drags/.test(w.localStorage.getItem('fret-tutor-history-v1')),`${L} memory: stays out of the practice log`);
+        const c1=s1.c, pid=r&&r.items[1].set.prog, sk=Object.keys(X.LOG.skills).find(k=>/^prog:/.test(k))||Object.keys(X.LOG.skills)[0];
+        const ent={id:'etest',skill:sk,t:s1.t+60e3,secs:300,bpm:[58,64],sub:2,passes:4,prog:pid,clean:62}; X.LOG.sessions.push({id:'stest',start:ent.t,end:ent.t+300e3,entries:[ent]});
+        X.tuLinkEntry(ent); ok(X.tuMem().links.etest===c1,`${L} memory: a result links to its conversation`,JSON.stringify(X.tuMem().links));
+        const old={id:'eold',skill:sk,t:s1.t-90*864e5,secs:200,bpm:[50,50],sub:2,passes:2,clean:50}; X.LOG.sessions.unshift({id:'sold',start:old.t,end:old.t,entries:[old]});
+        X.tu.cid='cnext'; // a later conversation
+        const rc=X.tuRecall({query:'F C change slow'}); ok(rc.found&&rc.results[0].conversation===c1&&/thumb drags/.test(rc.results[0].note)&&rc.results[0].resultsSince.some(x=>/clean at 62/.test(x)),`${L} recall: finds the conversation and the results since`,JSON.stringify(rc).slice(0,600));
+        const rp=X.tuPractice({what:'recent'}), rpe=rp.entries.find(e=>e.conversation===c1); ok(rpe&&/clean at 62/.test(rpe.result)&&/thumb drags/.test(rpe.talk),`${L} progress: recent results carry their conversation`,JSON.stringify(rp).slice(0,500));
+        const hc=X.tuPractice({what:'hardest_changes'}); ok(Array.isArray(hc.fromPractice)&&hc.fromPractice.some(x=>x.change==='Am ↔ F'&&x.bestClean==='62 bpm')&&hc.notesAboutChanges.some(x=>/F to C/.test(x)),`${L} progress: hardest changes`,JSON.stringify(hc).slice(0,600));
+        const tt=X.tuPractice({what:'tempo_trend',days:365}); ok(Array.isArray(tt.skills)&&tt.skills.some(x=>/first 50 bpm/.test(x.clean)&&/best 62/.test(x.clean)&&x.trend==='faster'),`${L} progress: tempo trend`,JSON.stringify(tt).slice(0,500));
+        const stl=X.tuPractice({what:'stale'}); ok(stl.notPlayedFor==='14 days'&&!stl.error,`${L} progress: stale`,JSON.stringify(stl).slice(0,300));
+        const k1=calls.length; replies.push({content:[{type:'tool_use',id:'trc',name:'recall',input:{query:'F to C'}}],stop_reason:'tool_use'},{content:[{type:'text',text:'Last time F to C was slow.'}],stop_reason:'end_turn'});
+        q('#tuIn').value='what did we say about F to C?'; click(q('[data-tu=send]')); await wait(30);
+        const tr=calls[k1+1]&&calls[k1+1].b.messages.at(-1).content[0], sentM=calls[k1]&&calls[k1].b.messages.at(-1).content.map(x=>x.text||'').join(' ');
+        ok(tr&&tr.type==='tool_result'&&tr.tool_use_id==='trc'&&/thumb drags/.test(tr.content),`${L} recall runs as a tool`,tr&&String(tr.content).slice(0,300));
+        ok(/notesAboutWhatIsOpen/.test(sentM)&&/thumb drags/.test(sentM),`${L} memory: earlier notes about the open song go in the context`,sentM&&sentM.slice(0,300));
+        ok(calls[k1].b.tools.some(t=>t.name==='practice_history')&&calls[k1].b.tools.some(t=>t.name==='recall'),`${L} memory tools offered`);
+        X.LOG.sessions=X.LOG.sessions.filter(s=>s.id!=='stest'&&s.id!=='sold'); X.tu.pending=pend; }
       let wrote=''; const hnd={name:'fretmap-tutor-history.json',getFile:async()=>({text:async()=>JSON.stringify({v:1,items:[{id:'hold',k:'said',x:'from the file',t0:1,t:1}]})}),createWritable:async()=>({write:async t=>{wrote=t;},close:async()=>{}})};
       w.showSaveFilePicker=async()=>hnd; click(q('[data-tu=set]')); ok(/the player said/.test(q('.tu-hist').textContent)&&q('[data-tu=hfile]'),`${L} tutor history in settings`);
       click(q('[data-tu=hfile]')); await wait(400);
       ok(X.tuF.ok&&/from the file/.test(q('.tu-hist').textContent)&&/written to fretmap-tutor-history.json/.test(T().textContent)&&/from the file/.test(wrote)&&/pull-offs in bar 5/.test(wrote),`${L} tutor history writes a file`,wrote.slice(0,200));
       const n0=X.tuHist().length; click(q('[data-tu=hclear]')); await wait(400);
-      ok(!q('.tu-hist')&&!X.tuHist().length&&JSON.parse(wrote).items.length===0,`${L} tutor history clears`,n0);
+      ok(!q('.tu-hist')&&!X.tuHist().length&&JSON.parse(wrote).items.length===0&&!Object.keys(X.tuMem().links).length,`${L} tutor history clears`,n0);
       click(q('[data-tu=hstop]')); ok(!X.tuF.h&&q('[data-tu=hfile]'),`${L} tutor stops writing the file`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
     const ck=calls[k0], cc=x=>JSON.stringify(x);
     ok(c0.b.cache_control&&c0.b.cache_control.type==='ephemeral'&&c0.b.cache_control.ttl==='1h'&&c0.b.system[0].cache_control&&c0.b.system[0].cache_control.ttl==='1h',`${L} tutor caches`,cc([c0.b.cache_control,c0.b.system[0].cache_control]));
