@@ -141,8 +141,7 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5">`).
   The highway's rows keep the Play row: another Play choice swaps back to Drill (`gpSwap(false)`, `st.gp.off`), and
   Guitar Pro file swaps back to the open file (`gpSwap(true)`). The file stays open until ✕ (`gpClose`).
-- The Songs tab's list also has a **From a file** item (`gpSongItem`, action `gpsong`): it picks a file, or with one
-  open goes to Drill and swaps back to it. Same code path as the Play entry.
+- The Songs tab adds files with **+ Add Guitar Pro files…** (see Songs tab UI below); a song's Play along opens its file here.
 - The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
   (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
   message).
@@ -167,6 +166,16 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
 - The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
+- Layout while the highway shows (Evan approved the redesign mockup, 2026-12-13): `gpHead` swaps the focus bar for a
+  song header (`#gphead`: title, artist, a Key picker `#gpKey`, Dots show = `saved.gplab`, Frets by default; no scale
+  or position). Left panel (`gpBuilderHTML`): Play row, File (Open…, ✕), Track, the About this file fold (`gpkey`).
+  In the neck box: the whole-song strip `<canvas id="ov">` (`gpOv`: sections from markers, notes per bar `g.dens`,
+  the loop, a white frame for what the highway shows, the now line; click jumps, drag the frame scrubs, drag across
+  bars loops, a section name loops it via `gpLoopPart`), then `#hwh` (where: bar, beat, section; zoom buttons).
+  Zoom is `saved.gpZoom` bars (1, 2, 4, 8, 16) of the song's usual bar length `g.barQ`; `gpGeom(W)` gives the now
+  line, px per quarter and the quarters in view, and the highway, scrubbing, the strip's frame and `tuScreen` all use
+  it. Wheel scrolls, Ctrl+wheel zooms, ← → move a bar (`gpBarStep`), + − zoom. The panel is the play bar with the
+  loop chip (✕ = `gpwhole`). The Part picker, bar strip and loop caption are gone.
 
 ## Evan's rig
 
@@ -229,7 +238,7 @@ future feature that listens to the guitar.
   names a strum or a bpm/% the session doesn't use. `tuStrumText` spells a strum's steps for the card and the tools.
 - Screen (`tuScreen`, `tuScreenText`): sent with every player message, after the cached prefix: what the screen shows
   now (tab, the focus bar, Drill's state, tempo, bar and beat, tab loop, the count, the builder rows, chord tiles and the lit
-  one, the session item, Explore's clicked note or chord, the quiz, the highway's file, bar, bars in view, loop and speed,
+  one, the session item, Explore's clicked note or chord, the quiz, the highway's file, bar, zoom, bars in view, loop and speed (with the song header in place of the focus bar),
   the neck's frets in view and every drawn dot read from the neck's cells with its label and look, the tutor's open
   proposal and drawn diagrams, any `role=alert` notices), with a timestamp and "Changed since your last message"
   (`st.tu.scrWas`). Capped at `TU_SMAX` (faded dots dropped first). Shown in "What the tutor is sent"; the log keeps

@@ -61,7 +61,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       let thrown=''; try{X.gpRead(new Uint8Array([80,75,3,4,0,0]).buffer);}catch(e){thrown=e.message;} ok(/Guitar Pro 7/.test(thrown),'gp rejects .gp',thrown);
       const key0=X.F.key;
       mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp;
-      ok(g&&!d.getElementById('hw').hidden&&d.getElementById('gpbars').children.length===12,'gp opens',g&&g.bars.length);
+      ok(g&&!d.getElementById('hw').hidden&&!d.getElementById('gpov').hidden&&g.bars.length===12&&g.barQ===4&&g.dens.length===12,'gp opens',g&&g.bars.length);
+      // the song header takes the focus bar's place: the song, its key, Dots show (Frets at first); no scale or position
+      ok(d.getElementById('goal').classList.contains('gpg')&&!d.getElementById('gphead').hidden&&/Highway demo/.test(d.getElementById('gphead').textContent)&&d.getElementById('gpKey').value==='9:1'&&/A minor \(from the file\)/.test(d.getElementById('gpKey').selectedOptions[0].textContent)&&X.gpLab()==='fret'&&d.querySelector('#gphead [data-act=gplab][data-v=fret][aria-pressed=true]'),'gp song header',d.getElementById('gphead').textContent);
+      ok(!d.getElementById('gpPart')&&!d.querySelector('.gpbar')&&!d.querySelector('#panel [data-act=gplab]')&&d.querySelector('#exhead .fold[data-fold=gpkey] summary')?.textContent==='About this file','gp removals');
+      ok(d.querySelector('.neck .cell[data-s="0"][data-f="5"] .dot')?.textContent==='5','gp frets by default');
+      click(d.querySelector('[data-act=gplab][data-v=key]'));
       ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
       const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);
       const first=cell(0,5); ok(first&&first.textContent==='R'&&/now/.test(first.className),'gp neck now',first&&first.className); // A on the low E, 5th fret
@@ -77,8 +82,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       run(4.2); ok(g.cur<0.3,'gp count-in',g.cur); run(2); const rate=84*0.7/60; ok(Math.abs(g.cur-(w.__now-g.lap.t0)*rate)<0.05&&g.cur>1,'gp tempo',g.cur);
       click(d.querySelector('[data-act=play]')); ok(!g.playing,'gp pauses');
       // the Lick part loops bars 5 to 8
-      const part=d.getElementById('gpPart'); part.value='1'; part.dispatchEvent(new w.Event('change',{bubbles:true}));
-      ok(g.loop&&g.loop.join()==='8,11'&&Math.abs(g.cur-g.bars[8].q0)<1e-6,'gp part loop',g.loop);
+      X.gpLoopPart(1);
+      ok(g.loop&&g.loop.join()==='8,11'&&Math.abs(g.cur-g.bars[8].q0)<1e-6&&/Looping Lick, bars 5–8/.test(d.getElementById('gpLoopChip')?.textContent||''),'gp part loop',g.loop);
+      // zoom: 1 to 16 bars; the tutor sees the same bars the highway shows
+      {const W=900, v=X.gpGeom(W); ok(X.gpZoom()===4&&Math.abs((W-v.NOW)/v.PX-16)<1e-6,'gp zoom 4 bars');
+        click(d.querySelector('#hwh [data-act=gpzoom][data-z="8"]')); ok(X.saved.gpZoom===8&&d.querySelector('#hwh [data-z="8"][aria-pressed=true]'),'gp zoom 8');
+        const H=X.tuScreen().highway; ok(/^8 bars/.test(H.zoom)&&/^\d+–\d+$/.test(H.barsOnHighway)&&/Lick, bars 5 to 8/.test(H.loop)&&/beat 1, in Lick/.test(H.at),'gp tutor sees zoom',JSON.stringify(H));
+        ok(/song on the highway: Highway demo.*dots show degrees/.test(X.tuScreen().top),'gp tutor sees the header',X.tuScreen().top);
+        d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'-',bubbles:true})); ok(X.saved.gpZoom===16,'gp minus key zooms out');
+        d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'+',bubbles:true})); d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'+',bubbles:true})); ok(X.saved.gpZoom===4,'gp plus key zooms in');}
+      {const F0=X.F.pos; d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); ok(Math.abs(g.cur-g.bars[9].q0)<1e-6&&X.F.pos===F0,'gp arrow moves a bar',g.cur);
+        d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})); ok(Math.abs(g.cur-g.bars[8].q0)<1e-6,'gp arrow back',g.cur);}
+      {const k=d.getElementById('gpKey'); k.value='0:0'; k.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.F.key===0&&X.F.mode===0&&/C major/.test(d.getElementById('gpKey').selectedOptions[0].textContent),'gp key picker');
+        const k2=d.getElementById('gpKey'); k2.value='9:1'; k2.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.F.key===9&&X.F.mode===5,'gp key back');}
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
       // Play swaps: another Play choice goes back to Drill with your key, Guitar Pro file comes back to the highway
@@ -188,7 +204,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
     ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
-    X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const part=d.getElementById('gpPart'); part.value='1'; part.dispatchEvent(new w.Event('change',{bubbles:true}));
+    X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.gpLoopPart(1);
     const good={content:[{type:'text',text:'Bar 5 pulls off from {1,8} to {1,5} on each string.\n\nBend {3,7} until it sounds like {3,9}.'},{type:'tool_use',id:'tu1',name:'propose_session',input:{name:'Lick: pull-offs and the bend',minutes:15,
       items:[{ex:'tech',tech:'slurs',pos:5,goal:70,why:'The pull-offs of bar 5, such as {1,8} to {1,5}.'},{ex:'prog',prog:'new',plan:'tones',pattern:'arp',pos:5,goal:70,why:'The changes under the Lick.'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the song.'}],
       newProgression:{name:'Lick changes',bars:[{name:'Am',frets:'x02210'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'},{name:'G',frets:'320003'}]},
