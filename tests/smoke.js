@@ -189,6 +189,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const np=r&&X.LOG.progs[r.items[1].set.prog]; ok(np&&np.bars.map(b=>b.name).join()==='Am,Am,F,G',`${L} tutor saves the progression`,JSON.stringify(np));
     ok(X.st.ex&&X.st.ex.ex==='tech'&&X.st.mode==='drill'&&d.getElementById('hw').hidden&&X.F.key===9&&X.F.mode===5&&X.D.tech==='slurs',`${L} tutor starts it`,JSON.stringify([X.st.ex&&X.st.ex.ex,X.F]));
     click(d.querySelector('[data-act=exnext]')); ok(X.st.ex&&X.st.ex.ex==='prog'&&X.cur.prog&&X.cur.prog.length===4,`${L} new progression plays`,X.D.prog);
+    { // the screen the tutor is sent agrees with what's drawn: tempo, the session item, the chord lit, the dots
+      const tile=d.querySelectorAll('[data-pci]')[2]; if(tile) click(tile); click(d.querySelector('[data-act=faster]'));
+      const S=X.tuScreen(), on=d.querySelector('[data-pci][aria-pressed=true]'), cur=d.querySelector('.exstep[aria-current=step]'), bpm=d.getElementById('bpmVal');
+      const dom=[...d.querySelectorAll('#neck .cell .dot')].filter(e=>!e.closest('.hid')).length, listed=S.neck&&typeof S.neck.dots==='object'?Object.values(S.neck.dots).join(' ').split(' ').filter(x=>/^\d+:/.test(x)).length:0;
+      ok(S.tab==='Drill'&&bpm&&S.drill.tempo===`${bpm.textContent} bpm`&&on&&S.drill.chordNow.startsWith(`tile ${+on.dataset.pci+1}: ${X.cur.prog[+on.dataset.pci].ch.name}`)&&on.textContent.includes(X.cur.prog[+on.dataset.pci].ch.name)
+        &&cur&&S.exercise.item.startsWith('2 of 3: ')&&cur.textContent.includes(S.exercise.item.replace(/^2 of 3: /,''))&&S.exercise.session===r.name&&dom>0&&listed===dom,`${L} tutor screen agrees with the page`,JSON.stringify([S.drill,S.exercise,bpm&&bpm.textContent,on&&on.textContent,cur&&cur.textContent,dom,listed]));
+      const st0=X.tuScreenText().text; ok(/^fretmap screen at \d\d:\d\d:\d\d/.test(st0)&&st0.length<4200&&!/sk-ant|undefined|NaN/.test(st0),`${L} tutor screen text`,st0.slice(0,300));
+      X.tuShow(true); X.tuRender(); ok(/fretmap screen at/.test(T().querySelector('#tuCtx').textContent),`${L} what the tutor is sent shows the screen`); if(!wide) X.tuShow(false); }
     click(d.querySelector('[data-act=exnext]')); const g=X.gp;
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&!d.getElementById('hw').hidden&&g.loop&&g.loop.join()==='8,9'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9,`${L} song loop opens`,JSON.stringify([g&&g.loop,X.saved.gpSpeed]));
     click(d.querySelector('#exhead [data-tu=gpclean]')); ok(Math.abs(X.saved.gpSpeed-0.65)<1e-9&&r.items[2].set.now===65,`${L} clean pass speeds up`,X.saved.gpSpeed);

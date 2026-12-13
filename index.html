@@ -7001,6 +7001,87 @@ function tuHLine(h){
   else if(h.rid) s+='. The player has deleted that session since.';
   return s;
 }
+// ---- what's on the player's screen now: read when a message is sent, from the state fretmap draws from (the neck's dots
+// from the drawn neck itself), so the tutor never has to guess. Sent with every message, after the cached prefix.
+const TU_TABS={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'}, TU_SMAX=3600;
+const tuPlain=h=>{const e=document.createElement('div'); e.innerHTML=String(h||''); return e.textContent.replace(/\s+/g,' ').trim();};
+const tuSeen=e=>!!e&&!e.closest('[hidden]');
+function tuLabels(){
+  if(st.mode==='drill'&&gpView()) return {key:'Key degrees',notes:'Notes',fret:'Fret numbers'}[saved.gplab]||'Key degrees';
+  if(st.mode==='drill') return chordPlay()&&saved.fing!==false?'Fingers':saved.labels==='notes'?'Notes':D.ref==='chord'?'Chord degrees':'Key degrees';
+  if(exSong()) return saved.exlab==='notes'?'Notes':saved.exlab==='key'?'Key degrees':'Chord degrees';
+  return saved.labels==='notes'?'Notes':'Degrees';
+}
+function tuNeck(lean){ // the frets in view and every dot drawn on them, string 1 (high e) first, as "fret:label (what it looks like)"
+  if(st.mode==='practice'||st.mode==='songs'||!tuSeen(neck)) return null;
+  let [a,b]=zoom; const w=neck.parentElement;
+  if(horiz&&w&&w.scrollWidth>w.clientWidth+1){const R=w.getBoundingClientRect(), v=[]; for(let f=a;f<=b;f++){const r=cells[0][f].getBoundingClientRect(); if(r.right>R.left+4&&r.left<R.right-4) v.push(f);} if(v.length){a=v[0]; b=v[v.length-1];}}
+  const o={frets:`${a}–${b}`,labels:tuLabels()}, dots={}; let n=0, left=0;
+  for(let s=5;s>=0;s--){const L=[];
+    for(let f=a;f<=b;f++){const c=cells[s][f], e=c.firstElementChild; if(!e) continue; const k=e.classList, x=[];
+      if(k.contains('root')) x.push('root'); if(k.contains('now')) x.push('play now'); if(k.contains('nextup')||k.contains('nextv')) x.push('next');
+      if(k.contains('pass')) x.push('passing'); if(k.contains('home')) x.push('start and end'); if(k.contains('outk')) x.push('outside the key'); if(k.contains('mute')) x.push('muted');
+      const faint=['under','faint','fadeprev','ghost'].some(z=>k.contains(z))||c.classList.contains('out'); if(faint) x.push('faded');
+      if(lean&&faint){left++; continue;}
+      L.push(`${f}:${e.textContent}${x.length?` (${x.join(', ')})`:''}`); n++;}
+    if(L.length) dots[`string ${6-s}`]=L.join(' ');}
+  o.dots=n?dots:'none'; if(left) o.fadedDotsLeftOut=left;
+  const lit=[...strsEl.children].findIndex(e=>e.classList.contains('play')); if(lit>=0) o.stringLit=`string ${6-lit}`;
+  if(barreEl.style.display!=='none') o.barre='drawn';
+  const cap=document.getElementById('neckCap'); if(tuSeen(cap)&&cap.textContent) o.caption=cap.textContent;
+  return o;
+}
+function tuScreen(lean){
+  const safe=f=>{try{return f();}catch(e){return `(fretmap couldn't read this: ${e.message})`;}}, o={tab:TU_TABS[st.mode]||st.mode};
+  o.top=st.mode==='songs'?'hidden on Songs':`${keyName()} ${modeName()} · ${F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}`;
+  if(st.mode==='drill'&&gpView()) o.highway=safe(()=>{
+    const g=st.gp, tr=gpTr(), u=gpBarAt(Math.max(0,g.cur)), B=g.bars[u], hw=document.getElementById('hw'), W=hw&&hw.getBoundingClientRect().width||900, N=Math.min(150,W*.14);
+    const q0=g.cur-N/GP_HPX, q1=g.cur+(W-N)/GP_HPX, vis=g.bars.filter(b=>b.q1>q0&&b.q0<q1).map(b=>b.bi+1);
+    return {file:g.name,track:tr.name||`Track ${g.ti+1}`,state:g.playing?'playing':'stopped',at:`bar ${B.bi+1}${B.pass>1?' (played again)':''}, quarter ${Math.floor(g.cur-B.q0)+1}`,
+      barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',loop:g.loop?`bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
+      speed:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
+  else if(st.mode==='drill') o.drill=safe(()=>{
+    const d={state:st.playing?(st.count?`count-in, ${st.count}`:'playing'):st.paused?'paused':'stopped',tempo:`${saved.bpm} bpm`};
+    if((st.playing||st.paused)&&st.idx>=0&&st.seq[st.idx]) d.at=lpWhere(st.idx);
+    if(loopOn()) d.tabLoop=`${lpWhere(st.loop.a)} to ${lpWhere(st.loop.b)}`;
+    const pc=document.getElementById('pcount'); if(tuSeen(pc)&&pc.textContent.trim()) d.countShows=pc.textContent.replace(/\s+/g,' ').trim();
+    if(st.picking) d.picking='the player is choosing where the index finger sits';
+    else d.rows=tuPlain(buildText(captureBuild()));
+    if(D.line==='prog'&&cur.prog){const P=cur.prog, cut=P.length>24;
+      d.chordTiles=P.slice(0,24).map(p=>`${p.ch.name}${p.voicing?` (${fretText(p.voicing.frets)})`:''}`).join(' | ')+(cut?` | … ${P.length-24} more`:'');
+      d.chordNow=`tile ${cur.pci+1}: ${cur.prog[cur.pci].ch.name}${cur.voicing?` (${fretText(cur.voicing.frets)})`:''}, bar ${cur.prog[cur.pci].bar+1} of ${cur.nbars}`;}
+    return d;});
+  if(st.ex) o.exercise=safe(()=>{const E=exOf(st.ex.ex), r=st.ex.rid&&LOG.routines[st.ex.rid], x={name:E?E.name:st.ex.ex};
+    if(st.ex.goal) x.goal=`${st.ex.goal} bpm`;
+    if(r){const i=r.items.findIndex(it=>it.uid===st.ex.uid), run=runOf(r); x.session=r.name; x.item=`${i+1} of ${r.items.length}: ${itemLabel(r,r.items[i])}`;
+      const dn=r.items.filter(it=>(run.done||[]).includes(it.uid)).map(it=>itemLabel(r,it)); if(dn.length) x.playedThisTime=dn.join(', ');}
+    if(st.edit) x.customizeOpen=true; return x;});
+  if(st.mode==='explore') o.explore=safe(()=>{const E=exSong(); if(E) return {song:E.sk.name,chord:E.sel||'none picked'};
+    const x={}, p=lkSel(), X=lkShown(); if(p!==null) x.clickedNote=noteName(p); if(X) x.chordOnNeck=`${X.ch.name} (${fretText(X.v.frets)})`;
+    if(fcOn()){const C=fcNow(); x.changeTheChord=`${C.ch?C.ch.name:'not a chord'} (${fretText(C.fr)})`;} return Object.keys(x).length?x:'nothing clicked';});
+  if((st.mode==='name'||st.mode==='find')&&st.q) o.quiz=safe(()=>{const q=st.q, right=st.mode==='name'?q.picked===q.iv:q.picked&&ivOf(q.picked,q.key)===q.iv;
+    return {asks:st.mode==='name'?'which degree the ? dot is':`find the ${lab(q.iv)[1]}`,answered:q.answered?(right?'right':'wrong'):'not yet'};});
+  const nk=safe(()=>tuNeck(lean)); if(nk) o.neck=nk;
+  const T=st.tu, t={open:!tuEl.hidden};
+  if(T.prop) t.proposalOnScreen={name:T.prop.P.name,items:T.prop.items.map(it=>`${(exOf(it.ex)||{name:it.ex}).name}: ${tuChips(it).join(', ')}`),editing:!!T.edit};
+  const ai=[...T.msgs].reverse().find(m=>m.who==='ai'); if(ai){const sh=ai.t.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>m[1]).filter(x=>!tuShape(x).errs); if(sh.length) t.diagramsInYourLastReply=sh;}
+  o.tutor=t;
+  const al=[...document.querySelectorAll('[role=alert]')].filter(tuSeen).map(e=>e.textContent.replace(/\s+/g,' ').trim().slice(0,200)).filter(Boolean).slice(0,5); if(al.length) o.notices=al;
+  return o;
+}
+function tuScreenText(){ // the block sent with a message: the screen, capped, and what changed since the last one sent
+  let o=tuScreen(false), j=JSON.stringify(o);
+  if(j.length>TU_SMAX){o=tuScreen(true); j=JSON.stringify(o);}
+  if(j.length>TU_SMAX&&o.neck){o.neck={frets:o.neck.frets,labels:o.neck.labels,dots:'too many to list'}; j=JSON.stringify(o);}
+  const flat=(x,p='',m={})=>{if(x&&typeof x==='object'&&!Array.isArray(x)){for(const k in x) flat(x[k],p?`${p}.${k}`:k,m);} else m[p]=JSON.stringify(x); return m;};
+  const now=flat(o), was=st.tu.scrWas; let ch='';
+  if(was){const ks=[...new Set([...Object.keys(was),...Object.keys(now)])].filter(k=>was[k]!==now[k]), nd=ks.filter(k=>/^neck\.dots/.test(k)), rest=ks.filter(k=>!/^neck\.dots/.test(k));
+    const top=k=>k.split('.')[0], has=(m,t)=>Object.keys(m).some(k=>top(k)===t), whole=new Set(rest.map(top).filter(t=>!has(was,t)||!has(now,t)));
+    const L=[...[...whole].map(t=>`${t}: ${has(now,t)?'now shown':'no longer shown'}`),...rest.filter(k=>!whole.has(top(k))).slice(0,10).map(k=>`${k}: ${was[k]==null?'(new)':was[k].slice(0,60)} → ${now[k]==null?'(gone)':now[k].slice(0,60)}`)]; if(nd.length) L.push('the dots on the neck');
+    ch=`\nChanged since your last message: ${L.length?L.join('; '):'nothing'}.`;}
+  const tm=new Date(), hh=x=>String(x).padStart(2,'0');
+  return {text:`fretmap screen at ${hh(tm.getHours())}:${hh(tm.getMinutes())}:${hh(tm.getSeconds())} (what the player's screen shows right now, read from fretmap itself):\n${j}${ch}`,flat:now};
+}
 function tuContext(){
   const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
     positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
@@ -7021,7 +7102,7 @@ function tuContext(){
     const ct=other||tr, plan=tuChordPlan(ct,bis,g.song.bars), feel=tuFeel(ct,bis,g.song.bars);
     if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets low E to high e as played on that track; a change inside a bar has its count.',...chords};
-  } else c.drill=buildText(captureBuild());
+  }
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
   const H=tuHist().filter(h=>h.t0<st.tu.t0||h.k==='prop').slice(-12); if(H.length) c.history=H.map(tuHLine);
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
@@ -7091,6 +7172,7 @@ How fretmap works:
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
+- Each of the player's messages comes with a "fretmap screen" block: what their screen shows at that moment (the tab, what's playing and where, the tempo, the chords and which one is lit, every dot on the neck, an open proposal, any notices) and what changed since their last message. fretmap reads it from itself, so it is the truth: trust it over anything earlier in the conversation, and when the player says "this", "here" or "now", they mean what it shows.
 - On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore and Quiz.
 - Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
 - fretmap can't hear the guitar. A run is the time from Play to stop; runs of 15 seconds or more are logged. After one, the player can press "Mark last run clean", which records it as clean at the tempo it ended at. Clean is the player's own judgment: no missed, buzzed or extra notes, and in time with the click.
@@ -7248,11 +7330,11 @@ async function tuPost(body){
   return j;
 }
 function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArray(m.content)?m.content:[{type:'text',text:String(m.content)}];
-  return c.map(b=>b.type==='tool_result'?{toolResult:b.tool_use_id,isError:!!b.is_error,content:b.content}:/^fretmap context \(/.test(b.text||'')?{context:`sent, ${b.text.length} chars`}:{text:b.text}); }
+  return c.map(b=>b.type==='tool_result'?{toolResult:b.tool_use_id,isError:!!b.is_error,content:b.content}:/^fretmap context \(/.test(b.text||'')?{context:`sent, ${b.text.length} chars`}:/^fretmap screen at /.test(b.text||'')?{screen:`sent, ${b.text.length} chars`}:{text:b.text}); }
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=8, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=9, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -7265,7 +7347,7 @@ function tuLog(rec){
   let t=tuLogMem()+line; if(t.length>TU_LMAX) t=t.slice(t.indexOf('\n',t.length-TU_LMAX)+1); try{localStorage.setItem(TU_LKEY,t);}catch(e){}
 }
 function tuLogCtx(){const c=tuContext(), s=c.song; return {key:`${c.focus.key} ${c.focus.scale}`,position:c.focus.positionAtTop,
-  ...(s?{file:s.file,track:s.track,bars:s.bars,looping:s.looping,speed:s.yourSpeed}:{drill:c.drill})};}
+  ...(s?{file:s.file,track:s.track,bars:s.bars,looping:s.looping,speed:s.yourSpeed}:{drill:tuPlain(buildText(captureBuild()))}),...(st.tu.scrLog?{screen:st.tu.scrLog}:{})};}
 async function tuLogUse(h){ tuL.h=h; tuL.ok=true; tuL.err=''; saved.tuLog='file'; save(); try{tuL.bytes=(await h.getFile()).size;}catch(e){} try{await tuIdb('readwrite',x=>x.put(h,'tulog'));}catch(e){} tuRender(); }
 async function tuLogPick(){ try{await tuLogUse(await window.showSaveFilePicker({suggestedName:'fretmap-tutor-log.jsonl',types:[{description:'JSON lines',accept:{'application/x-ndjson':['.jsonl']}}]}));}
   catch(e){ if(e&&e.name!=='AbortError'){tuL.err=`Couldn’t use that file: ${e.message}`; tuRender();} } }
@@ -7329,11 +7411,12 @@ async function tuSend(text){
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
   const ctx=JSON.stringify(tuContext()); tuHAdd({id:rid('h'),k:'said',x:text.slice(0,240)});
   if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
+  const scr=tuScreenText(), scrWas=T.scrWas; content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};
   content.push({type:'text',text});
   const n0=T.api.length; T.turn++; T.calls=0;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
   try{await tuCall(0);}
-  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
+  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
   T.busy=false; tuRender();
 }
 function tuAccept(){
@@ -7372,9 +7455,9 @@ function tuPropHTML(){
 }
 function tuCtxHTML(){
   const c=tuContext(), s=c.song, tags=s?[s.file,s.track,`Bars ${s.bars}`,`${s.yourSpeed} speed`]:['Drill’s setup'];
-  const txt=JSON.stringify(c,null,1);
+  const txt=JSON.stringify(c,null,1), scr=tuScreenText().text;
   return `<div class="tu-ctx" id="tuCtx"><div class="tu-tags">${tags.map((t,i)=>`<span class="chip sm${i?'':' on'}">${esc(t)}</span>`).join('')}<span class="chip sm">${esc(c.focus.key)} ${esc(modeName())}</span></div>
-    ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${Math.round(txt.length/3.2/100)*100||100} tokens, with your message</span>`,`<pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
+    ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${Math.round(txt.length/3.2/100)*100||100} tokens, with your message</span>`,`<p class="hint">With every message, the screen as it is then (about ${Math.round(scr.length/3.2/10)*10} tokens):</p><pre class="tu-pre">${esc(scr)}</pre><p class="hint">And when it changes, the song and your practice:</p><pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
 }
 function tuFileHTML(){
   const f=tuF, err=f.err?`<p class="tu-err" role="alert">${esc(f.err)}</p>`:'';
@@ -7446,7 +7529,7 @@ tuEl.addEventListener('click',e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
+    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',scrWas:null,scrLog:null}); break;
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -7528,7 +7611,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

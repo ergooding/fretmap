@@ -204,6 +204,14 @@ future feature that listens to the guitar.
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
   can't reach the API.
+- Screen (`tuScreen`, `tuScreenText`): sent with every player message, after the cached prefix: what the screen shows
+  now (tab, the focus bar, Drill's state, tempo, bar and beat, tab loop, the count, the builder rows, chord tiles and the lit
+  one, the session item, Explore's clicked note or chord, the quiz, the highway's file, bar, bars in view, loop and speed,
+  the neck's frets in view and every drawn dot read from the neck's cells with its label and look, the tutor's open
+  proposal and drawn diagrams, any `role=alert` notices), with a timestamp and "Changed since your last message"
+  (`st.tu.scrWas`). Capped at `TU_SMAX` (faded dots dropped first). Shown in "What the tutor is sent"; the log keeps
+  only its size and hash (`state.screen`). Each part is read inside `safe()`, so one broken reader can't stop a send.
+  smoke.js checks it against the page (tempo, item, lit tile, dot count). Add new on-screen state here.
 - Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
   "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chords per bar (`tuBarChords`: named with Explore's `cbNameIt`, changes inside a bar with their count,
