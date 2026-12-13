@@ -826,6 +826,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .exi .grip{color:var(--muted);cursor:grab;letter-spacing:-2px;user-select:none}
 .exi.drop{box-shadow:0 -3px 0 var(--gold)}
 #exName{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.se-del{margin-left:auto}
 .exconfirm{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--bad);border-radius:12px;padding:8px 10px;font-size:.88rem}
 .exconfirm .btn{flex:none;padding:8px 14px}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -2877,7 +2878,7 @@ const canClean=()=>!st.playing&&lg.last&&lg.last.bpm&&now()-(lg.last.t+lg.last.s
 function addSong(name,artist,link,key,minor,prog,chordText,voicings){
   name=(name||'').trim(); if(!name) return false;
   const slug=(name+' '+(artist||'')).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  const id=`song:${slug}`, t=now(), o=LOG.skills[id]||{};
+  const id=`song:${slug}`, t=now(), o=LOG.skills[id]&&!LOG.skills[id].gone?LOG.skills[id]:{}; // a deleted song comes back fresh
   const ch=parseChords(chordText), first=ch.chords.length?parseChord(ch.chords[0]):null;
   if(+key<0){key=first?first.root:0; if(first) minor=first.rel.includes(3)&&!first.rel.includes(4)?1:0;} // key from the first chord
   LOG.skills[id]={...o,kind:'song',name,artist:(artist||'').trim(),key:+key||0,minor:!!+minor,prog:PROG_BY[prog]?prog:'pop',added:o.added||t,updated:t,gone:false};
@@ -2886,6 +2887,15 @@ function addSong(name,artist,link,key,minor,prog,chordText,voicings){
   if(Object.keys(vs).length) LOG.skills[id].voicings=vs; else delete LOG.skills[id].voicings;
   if(/^https:\/\//.test((link||'').trim())) LOG.skills[id].link=link.trim(); else delete LOG.skills[id].link;
   saveLog(); return id;
+}
+function songDelete(id){ // a marker stays, so a sync doesn't bring the song back; the practice log keeps its entries
+  const sk=LOG.skills[id]; st.songDel=null; if(!sk||sk.kind!=='song'||sk.gone) return render();
+  const fid=sk.gp&&sk.gp.id;
+  LOG.skills[id]={kind:'song',name:sk.name,artist:sk.artist||'',added:sk.added,updated:now(),gone:true}; saveLog();
+  if(fid&&!gpSongOf(fid)&&!(st.gp&&st.gp.fid===fid)) gpDbDel(fid).catch(()=>{}).then(()=>{if(st.gpFiles!==undefined) gpFilesLoad();}); // the open highway keeps its file until ✕
+  if(st.song===id){st.song=null; st.vpick=null;}
+  if(saved.fmode==='song'&&saved.fsong===id){saved.fsong=null; fillSongSel(); setFocusKey(); if(st.mode!=='songs') return;}
+  render();
 }
 function setSong(id,patch){const sk=LOG.skills[id]; if(!sk) return; Object.assign(sk,patch,{updated:now()}); saveLog();}
 // ---- merging two copies of the log (another device's, or an imported file): nothing is ever dropped
@@ -4509,6 +4519,7 @@ function exPageHTML(){
     open=`<section class="exopen"><div class="exs-head"><span class="st-lab">Edit session</span><span class="sp"></span><button class="btn primary" data-act="exdone" data-tip="Finish editing.">Done</button></div>
       <label class="st-lab" for="exName">Name</label><input id="exName" value="${esc(r.name)}" maxlength="60" aria-label="Session name">
       <div class="exlist" id="exList">${r.items.map((it,k)=>exItemHTML(r,it,k,false)).join('')||'<p class="hint">No exercises yet. Add some from the library.</p>'}</div>
+      ${st.exUndo&&st.exUndo.rid===r.id&&exOf(st.exUndo.it.ex)?`<p class="hint exundo" role="status">Removed ${exOf(st.exUndo.it.ex).name}. <button class="chip" data-act="exundo" data-tip="Put ${exOf(st.exUndo.it.ex).name} back where it was.">Undo</button></p>`:''}
       <div class="row"><button class="chip" data-act="exdup" data-tip="Make a copy of ${esc(r.name)} with the same exercises and settings.">Duplicate session</button><button class="chip" data-act="exrm" data-tip="Delete ${esc(r.name)}. Your ✓ progress stays.">Delete session</button></div>
       ${st.exConfirm?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(r.name)}"><span><b>Delete ${esc(r.name)}?</b> Your ✓ progress stays.</span><span class="row"><button class="btn" data-act="exrmno" data-tip="Keep the session.">Cancel</button><button class="btn danger" data-act="exrmyes" data-tip="Delete ${esc(r.name)} on every device that syncs.">Delete</button></span></div>`:''}</section>`;
   }else{
@@ -4841,7 +4852,8 @@ function songEditor(id){
       <label class="field">Capo<select data-sf="capo">${[0,1,2,3,4,5,6,7,8,9].map(i=>`<option value="${i}"${i===(sk.capo||0)?' selected':''}>${i?'Fret '+i:'None'}</option>`).join('')}</select></label>
       <label class="field">Major or minor<select data-sf="minor"><option value="0">Major</option><option value="1"${sk.minor?' selected':''}>Minor</option></select></label>
       <span class="field">How well you play it<span class="stars" role="group" aria-label="How well you play it">${rate}</span></span>
-      ${sk.link?`<a class="se-link" href="${esc(sk.link)}" target="_blank" rel="noopener" data-tip="Open the tab in Songsterr">Open in Songsterr ↗</a>`:''}</div>`;
+      ${sk.link?`<a class="se-link" href="${esc(sk.link)}" target="_blank" rel="noopener" data-tip="Open the tab in Songsterr">Open in Songsterr ↗</a>`:''}<button class="chip se-del" data-act="songdel" data-id="${esc(id)}" data-tip="Delete ${esc(sk.name)} from your songs. You’re asked first.">Delete song</button></div>
+    ${st.songDel===id?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(sk.name)}"><span><b>Delete ${esc(sk.name)}?</b> Its chords, parts and strum pattern go${sk.gp?', and its Guitar Pro file is removed from this browser':''}. Your practice history stays.</span><span class="row"><button class="btn" data-act="songdelno" data-tip="Keep the song.">Cancel</button><button class="btn danger" data-act="songdelyes" data-id="${esc(id)}" data-tip="Delete ${esc(sk.name)} on every device that syncs.">Delete</button></span></div>`:''}`;
   const G=sk.gp, has=G&&(st.gpFiles||[]).some(f=>f.id===G.id), kb=G&&Math.max(1,Math.round(G.size/1024));
   const fileRow=!G?'':`<div class="gp-file"><span class="gpb">${esc((G.file.match(/\.(gp\d?)$/i)||[,'GP'])[1].toUpperCase())}</span><b>${esc(G.file)}</b><small>${kb} KB · ${has?'kept in this browser':st.gpFiles?'not in this browser: it was added on another device, or removed':''}</small><span class="sp"></span>
       ${has?`<button class="btn primary" data-act="gpplay" data-id="${esc(id)}" data-tip="Open the file on Drill’s note highway.">▶ Play along</button>`:''}<button class="chip" data-act="gprepl" data-id="${esc(id)}">${has?'Replace file…':'Add the file…'}</button>${has?`<button class="chip" data-act="gpfdel" data-id="${esc(G.id)}" data-tip="Remove the file from this browser. The song keeps its chords and parts.">Remove file</button>`:''}</div>
@@ -5276,13 +5288,14 @@ const onClick=e=>{
     case 'exgo': case 'exprev': case 'exnext':{const r=st.ex&&LOG.routines[st.ex.rid]; if(!r) return; const k=r.items.findIndex(x=>x.uid===st.ex.uid);
       exGo(r,act==='exgo'?i:act==='exprev'?k-1:k+1); return;}
     case 'exleave': exEnd(); setMode('practice'); return;
-    case 'exsel': saved.rid=b.dataset.id; st.exEdit=false; st.exConfirm=false; st.cedit=null; save(); render(); return;
+    case 'exsel': saved.rid=b.dataset.id; st.exEdit=false; st.exUndo=null; st.exConfirm=false; st.cedit=null; save(); render(); return;
     case 'exnew':{exNewRoutine(`Session ${routines().length+1}`); st.exEdit=true; st.exConfirm=false; render(); const el=document.getElementById('exName'); if(el){el.focus(); el.select();} return;}
     case 'exedit': st.exEdit=true; st.exConfirm=false; render(); return;
-    case 'exdone': st.exEdit=false; st.exConfirm=false; st.cedit=null; render(); return;
+    case 'exdone': st.exEdit=false; st.exUndo=null; st.exConfirm=false; st.cedit=null; render(); return;
     case 'exup': case 'exdown':{const r=openRoutine(); if(r) exMove(r,i,act==='exup'?i-1:i+2); render(); return;}
     case 'excusti':{const r=openRoutine(), it=r&&r.items[i]; if(it) ceditStart(r,it); return;}
-    case 'exdel':{const r=openRoutine(); if(!r||!r.items[i]) return; r.items.splice(i,1); touch(r); render(); return;}
+    case 'exdel':{const r=openRoutine(); if(!r||!r.items[i]) return; st.exUndo={rid:r.id,k:i,it:r.items[i]}; r.items.splice(i,1); touch(r); render(); return;}
+    case 'exundo':{const u=st.exUndo, r=openRoutine(); st.exUndo=null; if(!u||!r||r.id!==u.rid) return render(); r.items.splice(Math.min(u.k,r.items.length),0,u.it); touch(r); render(); return;}
     case 'exdup':{const r=openRoutine(); if(!r) return; exNewRoutine(`${r.name} copy`,r.items.map(it=>({uid:newUid(),ex:it.ex,set:JSON.parse(JSON.stringify(it.set||{}))}))); render(); return;}
     case 'exrm': st.exConfirm=true; render(); return;
     case 'exrmno': st.exConfirm=false; render(); return;
@@ -5303,6 +5316,9 @@ const onClick=e=>{
       if(st.mode!=='songs') setMode('songs'); else render(); return;
     case 'songform': st.newSong=true; st.songPane=null; st.prefill=null; st.vpick=null; if(st.mode!=='songs') setMode('songs'); else render(); {const el=document.getElementById('sgName'); if(el) el.focus();} return;
     case 'songcancel': st.newSong=false; st.prefill=null; render(); return;
+    case 'songdel': st.songDel=b.dataset.id; render(); return;
+    case 'songdelno': st.songDel=null; render(); return;
+    case 'songdelyes': songDelete(b.dataset.id); return;
     case 'songadd':{
       const val=id=>{const el=document.getElementById(id); return el?el.value:'';};
       const say=m=>{const el=document.getElementById('sgMsg'); if(el) el.textContent=m;}; // nothing typed is lost

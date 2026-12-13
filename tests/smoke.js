@@ -411,5 +411,33 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&X.gp&&!X.gp.tab&&X.gp.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden,`${L} the song comes back after the tab`,JSON.stringify([X.gp&&X.gp.name,X.st.ex&&X.st.ex.ex]));
     ok(!errs.length,`${L} tab errors`,errs.join(' | ')); w.close();
   }
+  // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
+  for(const wide of [true,false]){
+    const L=wide?'wide':'phone', {dom,errs}=mk(wide), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const fb=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return {name:f,buf:b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
+    const keep=X.addSong('Keep me','Band','',0,0,'pop','G, C, D',{}), id=X.addSong('Delete me','Band','',7,0,'pop','G, Em, C, D',{});
+    const R=await X.gpImport([fb('test-riff.gp3')]); const gid=R[0].song, fid=X.LOG.skills[gid].gp.id;
+    X.saved.fsong=id; click(d.querySelector('[data-fm=song]')); click(d.querySelector('[data-mode=songs]')); const open=()=>click(d.querySelector(`.sl-b[data-id="${id}"]`)); open();
+    ok(X.saved.fmode==='song'&&X.saved.fsong===id,`${L} focus on the song`,X.saved.fsong);
+    click(d.querySelector(`[data-act=songdel][data-id="${id}"]`)); ok(d.querySelector('.song-ed [role=alertdialog]')&&!X.LOG.skills[id].gone,`${L} song delete asks`);
+    click(d.querySelector('[data-act=songdelno]')); ok(!d.querySelector('.song-ed [role=alertdialog]')&&!X.LOG.skills[id].gone,`${L} song delete cancel`);
+    open(); ok(X.st.song===id,`${L} song open`,X.st.song); click(d.querySelector(`[data-act=songdel][data-id="${id}"]`)); click(d.querySelector('[data-act=songdelyes]'));
+    const rows=()=>[...d.querySelectorAll('#slRows tr')].map(r=>r.textContent).join(' | ');
+    ok(X.LOG.skills[id].gone&&!X.LOG.skills[id].chords&&!/Delete me/.test(rows())&&/Keep me/.test(rows())&&X.saved.fmode!=='song',`${L} song deleted`,[rows(),X.saved.fmode]);
+    ok(X.addSong('Delete me','Band','',0,0,'pop','',{})===id&&!X.LOG.skills[id].gone&&!X.LOG.skills[id].chords,`${L} a deleted song comes back fresh`,JSON.stringify(X.LOG.skills[id]));
+    click(d.querySelector(`.sl-b[data-id="${gid}"]`)); await wait(20); click(d.querySelector(`[data-act=songdel][data-id="${gid}"]`));
+    ok(/Guitar Pro file/.test(d.querySelector('.song-ed [role=alertdialog]')?.textContent||''),`${L} song delete names its file`);
+    click(d.querySelector('[data-act=songdelyes]')); await wait(40);
+    ok(X.LOG.skills[gid].gone&&!(await X.gpDbList()).some(f=>f.id===fid),`${L} song's file removed`);
+    // a session step: removed in Edit, then Undo puts it back in its place
+    click(d.querySelector('[data-mode=practice]')); X.LOG.routines={}; click(d.querySelector('[data-act=exnew]'));
+    click(d.querySelector('[data-act=exdone]')); for(let k=0;k<3;k++) click(d.querySelectorAll('[data-act=exadd]')[k]);
+    const r=X.openRoutine(); ok(r&&r.items.length===3,`${L} session made`,r&&r.items.length); const ids=r.items.map(x=>x.uid);
+    click(d.querySelector('[data-act=exedit]')); click(d.querySelector('[data-act=exdel][data-i="1"]'));
+    ok(r.items.length===2&&d.querySelector('[data-act=exundo]'),`${L} step removed, Undo shown`);
+    click(d.querySelector('[data-act=exundo]')); ok(r.items.map(x=>x.uid).join()===ids.join()&&!d.querySelector('[data-act=exundo]'),`${L} Undo puts the step back`,r.items.map(x=>x.uid));
+    ok(!errs.length,`${L} delete errors`,errs.join(' | ')); w.close();
+  }
   console.log('smoke checks done, bad',bad); process.exit(bad?1:0);
 })();
