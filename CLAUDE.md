@@ -247,6 +247,18 @@ future feature that listens to the guitar.
   tuning and the track's capo), `song_info` what `tab` (`tabFromSong`: the open track's bars as tab, `simplify` beats,
   first_note, top_note, bass_note, no_effects done in code), `tabAscii` draws it on the card and in the builder. Tools and
   `tuContext` read the song file (`st.gp.keep`) while a tab plays. Evan asked for this to build up to hard songs step by step.
+- Session commentary and kinds (Evan: say how to use a session; keep chords and single-note lead apart, and build up leads
+  over their chords): `propose_session` takes `how_to_use`, each item `focus` and `move_on` (`TU_TALK`, allowed on every
+  item; edit_draft can set them). `tuGuideErrs` asks for them once in `tuCall` (not in `tuCheck`); a second proposal
+  without them still shows. `tuKind` labels each item chords, lead, bridge (Lead over the chords: tones, prog plan
+  line/tones/mix) or song (`TU_KIND`); `tuCheck` refuses a session that switches between chords and lead more than once,
+  and checks the commentary like the reply (notes, strums, bpm, %). The card groups items by kind under headers and shows
+  How to use it, Focus and Move on when; `tuAccept` saves `tip:{kind,why,focus,moveOn}` per item and `how` on the routine,
+  and `exTipHTML` shows them in Drill's exercise header (and the song loop's / tab's). `song_info` what `lead_over_chords`
+  (`tuLeadOver`, `tuChordsUnder`): each note of the open track with its role in the chord sounding under it (degree, or
+  passing), and the share of chord tones. A tab can carry `chord_names` (per bar, `Am F@3`), checked in `tabParse`,
+  drawn over the tab by `tabAscii`, and named over the highway (`song.tabChords`, `gpChords` with `chordSrc.from:'tab'`);
+  `tabFromSong` fills them from the chord track.
 - Tools besides `propose_session` (`TU_TOOLS_MORE`, run in `tuRunTool`; `tuCall` loops, up to 12 rounds a message): `song_info`
   (`tuSongInfo`: chords each once and the song order, hardest changes, strum feel with each pattern's steps), `exercise_options`
   (`tuOptions`), `edit_draft` (`tuDraftOps` on `st.tu.draft`: name, progression_from_song, progression, add, set, unset,

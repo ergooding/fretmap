@@ -1183,6 +1183,10 @@ html:not(.wide) .tu-grip{display:none}
 .tu-hist{margin:6px 0;padding-left:18px;font-size:.92em;max-height:260px;overflow:auto}.tu-hist li{margin:0 0 6px}
 
 .tu-shape{margin:2px 0 10px;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 4px;background:var(--surface)}
+.tu-grp{margin:10px 0 2px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tu-how{margin:6px 0;font-size:.88rem}
+.tu-tip{margin:2px 0;font-size:.85rem}
+.extip{margin:4px 0 6px;font-size:.88rem}.extip p{margin:2px 0}.extip .chip{margin-bottom:2px}.extip .fold>summary{font-size:.85rem}
 .tu-tab{font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre;margin:6px 0 2px;padding:6px 8px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .tu-shape .updiag{width:170px;min-width:170px;height:auto;flex:none}
 .tu-shape figcaption{display:flex;flex-direction:column;gap:3px;font-size:.88em}
@@ -1549,7 +1553,7 @@ try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); saved=
 if(!tunOK(saved.tune)) saved.tune=STD_MIDI.slice(); setTuning(saved.tune); // the guitar's tuning, low to high, kept with the settings
 saved.rhythm=Object.assign({...RHY_DEF},saved.rhythm||{});
 saved.fold=saved.fold||{}; // explanation blocks you collapsed
-['bshut','vdots','vbuilt','qall'].forEach(k=>{if(saved.fold[k]===undefined) saved.fold[k]=true;}); // the phone builder and the chord card's explainers start folded
+['bshut','vdots','vbuilt','qall','exhow'].forEach(k=>{if(saved.fold[k]===undefined) saved.fold[k]=true;}); // the phone builder and the chord card's explainers start folded
 const fold=(k,sum,body)=>`<details class="fold" data-fold="${k}"${saved.fold[k]?'':' open'}><summary>${sum}</summary>${body}</details>`;
 if(!FAMS[saved.focus.fam]) saved.focus={key:0,fam:'major',mode:0,pos:-1};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}}
@@ -4448,8 +4452,13 @@ function builderHTML(){
   const saveRow=ch&&r?`<div class="exsave"><button class="chip" data-act="exsave" data-tip="${esc(`Keep these choices for this exercise in ${r.name}, so it starts this way next time.`)}">Save to session</button><span>${ch} Save keeps it for next time.</span></div>`:'';
   const close=st.ex.rid?'':`<button class="icon sm" data-act="exclose" aria-label="Close the exercise" data-tip="Close the exercise. Drill keeps these settings.">✕</button>`;
   return `<div class="exh-top"><span class="lab">Exercise</span><span class="sp"></span><button class="chip" data-act="excust" data-tip="${esc(custTip(E,r))}">Customize</button>${close}</div>
-    <div class="exh-title"><b>${esc(E.name)}</b><small>${pr.n} of ${pr.m} clean</small></div>${rows}${steps}
+    <div class="exh-title"><b>${esc(E.name)}</b><small>${pr.n} of ${pr.m} clean</small></div>${exTipHTML()}${rows}${steps}
     <div class="exh-goal">${goal}</div>${saveRow}<div class="bfoot">${nw}${msg}${gear}</div>`;
+}
+function exTipHTML(){ // a tutor session's words for this step: what kind of work, what to focus on, when to move on, and how to use the session
+  const r=st.ex&&st.ex.rid&&LOG.routines[st.ex.rid], it=r&&r.items.find(x=>x.uid===st.ex.uid), t=it&&it.tip;
+  if(!(t&&(t.focus||t.moveOn))&&!(r&&r.how)) return '';
+  return `<div class="extip">${t&&t.kind&&TU_KIND[t.kind]?`<span class="chip sm on">${esc(TU_KIND[t.kind])}</span>`:''}${t&&t.focus?`<p><b>Focus:</b> ${tuText(t.focus)}</p>`:''}${t&&t.moveOn?`<p><b>Move on when:</b> ${tuText(t.moveOn)}</p>`:''}${r.how?fold('exhow','How to use this session',`<p class="hint">${tuText(r.how)}</p>`):''}</div>`;
 }
 const custTip=(E,r)=>E.user?`Rename ${E.name}, or change where it starts and its goal. The rows switch to editing in place.`
   :`Change where ${E.name} starts and its goal${r?`, for this exercise in ${r.name}`:', as your default'}. The rows switch to editing in place.`;
@@ -6625,7 +6634,11 @@ function gpBarChordList(tr,bs){ // one bar's chords in order: {name, t, src: 'fi
   return out;
 }
 function gpChords(){
-  const g=st.gp, s=g.song, ct=g.tab?null:gpChordTrack(s); g.chords=[]; g.chordSrc=null; if(!ct) return; // a tab is single lines the tutor wrote: no chord names over it
+  const g=st.gp, s=g.song, ct=g.tab?null:gpChordTrack(s); g.chords=[]; g.chordSrc=null;
+  if(g.tab){ const C=s.tabChords||[]; if(!C.length) return; // a tab names its chords itself (the tutor gives them), or has none
+    g.bars.forEach(bar=>{const h=s.bars[bar.bi]; for(const c of C.filter(c=>c.bar===bar.bi)){const L=g.chords[g.chords.length-1]; if(L&&L.name===c.name) continue; g.chords.push({q:bar.q0+(c.t-h.start)/GP_TPQ,name:c.name,src:'file'});}});
+    g.arps=gpArpFind(g.ev,g.chords,g.total,gpMidi); g.chordSrc={track:'the tab',ti:0,from:'tab'}; return; }
+  if(!ct) return;
   const tr=ct.t, own=gpTr(), by=t=>{const o={}; t.beats.forEach(b=>{ if(!b.voice&&!b.rest&&b.notes.length) (o[b.bar]=o[b.bar]||[]).push(b); }); return o;}, byBar=by(tr), byOwn=own!==tr?by(own):null;
   const files=new Set(); let fell=false;
   g.bars.forEach(bar=>{const h=s.bars[bar.bi], bs=(byBar[bar.bi]||[]).sort((a,b)=>a.t-b.t);
@@ -6940,7 +6953,7 @@ function gpBuilderHTML(){
     :`The colors are degrees in <b>${esc(kn)}</b>, the key at the top.`;
   const about=fold('gpkey','About this file',`<p class="gpmeta">${s.format.toUpperCase()} · ${s.bars.length} bars${g.bars.length!==s.bars.length?` (${g.bars.length} with repeats)`:''} · ${s.tempo} bpm${s.tempos.length?', with tempo changes':''} · tuning ${esc(gpTuneName(tr))}${tr.capo?` · capo ${tr.capo}`:''}</p>
     <p class="hint gplocal">Read in this browser from your computer and never uploaded. This browser keeps it for next time, until you close it with ✕.</p>
-    <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}${g.chordSrc?`<p class="hint">A band behind notes marks an arpeggio of the chord named above: at least 3 single notes in a row under that chord, all tones of it and 3 different ones, across at least 3 strings, with at most one half or whole step between neighbours. A rest, a note outside the chord, a second step or the chord changing ends it, so runs and melodies aren’t grouped.</p>`:''}<div class="nkey">
+    <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='tab'?'the ones the tab gives, over the notes they sound under':g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}${g.chordSrc?`<p class="hint">A band behind notes marks an arpeggio of the chord named above: at least 3 single notes in a row under that chord, all tones of it and 3 different ones, across at least 3 strings, with at most one half or whole step between neighbours. A rest, a note outside the chord, a second step or the chord changing ends it, so runs and melodies aren’t grouped.</p>`:''}<div class="nkey">
     ${gpKeyRow(`<span class="dot root" style="--c:${COL[0]}">${gpLab()==='fret'?'5':gpLab()==='notes'?esc(keyName()):'R'}</span>`,'The note to play, colored by its degree. The root is gold with a pearl ring. What the dots say follows Dots show at the top.')}
     ${gpKeyRow(`<span class="dot outk" style="--c:${COL[F.mode===5?11:10]}">${IV[F.mode===5?11:10][0]}</span>`,'A dashed edge: a note from outside the key.')}
     ${gpKeyRow('<span class="gpk">━━</span>','The bar behind a note: how long it rings. The gold line is now.')}
@@ -7524,7 +7537,7 @@ function tuScreen(lean){
       zoom:`${gpZoom()} bar${gpZoom()>1?'s':''} ahead of the now line`,
       ...(g.chords&&g.chords.some(c=>!c.none)?{chordsAboveHighway:g.chords.filter(c=>!c.none&&c.q>=v.q0-1e-6&&c.q<v.q1).map(c=>`${c.name}${c.arp?' (arpeggio)':''} at bar ${g.bars[gpBarAt(c.q)].bi+1}`).join(', ')||'none in view',
         ...(g.arps&&g.arps.length?{arpeggiosInView:g.arps.filter(A=>A.b>=v.q0-1e-6&&A.a<v.q1).map(A=>`${A.name}, bar ${g.bars[gpBarAt(A.a)].bi+1}${gpBarAt(A.b)!==gpBarAt(A.a)?`–${g.bars[gpBarAt(A.b)].bi+1}`:''} (${A.n} notes, banded)`).join('; ')||'none in view'}:{}),
-        chordNamesFrom:g.chordSrc.from==='file'?`the file, on ${g.chordSrc.track}`:g.chordSrc.from==='both'?`the file where it has them, else worked out from ${g.chordSrc.track}'s notes`:`worked out from ${g.chordSrc.track}'s notes`}:{}),barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
+        chordNamesFrom:g.chordSrc.from==='tab'?'the tab\'s own chord_names':g.chordSrc.from==='file'?`the file, on ${g.chordSrc.track}`:g.chordSrc.from==='both'?`the file where it has them, else worked out from ${g.chordSrc.track}'s notes`:`worked out from ${g.chordSrc.track}'s notes`}:{}),barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
       loop:g.loop?`${LP?LP.name+', ':''}bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
       speed:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
   else if(st.mode==='drill') o.drill=safe(()=>{
@@ -7739,7 +7752,7 @@ function tuVecHTML(){
 const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
 const tuPats=list=>list.map(v=>[v,patLabel(v)]);
 const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
-const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','from','to','step']};
+const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};
 function tuAllowed(ex,k,it){
   const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
   switch(k){
@@ -7753,9 +7766,9 @@ function tuAllowed(ex,k,it){
   return null;
 }
 const TU_EXAMPLES={ // the rejected ones are checked against tuCheck in the tests, so the errors are fretmap's own
-  ok:[{ex:'tech',tech:'slurs',pattern:'updown',pos:-1,goal:70,why:'Even hammer-ons and pull-offs before the lick.'},
-    {ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:80,why:'Clean chord changes, strummed in time.'},
-    {ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the hard bars.'}],
+  ok:[{ex:'tech',tech:'slurs',pattern:'updown',pos:-1,goal:70,why:'Even hammer-ons and pull-offs before the lick.',focus:'Each pull-off as loud as the picked note before it.',move_on:'three clean runs in a row at the goal'},
+    {ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:80,why:'Clean chord changes, strummed in time.',focus:'Every finger lands together on the change, not one at a time.',move_on:'a clean run at the goal with no gap at the change'},
+    {ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the hard bars.',focus:'Keep the pick hand moving through the rests.',move_on:'it reaches the top speed'}],
   bad:[{item:{ex:'box',pattern:'updown',goal:300,why:'x'},err:'Item 1: goal must be a tempo from 30 to 260 bpm.'},
     {item:{ex:'gploop',a:5,b:6,from:60,to:85,step:5,goal:80,why:'x'},err:"Item 1 (gploop): goal isn't one of its fields (a, b, from, to, step)."},
     {item:{ex:'tech',tech:'any',why:'x'},err:'Item 1: a tech item needs a technique (altpick or slurs).'},
@@ -7768,13 +7781,13 @@ function tuSystem(){
     `tones (Chord tones): chord tones over a progression. pattern: ${tuLabs(tuPats(TONE_PATS))}. prog as for prog.`,
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
     'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
-    'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. fretmap checks it and draws it on the card.'];
+    'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. chord_names (optional): one string per bar naming the chords under it, like "Am" or "Am F@3" (F from beat 3). fretmap checks it and draws it on the card.'];
   return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
 How to write:
 - Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
 - Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts.
-- Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way.
+- Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way; how to work through it goes in the session's own words (below).
 - Make replies easy to scan, under about 120 words unless the player asks for more depth:
   - Start with a one-sentence direct answer.
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
@@ -7791,6 +7804,7 @@ How fretmap works:
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
+- Explain every session, in its own fields (the card shows them, and Drill shows each step's again while the player is on it): how_to_use in propose_session, two to four sentences on how to work through it (the order, about how long on each part, when to move on, how it leads back to the song); and on each item focus (one sentence: what to pay attention to in this step, for example "Land the third finger before the strum") and move_on (when it's ready, in a few words, for example "three clean loops in a row at the goal"). With edit_draft, give focus and move_on in add's fields or set them; give how_to_use in propose_session. Don't name a tempo, speed or strum there that the session doesn't use.
 - Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims. Never assume a value was applied; read it back from the draft.
 - Recipes (starting points, not rules; mix and adapt them to what the player asked):
   - Chord tour, for a song's chords that are new to the player (the default when they struggle with a song's chords or changes): progression_from_song over the bars they mean, then an item prog "new", plan strum, rpat the pattern song_info "feel" finds closest (boom for a bass-then-strum feel), a slow goal (about 50 to 60 bpm). Each chord once, so the shapes sink in.
@@ -7799,6 +7813,9 @@ How fretmap works:
   - Song loop: end with a gploop over those bars, starting slow and speeding up.
   - Stepping stones to a hard passage (when the player can't play a riff, lick or solo yet): song_info what "tab" gives the real part as tab bars, and with simplify an easier version that is still true to it, worked out by fretmap: beats (only the notes on the beat), first_note, top_note or bass_note (one note of each chord), no_effects (no bends, slides or slurs). Build two to four tab items from easiest to the real part, for example: the notes on the beat with no effects; every note with no effects; the real bars split into halves; then a gploop over the real bars. You can also edit the bars yourself (a smaller piece, a repeated bar, a figure moved to an easier string), but keep the song's notes unless the player asks for an exercise of your own. Start slow (from about 50 to 60) and say in one line what each step adds.
   - Later sessions on the same chords (see history): play them another way: picked (plan arp with a pick pattern), strum then pick (plan both), chord tones, or a scale line over the changes.
+- Chords and lead are different work; keep them apart. Every item is one kind, and the card groups items by kind: Chords (prog with plan strum, arp, both or triads; a tab of chord shapes), Lead (box, tech, a tab of single notes), Lead over the chords (tones, and prog with plan line, tones or mix: single notes chosen by the chord under them), The song (gploop). Keep all the chord items together and all the lead items together; fretmap refuses a session that goes back and forth. A session can be all chords, all lead, or one then the other, joined by Lead over the chords.
+  - The player wants to understand the chords under a lead line, and to build up to harder leads over time. For a lead: song_info what "lead_over_chords" gives each note of the line with the chord sounding under it, a tone of that chord or a passing note; song_info "tab" gives chord_names per bar, and a tab item's chord_names shows them over the tab on the card and the highway (keep them when you copy a lead). You may say a note is a tone of the chord under it or a passing note, as lead_over_chords gives it.
+  - Build a lead up in steps: the chord tones under it (tones over the song's changes, or a tab of only the line's chord tones on the beat, with chord_names), then the line simplified, then the real line, then the song loop. A later session on the same line takes the next step (more notes, the effects back, faster) rather than repeating one.
 - A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Offer a simpler shape only if the player agrees.
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 - Memory: notesAboutWhatIsOpen in the context gives your earlier Notes about the song or drill open now. For more, use the tools: recall searches your earlier conversations (what they said, your answer and Note, the song, bars and chords, and the results played since); practice_history works out their record from the practice log (recent, tempo_trend, stale, hardest_changes). Look before you assume what's hard or how fast they are, when it matters to the answer; don't call them for small talk. Say "last time" only about what these show.
@@ -7818,7 +7835,7 @@ What each exercise plays:
 - box: the pattern as a scale line inside the position, starting and ending on the root, up and back down, in 8ths unless changed. tech: the same line, played with that technique (altpick: strict down-up picking; slurs: hammer-ons and pull-offs). tones: each chord's chord tones in the pattern as the progression goes by. prog: the progression, each chord played the way plan says.
 - Fields that only matter together: for prog, rpat goes with plan strum, both or mix; pick with plan arp or both; pattern and tech with plan line or tones. A song's changes go in newProgression with prog "new".
 
-Exercises (id, what it is, its fields). Every item may also have pos and goal, except gploop and tab.
+Exercises (id, what it is, its fields). Every item also has why, focus and move_on, and may have pos and goal, except gploop and tab.
 ${ex.map(x=>'- '+x).join('\n')}
 
 Examples fretmap accepted (pos values come from the context's positions):
@@ -7832,8 +7849,10 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
   input_schema:{type:'object',properties:{
     use_draft:{type:'boolean',description:'true: propose the session built with edit_draft (then give only claims, and name or minutes to change them). Otherwise give name, items and claims here.'},
     name:{...TU_STR,description:'Short session name, under 40 characters'},minutes:TU_INT,
-    items:{type:'array',items:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']},title:TU_STR,tempo:TU_INT,time:TU_STR,bars:{type:'array',items:TU_STR},pattern:TU_STR,tech:TU_STR,prog:TU_STR,plan:TU_STR,rpat:TU_STR,pick:TU_STR,
-      pos:TU_INT,goal:TU_INT,a:TU_INT,b:TU_INT,from:TU_INT,to:TU_INT,step:TU_INT,why:{...TU_STR,description:'One or two sentences; notes only as {string,fret}'}},required:['ex','why']}},
+    how_to_use:{...TU_STR,description:'Two to four sentences: how to work through the session (the order, about how long on each part, when to move on, how it leads back to the song). Shown at the top of the card and in Drill.'},
+    items:{type:'array',items:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']},title:TU_STR,tempo:TU_INT,time:TU_STR,bars:{type:'array',items:TU_STR},chord_names:{type:'array',items:TU_STR},pattern:TU_STR,tech:TU_STR,prog:TU_STR,plan:TU_STR,rpat:TU_STR,pick:TU_STR,
+      pos:TU_INT,goal:TU_INT,a:TU_INT,b:TU_INT,from:TU_INT,to:TU_INT,step:TU_INT,why:{...TU_STR,description:'One or two sentences; notes only as {string,fret}'},
+      focus:{...TU_STR,description:'One sentence: what to pay attention to in this step'},move_on:{...TU_STR,description:'When this step is ready, in a few words'}},required:['ex','why']}},
     newProgression:{type:'object',properties:{name:TU_STR,bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['name','bars']},
     claims:{type:'array',description:'Every theory fact the reply or the items state, for fretmap to check',items:{type:'object',properties:{
       kind:{type:'string',enum:['inScale','inPosition','interval','chord'],description:'inScale: notes are in the key and scale at the top. inPosition: notes sit in position pos. interval: from, up semitones, sounds as to. chord: frets spell the chord name.'},
@@ -7872,7 +7891,7 @@ function tuCheck(P){
   const posOk=v=>Number.isInteger(v)&&(v===-1||pos.some(p=>p.lo===v));
   items.forEach((it,i)=>{
     const n=`Item ${i+1}`, f=TU_FIELDS[it&&it.ex]; if(!f){errs.push(`${n}: ex must be one of box, tech, tones, prog, gploop, tab.`); return;}
-    Object.keys(it).filter(k=>k!=='ex'&&k!=='why'&&it[k]!=null).forEach(k=>{if(!f.includes(k)) errs.push(`${n} (${it.ex}): ${k} isn't one of its fields (${f.join(', ')}).`);});
+    Object.keys(it).filter(k=>!TU_TALK.includes(k)&&k!=='ex'&&it[k]!=null).forEach(k=>{if(!f.includes(k)) errs.push(`${n} (${it.ex}): ${k} isn't one of its fields (${f.join(', ')}).`);});
     if(typeof it.why!=='string'||!it.why.trim()) errs.push(`${n}: why is missing.`);
     if(it.ex==='tab'){ const iv=(k,lo,hi)=>Number.isInteger(it[k])&&it[k]>=lo&&it[k]<=hi;
       if(typeof it.title!=='string'||!it.title.trim()) errs.push(`${n}: a tab needs a title.`);
@@ -7906,6 +7925,9 @@ function tuCheck(P){
       else if(!Array.isArray(it.chords)||it.chords.length<2||it.chords.length>16||!it.chords.every(x=>Number.isInteger(x)&&x>=1&&x<=NB)) errs.push(`${n}: chords must list 2 to 16 bar numbers of newProgression, each from 1 to ${NB}.`);
       else if(new Set(it.chords).size<2) errs.push(`${n}: chords needs at least two different chords.`); }
   });
+  { // chord work and lead work kept apart: the items may switch between them once, joined by lead-over-the-chords items
+    const ks=items.map(it=>{try{return tuKind(it);}catch(e){return '';}}), cl=ks.filter(k=>k==='chords'||k==='lead'); let sw=0; for(let i=1;i<cl.length;i++) if(cl[i]!==cl[i-1]) sw++;
+    if(sw>1) errs.push(`The items go back and forth between chord work and lead work (${ks.map((k,i)=>`${i+1}: ${TU_KIND[k]||items[i]&&items[i].ex}`).join(', ')}). Keep them apart: all the chord items together and all the lead items together, joined if you like by Lead over the chords items (tones, or prog with plan line, tones or mix).`); }
   const np=P.newProgression;
   if(np){ const bars=Array.isArray(np.bars)?np.bars:[];
     if(!bars.length||bars.length>16) errs.push('newProgression needs 1 to 16 bars.');
@@ -7915,7 +7937,7 @@ function tuCheck(P){
     if(!errs.some(e=>/^newProgression/.test(e))&&bars.length) checks.push(`${esc(np.name||'The new progression')}: ${bars.map(b=>`${esc(parseChord(b.name).name)} (${esc(b.frets)})`).join(', ')}. Each bar’s frets spell its chord.`);
   }
   // the reply must not describe a session other than the one built: a strum or tempo it names has to be in the items
-  { const R=String(P.reply||'').toLowerCase(), built=items.filter(it=>it&&it.ex==='prog').map(it=>fillSet('prog',tuSetOf(it))).filter(strums);
+  { const R=[P.reply,P.how_to_use,...items.flatMap(it=>it?[it.focus,it.move_on]:[])].filter(x=>typeof x==='string').join(' ').toLowerCase(), built=items.filter(it=>it&&it.ex==='prog').map(it=>fillSet('prog',tuSetOf(it))).filter(strums);
     const used=new Set(built.map(s=>s.sbg==='boom'?'boom':s.rpat)), nm=id=>id==='boom'?'boom-chuck':RPAT[id]?RPAT[id].name.toLowerCase():id;
     const said=[['boom',/boom[- ]?chuck/],['eighths',/straight (8ths|eighths)/],...Object.values(RPAT).filter(x=>x.name.length>14).map(x=>[x.id,new RegExp(x.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))])];
     for(const [id,re] of said) if(re.test(R)&&!used.has(id)){errs.push(`The reply says ${nm(id)}, but ${used.size?`the session strums ${[...used].map(nm).join(' and ')}`:'no item strums'}. Don't describe the session's settings in the reply: the player's card shows them, built by fretmap.`); break;}
@@ -7926,7 +7948,7 @@ function tuCheck(P){
     const badP=[...R.matchAll(/(\d{1,3})\s*%/g)].map(m=>+m[1]).filter(v=>!pct.has(v)&&v!==100);
     if(badP.length) errs.push(`The reply says ${badP[0]}%, but the song loop doesn't use that speed. Leave speeds to the card.`); }
   // the tutor's notes in its words
-  const texts=[P.reply||'',...items.map(it=>it&&it.why||'')].join(' ');
+  const texts=[P.reply||'',P.how_to_use||'',...items.flatMap(it=>it?[it.why,it.focus,it.move_on]:[]).filter(x=>typeof x==='string')].join(' ');
   for(const m of texts.matchAll(/\{\s*(\d+)\s*,\s*(\d+)\s*\}/g)) if(!tuNoteOk([+m[1],+m[2]])) errs.push(`{${m[1]},${m[2]}} isn't a string and fret on a 6-string neck.`);
   // its claims, recomputed
   const nn=n=>{const iv=tuIv(n[0],n[1]); return `${noteName(tuMidi(n[0],n[1])%12)} (${lab(iv)[0]})`;};
@@ -7952,12 +7974,31 @@ function tuCheck(P){
   return {errs,checks};
 }
 
+// ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
+const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
+function tuKind(it){
+  if(!it) return '';
+  if(it.ex==='gploop') return 'song';
+  if(it.ex==='box'||it.ex==='tech') return 'lead';
+  if(it.ex==='tones') return 'bridge';
+  if(it.ex==='tab'){ const B=tabParse(tuSetOf(it).tab).bars.flatMap(b=>b.beats).filter(x=>!x.rest&&x.notes.length); // chord shapes when most struck beats hold 3 or more notes
+    return B.length&&B.filter(x=>x.notes.length>=3).length*2>B.length?'chords':'lead'; }
+  if(it.ex==='prog'){ const pl=it.plan||fillSet('prog',tuSetOf(it)).plan; return pl==='line'||pl==='tones'||pl==='mix'?'bridge':'chords'; }
+  return '';
+}
+function tuGuideErrs(P,itemsOnly){ // the session's commentary: how to work through it, and each step's focus and when to move on
+  const e=[], items=Array.isArray(P&&P.items)?P.items:[], has=v=>typeof v==='string'&&v.trim().length>0;
+  if(!itemsOnly&&!(has(P.how_to_use)&&P.how_to_use.trim().length>=20)) e.push('how_to_use is missing: two to four sentences on how to work through the session (the order, about how long on each part, when to move on, how it leads back to the song).');
+  items.forEach((it,i)=>{ if(!it) return; const m=['focus','move_on'].filter(k=>!has(it[k])); if(m.length) e.push(`Item ${i+1}: give ${m.join(' and ')} (focus: what to pay attention to in this step, one sentence; move_on: when it's ready, in a few words).`); });
+  return e;
+}
 // ---- a checked proposal as session items
 function tuItems(P){
   const t=now(), key=cur.key, fam=F.fam, mode=F.mode, g=gpOn()?st.gp:null;
   return P.items.map((it,i)=>{
-    if(it.ex==='gploop'){const tr=g?gpTr():{}; return {uid:'t'+i,ex:'gploop',why:it.why,set:{file:g?g.name:'',track:tr.name||'',ti:g?g.ti:0,a:it.a,b:it.b,from:it.from,to:it.to,step:it.step,now:it.from}};}
-    return {uid:'t'+i,ex:it.ex,why:it.why,set:tuSetOf(it,key,fam,mode)};
+    const talk={kind:tuKind(it),focus:it.focus||'',moveOn:it.move_on||''};
+    if(it.ex==='gploop'){const tr=g?gpTr():{}; return {uid:'t'+i,ex:'gploop',why:it.why,...talk,set:{file:g?g.name:'',track:tr.name||'',ti:g?g.ti:0,a:it.a,b:it.b,from:it.from,to:it.to,step:it.step,now:it.from}};}
+    return {uid:'t'+i,ex:it.ex,why:it.why,...talk,set:tuSetOf(it,key,fam,mode)};
   });
 }
 function tuChips(it,np0){
@@ -7970,7 +8011,7 @@ function tuChips(it,np0){
 // ---- one place that turns a tutor item into the settings fretmap builds, so the check, the card and the session agree
 function tuSetOf(it,key=cur.key,fam=F.fam,mode=F.mode){
   if(it.ex==='tab'){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; // a tab is in the tuning the neck is in now (a song's track sets it), with that track's capo
-    return {key,fam,mode,tab:{name:String(it.title||'Tab').slice(0,60),tempo:it.tempo,time:it.time||'4/4',bars:Array.isArray(it.bars)?it.bars.map(String):[],tuning:(st.gp&&st.gp.tab&&st.gp.prev?st.gp.prev.tune:MIDI).slice(),capo:g&&g.song?(g.song.tracks[g.ti]||{}).capo||0:0},from:it.from,to:it.to,step:it.step,now:it.from}; }
+    return {key,fam,mode,tab:{name:String(it.title||'Tab').slice(0,60),tempo:it.tempo,time:it.time||'4/4',bars:Array.isArray(it.bars)?it.bars.map(String):[],...(Array.isArray(it.chord_names)&&it.chord_names.length?{chords:it.chord_names.map(x=>String(x==null?'':x))}:{}),tuning:(st.gp&&st.gp.tab&&st.gp.prev?st.gp.prev.tune:MIDI).slice(),capo:g&&g.song?(g.song.tracks[g.ti]||{}).capo||0:0},from:it.from,to:it.to,step:it.step,now:it.from}; }
   const set={key,fam,mode}; TU_FIELDS[it.ex].forEach(k=>{if(it[k]!=null) set[k]=it[k];});
   if(it.ex==='tech'&&!set.pattern) set.pattern='updown';
   if(it.ex==='prog'&&(set.plan==='line'||set.plan==='tones')&&!set.pattern) set.pattern=set.plan==='tones'?'arp':'updown';
@@ -7989,8 +8030,8 @@ function tuStrumText(s){ // what a strummed item's hand does, from the pattern f
 // edits one change at a time. Each change is checked as it's made and answered with what fretmap will really build.
 const TU_RANGE={type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT}};
 const TU_TOOLS_MORE=[
-  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars, ready to copy into a tab item; simplify makes an easier true version in code).',
-    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
+  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones).',
+    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab','lead_over_chords']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
   {name:'exercise_options',description:'Every field of one exercise type with each value fretmap accepts and its label (strum patterns with their steps), and the positions of the key at the top.',
     input_schema:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']}},required:['ex']}},
   {name:'edit_draft',description:'Build the session to propose, step by step. Each op is checked straight away: one that would make an item invalid is not applied and its error is returned. Every answer shows the whole draft exactly as fretmap will build it (the same text the player\'s card will show), and what still stops it from being proposed. When it\'s ready, call propose_session with use_draft true.',
@@ -8011,6 +8052,7 @@ function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name
 function tuSongInfo(x){
   if(!gpOn()||st.gp.off) return {error:'No Guitar Pro file is open on the highway, so there is no song to read.'};
   if(x.what==='tab') return tabFromSong(x.from_bar,x.to_bar,x.simplify);
+  if(x.what==='lead_over_chords') return tuLeadOver(x.from_bar,x.to_bar);
   const {a,b,ct,seq}=tuSongSeq(x.from_bar,x.to_bar), bis=[]; for(let i=a-1;i<b;i++) bis.push(i);
   const head={bars:`${a}–${b}`,track:ct.name||'the chord track'};
   if(x.what==='feel'){const f=tuFeel(ct,bis,st.gp.song.bars); if(!f) return {...head,error:'No 4/4 bars with strums in that range.'};
@@ -8022,8 +8064,32 @@ function tuSongInfo(x){
   return {...head,byBar:Object.fromEntries(Object.entries(seq.reduce((m,c)=>{(m[c.bar]=m[c.bar]||[]).push(lab(c)); return m;},{})).slice(0,32).map(([k,v])=>[`bar ${k}`,v.join(', then ')])),
     eachOnce:ids.map((n,i)=>`${i+1}: ${lab(runs.find(r=>r.c.name===n).c)}`),songOrder:runs.map(r=>`${r.c.name}${r.n>1?` ×${r.n}`:''} (bar${r.from===r.to?` ${r.from}`:`s ${r.from}–${r.to}`})`).join(' → ')};
 }
+// the chord the other guitar plays under each bar of the open track, from bar bi: [{t, name}] in order, carrying the last chord in
+function tuChordsUnder(ct,bi0,bi1){ const s=st.gp.song, out={}; let last=null;
+  for(let bi=Math.max(0,bi0-8);bi<=bi1;bi++){ const h=s.bars[bi], L=tuBarChordList(ct,ct.beats.filter(x=>x.bar===bi),h).filter(c=>!c.arp&&parseChord(c.name));
+    if(bi>=bi0) out[bi]=(L.length&&L[0].t<=h.start+1?[]:last?[{t:h.start,name:last,carried:true}]:[]).concat(L.map(c=>({t:c.t,name:c.name})));
+    if(L.length) last=L[L.length-1].name; }
+  return out; }
+function tuLeadOver(a,b){ // each note of the open track with its role in the chord under it: what a lead line does over the changes
+  const g=st.gp, s=g.song, tr=gpTr(), ct=tuChordTrack(), B=s.bars.length;
+  if(ct===tr) return {error:'The open track is the only guitar track in the file, so fretmap has no chords under its notes to compare with.'};
+  a=Math.max(1,Math.min(B,a||1)); b=Math.max(a,Math.min(B,b||a)); if(b-a>15) b=a+15;
+  const U=tuChordsUnder(ct,a-1,b-1), byBar={}; let n=0, tone=0, nb=0, tb=0;
+  for(let bi=a-1;bi<b;bi++){ const h=s.bars[bi], unit=GP_TPQ*4/h.den, C=U[bi]||[], L=[];
+    for(const x of tr.beats.filter(x=>x.bar===bi&&!x.voice&&!x.rest&&x.notes.length).sort((p,q)=>p.t-q.t)){
+      const c=[...C].reverse().find(c=>c.t<=x.t+1), P=c&&parseChord(c.name), on=(x.t-h.start)%unit===0;
+      for(const nt of x.notes.filter(nt=>!nt.tie&&!nt.dead).sort((p,q)=>q.s-p.s)){ if(L.length>=24) break;
+        const m=gpMidi(nt)%12; let role='no chord under it';
+        if(P){ const r=(m-P.root+12)%12, inC=P.rel.some(v=>v%12===r)||P.bass===m; role=inC?`${chordIv(P,r)[0]} of ${P.name}`:`passing (not in ${P.name})`; n++; if(inC) tone++; if(on){nb++; if(inC) tb++;} }
+        L.push(`{${nt.s},${nt.f}} on ${tuCount(x.t-h.start,unit)}: ${role}`); } }
+    byBar[`bar ${bi+1}${C.length?` (${C.map(c=>c.name+(c.carried?' carried on':'')).join(' → ')})`:''}`]=L.length?L.join(' · '):'no notes'; }
+  return {bars:`${a}–${b}`,lead:tr.name||'the open track',chordsFrom:ct.name||'the chord track',byBar,
+    summary:n?`${tone} of ${n} notes are tones of the chord under them; on the beat, ${tb} of ${nb}.`:'No notes over a chord in these bars.',
+    use:'A step towards the line: a tab of only its chord tones on the beat, with chord_names, then the line itself.'};
+}
 function tuOptions(ex){
   if(ex==='tab') return {fields:{title:'a short name, shown on the card',tempo:'the tab\'s full speed in bpm, 30–260 (the song\'s tempo for a copy of it)',time:'time signature, like 4/4 (a bar can start with its own, like "3/4 ")',
+    chord_names:'optional, one string per bar: the chords under the notes, like "Am" or "Am F@3" (F from beat 3). fretmap shows them over the tab on the card and over the highway. Keep the ones song_info "tab" gives when you copy a lead from the song.',
     bars:'1–16 bars, each a string of beats "<length>:<notes>" separated by spaces. length 1 2 4 8 16 32, then . for dotted or t for a triplet. notes: r for a rest, or string/fret joined by +, string 1 the high e (6/0+5/2+4/2 is an E5 chord shape); after a fret: h hammer-on or pull-off to the next note on that string, s slide to it, b1 bend a semitone (b2 a whole step, b.5), ~ vibrato, pm palm mute, = tied from before; x for the fret is a dead note. Each bar must add up to its time signature exactly.',
     from:'start speed, 30–100 (% of tempo)',to:'top speed, up to 150 (%)',step:'% added per clean pass, 1–20'},
     tuning:`frets are in the neck's tuning now: ${tunLabel()}`,example:{title:'Riff, on the beat',tempo:96,time:'4/4',bars:['4:6/0 4:6/3 4:5/0 4:5/2','4:5/3 4:4/0 2:4/2'],from:60,to:100,step:5}};
@@ -8040,9 +8106,10 @@ const tuDraftNew=()=>({name:'',items:[],newProgression:null});
 function tuDraftP(d){return {name:d.name||'Draft',items:d.items,...(d.newProgression?{newProgression:d.newProgression}:{}),claims:[]};}
 function tuDraftView(d){ // the draft as fretmap will build it: the card's own text for each item
   const P=tuDraftP(d), k=tuCheck(P), np=d.newProgression;
-  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
+  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. [${TU_KIND[it.kind]||'?'}] ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.focus?` · focus: ${it.focus}`:''}${it.moveOn?` · move on: ${it.moveOn}`:''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
+  const todo=[...k.errs,...tuGuideErrs(P,true)];
   return {name:d.name||'(none yet)',progression:np?np.bars.map((b,i)=>`${i+1}: ${b.name} (${b.frets})`):'none',items:items.length?items:'none',
-    stillToFix:k.errs.length?k.errs:'nothing: ready for propose_session with use_draft true'};
+    stillToFix:todo.length?todo:'nothing: ready for propose_session with use_draft true (give how_to_use there)'};
 }
 function tuDraftOps(ops){
   const T=st.tu, d=T.draft=T.draft||tuDraftNew(), res=[];
@@ -8071,7 +8138,7 @@ function tuDraftOps(ops){
       case 'set': case 'unset': { const i=idx(o.item); if(i<0){r={ok:false,errors:[`item must be 1 to ${d.items.length}.`]}; break;}
         if(o.field==='ex'){r={ok:false,errors:['To change ex, remove the item and add another.']}; break;}
         r=guard(i+1,()=>{if(o.op==='unset'||o.value==null) delete d.items[i][o.field]; else d.items[i][o.field]=o.value;});
-        if(r.ok&&o.op==='set'&&o.field!=='why'&&!(TU_FIELDS[d.items[i].ex]||[]).includes(o.field)){delete d.items[i][o.field]; r={ok:false,errors:[`${o.field} isn't one of ${d.items[i].ex}'s fields (${(TU_FIELDS[d.items[i].ex]||[]).join(', ')}).`]};} break;}
+        if(r.ok&&o.op==='set'&&!TU_TALK.includes(o.field)&&!(TU_FIELDS[d.items[i].ex]||[]).includes(o.field)){delete d.items[i][o.field]; r={ok:false,errors:[`${o.field} isn't one of ${d.items[i].ex}'s fields (${(TU_FIELDS[d.items[i].ex]||[]).join(', ')}).`]};} break;}
       case 'remove': { const i=idx(o.item); r=i<0?{ok:false,errors:[`item must be 1 to ${d.items.length}.`]}:(d.items.splice(i,1),{ok:true}); break;}
       case 'move': { const i=idx(o.item), j=idx(o.to); r=i<0||j<0?{ok:false,errors:['item and to must be item numbers.']}:(d.items.splice(j,0,d.items.splice(i,1)[0]),{ok:true}); break;}
       default: r={ok:false,errors:['op must be one of name, progression_from_song, progression, add, set, unset, remove, move, clear.']};
@@ -8110,8 +8177,11 @@ function tabFromSong(a,b,simplify){
   for(let k=0;k<3;k++){ const e=tabParse(T).errs.filter(x=>/has [hs], but no next note/.test(x)); if(!e.length) break;
     for(const m of e){ const r=/^Bar (\d+): string (\d) fret (\d+) has ([hs])/.exec(m); if(!r) continue; const i=+r[1]-1;
       T.bars[i]=T.bars[i].replace(new RegExp(`(^|[ :+])${r[2]}/${r[3]}([^ +]*?)${r[4]}`),(z,p1,p2)=>`${p1}${r[2]}/${r[3]}${p2}`); } }
-  return {from:`bars ${a}–${b} of ${tr.name||'the open track'}`,tempo:T.tempo,time:T.time,tuning:gpTuneName(tr)+(tr.capo?`, capo ${tr.capo}`:''),bars:T.bars,...(errs.length?{left_out:errs}:{}),
-    tab:tabAscii({...T,tuning:MIDI})};
+  const ct=tuChordTrack(), names=[]; if(ct!==tr){ const U=tuChordsUnder(ct,a-1,b-1);
+    for(let bi=a-1;bi<b;bi++){const h=s.bars[bi], per=h.den===8&&h.num%3===0?1440:3840/h.den; names.push((U[bi]||[]).map(c=>{const k=Math.round((c.t-h.start)/per*2)/2; return k>0?`${c.name}@${k+1}`:c.name;}).join(' '));} }
+  const cn=names.some(Boolean)?names:null;
+  return {from:`bars ${a}–${b} of ${tr.name||'the open track'}`,tempo:T.tempo,time:T.time,...(cn?{chord_names:cn,chords_from:ct.name||'the chord track'}:{}),tuning:gpTuneName(tr)+(tr.capo?`, capo ${tr.capo}`:''),bars:T.bars,...(errs.length?{left_out:errs}:{}),
+    tab:tabAscii({...T,...(cn?{chords:cn}:{}),tuning:MIDI})};
 }
 function tuRunTool(b){
   const g0=st.gp; if(g0&&g0.tab) st.gp=g0.keep||null; // the song's facts come from the song file, even while a tab is on the highway
@@ -8146,7 +8216,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=14, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=15, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -8211,7 +8281,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
       st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets string 6 to string 1 as played in the context's tuning, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
       return tuCall(tries,1); }
     return; }
-  const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
+  const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
       return tuCall(tries+1);}
@@ -8250,8 +8320,8 @@ function tuAccept(){
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
   const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
       LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
-  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})}};});
-  LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor'};
+  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200)}};});
+  LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false; T.draft=null;
@@ -8263,14 +8333,14 @@ function tuAccept(){
 // ---- the column
 function tuPropHTML(){
   const p=st.tu.prop, ed=st.tu.edit;
-  const items=p.items.map((it,i)=>{const E=exOf(it.ex), s=it.set, lp=it.ex==='gploop'||it.ex==='tab';
+  const items=p.items.map((it,i)=>{const E=exOf(it.ex), s=it.set, lp=it.ex==='gploop'||it.ex==='tab', grp=it.kind&&(!i||p.items[i-1].kind!==it.kind)?`<div class="tu-grp">${esc(TU_KIND[it.kind])}</div>`:'';
     const step=(act,v,tip)=>`<button class="icon sm" data-tu="${act}" data-i="${i}" data-v="${v}" aria-label="${tip}" data-tip="${tip}.">${v<0?'−':'+'}</button>`;
     const adj=!ed?'':lp?`<span class="tu-adj">Start ${step('from',-5,'Start 5% slower')}<b>${s.from}%</b>${step('from',5,'Start 5% faster')} Up to ${step('to',-5,'Stop 5% lower')}<b>${s.to}%</b>${step('to',5,'Go 5% higher')}</span>`
       :`<span class="tu-adj">Goal ${step('goal',-5,'Lower the goal by 5 bpm')}<b>${fillSet(it.ex,s).goal} bpm</b>${step('goal',5,'Raise the goal by 5 bpm')}</span>`;
-    return `<div class="tu-item"><div class="tu-ih"><span class="tu-n">${i+1}</span><b>${esc(E?E.name:it.ex)}</b>${ed?`<button class="icon sm" data-tu="rm" data-i="${i}" aria-label="Remove" data-tip="Remove this exercise from the session.">✕</button>`:''}</div>
-      <span class="sumc">${tuChips(it).map(c=>`<span class="chip sm">${esc(c)}</span>`).join('')}</span>${(()=>{const t=lp?'':tuStrumText(fillSet(it.ex,s)); return t?`<p class="hint tu-strum">${esc(t)}</p>`:'';})()}${it.ex==='tab'?`<pre class="tu-tab" aria-label="The tab">${esc(tabAscii(s.tab))}</pre>`:''}${adj}<p class="hint">${tuText(it.why)}</p></div>`;}).join('');
+    return `${grp}<div class="tu-item"><div class="tu-ih"><span class="tu-n">${i+1}</span><b>${esc(E?E.name:it.ex)}</b>${ed?`<button class="icon sm" data-tu="rm" data-i="${i}" aria-label="Remove" data-tip="Remove this exercise from the session.">✕</button>`:''}</div>
+      <span class="sumc">${tuChips(it).map(c=>`<span class="chip sm">${esc(c)}</span>`).join('')}</span>${(()=>{const t=lp?'':tuStrumText(fillSet(it.ex,s)); return t?`<p class="hint tu-strum">${esc(t)}</p>`:'';})()}${it.ex==='tab'?`<pre class="tu-tab" aria-label="The tab">${esc(tabAscii(s.tab))}</pre>`:''}${adj}<p class="hint">${tuText(it.why)}</p>${it.focus?`<p class="tu-tip"><b>Focus:</b> ${tuText(it.focus)}</p>`:''}${it.moveOn?`<p class="tu-tip"><b>Move on when:</b> ${tuText(it.moveOn)}</p>`:''}</div>`;}).join('');
   return `<div class="tu-prop"><div class="tu-ph"><b>${esc(p.P.name)}</b><small>${p.items.length} exercise${p.items.length===1?'':'s'}${p.P.minutes?` · about ${+p.P.minutes} min`:''}</small></div>
-    <span class="tu-ok">✓ fretmap checked it: ${p.checks.length} check${p.checks.length===1?'':'s'} pass</span>${items}
+    ${p.P.how_to_use?`<p class="tu-how"><b>How to use it:</b> ${tuText(p.P.how_to_use)}</p>`:''}<span class="tu-ok">✓ fretmap checked it: ${p.checks.length} check${p.checks.length===1?'':'s'} pass</span>${items}
     <details class="tu-checks"><summary>What fretmap checked</summary><ul>${p.checks.map(c=>`<li>${c}</li>`).join('')}</ul></details>
     <div class="tu-acts">${ed?'<button class="btn primary" data-tu="edok" data-tip="Done changing the session.">Done</button>'
       :`<button class="btn primary" data-tu="accept" data-tip="Save this as a practice session in Exercises and start its first exercise.">Accept</button><button class="btn" data-tu="edit" data-tip="Remove exercises or change their goals before you accept.">Edit</button><button class="btn" data-tu="no" data-tip="Don’t save it. Nothing changes.">Not now</button>`}</div></div>`;
@@ -8403,7 +8473,7 @@ function gpLoopHeadHTML(){
   const s=gpLoopS(); if(!s) return ''; const at=Math.round(saved.gpSpeed*100), done=(s.now||s.from)>=s.to&&at>=s.to;
   return `<div class="gploop"><div class="exh-top"><span class="lab">Exercise</span></div>
     <div class="exh-title"><b>${s.tab?esc(tabName(s)):'Song loop'}</b><small>${s.tab?`${s.tab.bars.length} bar${s.tab.bars.length>1?'s':''}`:`bars ${s.a}–${s.b}`} · ${s.from}% → ${s.to}%</small></div>
-    <p class="hint">${done?`✓ You’ve played it clean at ${s.to}%.`:`Play ${s.tab?'the tab':`bars ${s.a}–${s.b}`} at ${at}%${s.tab?` (${Math.round(s.tab.tempo*at/100)} bpm)`:''}. When it’s clean, mark it and it speeds up ${s.step}%, up to ${s.to}%.`}</p>
+    ${exTipHTML()}<p class="hint">${done?`✓ You’ve played it clean at ${s.to}%.`:`Play ${s.tab?'the tab':`bars ${s.a}–${s.b}`} at ${at}%${s.tab?` (${Math.round(s.tab.tempo*at/100)} bpm)`:''}. When it’s clean, mark it and it speeds up ${s.step}%, up to ${s.to}%.`}</p>
     <button class="btn${done?'':' primary'}" data-tu="gpclean" data-tip="${done?'You reached the top speed. Mark another clean pass to keep it.':`It was clean: next time round at ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%.`}">${done?'Clean again':at>=s.to?'Clean at the top speed':`Clean pass: speed up to ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%`}</button></div>`;
 }
 function gpLoopNeedHTML(){
@@ -8454,11 +8524,23 @@ function tabParse(T){ // a tab checked in code: {bars:[{num,den,len,beats:[{t,d,
     if(Math.abs(t-len)>2){const q=x=>`${+(x/960).toFixed(2)} beat${x===960?'':'s'}`; errs.push(`Bar ${i+1} adds up to ${q(t)} in quarter notes, but ${num}/${den} needs ${q(len)}.`); return;}
     for(const b of beats){ const fr=b.notes.filter(n=>!n.dead&&n.f>0).map(n=>n.f); if(fr.length>1&&Math.max(...fr)-Math.min(...fr)>5){errs.push(`Bar ${i+1}: the notes struck together at ${tabWhere(b.t,num,den)} span ${Math.max(...fr)-Math.min(...fr)} frets, too wide to hold.`); return;} }
     bars.push({num,den,len,beats}); });
+  // chord names over the bars: per bar "Am" or "Am F@3" (from beat 3), each a name fretmap reads
+  if(T.chords!=null){ if(!Array.isArray(T.chords)||T.chords.length>B.length) errs.push('chord_names gives one string per bar, for at most as many bars as the tab has.');
+    else T.chords.forEach((txt,i)=>{ const bar=bars[i]; for(const tok of String(txt||'').trim().split(/\s+/).filter(Boolean)){ const m=/^(.+?)(?:@(\d+(?:\.5)?))?$/.exec(tok);
+      if(!parseChord(m[1])){errs.push(`chord_names bar ${i+1}: fretmap can't read the chord name "${m[1]}".`); continue;}
+      if(m[2]&&bar&&!(+m[2]>=1&&+m[2]<bar.num+1)) errs.push(`chord_names bar ${i+1}: "${tok}" starts on beat ${m[2]}, but the bar has ${bar.num}.`); } }); }
   // a hammer-on, pull-off or slide needs a next note on its string
   bars.forEach((bar,i)=>bar.beats.forEach((b,k)=>b.notes.forEach(n=>{ if(!n.hammer&&!n.slide) return;
     const nx=[...bar.beats.slice(k+1),...((bars[i+1]||{beats:[]}).beats)].find(x=>x.notes.some(y=>y.s===n.s));
     if(!nx) errs.push(`Bar ${i+1}: string ${n.s} fret ${n.f} has ${n.hammer?'h':'s'}, but no next note on string ${n.s} to go to.`); })));
   return {bars,errs};
+}
+function tabChordList(T,P){ // [{bar, t (ticks into the tab), name}] from a checked tab's chord_names
+  const out=[]; let t0=0; if(!Array.isArray(T.chords)) return out;
+  P.bars.forEach((bar,i)=>{ const per=bar.den===8&&bar.num%3===0?1440:3840/bar.den;
+    for(const tok of String(T.chords[i]||'').trim().split(/\s+/).filter(Boolean)){const m=/^(.+?)(?:@(\d+(?:\.5)?))?$/.exec(tok), c=parseChord(m[1]); if(c) out.push({bar:i,t:t0+Math.round(((m[2]?+m[2]:1)-1)*per),name:c.name});}
+    t0+=bar.len; });
+  return out;
 }
 const tabWhere=(t,num,den)=>{const per=3840/den, k=Math.floor(t/per), r=t-k*per; return `beat ${k+1}${r?` + ${+(r/per).toFixed(2)}`:''}`;};
 function tabSong(T){ // a checked tab as a song the highway plays, like a Guitar Pro file's
@@ -8467,18 +8549,20 @@ function tabSong(T){ // a checked tab as a song the highway plays, like a Guitar
   let tick=0; P.bars.forEach((b,i)=>{ song.bars.push({num:b.num,den:b.den,start:tick,len:b.len});
     for(const x of b.beats) song.tracks[0].beats.push({bar:i,t:tick+x.t,d:x.d,voice:0,notes:x.notes.map(n=>({...n})),...(x.rest?{rest:true}:{})});
     tick+=b.len; });
+  song.tabChords=tabChordList(T,P);
   return song;
 }
 function tabAscii(T){ // the tab as text, high e on top, for the card and the builder
   const P=tabParse(T); if(!P.bars.length) return '';
   const tune=(Array.isArray(T.tuning)&&tunOK(T.tuning)?T.tuning:MIDI), nm=i=>NOTES[tune[i]%12], w=Math.max(...[0,1,2,3,4,5].map(i=>nm(i).length)), L=[5,4,3,2,1,0].map((i,j)=>(j===0?nm(i).toLowerCase():nm(i)).padEnd(w+1));
-  const rows=[0,1,2,3,4,5].map(()=>'|');
-  for(const bar of P.bars){ for(const b of bar.beats){
+  const rows=[0,1,2,3,4,5].map(()=>'|'), C=tabChordList(T,P), at=[]; let t0=0; // at: [column, name] for the chord names over the bars
+  for(const bar of P.bars){ for(const b of bar.beats){ for(const c of C.filter(c=>c.t>=t0+b.t&&c.t<t0+b.t+b.d&&!c.done)){c.done=1; at.push([rows[0].length,c.name]);}
       const cell=s=>{const n=b.notes.find(x=>x.s===s); if(!n) return ''; return (n.dead?'x':n.tie?`(${n.f})`:String(n.f))+(n.hammer?'h':'')+(n.slide?'/':'')+(n.bend?`b${n.bend[1].val}`:'')+(n.vib?'~':'');};
       const cs=[1,2,3,4,5,6].map(cell), w=Math.max(1,...cs.map(c=>c.length))+Math.max(1,Math.round(b.d/240));
       cs.forEach((c,j)=>{rows[j]+=(c||'').padEnd(w,'-');}); }
-    rows.forEach((r,j)=>{rows[j]+='|';}); }
-  return rows.map((r,j)=>`${L[j]}${r}`).join('\n');
+    rows.forEach((r,j)=>{rows[j]+='|';}); t0+=bar.len; }
+  let top=''; for(const [col,name] of at) top=(top.length&&top.length>=col?top+' ':top.padEnd(col))+name;
+  return (top?`${''.padEnd(L[0].length)}${top}\n`:'')+rows.map((r,j)=>`${L[j]}${r}`).join('\n');
 }
 const tabName=s=>`Tab: ${s.tab&&s.tab.name||'untitled'}`;
 function tabOpen(s){ // the tab on the highway; a song file that was open waits and comes back after
@@ -8522,7 +8606,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
