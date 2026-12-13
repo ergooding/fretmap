@@ -6261,9 +6261,9 @@ function gpRead(buf){
         for(let nb=I32(),k=0;k<nb;k++){
           const fl=U8(); let status=1; if(fl&0x40) status=U8();
           const dv_=I8(); let dur=TPQ*4/Math.pow(2,dv_+2); if(fl&1) dur*=1.5;
-          if(fl&0x20){const tp=I32(), times={3:2,5:4,6:4,7:4,9:8,10:8,11:8,12:8,13:8}[tp]; if(times) dur=dur*times/tp;}
+          let tup=0; if(fl&0x20){const tp=I32(), times={3:2,5:4,6:4,7:4,9:8,10:8,11:8,12:8,13:8}[tp]; if(times){dur=dur*times/tp; tup=tp;}}
           dur=Math.round(dur);
-          const beat={bar:b,t:at,d:dur,notes:[],voice};
+          const beat={bar:b,t:at,d:dur,notes:[],voice,v:Math.pow(2,dv_+2)}; if(fl&1) beat.dot=true; if(tup) beat.tup=tup;
           if(fl&2){ // chord diagram
             const nf=BOOL();
             if(!nf){beat.chordName=IBSTR(); if(I32()) SKIP(24);}
@@ -6785,6 +6785,40 @@ const tuParas=t=>String(t||'').split(/\n{2,}/).map(p=>p.trim()).filter(Boolean).
 
 // ---- what the tutor is sent
 const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, frets ${p.lo}–${p.hi}`;
+// ---- the beat grid: where each note and rest of a bar falls in the count, worked out here so the tutor never adds up lengths
+const TU_VAL={1:'whole',2:'half',4:'quarter',8:'8th',16:'16th',32:'32nd',64:'64th'};
+function tuDur(b){ // the written value, e.g. "dotted quarter", "8th triplet"
+  const v=TU_VAL[b.v]; if(!v) return `${+(b.d/GP_TPQ).toFixed(3)} quarter notes`;
+  return `${b.dot?'dotted ':''}${v}${b.tup===3?' triplet':b.tup?` (${b.tup}-tuplet)`:''}`;
+}
+function tuCount(pos,unit){ // ticks into the bar, counted in beats of `unit` ticks: "1", "2 &", "3 e", "4 a", "1 trip", "1 let"
+  let n=Math.floor(pos/unit)+1, r=pos-(n-1)*unit; const tol=3;
+  if(unit-r<=tol){n++; r=0;} if(r<=tol) return `${n}`;
+  const f=r/unit, at=x=>Math.abs(r-x*unit)<=tol;
+  if(at(1/2)) return `${n} &`; if(at(1/4)) return `${n} e`; if(at(3/4)) return `${n} a`; if(at(1/3)) return `${n} trip`; if(at(2/3)) return `${n} let`;
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  for(const k of [6,8,12,16,24,32,48,64,96]){const a=Math.round(f*k); if(Math.abs(r-a*unit/k)<=tol){const c=gcd(a,k); return `${n} + ${a/c}/${k/c} beat`;}}
+  return `${n} + ${f.toFixed(2)} beat`;
+}
+function tuBarGrid(beats,h,fx){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 8th | …"
+  const unit=GP_TPQ*4/h.den, out=[];
+  const comp=h.den===8&&h.num%3===0&&h.num>3;
+  const head=`${h.num}/${h.den}${comp?' (counted in 8ths)':''}${h.feel===8?', swung 8ths':h.feel===16?', swung 16ths':''}`;
+  const voice=vb=>{
+    vb=vb.slice().sort((a,b)=>a.t-b.t); let end=h.start; const ev=[];
+    for(const b of vb){
+      if(b.t-end>3) ev.push(`${tuCount(end-h.start,unit)} = nothing written until ${tuCount(b.t-h.start,unit)}`);
+      const what=!b.notes.length||b.rest?'rest':b.notes.every(n=>n.tie)?`held ${b.notes.map(n=>`{${n.s},${n.f}}`).join(' + ')} (tied, not picked again)`
+        :b.notes.map(n=>`{${n.s},${n.f}}${fx(n).length?' '+fx(n).join(' '):''}`).join(' + ');
+      ev.push(`${tuCount(b.t-h.start,unit)} = ${what}, ${tuDur(b)}`); end=Math.max(end,b.t+b.d);
+    }
+    if(h.start+h.len-end>3) ev.push(`${tuCount(end-h.start,unit)} = nothing written to the end of the bar`);
+    return ev.join(' | ');
+  };
+  const v0=beats.filter(b=>!b.voice), v1=beats.filter(b=>b.voice&&b.notes.length&&!b.rest);
+  out.push(`${head}: ${voice(v0)}`); if(v1.length) out.push(`second voice: ${voice(beats.filter(b=>b.voice))}`);
+  return out.join(' || ');
+}
 function tuContext(){
   const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
     positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
@@ -6796,13 +6830,13 @@ function tuContext(){
     const fx=n=>[n.hammer&&'slur to next',n.bend&&`bend +${Math.max(...n.bend.map(x=>x.val))} semitones`,n.slide&&'slide',n.vib&&'vibrato',n.pm&&'palm mute',n.tie&&'tied',n.dead&&'dead',n.ghost&&'ghost'].filter(Boolean);
     const bars={}, chords={}, other=g.song.tracks.find((t,i)=>i!==g.ti&&gpSix(t));
     for(const bi of bis){
-      bars[`bar ${bi+1}`]=tr.beats.filter(b=>b.bar===bi).map(b=>b.notes.length?b.notes.map(n=>`{${n.s},${n.f}}${fx(n).length?' '+fx(n).join(' '):''}`).join(' + ')+` /${b.d/960}`:`rest /${b.d/960}`).join(' | ');
+      bars[`bar ${bi+1}`]=tuBarGrid(tr.beats.filter(b=>b.bar===bi),g.song.bars[bi],fx);
       if(other){const b=other.beats.find(b=>b.bar===bi&&b.notes.length); if(b){const fr=[6,5,4,3,2,1].map(s=>{const n=b.notes.find(n=>n.s===s); return n?n.f:'x';}); chords[`bar ${bi+1}`]=fr.join(fr.some(f=>f>9)?'-':'');}}
     }
     const mk=g.bars.filter(b=>b.marker&&b.pass===1).map(b=>`${b.marker}: bar ${b.bi+1}`);
     c.song={file:g.name,title:g.song.title||'',track:tr.name||`Track ${g.ti+1}`,bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
       looping:!!g.loop,parts:mk,tempo:g.song.tempo,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
-      noteFormat:'{string,fret}, string 1 = high e; effects after it; /length in quarter notes; beats separated by |',notes:bars};
+      noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = high e; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]=chords;
   } else c.drill=buildText(captureBuild());
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
@@ -7166,7 +7200,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
+Object.assign(window.__fretDebug,{tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

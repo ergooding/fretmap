@@ -176,7 +176,8 @@ future feature that listens to the guitar.
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
   can't reach the API.
-- Context (`tuContext`): the focus, the loop's notes as `{string,fret}` (string 1 = high e) on the open track, the other
+- Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
+  "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chord frets, Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)
   lasts for the visit.
 - Output: the tool `propose_session` (`TU_TOOL`). `tuCheck` validates it (fields per exercise in `TU_FIELDS`, values

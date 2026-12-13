@@ -117,6 +117,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
     ok(T().hidden,`${L} tutor starts hidden`);
     click(d.getElementById('tutorBtn')); ok(!T().hidden&&q('#tuKeyIn')&&!/sk-ant-test/.test(T().innerHTML),`${L} tutor asks for a key`);
+    { // the beat grid, worked out in code: eighths, a dotted rhythm, rests, triplets, 16ths, 6/8, ties, a gap, a second voice
+      const H=(num,den,len)=>({num,den,start:3840,len:len||num*3840/den,feel:0}), B=(t,d,v,o={})=>({bar:0,t:3840+t,d,v,voice:0,notes:o.n===undefined?[{s:3,f:5}]:o.n,...o}), G=(h,bs)=>X.tuBarGrid(bs,h,n=>n.hammer?['slur to next']:[]);
+      const e8=G(H(4,4),[0,1,2,3,4,5,6,7].map(i=>B(i*480,480,8)));
+      ok(e8==='4/4: 1 = {3,5}, 8th | 1 & = {3,5}, 8th | 2 = {3,5}, 8th | 2 & = {3,5}, 8th | 3 = {3,5}, 8th | 3 & = {3,5}, 8th | 4 = {3,5}, 8th | 4 & = {3,5}, 8th',`${L} grid: eighths`,e8);
+      const dot=G(H(4,4),[B(0,1440,4,{dot:true}),B(1440,480,8),B(1920,720,8,{dot:true}),B(2640,240,16),B(2880,960,4,{n:[],rest:true})]);
+      ok(dot==='4/4: 1 = {3,5}, dotted quarter | 2 & = {3,5}, 8th | 3 = {3,5}, dotted 8th | 3 a = {3,5}, 16th | 4 = rest, quarter',`${L} grid: dotted rhythm and a rest`,dot);
+      const tri=G(H(4,4),[B(0,960,4),B(960,320,8,{tup:3}),B(1280,320,8,{tup:3}),B(1600,320,8,{tup:3}),B(1920,240,16),B(2160,240,16),B(2400,240,16),B(2640,240,16)]);
+      ok(tri==='4/4: 1 = {3,5}, quarter | 2 = {3,5}, 8th triplet | 2 trip = {3,5}, 8th triplet | 2 let = {3,5}, 8th triplet | 3 = {3,5}, 16th | 3 e = {3,5}, 16th | 3 & = {3,5}, 16th | 3 a = {3,5}, 16th | 4 = nothing written to the end of the bar',`${L} grid: triplets, 16ths, a short bar`,tri);
+      const c68=G(H(6,8),[B(0,1440,4,{dot:true,n:[{s:2,f:1,tie:true}]}),B(1440,480,8),B(1920,480,8,{n:[]}),B(2400,480,8)]);
+      ok(c68==='6/8 (counted in 8ths): 1 = held {2,1} (tied, not picked again), dotted quarter | 4 = {3,5}, 8th | 5 = rest, 8th | 6 = {3,5}, 8th',`${L} grid: 6/8 and a tie`,c68);
+      const v2=G(H(4,4),[B(0,1920,2),B(1920,1920,2),{...B(960,960,4),voice:1,notes:[{s:6,f:3}]}]);
+      ok(v2==='4/4: 1 = {3,5}, half | 3 = {3,5}, half || second voice: 1 = nothing written until 2 | 2 = {6,3}, quarter | 3 = nothing written to the end of the bar',`${L} grid: second voice`,v2);
+    }
     q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
     ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
@@ -128,7 +141,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
     const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');
-    ok(/"bar 5"/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"133211"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,400));
+    ok(/"bar 5":"4\/4: 1 = \{1,8\} slur to next, 8th \| 1 & = \{1,5\}, 8th/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"133211"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,400));
     ok(!/sk-ant-test/.test(JSON.stringify(c0.b)),`${L} key not in the body`);
     const prop=q('.tu-prop'); ok(prop&&/Lick: pull-offs/.test(prop.textContent)&&q('.tu-ok')&&/6 checks pass/.test(q('.tu-ok').textContent),`${L} tutor card`,prop&&q('.tu-ok')?.textContent);
     const tn=q('.tu-msg.ai:last-of-type .tun')||T().querySelectorAll('.tu-msg.ai .tun')[0]; ok(tn&&tn.textContent==='♭3C',`${L} tutor names notes`,tn&&tn.textContent);
