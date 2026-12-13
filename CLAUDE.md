@@ -171,7 +171,10 @@ future feature that listens to the guitar.
   `cache_control` breakpoint (tools + system, ~1.6k tokens, above the 512 minimum), and a top-level 1h `cache_control`
   caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`).
   `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
-  reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent. The offline artifact copy
+  reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent.
+- Keys: `typingIn(target)` (text inputs, textareas, selects, contenteditable, anything in `#tutor`) stops the global
+  shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
+  caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
   can't reach the API.
 - Context (`tuContext`): the focus, the loop's notes as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chord frets, Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)

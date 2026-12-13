@@ -5248,8 +5248,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.sheet&&document
 // Space always plays or pauses the drill while the page has focus, whatever control was last clicked.
 // Captured before buttons and menus see it, so it never also re-clicks a focused button.
 let spaceHandled=false;
+const typingIn=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit|reset|color|file)$/i.test(t.type)||!!(t.closest&&t.closest('#tutor')));
 document.addEventListener('keydown',e=>{
-  if(e.key!==' '||e.metaKey||e.ctrlKey||e.altKey||st.mode!=='drill'||picking()||!document.getElementById('gloss').hidden||cpOpen_()) return;
+  if(e.key!==' '||typingIn(e.target)||e.metaKey||e.ctrlKey||e.altKey||st.mode!=='drill'||picking()||!document.getElementById('gloss').hidden||cpOpen_()) return;
   e.preventDefault(); e.stopPropagation(); spaceHandled=true;
   if(!e.repeat){ if(document.activeElement&&document.activeElement!==document.body) document.activeElement.blur(); togglePlay(); }
 },true);
@@ -5257,7 +5258,7 @@ document.addEventListener('keyup',e=>{ if(e.key===' '&&spaceHandled){ e.preventD
 document.addEventListener('keypress',e=>{ if(e.key===' '&&spaceHandled){ e.preventDefault(); e.stopPropagation(); } },true);
 document.addEventListener('keydown',e=>{
   const tag=e.target.tagName;
-  if(e.key===' '||tag==='SELECT'||tag==='INPUT'||tag==='TEXTAREA'||e.metaKey||e.ctrlKey||e.altKey||cpOpen_()) return;
+  if(e.key===' '||typingIn(e.target)||tag==='SELECT'||tag==='INPUT'||tag==='TEXTAREA'||e.metaKey||e.ctrlKey||e.altKey||cpOpen_()) return;
   else if((e.key==='ArrowRight'||e.key==='ArrowLeft')){ e.preventDefault(); document.querySelector(`[data-step="${e.key==='ArrowRight'?1:-1}"]`).click(); }
   else if('12345'.includes(e.key)&&e.key.length===1){ document.querySelectorAll('#modes button')[+e.key-1].click(); }
 });
@@ -7051,7 +7052,8 @@ function tuSetHTML(){
   const u=tuUsage(), has=!!tuKey();
   return `<div class="tu-set">
     <label>Claude API key<input id="tuKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${has?'A key is saved. Paste a new one to replace it.':'sk-ant-…'}" data-tip="Your own key from the Claude Console. It’s kept only in this browser."></label>
-    <p class="hint">Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It’s kept only in this browser, never in the repo, Gist sync or a backup file, and use is billed to that Console account (not a claude.ai plan).</p>
+    ${st.tu.keyErr?`<p class="tu-err" role="alert">${esc(st.tu.keyErr)}</p>`:''}
+    <p class="hint">Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It stays saved in this browser for this page’s address, through reloads and restarts, and never goes in the repo, Gist sync or a backup file, and use is billed to that Console account (not a claude.ai plan).</p>
     <p class="tu-warn">Anything that runs on this page, such as a browser extension, can read the key. Make one just for fretmap, in its own Console workspace with a monthly spend limit.</p>
     <label>Model<select id="tuModel" data-tip="Which Claude answers.">${TU_MODELS.map(([v,n,d])=>`<option value="${v}"${v===tuModel()?' selected':''}>${n} (${d})</option>`).join('')}</select></label>
     <label>From a Guitar Pro file, send<select id="tuScope" data-tip="How much of the song the tutor sees.">${[['loop','the bars I’m looping, or 8 bars from where I am'],['track','the whole track']].map(([v,l])=>`<option value="${v}"${(saved.tuScope||'loop')===v?' selected':''}>${l}</option>`).join('')}</select></label>
@@ -7073,10 +7075,14 @@ function tuRender(){
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
   const ask=gpOn()&&!st.gp.off?'Tell me what’s hard in these bars, and I’ll suggest a practice session made of fretmap’s drills.':'Tell me what you’re struggling with, and I’ll suggest a practice session made of fretmap’s drills. Open a Guitar Pro file in Drill and I’ll see its notes too.';
-  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, draft=(tuEl.querySelector('#tuIn')||{}).value||'';
+  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
+    had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
     <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="What’s giving you trouble?" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
+  // the message box keeps its focus, caret and draft through every re-render
+  const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
+  if(inp&&(had||T.typing&&(!a||a===document.body||tuEl.contains(a)))){inp.focus({preventScroll:true}); const n=inp.value.length; inp.setSelectionRange(sel?sel[0]:n,sel?sel[1]:n);}
 }
 function tuShow(on){
   saved.tutor=!!on; save(); tuEl.hidden=!on;
@@ -7089,12 +7095,12 @@ tuEl.addEventListener('click',e=>{
   switch(a){
     case 'close': tuShow(false); return;
     case 'set': T.view=T.view==='set'?'chat':'set'; break;
-    case 'setok':{const k=document.getElementById('tuKeyIn').value.trim(); if(k){try{localStorage.setItem(TU_KEY,k);}catch(_){}}
+    case 'setok':{const k=document.getElementById('tuKeyIn').value.trim(); T.keyErr=''; if(k){try{localStorage.setItem(TU_KEY,k);}catch(_){} if(tuKey()!==k) T.keyErr='This browser wouldn’t save the key. Its storage for this page may be full (a large Guitar Pro file is kept there too) or turned off, as in a private window.';}
       saved.tuModel=document.getElementById('tuModel').value; saved.tuScope=document.getElementById('tuScope').value; saved.tuAbout=document.getElementById('tuAbout').value.trim(); save();
-      if(tuKey()) T.view='chat'; break;}
+      if(tuKey()&&!T.keyErr) T.view='chat'; break;}
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
     case 'clear': Object.assign(T,{msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
-    case 'send': tuSend(document.getElementById('tuIn').value); document.getElementById('tuIn').value=''; return;
+    case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
     case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
@@ -7106,7 +7112,8 @@ tuEl.addEventListener('click',e=>{
   }
   tuRender();
 });
-tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); const v=e.target.value; e.target.value=''; tuSend(v);}});
+document.addEventListener('focusin',e=>{if(e.target.id==='tuIn') st.tu.typing=true; else if(!tuEl.contains(e.target)) st.tu.typing=false;});
+tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); if(st.tu.busy) return; const v=e.target.value; e.target.value=''; tuSend(v);}});
 // the "what it's sent" box follows the file, the loop and the key
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
 ['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));

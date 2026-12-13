@@ -159,6 +159,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(q('[data-tu=set]')); ok(/came from the cache/.test(T().textContent)&&/2,500 tokens read from the cache/.test(T().textContent),`${L} tutor shows cache use`,T().textContent.slice(0,600)); click(q('[data-tu=set]'));
     replies.push({status:401}); q('#tuIn').value='hello'; click(q('[data-tu=send]')); await wait(30);
     ok(/didn’t accept the API key/.test(T().textContent)&&calls.at(-1).b.messages.at(-1).content[0].tool_use_id==='tu3',`${L} tutor shows an API error`);
+    { const ti=q('#tuIn'); ti.focus(); ti.value='slow '; ti.setSelectionRange(5,5); const p0=[X.st.playing,X.gp&&X.gp.playing], mode0=X.st.mode;
+      const ev=new w.KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}); ti.dispatchEvent(ev);
+      ok(!ev.defaultPrevented&&JSON.stringify([X.st.playing,X.gp&&X.gp.playing])===JSON.stringify(p0)&&d.activeElement===ti&&X.st.mode===mode0,`${L} space types in the tutor`,JSON.stringify([ev.defaultPrevented,p0,X.st.playing,d.activeElement&&d.activeElement.id]));
+      const e2=new w.KeyboardEvent('keydown',{key:'2',bubbles:true,cancelable:true}); ti.dispatchEvent(e2); ok(X.st.mode===mode0,`${L} number keys type in the tutor`);
+      X.tuRender(); const t2=q('#tuIn'); ok(d.activeElement===t2&&t2.value==='slow '&&t2.selectionStart===5,`${L} tutor keeps focus and draft on re-render`,JSON.stringify([d.activeElement&&d.activeElement.id,t2.value,t2.selectionStart]));
+      t2.value='bar 6 too'; click(q('[data-tu=send]')); await wait(30);
+      ok(d.activeElement===q('#tuIn')&&q('#tuIn').value==='',`${L} tutor keeps focus after a reply`,d.activeElement&&(d.activeElement.id||d.activeElement.tagName)); }
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }
