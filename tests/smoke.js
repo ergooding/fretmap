@@ -105,5 +105,58 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(!errs.length,`${L} errors`,errs.join(' | '));
     w.close();
   }
+
+  // the tutor: no key, then a key; what it sends; a proposal checked, edited and accepted; a song loop; bad proposals refused
+  for(const wide of [true,false]){
+    const L=wide?'wide':'phone', {dom,errs}=mk(wide), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const T=()=>d.getElementById('tutor'), q=sel=>T().querySelector(sel);
+    const calls=[], replies=[];
+    w.fetch=async(url,o)=>{calls.push({url,h:o.headers,b:JSON.parse(o.body)}); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'};
+      return r.status?{ok:false,status:r.status,json:async()=>({error:{message:'bad key'}})}:{ok:true,status:200,json:async()=>({usage:{input_tokens:3000,output_tokens:600},...r})};};
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    ok(T().hidden,`${L} tutor starts hidden`);
+    click(d.getElementById('tutorBtn')); ok(!T().hidden&&q('#tuKeyIn')&&!/sk-ant-test/.test(T().innerHTML),`${L} tutor asks for a key`);
+    q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
+    ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
+    d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+    X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const part=d.getElementById('gpPart'); part.value='1'; part.dispatchEvent(new w.Event('change',{bubbles:true}));
+    const good={content:[{type:'text',text:'Bar 5 pulls off from {1,8} to {1,5} on each string.\n\nBend {3,7} until it sounds like {3,9}.'},{type:'tool_use',id:'tu1',name:'propose_session',input:{name:'Lick: pull-offs and the bend',minutes:15,
+      items:[{ex:'tech',tech:'slurs',pos:5,goal:70,why:'The pull-offs of bar 5, such as {1,8} to {1,5}.'},{ex:'prog',prog:'new',plan:'tones',pattern:'arp',pos:5,goal:70,why:'The changes under the Lick.'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the song.'}],
+      newProgression:{name:'Lick changes',bars:[{name:'Am',frets:'x02210'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'},{name:'G',frets:'320003'}]},
+      claims:[{kind:'inScale',notes:[[1,8],[1,5],[2,8],[2,5],[3,7],[3,5]]},{kind:'inPosition',pos:5,notes:[[1,8],[3,7],[4,5]]},{kind:'interval',from:[3,7],semitones:2,to:[3,9]},{kind:'chord',name:'F',frets:'133211'}]}}],stop_reason:'tool_use'};
+    replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
+    const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
+    const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');
+    ok(/"bar 5"/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"133211"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,400));
+    ok(!/sk-ant-test/.test(JSON.stringify(c0.b)),`${L} key not in the body`);
+    const prop=q('.tu-prop'); ok(prop&&/Lick: pull-offs/.test(prop.textContent)&&q('.tu-ok')&&/6 checks pass/.test(q('.tu-ok').textContent),`${L} tutor card`,prop&&q('.tu-ok')?.textContent);
+    const tn=q('.tu-msg.ai:last-of-type .tun')||T().querySelectorAll('.tu-msg.ai .tun')[0]; ok(tn&&tn.textContent==='♭3C',`${L} tutor names notes`,tn&&tn.textContent);
+    ok(/A, C, G, E, D: all in A Aeolian|all in A Aeolian/.test(q('.tu-checks').textContent)&&/D \(4\) up 2 semitones is E \(5\)/.test(q('.tu-checks').textContent),`${L} tutor checks`,q('.tu-checks').textContent);
+    ok(!BAD_TEXT.test(T().textContent),`${L} tutor text`,(T().textContent.match(BAD_TEXT)||[])[0]);
+    click(q('[data-tu=edit]')); click(q('[data-tu=goal][data-i="0"][data-v="5"]')); click(q('[data-tu=edok]'));
+    ok(/goal 75 bpm/.test(q('.tu-prop').textContent),`${L} tutor edit goal`);
+    const n0=Object.keys(X.LOG.routines).length; click(q('[data-tu=accept]'));
+    const r=X.LOG.routines[X.saved.rid]; ok(Object.keys(X.LOG.routines).length===n0+1&&r&&r.items.length===3&&r.items[0].set.goal===75&&r.items[0].set.key===9&&r.items[0].set.mode===5,`${L} tutor saves the session`,JSON.stringify(r&&r.items));
+    const np=r&&X.LOG.progs[r.items[1].set.prog]; ok(np&&np.bars.map(b=>b.name).join()==='Am,Am,F,G',`${L} tutor saves the progression`,JSON.stringify(np));
+    ok(X.st.ex&&X.st.ex.ex==='tech'&&X.st.mode==='drill'&&d.getElementById('hw').hidden&&X.F.key===9&&X.F.mode===5&&X.D.tech==='slurs',`${L} tutor starts it`,JSON.stringify([X.st.ex&&X.st.ex.ex,X.F]));
+    click(d.querySelector('[data-act=exnext]')); ok(X.st.ex&&X.st.ex.ex==='prog'&&X.cur.prog&&X.cur.prog.length===4,`${L} new progression plays`,X.D.prog);
+    click(d.querySelector('[data-act=exnext]')); const g=X.gp;
+    ok(X.st.ex&&X.st.ex.ex==='gploop'&&!d.getElementById('hw').hidden&&g.loop&&g.loop.join()==='8,9'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9,`${L} song loop opens`,JSON.stringify([g&&g.loop,X.saved.gpSpeed]));
+    click(d.querySelector('#exhead [data-tu=gpclean]')); ok(Math.abs(X.saved.gpSpeed-0.65)<1e-9&&r.items[2].set.now===65,`${L} clean pass speeds up`,X.saved.gpSpeed);
+    ok(!BAD_TEXT.test(d.querySelector('.app').textContent),`${L} song loop text`);
+    ok(wide?!T().hidden:T().hidden,`${L} tutor after accept`); if(!wide) click(d.getElementById('tutorBtn'));
+    // bad proposals: one retry with the errors, then refused
+    const bad={content:[{type:'text',text:'Try this.'},{type:'tool_use',id:'tu2',name:'propose_session',input:{name:'X',items:[{ex:'box',pattern:'zigzag',pos:4,goal:70,why:'x'}],claims:[{kind:'inScale',notes:[[2,6],[1,4]]}]}}],stop_reason:'tool_use'};
+    const k0=calls.length; replies.push(bad,{...bad,content:[bad.content[0],{...bad.content[1],id:'tu3'}]}); q('#tuIn').value='something else'; click(q('[data-tu=send]')); await wait(30);
+    const retry=calls[k0+1], last=retry&&retry.b.messages[retry.b.messages.length-1].content[0];
+    ok(calls.length===k0+2&&last&&last.type==='tool_result'&&last.is_error&&/zigzag/.test(last.content)&&/\{1,4\} is not in A Aeolian/.test(last.content)&&/pos 4/.test(last.content),`${L} tutor retries with the errors`,last&&last.content);
+    ok(calls[k0].b.messages.at(-1).content[0].type==='tool_result'&&calls[k0].b.messages.at(-1).content[0].tool_use_id==='tu1',`${L} tutor reports the accept`);
+    ok(!q('.tu-prop')&&q('.tu-err'),`${L} tutor refuses a bad proposal`);
+    replies.push({status:401}); q('#tuIn').value='hello'; click(q('[data-tu=send]')); await wait(30);
+    ok(/didn’t accept the API key/.test(T().textContent)&&calls.at(-1).b.messages.at(-1).content[0].tool_use_id==='tu3',`${L} tutor shows an API error`);
+    click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
+    ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
+  }
   console.log('smoke checks done, bad',bad); process.exit(bad?1:0);
 })();

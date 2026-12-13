@@ -1071,6 +1071,58 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
 .gpspd small{white-space:nowrap}
 .exh-top.gptop{margin-top:10px}
+/* the tutor: a column on the right on a desktop, the whole screen on a phone */
+.tutor{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:2px solid var(--wood);border-radius:14px;overflow:hidden;font-size:.82rem}
+.tutor[hidden]{display:none}
+html.wide .tutor{top:18px;right:18px;bottom:18px;width:min(380px,30vw)}
+html:not(.wide) .tutor{inset:0;border-radius:0;border-width:0;z-index:70;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html.wide.tu-on .app.wide{padding-right:calc(min(380px,30vw) + 40px)}
+#tutorBtn[aria-pressed="true"]{background:var(--wood);color:var(--pearl);border-color:var(--wood)}
+.tu-top{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;background:var(--wood);color:var(--pearl);flex:none}
+.tu-top b{font-size:1.05rem}
+.tu-top .icon{background:transparent;border-color:rgba(239,231,214,.35);color:var(--pearl)}
+.tu-pill{font-size:.7rem;border:1px solid rgba(239,231,214,.4);border-radius:999px;padding:2px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tu-ctx{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px;flex:none;max-height:45%;overflow:auto}
+.tu-tags{display:flex;flex-wrap:wrap;gap:4px}
+.tu-tags .chip{cursor:default;padding:3px 9px;font-size:.72rem;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tu-tags .chip.on{border-color:var(--gold)}
+.tu-ctx summary{font-size:.76rem;color:var(--muted);cursor:pointer}
+.tu-pre{font-size:.64rem;line-height:1.4;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.tu-log{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.tu-msg{line-height:1.5;border-radius:12px;padding:8px 11px;max-width:94%;overflow-wrap:anywhere}
+.tu-msg.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px;white-space:pre-wrap}
+.tu-msg.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.tu-msg.ai p{margin:0 0 6px}.tu-msg.ai p:last-child{margin:0}
+.tun{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:600}
+.tun i{font-style:normal;min-width:19px;height:19px;padding:0 3px;border-radius:10px;display:inline-grid;place-items:center;background:var(--c);color:#14110d;font-size:.62rem;font-weight:700}
+.tun i.root{background:var(--gold);box-shadow:inset 0 0 0 2px var(--pearl)}
+.tun i.outk{outline:2px dashed var(--ink);outline-offset:1px}
+.tu-note{font-size:.76rem;color:var(--good);font-weight:600}
+.tu-err{border-left:3px solid var(--bad);background:var(--bg);padding:7px 10px;border-radius:6px}
+.tu-err ul{margin:4px 0 0;padding-left:18px}
+.tu-busy{margin:0}
+.tu-in{border-top:1px solid var(--line);padding:9px 10px;display:flex;gap:8px;align-items:flex-end;flex:none}
+.tu-in textarea{flex:1 1 auto;width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--bg);color:var(--ink);resize:vertical;min-height:48px;max-height:160px}
+.tu-in .btn{flex:none;padding:9px 14px}
+.tu-prop{border:2px solid var(--gold);border-radius:12px;background:var(--surface);padding:10px;display:flex;flex-direction:column;gap:8px}
+.tu-ph{display:flex;align-items:baseline;gap:8px}.tu-ph b{flex:1;font-size:.95rem}.tu-ph small{color:var(--muted);white-space:nowrap}
+.tu-ok{font-size:.74rem;color:var(--good);font-weight:600}
+.tu-item{border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:5px;background:var(--bg)}
+.tu-ih{display:flex;align-items:center;gap:6px}.tu-ih b{flex:1}
+.tu-n{width:20px;height:20px;border-radius:50%;background:var(--wood);color:var(--pearl);font-size:.66rem;display:grid;place-items:center;flex:none}
+.tu-item .sumc{display:flex;flex-wrap:wrap;gap:4px}
+.tu-item .hint{font-size:.76rem;line-height:1.45}
+.tu-adj{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:.76rem}
+.tu-adj .icon.sm{width:26px;height:26px}
+.tu-checks summary{font-size:.74rem;color:var(--muted);cursor:pointer}
+.tu-checks ul{margin:6px 0 0;padding-left:18px;font-size:.74rem;line-height:1.5}
+.tu-acts{display:flex;gap:6px;flex-wrap:wrap}.tu-acts .btn{flex:1;padding:8px 10px}
+.tu-set{padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto;flex:1}
+.tu-set label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.tu-set input,.tu-set select,.tu-set textarea{font:inherit;font-size:16px;font-weight:400;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.tu-set .hint a{color:inherit}
+.tu-warn{border-left:3px solid var(--bad);padding:6px 10px;background:var(--bg);margin:0;font-size:.78rem}
+.gploop{display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -1078,6 +1130,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
   <header>
     <h1>Fretmap</h1>
     <div class="stats" id="stats"></div>
+    <button class="icon hicon" id="tutorBtn" aria-label="Tutor" aria-pressed="false" data-tip="<b>Tutor</b>: tell Claude what you’re struggling with, and it suggests a practice session made of fretmap’s drills. Needs your own API key."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
     <button class="icon hicon" id="glossBtn" aria-label="Glossary"></button>
     <button class="icon hicon" id="layoutBtn"></button>
     <button class="icon hicon" id="soundBtn" aria-label="Toggle sound"></button>
@@ -1117,6 +1170,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 </div>
 
 <input type="file" id="gpFile" accept=".gp3,.gp4,.gp5" hidden>
+<aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
 <div id="tip" role="tooltip" aria-hidden="true"></div>
@@ -3775,11 +3829,12 @@ const EXS=[
   {id:'quiz',name:'Interval quiz',grp:'Ear',unit:'quizzes',
     rows:[{k:'quiz',name:'Quiz',all:()=>[['name','Name it'],['find','Find it']]}],def:{quiz:'name',goal:90}}];
 const EX_BY=Object.fromEntries(EXS.map(E=>[E.id,E]));
+const GPLOOP_EX={id:'gploop',name:'Song loop',grp:'',unit:'loops',rows:[],def:{from:60,to:85,step:5},loop:true}; // bars of a Guitar Pro file, faster after each clean pass (the tutor makes these)
 function userEx(id){ // a setup you saved: an exercise of its own, with one ✓ for the whole setup
   const u=/^u:/.test(id||'')&&LOG.exuser&&LOG.exuser[id.slice(2)]; if(!u||u.gone) return null;
   return {id,name:u.name,grp:'Yours',unit:'setups',rows:[],def:{...u.set},user:u};
 }
-const exOf=id=>EX_BY[id]||userEx(id);
+const exOf=id=>EX_BY[id]||userEx(id)||(id==='gploop'?GPLOOP_EX:null);
 const userExs=()=>Object.values(LOG.exuser||{}).filter(u=>!u.gone).sort((a,b)=>(a.created||0)-(b.created||0)).map(u=>exOf('u:'+u.id));
 const isQuiz=E=>E.id==='quiz', pct=E=>isQuiz(E)?'%':'';
 function fillSet(ex,set){ // an exercise's settings: the builder's, the exercise's, your saved defaults for it, then the session's own
@@ -3823,6 +3878,7 @@ function setupDone(s){ // a saved setup is clean when a run of it is, in any key
     const x=skillPlay(p); return x.plan===s.plan&&(!strums(s)||x.strum===(s.sbg==='boom'?'boom':s.rpat))&&(!picks(s)||x.pick===s.pick);});
 }
 function exProgress(E,s){
+  if(E.loop) return {n:(s.now||s.from)>=s.to?1:0,m:1};
   if(!E.rows.length) return {n:setupDone(s)?1:0,m:1};
   let n=0,m=0; E.rows.forEach(r=>rowAll(r).forEach(([v])=>{m++; if(chipDone(E,r.k,v,s.goal,s)) n++;}));
   return {n,m};
@@ -3864,6 +3920,7 @@ function buildText(s){
   return `${ch} · ${play}${tech}${where}`;
 }
 function exSummary(E,s){
+  if(E.loop) return gpLoopSum(s);
   const key=s.key!=null?`key of ${keyName(s.key)} · `:'', goal=`goal ${s.goal}${pct(E)}`;
   if(E.id==='songs'){const sk=LOG.skills[s.song]; return sk&&!sk.gone?esc(sk.name):songSteps().length?'Your songs, in the order you added them':'Add a song in the Songs tab first';}
   if(isQuiz(E)) return `${rowLabel(E.rows[0],s.quiz)} · ${goal} right`;
@@ -3892,6 +3949,7 @@ function applyBuild(s){
   D.tech=TECH[s.tech]?s.tech:'any'; D.over=s.over==='restart'?'restart':'through';
   if(s.sub) D.sub=+s.sub; if(s.sev!==undefined) D.sev=!!s.sev; D.resolve=s.resolve==='chord'?'chord':'key';
   if(s.key!=null) F.key=+s.key;
+  if(s.fam&&FAMS[s.fam]&&FAMS[s.fam].modes[+s.mode]){F.fam=s.fam; F.mode=+s.mode;}
   refresh();
   if(RPAT[s.rpat]&&!songNow()){R.pat=s.rpat; R.swing=!!RPAT[s.rpat].swing;}
   const w=WHERE.some(x=>x[0]===s.where)?s.where:'focus';
@@ -3907,6 +3965,7 @@ function exStartNow(o){
   const s=fillSet(o.ex,o.set);
   stopMet(); st.paused=false; st.sheet=false; st.picking=false; st.bnew=null; st.edit=null; st.pmenu=null;
   st.ex={rid:o.rid||null,uid:o.uid||null,ex:o.ex,base:s,goal:s.goal};
+  if(E.loop){saved.timer=0; st.gpErr=''; if(gpLoopReady(s)) gpLoopApply(); else toDrill(); return;}
   if(isQuiz(E)){ if(st.mode!==s.quiz) setMode(s.quiz); else render(); return; }
   saved.timer=+s.timer||0; st.tLeft=null; st.timeUp=0; // each exercise runs on its own timer, or none
   if(E.id==='songs'){
@@ -3970,7 +4029,7 @@ function exCapture(){ // the exercise's settings as Drill has them now, to compa
   if(D.where==='whole'&&(b.where||'focus')==='focus'&&b.pos==null) s.where=b.where; // following a focus that's the whole neck is still following the focus
   return s;
 }
-const EX_KEYS=['tstr','tinv','tplay','prog','chord','plan','sbg','pick','pattern','tech','over','rpat','where','pos','sub','sev','resolve','song','quiz','goal','timer'];
+const EX_KEYS=['fam','mode','tstr','tinv','tplay','prog','chord','plan','sbg','pick','pattern','tech','over','rpat','where','pos','sub','sev','resolve','song','quiz','goal','timer'];
 function exChange(){ // what's different from the session's settings for this exercise, in words, or ''
   if(!st.ex||!st.ex.rid) return '';
   const E=exOf(st.ex.ex), b=st.ex.base, c=exCapture();
@@ -4209,7 +4268,8 @@ function editWhere(E,rid,uid){ // whose settings Customize changes
     :E.user?{lab:'',save:'Save',tip:`Save ${esc(E.name)}.`}:{lab:'your default',save:'Save as default',tip:`${esc(E.name)} starts this way when you try it, and when you add it to a session.`};
 }
 function builderHTML(){
-  if(gpView()) return gpBuilderHTML(); // a Guitar Pro file has rows of its own
+  if(gpLoopS()&&!gpView()) return gpLoopNeedHTML(); // a song loop from a session, without its file
+  if(gpView()) return gpLoopHeadHTML()+gpBuilderHTML(); // a Guitar Pro file has rows of its own
   const E=st.ex&&exOf(st.ex.ex), s=E?{...st.ex.base,goal:st.ex.goal}:null;
   const ctx={V:liveV(),live:true,act:'bchip',E,s,fold:true,edit:!!st.edit,pin:st.edit&&st.edit.pos};
   const rows=rowsHTML(ctx);
@@ -4287,7 +4347,7 @@ function exItemHTML(r,it,k,next){
   if(st.exEdit) return `<div class="exi edit" draggable="true" data-i="${k}"><span class="grip" aria-hidden="true">⋮⋮</span>
     <span class="tx"><b>${E.name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small></span>
     <span class="row exi-acts"><button class="icon sm" data-act="exup" data-i="${k}" aria-label="Move up" data-tip="Move ${E.name} up."${k?'':' disabled'}>↑</button><button class="icon sm" data-act="exdown" data-i="${k}" aria-label="Move down" data-tip="Move ${E.name} down."${k<r.items.length-1?'':' disabled'}>↓</button>
-    <button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${E.name} starts here and its goal. It opens right in the list.">Customize</button><button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${E.name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
+    ${E.loop?'':`<button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${E.name} starts here and its goal. It opens right in the list.">Customize</button>`}<button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${E.name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
   return `<div class="exi${next?' next':''}">${mk}<span class="tx"><b>${E.name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
     <span class="exprog"><span class="bar"><i style="width:${pr.m?Math.round(pr.n/pr.m*100):0}%"></i></span><small>${pr.m?`${pr.n} of ${pr.m} ${E.unit} clean`:'Nothing to play yet'}</small></span></span>
     <button class="btn" data-act="exitem" data-i="${k}" data-tip="Open ${E.name} in ${isQuiz(E)?'Quiz':'Drill'}, set up as this session has it.">Start</button></div>`;
@@ -4430,17 +4490,18 @@ function playBits(s,song){
   return out;
 }
 function sumList(E,s){
+  if(E.loop) return gpLoopChips(s);
   if(E.id==='songs'){const sk=LOG.skills[s.song]; return [sk&&!sk.gone?sk.name:'Your songs, in order',...playBits(s,true)];}
   if(isQuiz(E)) return [rowLabel(E.rows[0],s.quiz)];
   const S=/^song:/.test(s.prog||'')&&LOG.skills[s.prog], ov=overList();
   const out=[s.prog==='one'?`One chord, ${bareRoman((ov[+s.chord||0]||ov[0]).roman)}`:S?S.name:progName(s.prog),...playBits(s,!!S)];
   if(s.where&&s.where!=='focus') out.push(listLabel(WHERE,s.where));
   else if(s.pos!=null) out.push(+s.pos<0?'Whole neck':(positions(s.key??cur.key).find(p=>p.lo===+s.pos)||{label:`Frets ${s.pos}–${+s.pos+4}`}).label);
-  if(s.key!=null) out.push(`Key of ${keyName(+s.key)}`);
+  if(s.key!=null) out.push(`Key of ${keyName(+s.key)}${s.fam&&FAMS[s.fam]&&FAMS[s.fam].modes[+s.mode]?' '+FAMS[s.fam].modes[+s.mode][0].replace(/ \(.*/,''):''}`);
   return out;
 }
 const sumChips=(E,s)=>`<span class="sumc">${sumList(E,s).map(x=>`<span class="chip sm">${esc(x)}</span>`).join('')}</span>`;
-const goalText=(E,s)=>(E.id==='songs'?'each song’s own tempo':`goal ${s.goal}${isQuiz(E)?'% right':' bpm'}`)+(!isQuiz(E)&&+s.timer?` · ⏱ ${timeLabel(s.timer)}`:'');
+const goalText=(E,s)=>E.loop?`speed ${s.now||s.from}% now, up to ${s.to}%`:(E.id==='songs'?'each song’s own tempo':`goal ${s.goal}${isQuiz(E)?'% right':' bpm'}`)+(!isQuiz(E)&&+s.timer?` · ⏱ ${timeLabel(s.timer)}`:'');
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.pmenu){const m=st.pmenu; st.pmenu=null; if(st.mode==='practice') render(); else renderEx();
   const n=document.querySelector(`[data-act="pmenu"][data-m="${m}"]`); if(n) n.focus(); e.stopPropagation();} },true);
 document.addEventListener('click',e=>{ if(st.pmenu&&!e.target.closest('.smenu,[data-act="pmenu"]')&&!e.target.closest('button')){st.pmenu=null; if(st.mode==='practice') render(); else renderEx();} });
@@ -6289,7 +6350,7 @@ if(typeof module!=='undefined') module.exports={gpRead,gpOrder};
 })(typeof window!=='undefined'?window:globalThis);
 
 function gpOn(){return !!(st.gp&&st.gp.song);}
-function gpView(){return gpOn()&&!st.ex&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
+function gpView(){return gpOn()&&(!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
 function gpShow(v){const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
 // Drill's Play dropdown (From a file) opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
@@ -6315,7 +6376,7 @@ function gpOpenFile(buf,name){
   const ti=song.tracks.findIndex(gpSix);
   if(ti<0) return fail(`${name} has no 6-string guitar track to show.`);
   gpStop();
-  if(st.ex) exEnd();
+  if(st.ex&&st.ex.ex!=='gploop') exEnd(); // a song loop waits for its file
   stopMet(); st.paused=false;
   const prev=st.gp&&!st.gp.off&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode}; // the key to come back to
   st.gpErr=''; st.gp={song,name,ti,prev,cur:0,playing:false,loop:null,win:0,lap:null};
@@ -6323,6 +6384,7 @@ function gpOpenFile(buf,name){
   if(saved.fold.gpkey===undefined) saved.fold.gpkey=true; // the explainer starts folded, as the others do
   gpBuild(); gpSetKey(); gpKeepFile(bytes,name);
   if(st.mode!=='drill') setMode('drill'); else render();
+  if(gpLoopS()) gpLoopOpened();
   return true;
 }
 function gpSetKey(){
@@ -6681,8 +6743,411 @@ addEventListener('pagehide',()=>{if(st.gp) gpKeepPlace();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.gp) gpKeepPlace();});
 if(gpRestore()) render();
 
+// ---------- the tutor: Claude, with your own API key, suggests practice sessions made of fretmap's exercises ----------
+// Off until you paste a key (Evan, 2026-12-13). The browser calls api.anthropic.com itself; the key stays in this
+// browser's localStorage under its own name and is never synced, exported or written to the repo. What it sends: the
+// bars you're looping on one track (or 8 bars around where you are), the other guitar track's chord shapes, the key and
+// positions at the top, Drill's setup, the exercise list and how many of each exercise's chips are clean. A proposal is
+// data, checked here (every choice is one the builder offers; every note, interval and chord it claims is recomputed)
+// before you see it, and nothing is saved until you press Accept.
+const TU_KEY='fret-claude-key', TU_USE='fret-claude-usage', TU_URL='https://api.anthropic.com/v1/messages';
+const TU_MODELS=[['claude-opus-5-5','Claude Opus 5.5','best answers, about 5–8¢ a message'],['claude-sonnet-5-5','Claude Sonnet 5.5','about 3–4¢ a message']];
+const TU_PRICE={'claude-opus-5-5':[4,20,0.2,5],'claude-sonnet-5-5':[2,10,0.1,2.5]}; // $ per million tokens: in, out, cache read, cache write
+const tuEl=document.getElementById('tutor');
+const tuKey=()=>{try{return localStorage.getItem(TU_KEY)||'';}catch(e){return '';}};
+const tuModel=()=>TU_MODELS.some(m=>m[0]===saved.tuModel)?saved.tuModel:TU_MODELS[0][0];
+if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; // the explainer starts folded, as the others do
+st.tu={view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
+function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?u:{month:m,n:0,usd:0};}catch(e){return {month:'',n:0,usd:0};}}
+function tuAddUsage(u){
+  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage();
+  o.n++; o.usd+=((u.input_tokens||0)*p[0]+(u.output_tokens||0)*p[1]+(u.cache_read_input_tokens||0)*p[2]+(u.cache_creation_input_tokens||0)*p[3])/1e6;
+  try{localStorage.setItem(TU_USE,JSON.stringify(o));}catch(e){}
+}
+
+// ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
+const TU_STD=[64,59,55,50,45,40];
+function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:TU_STD[s-1])+f;}
+const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
+const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
+function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
+  return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${['','high e','B','G','D','A','low E'][s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
+const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
+const tuParas=t=>String(t||'').split(/\n{2,}/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${tuText(p).replace(/\n/g,'<br>')}</p>`).join('');
+
+// ---- what the tutor is sent
+const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, frets ${p.lo}–${p.hi}`;
+function tuContext(){
+  const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
+    positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
+  if(gpOn()&&!st.gp.off){
+    const g=st.gp, tr=gpTr(), all=saved.tuScope==='track';
+    let us; if(all) us=g.bars.map((b,u)=>u); else if(g.loop) us=g.bars.map((b,u)=>u).filter(u=>u>=g.loop[0]&&u<=g.loop[1]);
+    else {const u0=gpBarAt(Math.max(0,g.cur)); us=g.bars.map((b,u)=>u).filter(u=>u>=u0&&u<u0+8);}
+    const bis=[...new Set(us.map(u=>g.bars[u].bi))].sort((a,b)=>a-b);
+    const fx=n=>[n.hammer&&'slur to next',n.bend&&`bend +${Math.max(...n.bend.map(x=>x.val))} semitones`,n.slide&&'slide',n.vib&&'vibrato',n.pm&&'palm mute',n.tie&&'tied',n.dead&&'dead',n.ghost&&'ghost'].filter(Boolean);
+    const bars={}, chords={}, other=g.song.tracks.find((t,i)=>i!==g.ti&&gpSix(t));
+    for(const bi of bis){
+      bars[`bar ${bi+1}`]=tr.beats.filter(b=>b.bar===bi).map(b=>b.notes.length?b.notes.map(n=>`{${n.s},${n.f}}${fx(n).length?' '+fx(n).join(' '):''}`).join(' + ')+` /${b.d/960}`:`rest /${b.d/960}`).join(' | ');
+      if(other){const b=other.beats.find(b=>b.bar===bi&&b.notes.length); if(b){const fr=[6,5,4,3,2,1].map(s=>{const n=b.notes.find(n=>n.s===s); return n?n.f:'x';}); chords[`bar ${bi+1}`]=fr.join(fr.some(f=>f>9)?'-':'');}}
+    }
+    const mk=g.bars.filter(b=>b.marker&&b.pass===1).map(b=>`${b.marker}: bar ${b.bi+1}`);
+    c.song={file:g.name,title:g.song.title||'',track:tr.name||`Track ${g.ti+1}`,bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
+      looping:!!g.loop,parts:mk,tempo:g.song.tempo,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
+      noteFormat:'{string,fret}, string 1 = high e; effects after it; /length in quarter notes; beats separated by |',notes:bars};
+    if(other) c.song[`chordsOn_${other.name||'the other track'}`]=chords;
+  } else c.drill=buildText(captureBuild());
+  c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
+  return c;
+}
+
+// ---- the exercises the tutor can use, from the builder's own lists
+const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
+const tuPats=list=>list.map(v=>[v,patLabel(v)]);
+const tuStrum=()=>STRUM_ROW().map(([v,l])=>[String(v),l]);
+const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','pos','goal'],prog:['prog','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step']};
+function tuAllowed(ex,k,it){
+  const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
+  switch(k){
+    case 'pattern': return tuPats(ex==='tones'||ex==='prog'&&it&&it.plan==='tones'?TONE_PATS:LINE_PATS);
+    case 'tech': return TECH_CH;
+    case 'prog': return progs;
+    case 'plan': return PLAY_CH;
+    case 'rpat': return tuStrum();
+    case 'pick': return PICK_CH;
+  }
+  return null;
+}
+function tuSystem(){
+  const ex=[
+    `box (Box patterns): a scale line in a position. pattern: ${tuLabs(tuPats(LINE_PATS))}. tech: ${tuLabs(TECH_CH)}.`,
+    `tech (Picking technique): the same, for a technique. tech: ${tuLabs(TECH_CH.slice(1))}. pattern as for box.`,
+    `tones (Chord tones): chord tones over a progression. pattern: ${tuLabs(tuPats(TONE_PATS))}. prog as for prog.`,
+    `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}.`,
+    'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time Evan marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.'];
+  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
+
+How to write:
+- Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the high e, string 6 the low E. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
+- Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts.
+- Plain, friendly English in short paragraphs. No headings, lists of more than four lines, tables or markdown.
+- Technique advice in plain words is welcome (fingers, picking, muting, timing).
+
+How fretmap works:
+- Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
+- goal is a tempo in bpm (30 to 260): a run marked clean at that tempo counts. Pick goals a little above where the player is.
+- Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
+- To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
+- If fretmap returns errors for a proposal, fix exactly those and call the tool again.
+
+Exercises (id, what it is, its fields). Every item may also have pos and goal, except gploop.
+${ex.map(x=>'- '+x).join('\n')}
+${saved.tuAbout?`\nAbout the player, in their words: ${String(saved.tuAbout).slice(0,600)}`:''}`;
+}
+const TU_INT={type:'integer'}, TU_STR={type:'string'}, TU_NOTE={type:'array',items:TU_INT,description:'[string, fret]; string 1 = high e'};
+const TU_TOOL={name:'propose_session',description:'Propose a practice session made of fretmap exercises. fretmap checks it, shows it to the player, and saves it only if they accept.',
+  input_schema:{type:'object',properties:{
+    name:{...TU_STR,description:'Short session name, under 40 characters'},minutes:TU_INT,
+    items:{type:'array',items:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop']},pattern:TU_STR,tech:TU_STR,prog:TU_STR,plan:TU_STR,rpat:TU_STR,pick:TU_STR,
+      pos:TU_INT,goal:TU_INT,a:TU_INT,b:TU_INT,from:TU_INT,to:TU_INT,step:TU_INT,why:{...TU_STR,description:'One or two sentences; notes only as {string,fret}'}},required:['ex','why']}},
+    newProgression:{type:'object',properties:{name:TU_STR,bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['name','bars']},
+    claims:{type:'array',description:'Every theory fact the reply or the items state, for fretmap to check',items:{type:'object',properties:{
+      kind:{type:'string',enum:['inScale','inPosition','interval','chord'],description:'inScale: notes are in the key and scale at the top. inPosition: notes sit in position pos. interval: from, up semitones, sounds as to. chord: frets spell the chord name.'},
+      notes:{type:'array',items:TU_NOTE},pos:TU_INT,from:TU_NOTE,semitones:TU_INT,to:TU_NOTE,name:TU_STR,frets:TU_STR},required:['kind']}}},
+  required:['name','items','claims']}};
+
+// ---- checking a proposal against fretmap's own theory and builder
+function tuChordErr(name,frets){
+  const c=parseChord(name), fr=parseFrets(frets);
+  if(!c) return `fretmap can't read the chord name "${name}".`;
+  if(!fr) return `"${frets}" isn't six frets, low E to high e.`;
+  const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<3) return `${frets} plays fewer than three strings.`;
+  const want=new Set(c.rel.map(r=>(c.root+r)%12)), have=new Set(notes.map(m=>m%12));
+  const extra=[...have].filter(p=>!want.has(p)); if(extra.length) return `${frets} has ${extra.map(p=>noteName(p,c.root)).join(', ')}, which isn't in ${c.name}.`;
+  const third=c.rel.find(r=>r===3||r===4); if(!have.has(c.root)||third!=null&&!have.has((c.root+third)%12)) return `${frets} is missing the root or third of ${c.name}.`;
+  if(c.bass!=null&&Math.min(...notes)%12!==c.bass) return `${c.name} needs ${noteName(c.bass,c.root)} lowest, but ${frets} has something else.`;
+  return '';
+}
+function tuCheck(P){
+  const errs=[], checks=[], pos=positions(cur.key), file=gpOn()&&!st.gp.off;
+  if(!P||typeof P!=='object') return {errs:['No proposal.'],checks};
+  if(typeof P.name!=='string'||!P.name.trim()) errs.push('name is missing.');
+  const items=Array.isArray(P.items)?P.items:[]; if(items.length<1||items.length>6) errs.push('A session needs 1 to 6 items.');
+  const posOk=v=>Number.isInteger(v)&&(v===-1||pos.some(p=>p.lo===v));
+  items.forEach((it,i)=>{
+    const n=`Item ${i+1}`, f=TU_FIELDS[it&&it.ex]; if(!f){errs.push(`${n}: ex must be one of box, tech, tones, prog, gploop.`); return;}
+    Object.keys(it).filter(k=>k!=='ex'&&k!=='why'&&it[k]!=null).forEach(k=>{if(!f.includes(k)) errs.push(`${n} (${it.ex}): ${k} isn't one of its fields (${f.join(', ')}).`);});
+    if(typeof it.why!=='string'||!it.why.trim()) errs.push(`${n}: why is missing.`);
+    if(it.ex==='gploop'){
+      if(!file){errs.push(`${n}: gploop needs a Guitar Pro file open on the highway, and none is.`); return;}
+      const B=st.gp.song.bars.length, iv=(k,lo,hi)=>Number.isInteger(it[k])&&it[k]>=lo&&it[k]<=hi;
+      if(!iv('a',1,B)||!iv('b',it.a||1,B)) errs.push(`${n}: a and b must be bar numbers from 1 to ${B}, a no later than b.`);
+      if(!iv('from',30,100)) errs.push(`${n}: from must be 30 to 100.`);
+      if(!iv('to',it.from||30,150)) errs.push(`${n}: to must be from ${it.from||30} to 150.`);
+      if(!iv('step',1,20)) errs.push(`${n}: step must be 1 to 20.`);
+      return;
+    }
+    for(const k of f){ if(it[k]==null) continue; const L=tuAllowed(it.ex,k,it);
+      if(L&&!L.some(([v])=>String(v)===String(it[k]))) errs.push(`${n} (${it.ex}): ${k} "${it[k]}" isn't one of: ${L.map(x=>x[0]).join(', ')}.`); }
+    if(it.ex==='tech'&&it.tech==='any') errs.push(`${n}: a tech item needs a technique (altpick or slurs).`);
+    if(it.pos!=null&&!posOk(it.pos)) errs.push(`${n}: pos ${it.pos} isn't a position in ${keyName()} ${modeName()}; use ${pos.map(p=>p.lo).join(', ')} or -1.`);
+    if(it.goal!=null&&!(Number.isInteger(it.goal)&&it.goal>=30&&it.goal<=260)) errs.push(`${n}: goal must be a tempo from 30 to 260 bpm.`);
+    if(it.prog==='new'&&!P.newProgression) errs.push(`${n}: prog is "new", but there's no newProgression.`);
+  });
+  const np=P.newProgression;
+  if(np){ const bars=Array.isArray(np.bars)?np.bars:[];
+    if(!bars.length||bars.length>16) errs.push('newProgression needs 1 to 16 bars.');
+    bars.forEach((b,i)=>{const e=tuChordErr(b&&b.name,b&&b.frets); if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
+    if(!items.some(it=>it.prog==='new')) errs.push('newProgression is given, but no item plays over it (prog "new").');
+    if(!errs.some(e=>/^newProgression/.test(e))&&bars.length) checks.push(`${esc(np.name||'The new progression')}: ${bars.map(b=>`${esc(parseChord(b.name).name)} (${esc(b.frets)})`).join(', ')}. Each bar’s frets spell its chord.`);
+  }
+  // the tutor's notes in its words
+  const texts=[P.reply||'',...items.map(it=>it&&it.why||'')].join(' ');
+  for(const m of texts.matchAll(/\{\s*(\d+)\s*,\s*(\d+)\s*\}/g)) if(!tuNoteOk([+m[1],+m[2]])) errs.push(`{${m[1]},${m[2]}} isn't a string and fret on a 6-string neck.`);
+  // its claims, recomputed
+  const nn=n=>{const iv=tuIv(n[0],n[1]); return `${noteName(tuMidi(n[0],n[1])%12)} (${lab(iv)[0]})`;};
+  (Array.isArray(P.claims)?P.claims:[]).forEach((c,i)=>{
+    const n=`Claim ${i+1}`, notes=Array.isArray(c&&c.notes)?c.notes:[];
+    if(c.kind==='inScale'||c.kind==='inPosition'){
+      if(!notes.length||!notes.every(tuNoteOk)){errs.push(`${n}: notes must be [string, fret] pairs.`); return;}
+      const out=notes.filter(x=>!cur.set.has(tuIv(x[0],x[1])));
+      if(out.length){errs.push(`${n}: ${out.map(x=>`{${x[0]},${x[1]}}`).join(', ')} ${out.length>1?'are':'is'} not in ${keyName()} ${modeName()}.`); return;}
+      if(c.kind==='inScale'){checks.push(`${[...new Set(notes.map(x=>noteName(tuMidi(x[0],x[1])%12)))].join(', ')}: all in ${keyName()} ${modeName()}.`); return;}
+      const p=pos.find(p=>p.lo===c.pos); if(!p){errs.push(`${n}: pos ${c.pos} isn't a position in this key.`); return;}
+      const off=notes.filter(x=>x[1]>0&&(x[1]<p.lo||x[1]>p.hi)); if(off.length){errs.push(`${n}: ${off.map(x=>`{${x[0]},${x[1]}}`).join(', ')} ${off.length>1?'are':'is'} outside frets ${p.lo}–${p.hi}.`); return;}
+      checks.push(`${notes.length} note${notes.length>1?'s':''} sit in ${posLabel(p)}, all in the key.`); return;}
+    if(c.kind==='interval'){
+      if(!tuNoteOk(c.from)||!tuNoteOk(c.to)||!Number.isInteger(c.semitones)){errs.push(`${n}: interval needs from, semitones and to.`); return;}
+      const a=tuMidi(c.from[0],c.from[1]), b=tuMidi(c.to[0],c.to[1]);
+      if(a+c.semitones!==b){errs.push(`${n}: {${c.from}} up ${c.semitones} semitones is ${noteName((a+c.semitones)%12)}, not the note at {${c.to}}, which is ${b-a} semitones up.`); return;}
+      checks.push(`${nn(c.from)} up ${c.semitones} semitone${c.semitones===1?'':'s'} is ${nn(c.to)}.`); return;}
+    if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets); if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
+    errs.push(`${n}: kind must be inScale, inPosition, interval or chord.`);
+  });
+  if(!errs.length) checks.push('Every choice is one the builder offers, in positions of the key at the top.');
+  return {errs,checks};
+}
+
+// ---- a checked proposal as session items
+function tuItems(P){
+  const t=now(), key=cur.key, fam=F.fam, mode=F.mode, g=gpOn()?st.gp:null;
+  return P.items.map((it,i)=>{
+    if(it.ex==='gploop'){const tr=gpTr(); return {uid:'t'+i,ex:'gploop',why:it.why,set:{file:g.name,track:tr.name||'',ti:g.ti,a:it.a,b:it.b,from:it.from,to:it.to,step:it.step,now:it.from}};}
+    const set={key,fam,mode}; TU_FIELDS[it.ex].forEach(k=>{if(it[k]!=null) set[k]=it[k];});
+    if(it.ex==='tech'&&!set.pattern) set.pattern='updown';
+    if(it.ex==='prog'&&(set.plan==='line'||set.plan==='tones')&&!set.pattern) set.pattern=set.plan==='tones'?'arp':'updown';
+    return {uid:'t'+i,ex:it.ex,why:it.why,set};
+  });
+}
+function tuChips(it){
+  if(it.ex==='gploop'){const s=it.set; return [`${s.file}${s.track?', '+s.track:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%, +${s.step}% a clean pass`];}
+  const E=exOf(it.ex), s=fillSet(it.ex,it.set), np=st.tu.prop&&st.tu.prop.P.newProgression;
+  const L=sumList(E,{...s,prog:s.prog==='new'?'one':s.prog}); if(s.prog==='new'&&np) L[0]=`${np.name||'New progression'} (new)`;
+  return [...L,`goal ${s.goal} bpm`];
+}
+
+// ---- talking to Claude
+async function tuPost(body){
+  const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
+  const h={'content-type':'application/json','x-api-key':tuKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
+  if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';
+  const r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b)});
+  let j=null; try{j=await r.json();}catch(e){}
+  if(!r.ok){
+    const msg=j&&j.error&&j.error.message||`HTTP ${r.status}`;
+    if(fb&&r.status===400&&/fallback|beta/i.test(msg)){st.tu.noFb=true; return tuPost(body);} // an account without server-side fallbacks
+    throw new Error(r.status===401?'Claude didn’t accept the API key. Check it in ⚙.':r.status===403?`The key isn’t allowed to do that: ${msg}`:r.status===429?`Too many requests, or the account is out of credit: ${msg}`
+      :r.status===529||r.status>=500?'Claude is busy right now. Try again in a minute.':msg);
+  }
+  return j;
+}
+async function tuCall(tries){
+  const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral'}}],tools:[TU_TOOL],tool_choice:{type:'auto'},
+    output_config:{effort:'medium'},messages:st.tu.api};
+  const j=await tuPost(body);
+  if(j.usage) tuAddUsage(j.usage);
+  st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
+  if(j.stop_reason==='refusal'){st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
+  const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session');
+  if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
+  if(!tool){ if(text) st.tu.msgs.push({who:'ai',t:text}); return; }
+  const P={...tool.input,reply:text}, k=tuCheck(P);
+  if(k.errs.length){
+    if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
+      return tuCall(tries+1);}
+    st.tu.pending={id:tool.id,out:'fretmap couldn’t show that proposal; it failed these checks: '+k.errs.join(' ')};
+    if(text) st.tu.msgs.push({who:'ai',t:text});
+    st.tu.msgs.push({who:'err',t:'The tutor suggested a session, but it didn’t pass fretmap’s checks twice, so it isn’t shown:',list:k.errs}); return;
+  }
+  if(text) st.tu.msgs.push({who:'ai',t:text});
+  st.tu.pending={id:tool.id,out:'The player hasn’t answered the proposal.'};
+  st.tu.prop={P,items:tuItems(P),checks:k.checks,id:tool.id}; st.tu.edit=false;
+  st.tu.msgs.push({who:'prop'});
+}
+async function tuSend(text){
+  text=String(text||'').trim(); const T=st.tu; if(!text||T.busy) return;
+  if(!tuKey()){T.view='set'; tuRender(); return;}
+  const content=[];
+  if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
+  if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
+  const ctx=JSON.stringify(tuContext());
+  if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
+  content.push({type:'text',text});
+  T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
+  try{await tuCall(0);}
+  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.pop(); T.ctxSent='';} // that message didn't happen, so it can be sent again
+  T.busy=false; tuRender();
+}
+function tuAccept(){
+  const T=st.tu, p=T.prop; if(!p) return;
+  const t=now(), id=rid('r'); let pid=null;
+  const np=p.P.newProgression;
+  if(np&&p.items.some(it=>it.set.prog==='new')){pid='mine-'+rid('t');
+    LOG.progs=LOG.progs||{}; LOG.progs[pid]={id:pid,name:String(np.name||'From the tutor').slice(0,60),key:cur.key,from:'tutor',created:t,updated:t,gone:false,
+      bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
+  const items=p.items.map((it,i)=>({uid:rid('i')+i,ex:it.ex,set:{...it.set,...(it.set.prog==='new'?{prog:pid}:{})}}));
+  LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor'};
+  saved.rid=id; save(); saveLog();
+  T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
+  T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false;
+  T.msgs.push({who:'note',t:`Saved to Exercises as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
+  tuRender(); exGo(LOG.routines[id],0);
+  if(!wide) tuShow(false); // on a phone the tutor covers the screen: show the exercise
+}
+
+// ---- the column
+function tuPropHTML(){
+  const p=st.tu.prop, ed=st.tu.edit;
+  const items=p.items.map((it,i)=>{const E=exOf(it.ex), s=it.set, lp=it.ex==='gploop';
+    const step=(act,v,tip)=>`<button class="icon sm" data-tu="${act}" data-i="${i}" data-v="${v}" aria-label="${tip}" data-tip="${tip}.">${v<0?'−':'+'}</button>`;
+    const adj=!ed?'':lp?`<span class="tu-adj">Start ${step('from',-5,'Start 5% slower')}<b>${s.from}%</b>${step('from',5,'Start 5% faster')} Up to ${step('to',-5,'Stop 5% lower')}<b>${s.to}%</b>${step('to',5,'Go 5% higher')}</span>`
+      :`<span class="tu-adj">Goal ${step('goal',-5,'Lower the goal by 5 bpm')}<b>${fillSet(it.ex,s).goal} bpm</b>${step('goal',5,'Raise the goal by 5 bpm')}</span>`;
+    return `<div class="tu-item"><div class="tu-ih"><span class="tu-n">${i+1}</span><b>${esc(E?E.name:it.ex)}</b>${ed?`<button class="icon sm" data-tu="rm" data-i="${i}" aria-label="Remove" data-tip="Remove this exercise from the session.">✕</button>`:''}</div>
+      <span class="sumc">${tuChips(it).map(c=>`<span class="chip sm">${esc(c)}</span>`).join('')}</span>${adj}<p class="hint">${tuText(it.why)}</p></div>`;}).join('');
+  return `<div class="tu-prop"><div class="tu-ph"><b>${esc(p.P.name)}</b><small>${p.items.length} exercise${p.items.length===1?'':'s'}${p.P.minutes?` · about ${+p.P.minutes} min`:''}</small></div>
+    <span class="tu-ok">✓ fretmap checked it: ${p.checks.length} check${p.checks.length===1?'':'s'} pass</span>${items}
+    <details class="tu-checks"><summary>What fretmap checked</summary><ul>${p.checks.map(c=>`<li>${c}</li>`).join('')}</ul></details>
+    <div class="tu-acts">${ed?'<button class="btn primary" data-tu="edok" data-tip="Done changing the session.">Done</button>'
+      :`<button class="btn primary" data-tu="accept" data-tip="Save this as a practice session in Exercises and start its first exercise.">Accept</button><button class="btn" data-tu="edit" data-tip="Remove exercises or change their goals before you accept.">Edit</button><button class="btn" data-tu="no" data-tip="Don’t save it. Nothing changes.">Not now</button>`}</div></div>`;
+}
+function tuCtxHTML(){
+  const c=tuContext(), s=c.song, tags=s?[s.file,s.track,`Bars ${s.bars}`,`${s.yourSpeed} speed`]:['Drill’s setup'];
+  const txt=JSON.stringify(c,null,1);
+  return `<div class="tu-ctx" id="tuCtx"><div class="tu-tags">${tags.map((t,i)=>`<span class="chip sm${i?'':' on'}">${esc(t)}</span>`).join('')}<span class="chip sm">${esc(c.focus.key)} ${esc(modeName())}</span></div>
+    ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${Math.round(txt.length/3.2/100)*100||100} tokens, with your message</span>`,`<pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
+}
+function tuSetHTML(){
+  const u=tuUsage(), has=!!tuKey();
+  return `<div class="tu-set">
+    <label>Claude API key<input id="tuKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${has?'A key is saved. Paste a new one to replace it.':'sk-ant-…'}" data-tip="Your own key from the Claude Console. It’s kept only in this browser."></label>
+    <p class="hint">Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It’s kept only in this browser, never in the repo, Gist sync or a backup file, and use is billed to that Console account (not a claude.ai plan).</p>
+    <p class="tu-warn">Anything that runs on this page, such as a browser extension, can read the key. Make one just for fretmap, in its own Console workspace with a monthly spend limit.</p>
+    <label>Model<select id="tuModel" data-tip="Which Claude answers.">${TU_MODELS.map(([v,n,d])=>`<option value="${v}"${v===tuModel()?' selected':''}>${n} (${d})</option>`).join('')}</select></label>
+    <label>From a Guitar Pro file, send<select id="tuScope" data-tip="How much of the song the tutor sees.">${[['loop','the bars I’m looping, or 8 bars from where I am'],['track','the whole track']].map(([v,l])=>`<option value="${v}"${(saved.tuScope||'loop')===v?' selected':''}>${l}</option>`).join('')}</select></label>
+    <label>About you (optional, sent with every message)<textarea id="tuAbout" rows="3" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea></label>
+    <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}.</p>
+    <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
+    <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
+}
+function tuRender(){
+  if(tuEl.hidden) return;
+  const T=st.tu, set=T.view==='set'||!tuKey();
+  const top=`<div class="tu-top"><b>Tutor</b><span class="tu-pill">${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
+    ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
+    <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="${set?'Back to the tutor.':'Your API key, the model, and what the tutor is sent.'}"${set&&!tuKey()?' disabled':''}>${set?'←':'⚙'}</button>
+    <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
+  if(set){tuEl.innerHTML=top+tuSetHTML(); return;}
+  const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t)}</div>`
+    :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
+    :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
+  const ask=gpOn()&&!st.gp.off?'Tell me what’s hard in these bars, and I’ll suggest a practice session made of fretmap’s drills.':'Tell me what you’re struggling with, and I’ll suggest a practice session made of fretmap’s drills. Open a Guitar Pro file in Drill and I’ll see its notes too.';
+  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, draft=(tuEl.querySelector('#tuIn')||{}).value||'';
+  tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="What’s giving you trouble?" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
+  const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
+}
+function tuShow(on){
+  saved.tutor=!!on; save(); tuEl.hidden=!on;
+  document.documentElement.classList.toggle('tu-on',!!on); document.getElementById('tutorBtn').setAttribute('aria-pressed',!!on);
+  tuRender(); if(gpOn()&&st.mode==='drill') requestAnimationFrame(()=>gpHighway());
+}
+document.getElementById('tutorBtn').addEventListener('click',()=>tuShow(tuEl.hidden));
+tuEl.addEventListener('click',e=>{
+  const b=e.target.closest('[data-tu]'); if(!b) return; const a=b.dataset.tu, T=st.tu, i=+b.dataset.i, p=T.prop;
+  switch(a){
+    case 'close': tuShow(false); return;
+    case 'set': T.view=T.view==='set'?'chat':'set'; break;
+    case 'setok':{const k=document.getElementById('tuKeyIn').value.trim(); if(k){try{localStorage.setItem(TU_KEY,k);}catch(_){}}
+      saved.tuModel=document.getElementById('tuModel').value; saved.tuScope=document.getElementById('tuScope').value; saved.tuAbout=document.getElementById('tuAbout').value.trim(); save();
+      if(tuKey()) T.view='chat'; break;}
+    case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
+    case 'clear': Object.assign(T,{msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
+    case 'send': tuSend(document.getElementById('tuIn').value); document.getElementById('tuIn').value=''; return;
+    case 'edit': T.edit=true; break;
+    case 'edok': T.edit=false; break;
+    case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
+    case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
+    case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
+    case 'accept': tuAccept(); return;
+    case 'no': T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
+    default: return;
+  }
+  tuRender();
+});
+tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); const v=e.target.value; e.target.value=''; tuSend(v);}});
+// the "what it's sent" box follows the file, the loop and the key
+let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
+['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));
+
+// ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean pass ----------
+function gpLoopS(){return st.ex&&st.ex.ex==='gploop'?st.ex.base:null;}
+function gpLoopReady(s){return gpOn()&&st.gp.name===s.file;}
+function gpLoopSum(s){return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean pass`;}
+function gpLoopChips(s){return [`${s.file}${s.track?`, ${s.track}`:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%`];}
+function gpLoopApply(){ // the file is open: its track, the bars, the speed
+  const s=gpLoopS(); if(!s||!gpLoopReady(s)) {render(); return;}
+  const g=st.gp; if(g.off) gpSwap(true);
+  let ti=g.song.tracks.findIndex((t,i)=>gpSix(t)&&s.track&&t.name===s.track); if(ti<0) ti=g.song.tracks[s.ti]&&gpSix(g.song.tracks[s.ti])?s.ti:g.ti;
+  if(ti!==g.ti){g.ti=ti; gpStop(); gpBuild();}
+  const ia=g.bars.findIndex(b=>b.bi===s.a-1), ib=g.bars.findIndex((b,u)=>u>=ia&&b.bi===s.b-1);
+  if(ia>=0&&ib>=0) g.loop=[ia,ib];
+  saved.gpSpeed=(s.now||s.from)/100; save(); gpSeek(gpStart());
+  if(st.mode!=='drill') setMode('drill'); else render();
+}
+function gpLoopItem(){const r=st.ex&&st.ex.rid&&LOG.routines[st.ex.rid]; return r&&r.items.find(x=>x.uid===st.ex.uid);}
+function gpLoopClean(){
+  const s=gpLoopS(); if(!s) return; const at=Math.round(saved.gpSpeed*100);
+  if(at>=s.to){s.now=s.to; exRunMark(); saveLog(); render(); return;}
+  s.now=Math.min(s.to,Math.max(at,s.now||s.from)+s.step); saved.gpSpeed=s.now/100; save();
+  const it=gpLoopItem(); if(it){it.set={...it.set,now:s.now}; touch(LOG.routines[st.ex.rid]);}
+  if(st.gp.playing){const q=st.gp.cur; st.gp.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; st.gp.next=null; st.gp.endAt=0;}
+  render();
+}
+function gpLoopHeadHTML(){
+  const s=gpLoopS(); if(!s) return ''; const at=Math.round(saved.gpSpeed*100), done=(s.now||s.from)>=s.to&&at>=s.to;
+  return `<div class="gploop"><div class="exh-top"><span class="lab">Exercise</span></div>
+    <div class="exh-title"><b>Song loop</b><small>bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%</small></div>
+    <p class="hint">${done?`✓ You’ve played it clean at ${s.to}%.`:`Play bars ${s.a}–${s.b} at ${at}%. When it’s clean, mark it and it speeds up ${s.step}%, up to ${s.to}%.`}</p>
+    <button class="btn${done?'':' primary'}" data-tu="gpclean" data-tip="${done?'You reached the top speed. Mark another clean pass to keep it.':`It was clean: next time round at ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%.`}">${done?'Clean again':at>=s.to?'Clean at the top speed':`Clean pass: speed up to ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%`}</button></div>`;
+}
+function gpLoopNeedHTML(){
+  const s=gpLoopS(), open=gpOn()&&st.gp.name===s.file;
+  return `<div class="exh-top"><span class="lab">Exercise</span></div><div class="exh-title"><b>Song loop</b><small>bars ${s.a}–${s.b}</small></div>
+    <p class="hint">${open?`${esc(s.file)} is set aside.`:`This plays bars ${s.a}–${s.b} of <b>${esc(s.file)}</b>${s.track?` (${esc(s.track)})`:''}, which isn’t open in this browser.${gpOn()?` ${esc(st.gp.name)} is open now; opening the other one replaces it.`:''}`}</p>
+    <button class="btn primary" data-tu="${open?'gpback':'gpopen'}" data-tip="${open?'Back to the file on the highway, on these bars.':`Pick ${esc(s.file)} on this computer. It’s read here and never uploaded.`}">${open?'Back to the file':`Open ${esc(s.file)}…`}</button>
+    ${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#exhead [data-tu]'); if(!b) return;
+  const a=b.dataset.tu; if(a==='gpclean') gpLoopClean(); else if(a==='gpopen') gpPickFile(); else if(a==='gpback') gpLoopApply();});
+function gpLoopOpened(){ // after a file is picked during a song loop
+  const s=gpLoopS(); if(!s) return; if(st.gp.name!==s.file) st.gpErr=`That’s ${st.gp.name}. This step plays ${s.file}.`; else {st.gpErr=''; gpLoopApply();}
+  render();
+}
+if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
+
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

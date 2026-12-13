@@ -112,9 +112,10 @@ Everything is kept in the browser's `localStorage`; there is no server.
 - `fret-log-v1` (`LOG_KEY`): the practice log `LOG` (practice sessions and `skills`, which include your songs; your own progressions are saved here too, so they sync).
   Write with `storeLog()` / `saveLog()`. `mergeLogs` joins two copies without dropping anything; `exportLog` and
   `importLog` are the file backup.
+- `fret-claude-key` (`TU_KEY`): the tutor's Claude API key, and `fret-claude-usage` (`TU_USE`) this month's message count and cost. Never synced, exported or put in the repo.
 - `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
-  `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`; these are the app's
-  only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.
+  `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`. With the tutor's key
+  set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.
 - `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file, which `gpKeepPlace` also keeps); `cur` holds what
   is derived from the focus (key, positions, chord, voicing) and is rebuilt by `refresh()`.
 - Collapsible sections: build them with `fold(key, summary, body)`. A `toggle` listener writes `saved.fold[key]`,
@@ -157,3 +158,29 @@ future feature that listens to the guitar.
 - Message style: a short subject naming the area and the change (for example `Drill: loop a section of the tab`),
   then a body in plain words saying what the player now sees.
 - Do not push.
+
+## Tutor (Claude)
+
+- Added 2026-12-13 at Evan's request. Section `// ---------- the tutor` (functions prefixed `tu`), just before `window.__fretDebug`.
+  The header's speech-bubble button (`#tutorBtn`) shows `<aside id="tutor">`: a fixed column on the right on a desktop
+  (`html.tu-on` pads `.app`), the whole screen on a phone. `saved.tutor`, `saved.tuModel`, `saved.tuScope`, `saved.tuAbout`.
+- The browser calls `https://api.anthropic.com/v1/messages` with `fetch` (`tuPost`), headers `x-api-key`,
+  `anthropic-version`, `anthropic-dangerous-direct-browser-access: true`, plus the server-side fallback beta (dropped
+  automatically if the account refuses it). No SDK. Default model `claude-opus-5-5`, effort medium; the system prompt
+  (`tuSystem`, built from the builder's own lists) is cached. With no key nothing is sent. The offline artifact copy
+  can't reach the API.
+- Context (`tuContext`): the focus, the loop's notes as `{string,fret}` (string 1 = high e) on the open track, the other
+  guitar track's chord frets, Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)
+  lasts for the visit.
+- Output: the tool `propose_session` (`TU_TOOL`). `tuCheck` validates it (fields per exercise in `TU_FIELDS`, values
+  from the builder's lists, positions from `positions(cur.key)`, `tuChordErr` for chord names against frets, claims
+  `inScale`/`inPosition`/`interval`/`chord` recomputed); a failure goes back once as an error `tool_result`, then is
+  refused. Notes in text are drawn by `tuNoteHTML`, never named by the model. `tuAccept` writes `LOG.routines` (and
+  `LOG.progs` for a new progression) and starts the session. Items carry `key`, `fam` and `mode` so they play in the
+  key they were made in (`applyBuild` reads `fam`/`mode`).
+- Song loop: session item `ex:'gploop'` (`GPLOOP_EX`, not in the library): `set` = file name, track, `a`/`b` (bar
+  numbers), `from`/`to`/`step` (% of the file's tempo), `now`. `gpView` shows the highway for it; `gpLoopApply` sets the
+  track, loop and speed; `gpLoopClean` steps the speed and marks the item done at the top; without the file,
+  `gpLoopNeedHTML` asks for it and `gpOpenFile` hands back to `gpLoopOpened`.
+- Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
+  edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
