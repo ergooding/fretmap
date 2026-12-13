@@ -91,6 +91,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(X.gpAccVoice([38,45,50,55,59,64],X.parseChord('D5'),'power',null).join()==='0,0,0,,,'&&X.gpAccVoice([40,45,50,55,59,64],X.parseChord('C/G'),'strum',null).join()==='3,3,2,0,1,0','gp accompaniment shapes: drop D, a slash chord');
         {const v=X.gpAccVoice([42,47,52,57,61,66],X.parseChord('A'),'strum',null), M=[42,47,52,57,61,66], p=v.map((f,i)=>f==null?null:(M[i]+f)%12).filter(x=>x!=null); ok(p[0]===9&&new Set(p).size===3&&[9,1,4].every(x=>p.includes(x)),'gp accompaniment with a capo: frets from the capo',v.join());}
         click(d.querySelector('#exhead [data-act=gpacc][data-v=""]')); ok(!g.acc&&g.ev.length===n0&&!d.querySelector('#exhead .gpacch'),'gp accompaniment off',g.ev.length);}
+      // play along with a recording: start together, tap to align, nudges (typed or − +), 100% speed
+      {const P0=d.querySelector('#panel [data-act=gpsync]'); click(P0);
+        ok(g.sync&&d.querySelector('#exhead .gpsync')&&/bpm, 100%/.test(d.getElementById('pbar').textContent),'gp play along on',d.getElementById('pbar')?.textContent);
+        const spb=60/84; w.__now=10; g.cur=0; click(d.querySelector('[data-act=gpsyncgo]'));
+        ok(g.playing&&Math.abs(g.count.t0-(10.15+4*spb))<1e-6&&Math.abs(g.lap.t0-g.count.t0)<1e-6,'gp start together',JSON.stringify(g.count));
+        const inp=()=>d.querySelector('#exhead .gpms[data-w=off]'); inp().value='500'; inp().dispatchEvent(new w.Event('change',{bubbles:true}));
+        ok(X.gpSyncData().off===500&&Math.abs(g.lap.t0-(g.count.t0+0.5))<1e-6,'gp typed nudge moves the playing song',JSON.stringify([X.gpSyncData(),g.lap.t0,g.count.t0]));
+        click(d.querySelector('#exhead [data-act=gpnud][data-w=off][data-d="10"]')); ok(X.gpSyncData().off===510,'gp + nudge',X.gpSyncData().off);
+        d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'[',bubbles:true})); ok(X.gpSyncData().off===500,'gp [ nudges earlier',X.gpSyncData().off);
+        click(d.querySelector('[data-act=play]')); g.cur=0; w.__now=30; g.taps=[];
+        const bar=4*spb; [0,1,2,3].forEach(k=>{w.__now=30+k*bar+(k%2?0.01:-0.01); click(d.querySelector('[data-act=gptap]'));});
+        ok(g.playing&&Math.abs(g.lap.t0-30)<0.011&&g.lap.q0===0&&Math.abs(g.lap.sq-g.bars[4].q0)<1e-9,'gp tap to align',JSON.stringify(g.lap));
+        // a nudge from the Lick section on: later bars play 200 ms later, and the song's time still maps back to its place
+        g.cur=g.bars[9].q0; const fi=d.querySelector('#exhead .gpms[data-w=from]'); fi.value='200'; fi.dispatchEvent(new w.Event('change',{bubbles:true}));
+        const L={t0:0,q0:0}; ok(X.gpSyncData().from[8]===200&&Math.abs(X.gpTimeOf(L,g.bars[9].q0)-(g.bars[9].q0/(84/60)+0.2))<1e-6&&Math.abs(X.gpQAt(L,X.gpTimeOf(L,g.bars[10].q0))-g.bars[10].q0)<1e-6&&Math.abs(X.gpQAt(L,X.gpTimeOf(L,g.bars[3].q0))-g.bars[3].q0)<1e-6,'gp nudge from a section on',JSON.stringify(X.gpSyncData()));
+        text('play along');
+        click(d.querySelector('#exhead .gpsync [data-act=gpsync]')); ok(!g.sync&&!d.querySelector('#exhead .gpsync')&&!g.playing,'gp back to practice speed'); X.saved.gpSync={}; g.cur=0; g.win=0;}
       click(d.querySelector('[data-act=gplab][data-v=key]'));
       ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
       const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);

@@ -200,7 +200,16 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   near the last shape; each chord keeps its first shape. Not found → rests, listed in the hint. `gpChords` reads the real
   track (`g.song.tracks[g.ti]`), never the accompaniment. Songs tab: **Simplified accompaniment** (`gpplayacc`) opens the
   file with the last kind (`saved.gpAcc`, default strum); the place keeps `acc`. Sync controls with Spotify (manual: start
-  together, tap to align, nudges) are a mockup awaiting Evan's OK: https://claude.ai/artifact/9PWTAfEbNKMJCZo95uWKkw
+  together, tap to align, nudges): see Play along below.
+- Play along with a recording (Evan approved the mockup https://claude.ai/artifact/9PWTAfEbNKMJCZo95uWKkw, asking for typed
+  nudges too, 2026-12-13; block `// ---------- playing along with a recording`). Manual: fretmap can't hear or control
+  Spotify. **Play along** in the play bar (`gpsync`) sets `st.gp.sync` (`gpSyncOn()`): `gpRate` holds 100%, and
+  `gpSyncHTML` shows in the left panel under Simplify. Start together (`gpSyncStart`): a bar's count-in to Go (`g.count.t0`),
+  the song at Go + the whole-song offset. Tap to align (`gpTap`, T key): four taps on beat 1 of bars from the now line set
+  the lap (`t0` = mean of tap − expected time) and it joins on the next bar. Nudges in ms (−10000..10000, typed in
+  `.gpms` inputs or −/+ by 10, [ ] keys for the whole song): `saved.gpSync[fid] = {off, from:{u: ms}}`. `off` moves the lap
+  live; `from` nudges (keyed by unrolled bar `u`, the now line's section start or bar) are cumulative from that bar on.
+  `gpTimeOf`/`gpQAt` wrap `gpTimeOf0`/`gpQAt0` and add them (`gpNudgeAt`); a positive one waits at its bar.
 
 ## Evan's rig
 
