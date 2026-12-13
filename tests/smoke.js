@@ -163,6 +163,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       newProgression:{name:'Lick changes',bars:[{name:'Am',frets:'x02210'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'},{name:'G',frets:'320003'}]},
       claims:[{kind:'inScale',notes:[[1,8],[1,5],[2,8],[2,5],[3,7],[3,5]]},{kind:'inPosition',pos:5,notes:[[1,8],[3,7],[4,5]]},{kind:'interval',from:[3,7],semitones:2,to:[3,9]},{kind:'chord',name:'F',frets:'133211'}]}}],stop_reason:'tool_use'};
     ok(!X.tuCheck({name:'x',items:[X.TU_EXAMPLES.ok[2]],claims:[]}).errs.length,`${L} tutor song loop example passes`);
+    { // learning a song's chords: each once in song order, the hardest changes, the closest strum
+      const ctx=X.tuContext().song.chordsToLearn;
+      ok(ctx&&ctx.inSongOrder==='Am (x02210) ×2 → F (133211) → G (320003)'&&ctx.distinct.length===3&&/^Am \(x02210\) → F \(133211\): 1 finger stays, 5 move/.test(ctx.hardestChanges[0])&&ctx.rhythm.feel==='straight'&&/^quarters/.test(ctx.rhythm.closestStrumPatterns[0]),`${L} chords to learn`,JSON.stringify(ctx));
+      const np={name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'},{name:'D',frets:'xx0232'}]};
+      const chk=(items,np2=np)=>X.tuCheck({name:'x',newProgression:np2,items,claims:[]}).errs;
+      const rep=chk([{ex:'prog',prog:'new',plan:'strum',why:'x'}],{name:'V',bars:[{name:'Em7',frets:'022030'},{name:'Em7',frets:'022030'},{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'}]});
+      ok(rep.some(e=>/bars 1–3 are all Em7: give each chord once/.test(e)),`${L} a chord three times in a row is refused`,JSON.stringify(rep));
+      ok(chk([{ex:'prog',prog:'145',chords:[1,2],why:'x'}]).some(e=>/needs prog "new"/.test(e))&&chk([{ex:'prog',prog:'new',chords:[1,5],why:'x'}]).some(e=>/each from 1 to 4/.test(e))&&chk([{ex:'prog',prog:'new',chords:[2,2],why:'x'}]).some(e=>/two different chords/.test(e)),`${L} chords field is checked`);
+      ok(!chk([{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'x'}]).length,`${L} the default chord session passes`);
+    }
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
     const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');
@@ -262,6 +272,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       X.tuLog({kind:'test',n:1}); X.tuLog({kind:'test',n:2}); await wait(80);
       const fl=file.trim().split('\n').map(x=>JSON.parse(x)); ok(fl.length===2&&fl[1].n===2&&/Writing every call to fretmap-tutor-log.jsonl/.test((X.tuRender(),T().textContent)),`${L} log: appends to a file`,file);
       click(q('[data-tu=lstop]')); ok(!X.tuL.h&&!X.saved.tuLog,`${L} log: stops`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
+    { // accepting it: one progression with each chord once, one per change to rock between, one in song order
+      const np={name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'},{name:'D',frets:'xx0232'}]};
+      replies.push({content:[{type:'text',text:'Chords first.'},{type:'tool_use',id:'tu9',name:'propose_session',input:{name:'Verse chords',newProgression:np,items:[{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'Each chord once.'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'The hardest change.'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'The real order.'}],claims:[]}}],stop_reason:'tool_use'});
+      q('#tuIn').value='verse chords'; click(q('[data-tu=send]')); await wait(40);
+      ok(/A → G5/.test(q('.tu-prop').textContent)&&/Em7 → A → G5 → D/.test(q('.tu-prop').textContent),`${L} the card names each item's chords`,q('.tu-prop').textContent.slice(0,300));
+      click(q('[data-tu=accept]')); await wait(20); const r=X.LOG.routines[X.saved.rid], P=r.items.map(it=>X.LOG.progs[it.set.prog]);
+      ok(P.every(Boolean)&&P[0].bars.map(b=>b.name).join()==='Em7,A,G5,D'&&P[1].bars.map(b=>b.name).join()==='A,G5'&&/Verse: A ↔ G5/.test(P[1].name)&&P[2].bars.length===8&&P[2].bars.map(b=>b.name).join()==='Em7,Em7,Em7,Em7,A,G5,D,D'&&r.items.every(it=>!('chords' in it.set))&&X.R.pat==='faithful',`${L} the session saves its progressions`,JSON.stringify(P.map(p=>p&&[p.name,p.bars.map(b=>b.name)])));
+      if(!wide) click(d.getElementById('tutorBtn')); }
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }

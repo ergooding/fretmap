@@ -185,6 +185,12 @@ future feature that listens to the guitar.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
   `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
   (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.
+- Learning a song's chords: the context's `chordsToLearn` (`tuChordPlan`: chords in song order with repeats collapsed as
+  ×n, the hardest changes ranked by `tuChangeCost` from `fingering()`: fingers that stay, fingers that move, hand shift,
+  barre; `tuFeel`: the chord track's strums on a 16th grid and the closest `RPAT` patterns). The default session is each
+  chord once (newProgression may not repeat a chord three times in a row), the hardest changes back and forth, the real
+  order, then the song loop. A prog/tones item's `chords` picks newProgression bars (2-16, any order); Accept saves each
+  distinct pick as its own progression. Any of the 21 strum patterns may be pinned.
 - Chord names (`tuChordErr`): a name must spell exactly its frets' notes (only the perfect 5th may be missing; a bass
   other than the root needs the slash). A refusal lists fretmap's own names for the frets (`tuChordNames`, over `TU_SUFS`)
   so the tutor's one automatic retry can pick one. `CHORD_SUF` reads madd11, m7add11, m11, 11, 6sus2, 7sus2, maj7sus2,

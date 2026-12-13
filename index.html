@@ -6905,15 +6905,49 @@ function tuStdFr(tr,notes){ // a beat's notes as frets on a standard-tuned neck 
   for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-GP_STD[n.s-1])%12)+12)%12; }
   return {fr,as};
 }
-function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar: each change with its count, or what an arpeggio spells
-  const unit=GP_TPQ*4/h.den, out=[]; let last='';
-  const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
-  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm||nm===last) continue;
-    out.push(`${out.length?`${nm} (${tuFretTxt(as)}) on ${tuCount(b.t-h.start,unit)}`:`${nm} (${tuFretTxt(as)})`}`); last=nm; }
+function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (standard tuning), t, arp}; the fullest voicing of each
+  const out=[]; const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
+  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm) continue; const L=out[out.length-1];
+    if(L&&L.name===nm){ if(as.filter(f=>f!=null).length>L.as.filter(f=>f!=null).length){L.as=as; L.fr=fr;} continue; }
+    out.push({name:nm,as,fr,t:b.t}); }
   if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(); // an arpeggio: every note the bar holds
     for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i];}});}
-    const nm=tuChordName(fr); if(nm) out.push(`${nm}, arpeggiated (${tuFretTxt(as)})`); }
-  return out.join(', then ');
+    const nm=tuChordName(fr); if(nm) out.push({name:nm,as,fr,t:bs[0].t,arp:true}); }
+  return out;
+}
+function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar: each change with its count, or what an arpeggio spells
+  const unit=GP_TPQ*4/h.den;
+  return tuBarChordList(tr,beats,h).map((c,i)=>c.arp?`${c.name}, arpeggiated (${tuFretTxt(c.as)})`:i?`${c.name} (${tuFretTxt(c.as)}) on ${tuCount(c.t-h.start,unit)}`:`${c.name} (${tuFretTxt(c.as)})`).join(', then ');
+}
+// ---- what a chord-learning session needs, worked out here: the chords in song order with repeats collapsed, the hardest
+// changes by how far the hand moves (fretmap's own fingering), and the strum patterns closest to the song's rhythm
+function tuChangeCost(a,b){
+  const fa=fingering(a.fr), fb=fingering(b.fr), on=fr=>fr.map((f,s)=>f>0?s:-1).filter(s=>s>=0);
+  const anchors=on(b.fr).filter(s=>a.fr[s]===b.fr[s]&&fa&&fb&&fa.fing[s]===fb.fing[s]).length, moved=on(b.fr).length-anchors;
+  const mean=fr=>{const z=fr.filter(f=>f>0); return z.length?z.reduce((x,y)=>x+y,0)/z.length:0;}, dist=Math.abs(mean(a.fr)-mean(b.fr));
+  const barre=!!(fa&&fa.barre)!==!!(fb&&fb.barre)?2:0;
+  return {score:moved*2+dist*1.5+barre-anchors*2,anchors,moved,dist:Math.round(dist),barre:!!barre};
+}
+function tuChordPlan(tr,bis,bars){
+  const seq=[]; for(const bi of bis) for(const c of tuBarChordList(tr,tr.beats.filter(b=>b.bar===bi),bars[bi])) seq.push({...c,bar:bi+1});
+  if(seq.length<2) return null;
+  const runs=[]; for(const c of seq){const L=runs[runs.length-1]; if(L&&L.c.name===c.name) L.n++; else runs.push({c,n:1});}
+  const lab=c=>`${c.name} (${tuFretTxt(c.as)})`, seen=new Map();
+  for(const r of runs) if(!seen.has(r.c.name)) seen.set(r.c.name,r.c);
+  const pairs=new Map(); for(let i=1;i<runs.length;i++){const a=runs[i-1].c, b=runs[i].c, k=[a.name,b.name].sort().join('|'); if(!pairs.has(k)) pairs.set(k,{a,b,...tuChangeCost(a,b)});}
+  const hard=[...pairs.values()].sort((x,y)=>y.score-x.score).slice(0,4).map(p=>`${lab(p.a)} → ${lab(p.b)}: ${p.anchors?`${p.anchors} finger${p.anchors>1?'s':''} stay${p.anchors>1?'':'s'}`:'no finger stays'}, ${p.moved} move${p.moved===1?'s':''}${p.dist?`, the hand shifts about ${p.dist} fret${p.dist>1?'s':''}`:''}${p.barre?', a barre comes or goes':''}`);
+  return {inSongOrder:runs.map(r=>`${lab(r.c)}${r.n>1?` ×${r.n}`:''}`).join(' → '),distinct:[...seen.values()].map(lab),hardestChanges:hard};
+}
+function tuFeel(tr,bis,bars){ // the song's strum rhythm on a 16th grid (4/4 bars), and the closest of fretmap's strum patterns
+  const hits=new Array(16).fill(0); let n=0, swing=false;
+  for(const bi of bis){ const h=bars[bi]; if(h.num!==4||h.den!==4) continue; if(h.feel) swing=true;
+    const on=new Set(tr.beats.filter(b=>b.bar===bi&&!b.voice&&!b.rest&&b.notes.some(x=>!x.tie)).map(b=>Math.round((b.t-h.start)/240)).filter(x=>x>=0&&x<16));
+    if(!on.size) continue; n++; on.forEach(x=>hits[x]++); }
+  if(!n) return null;
+  const pat=new Set(hits.map((c,i)=>c/n>=0.5?i:-1).filter(i=>i>=0)), at=i=>tuCount(i*240,960);
+  const cand=Object.values(RPAT).filter(P=>P.swing===swing).map(P=>{const H=new Set([...P.steps].map((c,i)=>c!=='.'?i*(16/P.res):-1).filter(i=>i>=0));
+    const inter=[...H].filter(i=>pat.has(i)).length, uni=new Set([...H,...pat]).size; return {id:P.id,name:P.name,sim:uni?inter/uni:0};}).sort((a,b)=>b.sim-a.sim).slice(0,3);
+  return {strums:[...pat].sort((a,b)=>a-b).map(at).join(', '),feel:swing?'swung (shuffle)':'straight',closestStrumPatterns:cand.map(c=>`${c.id} (${c.name}), ${Math.round(c.sim*100)}% alike`)};
 }
 function tuSongFacts(g,tr){
   const s=g.song, B=s.bars, K=g.guess||gpKeyGuess(s), barAt=t=>{let i=0; while(i+1<B.length&&B[i+1].start<=t) i++; return i+1;};
@@ -6984,6 +7018,8 @@ function tuContext(){
     c.song={file:g.name,title:g.song.title||'',artist:g.song.artist||'',track:tr.name||`Track ${g.ti+1}`,...tuSongFacts(g,tr),bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
       looping:!!g.loop,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
       noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = high e; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
+    const ct=other||tr, plan=tuChordPlan(ct,bis,g.song.bars), feel=tuFeel(ct,bis,g.song.bars);
+    if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets low E to high e as played on that track; a change inside a bar has its count.',...chords};
   } else c.drill=buildText(captureBuild());
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
@@ -6995,8 +7031,8 @@ function tuContext(){
 // ---- the exercises the tutor can use, from the builder's own lists
 const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
 const tuPats=list=>list.map(v=>[v,patLabel(v)]);
-const tuStrum=()=>STRUM_ROW().map(([v,l])=>[String(v),l]);
-const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','pos','goal'],prog:['prog','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step']};
+const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
+const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step']};
 function tuAllowed(ex,k,it){
   const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
   switch(k){
@@ -7023,7 +7059,7 @@ function tuSystem(){
     `box (Box patterns): a scale line in a position. pattern: ${tuLabs(tuPats(LINE_PATS))}. tech: ${tuLabs(TECH_CH)}.`,
     `tech (Picking technique): the same, for a technique. tech: ${tuLabs(TECH_CH.slice(1))}. pattern as for box.`,
     `tones (Chord tones): chord tones over a progression. pattern: ${tuLabs(tuPats(TONE_PATS))}. prog as for prog.`,
-    `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}.`,
+    `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
     'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.'];
   return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
@@ -7045,6 +7081,12 @@ How fretmap works:
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
+- Learning a song's chords (the default whenever the player struggles with a song's chords or changes, unless they ask otherwise). Use the context's chordsToLearn and its rhythm:
+  1. First, each chord once: newProgression lists the distinct chords in song order with repeats collapsed (never one chord more than twice in a row), item prog "new", plan strum, rpat the closest strum pattern from rhythm (not straight 8ths unless the song is), a slow goal (about 50 to 60 bpm) so every change lands on time.
+  2. Then the hardest changes from hardestChanges, one or two items, each with chords naming the two bars of newProgression to rock back and forth between (for example chords [3,4]), same strum, a little slower.
+  3. Then the real order: an item with chords listing newProgression's bars in the song's order with its repeats (up to 16), in the song's strum.
+  4. End with the gploop over those bars, starting slow and speeding up.
+  Say in one short line why that order. In later sessions on the same chords (see history), vary how they're played: pick patterns (plan arp, pick), strum then pick, chord tones, or a scale line over the changes, instead of strumming again.
 - A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Offer a simpler shape only if the player agrees.
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 
@@ -7132,10 +7174,15 @@ function tuCheck(P){
     if(it.pos!=null&&!posOk(it.pos)) errs.push(`${n}: pos ${it.pos} isn't a position in ${keyName()} ${modeName()}; use ${pos.map(p=>p.lo).join(', ')} or -1.`);
     if(it.goal!=null&&!(Number.isInteger(it.goal)&&it.goal>=30&&it.goal<=260)) errs.push(`${n}: goal must be a tempo from 30 to 260 bpm.`);
     if(it.prog==='new'&&!P.newProgression) errs.push(`${n}: prog is "new", but there's no newProgression.`);
+    if(it.chords!=null){ const NB=P.newProgression&&Array.isArray(P.newProgression.bars)?P.newProgression.bars.length:0;
+      if(it.prog!=='new') errs.push(`${n}: chords picks bars of newProgression, so it needs prog "new".`);
+      else if(!Array.isArray(it.chords)||it.chords.length<2||it.chords.length>16||!it.chords.every(x=>Number.isInteger(x)&&x>=1&&x<=NB)) errs.push(`${n}: chords must list 2 to 16 bar numbers of newProgression, each from 1 to ${NB}.`);
+      else if(new Set(it.chords).size<2) errs.push(`${n}: chords needs at least two different chords.`); }
   });
   const np=P.newProgression;
   if(np){ const bars=Array.isArray(np.bars)?np.bars:[];
     if(!bars.length||bars.length>16) errs.push('newProgression needs 1 to 16 bars.');
+    for(let i=2;i<bars.length;i++) if(bars[i]&&bars[i-1]&&bars[i-2]&&bars[i].name===bars[i-1].name&&bars[i].name===bars[i-2].name){errs.push(`newProgression bars ${i-1}–${i+1} are all ${bars[i].name}: give each chord once, in song order (a chord may repeat twice in a row at most), and use an item's chords to play it in the song's real order.`); break;}
     bars.forEach((b,i)=>{const e=tuChordErr(b&&b.name,b&&b.frets); if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
     if(!items.some(it=>it.prog==='new')) errs.push('newProgression is given, but no item plays over it (prog "new").');
     if(!errs.some(e=>/^newProgression/.test(e))&&bars.length) checks.push(`${esc(np.name||'The new progression')}: ${bars.map(b=>`${esc(parseChord(b.name).name)} (${esc(b.frets)})`).join(', ')}. Each bar’s frets spell its chord.`);
@@ -7181,7 +7228,7 @@ function tuItems(P){
 function tuChips(it){
   if(it.ex==='gploop'){const s=it.set; return [`${s.file}${s.track?', '+s.track:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%, +${s.step}% a clean pass`];}
   const E=exOf(it.ex), s=fillSet(it.ex,it.set), np=st.tu.prop&&st.tu.prop.P.newProgression;
-  const L=sumList(E,{...s,prog:s.prog==='new'?'one':s.prog}); if(s.prog==='new'&&np) L[0]=`${np.name||'New progression'} (new)`;
+  const L=sumList(E,{...s,prog:s.prog==='new'?'one':s.prog}); if(s.prog==='new'&&np) L[0]=s.chords&&Array.isArray(np.bars)?s.chords.map(x=>(np.bars[x-1]||{}).name).join(' → '):`${np.name||'New progression'}: ${(np.bars||[]).map(b=>b.name).join(' → ')}`;
   return [...L,`goal ${s.goal} bpm`];
 }
 
@@ -7205,7 +7252,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=7, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=8, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -7296,7 +7343,9 @@ function tuAccept(){
   if(np&&p.items.some(it=>it.set.prog==='new')){pid='mine-'+rid('t');
     LOG.progs=LOG.progs||{}; LOG.progs[pid]={id:pid,name:String(np.name||'From the tutor').slice(0,60),key:cur.key,from:'tutor',created:t,updated:t,gone:false,
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
-  const items=p.items.map((it,i)=>({uid:rid('i')+i,ex:it.ex,set:{...it.set,...(it.set.prog==='new'?{prog:pid}:{})}}));
+  const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
+      LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
+  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})}};});
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor'};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
