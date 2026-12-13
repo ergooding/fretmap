@@ -1,0 +1,152 @@
+# Fretmap: notes for Claude
+
+## What this is
+
+Fretmap is Evan's single-page guitar fretboard trainer: intervals, scales and modes, positions (CAGED boxes),
+chord-aware drills, progressions with a metronome, exercises and practice sessions, songs, and a Guitar Pro note
+highway. `README.md` describes every feature from the player's side; keep it in step with the app.
+
+- Repo: github.com/ergooding/fretmap, branch `main`. Local copy on Evan's Windows machine: `C:\code\fretmap`.
+- Hosting: GitHub Pages serves the repo as-is (`.nojekyll`). Live at https://ergooding.github.io/fretmap/.
+  A push to `main` redeploys in about a minute.
+- The whole app is one self-contained `index.html` (about 560 KB, about 6,600 lines, some very long): inline CSS and
+  JS, no build step, no framework. The only outside resource is the Sora font from Google Fonts. Keep it that way.
+- `package.json` exists only for the tests (dev dependency: jsdom). `node_modules/` is ignored by git.
+
+## Working rules (Evan's)
+
+- Commit finished, tested changes in the local folder without asking. **Never push**: Evan pushes.
+- Build only what was asked. No unrequested features, controls or UI.
+- When folding one feature into another, keep its function visible: nothing a player could do before may go missing.
+- Music theory must be correct, and the fretboard display and its text must agree (degrees, note names, chord
+  names, numerals, fingerings, what the tooltip or explainer says). Check the theory on every change.
+- One fretboard and diagram visual language across all tabs. The latest Drill neck style is the standard. A single
+  chord is drawn as an upright chord diagram.
+- Evan mostly uses the desktop layout, so mockups show the desktop layout. Still test phone sizes.
+- Explanation and settings sections are collapsible and remember their state (see `fold(` below).
+- Scale drills start and end on a root.
+- The path or position a drill uses follows the Position picked in the top bar (the focus bar). Whole neck means the
+  five CAGED positions plus a connecting run, boxes low to high starting from the open strings.
+- Before a long step (for example the regression suite), say what is running and roughly how long it takes.
+- Make targeted edits to `index.html`; do not rewrite it.
+
+## Tests
+
+Run `npm install` once. The tests load `index.html` in jsdom and drive it through `window.__fretDebug`.
+
+| Command | What | Time | When |
+| --- | --- | --- | --- |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit` in turn | about 15 min | after a deploy |
+
+The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
+
+- `tests/boot.js`: start-up with saved Drill settings, including an unsaved sketch and a deleted custom progression.
+- `tests/tips.js`: every button and menu has a tooltip with no missing text, in both layouts.
+- `tests/rhythm.js`: progressions across keys, modes and boxes: chords follow the scale degrees, voicings sit in the
+  box with the root in the bass, strum and arpeggio timing on a hand-driven clock.
+- `tests/log.js`: practice log, sessions, clean marks, merge and import, and gist sync against a fake GitHub API.
+- `tests/audit.js`: exhaustive settings audit (every scale, mode, key, position, chord, pattern, subdivision),
+  voicings, quiz questions, Explore dots, text in both layouts, a timed playback run.
+- `tests/fixtures/`: tiny self-made Guitar Pro files (`test-riff*.gp3/.gp4/.gp5`, `highway-demo.gp5`) for the reader
+  checks. See its `README.md`. No one else's music goes here.
+
+A new function a test needs must be added to the `window.__fretDebug={...}` object near the end of the script.
+
+jsdom does not catch layout bugs. Anything visual needs a real-browser check at desktop and phone sizes.
+
+`.github/` cannot be written by remote Claude tools, so Evan adds workflow files himself. The README says the
+regression suite runs on GitHub Actions from `.github/workflows/regression.yml`; that file is not in the local
+checkout as of this writing, so confirm it exists before relying on it.
+
+## Finding things in index.html
+
+Do not read the whole file. Line numbers drift; grep instead. Layout: `<style>` (about the first 1,070 lines),
+a short `<body>` (header, focus bar `#goal`, tab bar `#modes`, side column, `#neck`, `#panel`, hidden `#gpFile`
+input), then one `<script>`.
+
+Section headers in the script look like `// ---------- name ----------` (sub-sections use `// ---- name`). List
+them with:
+
+```
+grep -n -E '^// -{4,}' index.html
+```
+
+Main sections, in file order: typed chords · spelling · strum patterns for a song · persistence · scale logic ·
+triads · audio · build neck · layout detection · focus controls · quiz · drill generation · metronome · strum
+patterns · practice log (merging, gist sync, totals) · render · exercises and practice sessions · Explore, locked ·
+the builder · the Exercises tab · Customize · songs tab · explore a song · events · glossary · browser history ·
+tooltips · loop a section of the tab · the chord builder (upright chord box, small sideways neck) · your own
+progressions · the progression builder pop-up · gpread · Guitar Pro files: a note highway (playback, drawing,
+builder rows and panel).
+
+### Tabs
+
+The tab bar is `<nav id="modes">` with `data-mode` values `explore`, `quiz`, `drill`, `practice` (labelled
+Exercises) and `songs`. Quiz has two kinds, Name it and Find it (`data-act=quiz`, `data-v=name|find`).
+
+### Key names to grep
+
+| Looking for | Grep |
+| --- | --- |
+| Data tables | `const FAMS=` (scale families and modes), `const SHAPES=` (chord shapes), `const PROGS=` (progressions), `CAGED=` and `CAGED_T=` |
+| Positions and boxes | `function positions(`, `function boxNotes(`, `function climbNotes(` (the whole-neck run), `function setWhere(`, `function cycleShapes(` |
+| Chords and voicings | `function buildChords(`, `function findVoicing(`, `function chordBox(` |
+| Drill lines | `function genSeq(` (wraps `genLine`, hands progressions to `genProg`), `function genLine(`, `function genRaw(`, `function genProg(`, `function regen(` |
+| Playback | `function schedule(` and `function pschedule(` (metronome section) |
+| Drawing | `function render(`, `renderBoard`, `renderPrompt`, `renderHowto`, `renderVoice`, `renderTab`, `renderSheet`, `renderPanel`, `renderEx`, `renderGloss`; neck sizing in `layoutNeck` and `setZoom` |
+| Builder rows (Drill and exercises) | `// ---- the builder`; a row is `{k:'prog',name:'Over'}`, `{k:'where',name:'Where'}` and so on |
+| Exercise library | `EXS`, `function exStart(`, `function exGo(` |
+| Chord diagrams | `function cbBox(` (upright chord box), `function cbNeckSVG(` (small sideways neck) |
+| Tooltips and glossary | `function tipFor(`, `TIP_SEL`, `const GLOSS=` |
+| Folds | `fold(` and `data-fold=` |
+| Guitar Pro | functions prefixed `gp` (`gpRead`, `gpOpenFile`, `gpBuild`, `gpPlay`, `gpHighway`, `gpNeck`, `gpBuilderHTML`, `gpPanelHTML`, `gpAct`) |
+
+### State and persistence
+
+Everything is kept in the browser's `localStorage`; there is no server.
+
+- `fret-iv-v1` (`const KEY`): settings, as the `saved` object. `F=saved.focus` (key, scale family, mode, position),
+  `D=saved.drill` (defaults in `DRILL_DEF`), `R=saved.rhythm`, plus score, tempo, labels, `saved.layout` and
+  `saved.fold`. Write with `save()`.
+- `fret-log-v1` (`LOG_KEY`): the practice log `LOG` (practice sessions and `skills`, which include your songs; your own progressions are saved here too, so they sync).
+  Write with `storeLog()` / `saveLog()`. `mergeLogs` joins two copies without dropping anything; `exportLog` and
+  `importLog` are the file backup.
+- `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
+  `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`; these are the app's
+  only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.
+- `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file); `cur` holds what
+  is derived from the focus (key, positions, chord, voicing) and is rebuilt by `refresh()`.
+- Collapsible sections: build them with `fold(key, summary, body)`. A `toggle` listener writes `saved.fold[key]`,
+  so the state is remembered. New explanation or settings sections must use this.
+
+### Layouts
+
+Phone or desktop is picked from the window shape (`// ---------- layout detection ----------`); the header's
+layout button overrides it and the choice is kept in `saved.layout`. The tests fake `matchMedia` to run both.
+
+## Guitar Pro note highway
+
+- Local only. In Drill, the **Over** dropdown has a **Your songs** group whose last entry is **Guitar Pro file…**
+  (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5">`).
+- The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
+  (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
+  message).
+- Nothing is uploaded and the file is not stored: the parsed song lives in `st.gp` and is gone when the page
+  closes. Only two preferences persist, `saved.gpSpeed` and `saved.gplab`.
+- No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
+- The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
+  (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
+
+## Evan's rig
+
+Boss GT-1000 into a Focusrite Scarlett 8i6 on Windows. The guitar is on Analog 1, which a browser sees as the
+left channel. The app does not take audio input today (no `getUserMedia` in `index.html`); this matters for any
+future feature that listens to the guitar.
+
+## Commits
+
+- Run `npm test` first. Stage only the files you changed.
+- Message style: a short subject naming the area and the change (for example `Drill: loop a section of the tab`),
+  then a body in plain words saying what the player now sees.
+- Do not push.
