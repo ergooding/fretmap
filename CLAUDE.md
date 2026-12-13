@@ -289,8 +289,16 @@ future feature that listens to the guitar.
   session came from, otherwise one within `GAP` before it) and `gpLoopClean` calls `tuLinkLoop`. Tools `practice_history`
   (`tuPractice`: recent, tempo_trend, stale, hardest_changes, each worked out from `LOG` plus the notes) and `recall`
   (`tuRecall`: BM25 over said, answer, note and tags, other conversations only, each with `tuConvResults`). The context's
-  `notesAboutWhatIsOpen` (`tuNotesHere`) carries earlier notes about the open song or drill. Embedding hooks `tuEmbedSoon`
-  and `tuEmbedRank` are empty until Evan picks how (keep everything local: never in `LOG`, Gist or the repo).
+  `notesAboutWhatIsOpen` (`tuNotesHere`) carries earlier notes about the open song or drill. Keep all of it local: never
+  in `LOG`, Gist or the repo.
+- Search by meaning (Evan chose an in-browser model, 2026-12-13; block `// ---- search by meaning`). Off until "Turn on" in
+  the tutor's settings (`saved.tuVec`, `tuVecHTML`). Then `tuVEmbedFn` imports transformers.js from jsDelivr (`TU_VLIB`,
+  pinned 4.3.2) and `Xenova/all-MiniLM-L6-v2` q8 (~23 MB) from Hugging Face, once (browser cache after); this is the
+  app's only outside resource besides the font, and only when turned on. `tuVBackfill` embeds every `said` item
+  (`tuDocText`) into IndexedDB `fretmap-tutor-vec` (`tuV.vec` in memory); `tuEmbedSoon` re-embeds after a reply.
+  The recall tool runs `tuRecallRun`: the query's vector, cosine against each message, added to the BM25 score scaled to
+  0-1; a message with no matching word needs cosine ≥ `TU_VMIN`. Tests set `window.__fretEmbed` (texts → unit vectors)
+  in place of the model; jsdom can't fetch it, so the real model is checked only in a browser.
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

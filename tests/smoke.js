@@ -321,6 +321,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(tr&&tr.type==='tool_result'&&tr.tool_use_id==='trc'&&/thumb drags/.test(tr.content),`${L} recall runs as a tool`,tr&&String(tr.content).slice(0,300));
         ok(/notesAboutWhatIsOpen/.test(sentM)&&/thumb drags/.test(sentM),`${L} memory: earlier notes about the open song go in the context`,sentM&&sentM.slice(0,300));
         ok(calls[k1].b.tools.some(t=>t.name==='practice_history')&&calls[k1].b.tools.some(t=>t.name==='recall'),`${L} memory tools offered`);
+        { // search by meaning: off until turned on; with a stand-in model, recall finds a message no word of the query matches
+          replies.push({content:[{type:'text',text:'Press closer to the fret.\nNote: the F barre sounds muted on string 3'}],stop_reason:'end_turn'});
+          q('#tuIn').value='my F chord'; click(q('[data-tu=send]')); await wait(30); X.tu.cid='cvec';
+          const G=[['muffled','muted','buzz','buzzes','dead'],['barre','f']], vecOf=t=>{const v=new Array(32).fill(0); for(const w0 of String(t).toLowerCase().match(/[a-z0-9]+/g)||[]){const g=G.findIndex(x=>x.includes(w0)); v[g>=0?g:2+[...w0].reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,7)%30]+=g>=0?10:1;} const n=Math.hypot(...v)||1; return v.map(x=>x/n);};
+          click(q('[data-tu=set]')); ok(/Search by meaning/.test(T().textContent)&&q('[data-tu=von]')&&!X.saved.tuVec,`${L} meaning: off until turned on`);
+          ok(!(await X.tuRecallRun({query:'muffled'})).found,`${L} meaning: words alone don't find it`);
+          w.__fretEmbed=async ts=>ts.map(vecOf); click(q('[data-tu=von]')); await wait(80);
+          const nS=X.tuHist().filter(h=>h.k==='said').length; ok(X.saved.tuVec&&X.tuV.vec.size===nS&&new RegExp(`${nS} of ${nS} conversation messages`).test(T().textContent),`${L} meaning: every message gets a vector`,`${X.tuV.vec.size} of ${nS}: ${q('.tu-acts [data-tu=voff]')?'':'no off'}`);
+          const mv=await X.tuRecallRun({query:'muffled'}); ok(mv.found&&/muted on string 3/.test(mv.results[0].note||'')&&/meaning/.test(mv.how),`${L} meaning: recall finds it by meaning`,JSON.stringify(mv).slice(0,400));
+          click(q('[data-tu=voff]')); ok(!X.tuV.vec.size&&!X.saved.tuVec&&q('[data-tu=von]'),`${L} meaning: turned off, vectors gone`); click(q('[data-tu=set]')); delete w.__fretEmbed; }
         X.LOG.sessions=X.LOG.sessions.filter(s=>s.id!=='stest'&&s.id!=='sold'); X.tu.pending=pend; }
       let wrote=''; const hnd={name:'fretmap-tutor-history.json',getFile:async()=>({text:async()=>JSON.stringify({v:1,items:[{id:'hold',k:'said',x:'from the file',t0:1,t:1}]})}),createWritable:async()=>({write:async t=>{wrote=t;},close:async()=>{}})};
       w.showSaveFilePicker=async()=>hnd; click(q('[data-tu=set]')); ok(/the player said/.test(q('.tu-hist').textContent)&&q('[data-tu=hfile]'),`${L} tutor history in settings`);

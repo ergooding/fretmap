@@ -7645,7 +7645,7 @@ function tuNoteLine(h){return `${dayText(h.t0)}${h.about&&tuAboutText(h.about)?`
 const tuToks=s=>String(s||'').toLowerCase().replace(/♭/g,'b').replace(/♯/g,'#').match(/[a-g][#b]?(?:m(?:aj)?|dim|aug|sus)?\d*(?:\/[a-g][#b]?)?(?=$|[^a-z0-9])|[a-z0-9]+/g)||[];
 const TU_STOP=new Set('the a an and or of to in on at is it i my me you your for with this that be are was can how what do does not no so but just its im ive dont'.split(' '));
 function tuDocText(h){const a=h.about||{}; return [h.x,h.a,h.note,h.note,a.songName,a.chords&&a.chords.join(' '),a.bars&&`bar ${a.bars[0]} bar ${a.bars[1]}`,a.skillName,a.session&&a.session.name].filter(Boolean).join(' ');}
-function tuRecall(x){
+function tuRecall(x,qv){ // qv: the query's vector, when search by meaning is on
   x=x||{}; const q=tuToks(x.query).filter(w=>!TU_STOP.has(w)), lim=Math.max(1,Math.min(10,+x.limit||6));
   let docs=tuHist().filter(h=>h.k==='said'&&h.c!==st.tu.cid); // this conversation is already in front of the tutor
   if(x.song){const s=String(x.song).toLowerCase(); docs=docs.filter(h=>h.about&&[h.about.songName,h.about.file].some(v=>v&&v.toLowerCase().includes(s)));}
@@ -7653,9 +7653,9 @@ function tuRecall(x){
   const D=docs.map(h=>({h,w:tuToks(tuDocText(h)).filter(w=>!TU_STOP.has(w))})), N=D.length, avg=D.reduce((n,d)=>n+d.w.length,0)/N||1, df={};
   D.forEach(d=>new Set(d.w).forEach(w=>{df[w]=(df[w]||0)+1;}));
   const sc=d=>{let s=0; for(const w of new Set(q)){const f=d.w.filter(v=>v===w).length; if(!f) continue; const idf=Math.log(1+(N-df[w]+.5)/(df[w]+.5)); s+=idf*f*2.2/(f+1.2*(.25+.75*d.w.length/avg));} return s;};
-  const vec=tuEmbedRank(x.query,D.map(d=>d.h.id)); // meaning-based scores, when embeddings are on (none yet: null)
-  const R=D.map((d,i)=>({h:d.h,s:sc(d)+(vec?vec[i]*3:0)})).filter(r=>q.length?r.s>0:true).sort((a,b)=>b.s-a.s||b.h.t0-a.h.t0).slice(0,lim);
-  return {found:R.length,searched:N,how:vec?'words and meaning':'matching words (chord names, bars, song, what was said)',results:R.map(({h})=>({when:dayText(h.t0),conversation:h.c,about:tuAboutText(h.about)||'nothing open',
+  const bm=D.map(sc), top=Math.max(...bm)||1, vec=qv?D.map(d=>{const v=tuV.vec.get(d.h.id); return v?v.reduce((n,a,i)=>n+a*qv[i],0):0;}):null; // cosine: the vectors are unit length
+  const R=D.map((d,i)=>({h:d.h,w:bm[i],m:vec?vec[i]:0,s:bm[i]/top+(vec?Math.max(0,vec[i]):0)})).filter(r=>q.length||vec?r.w>0||r.m>=TU_VMIN:true).sort((a,b)=>b.s-a.s||b.h.t0-a.h.t0).slice(0,lim);
+  return {found:R.length,searched:N,how:vec?'matching words and meaning':'matching words (chord names, bars, song, what was said)',results:R.map(({h})=>({when:dayText(h.t0),conversation:h.c,about:tuAboutText(h.about)||'nothing open',
     playerSaid:h.x,youAnswered:h.a||'(no answer saved)',...(h.note?{note:h.note}:{}),resultsSince:tuConvResults(h.c).slice(0,6)}))};
 }
 // ---- progress queries over the practice log, worked out here
@@ -7694,9 +7694,47 @@ function tuNotesHere(){ // takeaways from earlier conversations about what's ope
   const N=tuHist().filter(h=>h.k==='said'&&h.note&&h.c!==st.tu.cid&&h.about&&(a.file&&h.about.file===a.file||a.song&&h.about.song===a.song||!a.file&&a.skill&&h.about.skill===a.skill));
   return N.length?N.slice(-6).map(tuNoteLine):null;
 }
-// ---- embeddings: not chosen yet; these hooks keep recall working on words alone until they are
-function tuEmbedSoon(hid){}
-function tuEmbedRank(q,ids){return null;}
+// ---- search by meaning (Evan chose an in-browser model, 2026-12-13): off until turned on in the tutor's settings. Then
+// transformers.js (jsDelivr) and a small sentence model (Hugging Face, about 23 MB) are fetched once, cached by the browser,
+// and run here; nothing the player writes leaves the browser for this. Each exchange's text becomes a vector kept in
+// IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
+const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
+const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
+function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-tutor-vec',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
+  q.onsuccess=()=>{const tx=q.result.transaction('v',mode), r=f(tx.objectStore('v')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
+const tuVShow=()=>{ if(st.tu.view==='set') tuRender(); };
+async function tuVEmbedFn(){ // texts → unit vectors
+  if(typeof window.__fretEmbed==='function') return window.__fretEmbed;
+  if(tuV.ext) return tuV.ext;
+  if(!tuV.loading) tuV.loading=(async()=>{ const T=await import(TU_VLIB), files={};
+    const pipe=await T.pipeline('feature-extraction',TU_VMODEL,{dtype:'q8',progress_callback:p=>{ if(p.status!=='progress'||!p.total) return; files[p.file]=[p.loaded,p.total];
+      const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} }});
+    tuV.ext=async texts=>(await pipe(texts,{pooling:'mean',normalize:true})).tolist(); return tuV.ext; })();
+  tuVShow(); try{ return await tuV.loading; }catch(e){ tuV.loading=null; throw e; }
+}
+async function tuVBackfill(){ // every exchange without a vector gets one, a few at a time
+  if(!saved.tuVec||tuV.busy) return; tuV.busy=true;
+  try{ const f=await tuVEmbedFn(); tuV.err='';
+    for(let guard=0;guard<200&&saved.tuVec;guard++){ const todo=tuHist().filter(h=>h.k==='said'&&!tuV.vec.has(h.id)).slice(0,16); if(!todo.length) break;
+      const vs=await f(todo.map(tuDocText)), rows=todo.map((h,i)=>({id:h.id,m:TU_VMODEL,v:Array.from(vs[i]||[])})).filter(r=>r.v.length);
+      if(!rows.length) break; rows.forEach(r=>tuV.vec.set(r.id,r.v)); try{await tuVDb('readwrite',s=>{rows.forEach(r=>s.put(r));});}catch(e){} }
+  }catch(e){ tuV.err=`Couldn’t load the model: ${e.message||e}. Recall still matches words.`; }
+  tuV.busy=false; tuVShow();
+}
+function tuEmbedSoon(hid){ if(!saved.tuVec) return; tuV.vec.delete(hid); setTimeout(tuVBackfill,0); } // after the reply: its answer and Note go in too
+function tuVClear(){ tuV.vec.clear(); tuVDb('readwrite',s=>s.clear()).catch(()=>{}); }
+async function tuRecallRun(x){ // the recall tool: words, plus meaning when it's on and the model is ready
+  let qv=null; if(saved.tuVec&&x&&x.query&&tuV.vec.size){ try{ const f=await tuVEmbedFn(); qv=(await f([String(x.query)]))[0]||null; }catch(e){} }
+  return tuRecall(x,qv);
+}
+function tuVecHTML(){
+  const S=tuHist().filter(h=>h.k==='said'), m=S.filter(h=>tuV.vec.has(h.id)).length, ready=tuV.ext||typeof window.__fretEmbed==='function';
+  const body=saved.tuVec?`<p class="hint">On. ${ready?`The model runs in this browser. ${m} of ${S.length} conversation messages can be found by meaning.`:tuV.loading?`Downloading the model… ${tuV.pct}%`:'The model loads the next time the tutor needs it.'}</p>${tuV.err?`<p class="tu-err" role="alert">${esc(tuV.err)}</p>`:''}<div class="tu-acts"><button class="btn" data-tu="voff" data-tip="Go back to matching words only. The vectors kept in this browser are deleted; your history stays.">Turn off</button></div>`
+    :`<p class="hint">The tutor’s recall finds earlier conversations by matching words. To also find them by meaning (“my barre chord buzzes” finds “F sounds muted”), fretmap downloads a small language model once (about 23 MB, from Hugging Face) and runs it in this browser. What you write isn’t sent anywhere for this.</p><div class="tu-acts"><button class="btn" data-tu="von" data-tip="Download the model once, then search past conversations by meaning as well as words.">Turn on</button></div>`;
+  return fold('tuvec','Search by meaning <span class="hint">· '+(saved.tuVec?'on':'off')+'</span>',body);
+}
 // ---- the exercises the tutor can use, from the builder's own lists
 const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
 const tuPats=list=>list.map(v=>[v,patLabel(v)]);
@@ -7962,7 +8000,7 @@ const TU_TOOLS_MORE=[
       bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['op']}}},required:['ops']}},
   {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement). about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
     input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes']},about:TU_STR,days:TU_INT},required:['what']}},
-  {name:'recall',description:'Search your earlier conversations with the player (not this one): what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
+  {name:'recall',description:'Search your earlier conversations with the player (not this one), by matching words and, when the player has turned it on, by meaning: what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
     input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}}];
 function tuChordTrack(){ const g=st.gp, tr=gpTr(), o=g.song.tracks.find((t,i)=>i!==g.ti&&gpSix(t)); return o||tr; }
 function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name,fr,as,bar}]
@@ -8082,7 +8120,7 @@ function tuRunTool(b){
     if(b.name==='exercise_options') return tuOptions(x.ex);
     if(b.name==='edit_draft') return tuDraftOps(x.ops);
     if(b.name==='practice_history') return tuPractice(x);
-    if(b.name==='recall') return tuRecall(x);
+    if(b.name==='recall') return tuRecallRun(x);
     return {error:`fretmap has no tool ${b.name}.`};
   }catch(e){return {error:`fretmap failed running ${b.name}: ${e.message}`};}
   finally{st.gp=g0;}
@@ -8108,7 +8146,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=13, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=14, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -8157,10 +8195,10 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
     const said=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(); if(said) st.tu.msgs.push({who:'ai',t:said});
-    const out=j.content.filter(b=>b.type==='tool_use').map(b=>{
+    const out=await Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
       if(b.name==='propose_session') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call propose_session on its own, once the other tools have answered.'};
       if(rounds>=12) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
-      const r=tuRunTool(b); return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:JSON.stringify(r)};});
+      const r=await tuRunTool(b); return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:JSON.stringify(r)};}));
     lg.toolResults=out.map((r,i)=>({name:j.content.filter(b=>b.type==='tool_use')[i].name,error:!!r.is_error,chars:r.content.length}));
     tuLog(lg); st.tu.api.push({role:'user',content:out}); tuRender();
     return tuCall(tries,shapeTry,rounds+1); }
@@ -8263,6 +8301,7 @@ function tuSetHTML(){
     <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</p>
     <p class="hint">The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price and pays in full only for what’s new.</p>
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
+    ${tuVecHTML()}
     ${tuLogHTML()}
     <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
     <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
@@ -8303,7 +8342,9 @@ tuEl.addEventListener('click',e=>{
       saved.tuModel=document.getElementById('tuModel').value; saved.tuScope=document.getElementById('tuScope').value; saved.tuAbout=document.getElementById('tuAbout').value.trim(); save();
       if(tuKey()&&!T.keyErr) T.view='chat'; break;}
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
-    case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); break;
+    case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); tuVClear(); break;
+    case 'von': saved.tuVec=true; save(); tuVBackfill(); break;
+    case 'voff': delete saved.tuVec; save(); tuVClear(); tuV.err=''; break;
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;
@@ -8462,7 +8503,7 @@ function tabBuilderHTML(){
   return `<div class="gprow"><span class="blab">Tab</span><b class="gpname">${esc(T.name||'Tab')}</b><span class="hint">${T.bars.length} bar${T.bars.length>1?'s':''} of ${esc(T.time||'4/4')} · ${T.tempo} bpm at 100% · ${esc(gpTuneName(gpTr()))}</span></div>
     ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
-tuFileLoad(); tuLogLoad();
+tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); // the model comes from the browser's cache after the first time
 if(saved.fold.tulog===undefined) saved.fold.tulog=true;
 // the column's width: drag its left edge (or arrow keys on it); double-click puts it back
 const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
@@ -8481,7 +8522,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
