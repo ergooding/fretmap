@@ -210,7 +210,8 @@ html.wide{font-size:19px}
 .app.wide .goal{grid-area:goal;flex-direction:row;gap:12px;align-items:stretch}
 .app.wide .focus{flex:0 0 auto;min-width:0}
 .app.wide .focus-sum{cursor:default}
-.app.wide .focus-grid{flex:1;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr);padding:6px 10px 8px}
+.app.wide .focus-grid{flex:1;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);padding:6px 10px 8px}
+.app.wide .goal.fsong .focus-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.6fr)}
 .app.wide .prompt{font-size:1rem;align-items:flex-start}
 .app.wide .prompt .big{font-size:2.1rem}
 .app.wide .neck-box{grid-area:neck;flex:none;height:clamp(240px,42vh,620px)}
@@ -1212,6 +1213,7 @@ html:not(.wide) .tu-grip{display:none}
       <label class="fk">Scale<select id="selFam"></select></label>
       <label class="fk">Mode<select id="selMode"></select></label>
       <label class="fs">Song<select id="selSong"></select></label>
+      <label class="ft">Tuning<select id="selTune"></select></label>
       <div class="fpos"><label for="selPos">Position</label><div class="posrow"><button class="icon pstep" data-step="-1" aria-label="Previous position">◀</button><select id="selPos"></select><button class="icon pstep" data-step="1" aria-label="Next position">▶</button></div></div>
     </div>
   </div>
@@ -1628,7 +1630,9 @@ function boxShape(p){
       if(fr.some(f=>f!==null&&(f<0||f>NF||(f>0&&(f<p.lo||f>p.hi))||(f===0&&p.lo>1)))) continue;
       if(!fr.every((f,s)=>f===null||want.has(pcRef(s,f)))) continue;
       let a=refToAct(fr,p.lo,p.hi); if(a&&!fingering(a)&&a[0]!=null){a=a.slice(); a[0]=null;} // a drop string the hand can't add is left out
-      if(a&&a.some(f=>f!=null)&&a.every((f,s)=>f===null||want.has(pc(s,f)))&&fingering(a)) return a;}
+      if(a&&dropOff()){a=a.slice(); for(let s=0;s<3;s++){const lo=a.findIndex(f=>f!=null); if(lo<0||pc(lo,a[lo])===cur.key) break; a[lo]=null;}} // the root stays lowest
+      const lo=a?a.findIndex(f=>f!=null):-1;
+      if(lo>=0&&pc(lo,a[lo])===cur.key&&[...want].every(x=>a.some((f,s)=>f!=null&&pc(s,f)===x))&&a.every((f,s)=>f===null||want.has(pc(s,f)))&&fingering(a)) return a;}
     return null;};
   let fr=hit?tryOff(hit[1]):null;
   if(!fr){const keep={chord:cur.chord,pcs:cur.chordPcs,lo:cur.lo,hi:cur.hi}; cur.chord=cur.chords[0]; cur.chordPcs=want; cur.lo=p.lo; cur.hi=p.hi;
@@ -2067,6 +2071,17 @@ function fillSelects(){
   selPos.innerHTML='<option value="-1">Whole neck</option>'+cur.pos.map(p=>`<option value="${p.lo}">${p.label}</option>`).join('')
     +(cur.custom?`<option value="${cur.custom.lo}">${cur.custom.label}</option>`:'');
   selPos.value=F.pos;
+  const sT=document.getElementById('selTune'), tf=tunFind(MIDI), fileT=gpOn()&&gpSix(gpTr())?gpTr().tuning.slice().reverse():null;
+  sT.innerHTML=TUNINGS.map(t=>`<option value="${t[0]}">${t[1]}${fileT&&tunSame(fileT,t[2])?' (from the file)':''}</option>`).join('')
+    +(tf?'':`<option value="custom">Custom: ${esc(tunNotes())}${fileT&&tunSame(fileT,MIDI)?' (from the file)':''}</option>`)
+    +(fileT&&!tunFind(fileT)&&!tunSame(fileT,MIDI)?`<option value="file">Custom: ${esc(tunNotes(fileT))} (from the file)</option>`:'');
+  sT.value=tf?tf[0]:'custom';
+}
+function tuneTo(m){ // the player's guitar is in this tuning now: the neck, positions, chord names and sounds follow it
+  if(!tunOK(m)||tunSame(m,MIDI)) return false;
+  setTuning(m); saved.tune=MIDI.slice(); refresh();
+  if(F.pos>=0&&!cur.pos.some(p=>p.lo===F.pos)){F.pos=-1; refresh();} // that position isn't one in this tuning
+  st.visible=new Set(cur.allowed); save(); return true;
 }
 function focusSong(){ // the song the focus is on, in Song mode
   if(saved.fmode!=='song') return null;
@@ -2122,6 +2137,8 @@ selKey.onchange=()=>{F.key=+selKey.value;focusChanged();};
 selFam.onchange=()=>{F.fam=selFam.value;F.mode=0;D.chord=0;focusChanged();};
 selMode.onchange=()=>{F.mode=+selMode.value;D.chord=0;focusChanged();};
 selPos.onchange=()=>{F.pos=+selPos.value;st.picking=false;focusPosChanged();focusChanged();};
+document.getElementById('selTune').onchange=e=>{const v=e.target.value, t=TUNINGS.find(x=>x[0]===v), m=t?t[2]:v==='file'&&gpOn()?gpTr().tuning.slice().reverse():null;
+  if(m&&tuneTo(m)){fillSelects(); focusChanged();} else fillSelects();};
 document.getElementById('focusBtn').onclick=e=>{
   const g=document.getElementById('focusGrid'); g.hidden=!g.hidden; e.currentTarget.setAttribute('aria-expanded',!g.hidden);
 };
@@ -3559,7 +3576,7 @@ function dotsFold(){ // the key for a scale line, folded until you open it
     ${row(pass,`${term('passing','Passing tones')}: the rest of ${scale}, in pearl.`)}
     ${row(ring.slice(0,1),`The gold ring marks ${hn}, where each pass starts and ends.`)}
     ${row(out.slice(0,1),`A dashed edge marks a note from outside ${keyName()} ${modeName()}.`)}
-    </div><p class="hint">${saved.labels==='notes'?'The dots show note names.':`The labels count from ${D.ref==='chord'?`${rootName(cur.chord)}, the root of ${cur.chord.name}`:`${keyName()}, the key`}.`}${cur.whole?'':` Notes on each string, low E to high e: ${per.join(' ')}.`}${D.pad&&!cur.voicing?' No voicing fits this box, so the chord step is skipped.':''}${wide?'':' Tap the chord in the Over row again to hear it.'}</p>`);
+    </div><p class="hint">${saved.labels==='notes'?'The dots show note names.':`The labels count from ${D.ref==='chord'?`${rootName(cur.chord)}, the root of ${cur.chord.name}`:`${keyName()}, the key`}.`}${cur.whole?'':` Notes on each string, ${tunLH()}: ${per.join(' ')}.`}${D.pad&&!cur.voicing?' No voicing fits this box, so the chord step is skipped.':''}${wide?'':' Tap the chord in the Over row again to hear it.'}</p>`);
 }
 function fingKey(){ // the key for a strummed or picked chord with Fingers on, from the dots the neck draws
   const v=cur.voicing, FA=v&&fingering(v.frets); if(!FA) return '';
@@ -3618,7 +3635,7 @@ function fcCardHTML(){
   const S=fr.map((f,s)=>f==null?null:{s,f}).filter(Boolean);
   const kd=n=>{const iv=(n-cur.key+12)%12; return cur.set.has(iv)?lab(iv)[0]:'–';};
   return `<div class="vc-head"><b>?</b><span>not a chord</span></div>
-    <div class="cc-tab" style="--n:${S.length}"><span class="cc-l">String</span>${S.map(n=>`<span>${['E','A','D','G','B','e'][n.s]}</span>`).join('')}<span class="cc-l">Note</span>${S.map(n=>`<b>${esc(cbSp(pc(n.s,n.f)))}</b>`).join('')}<span class="cc-l">In key</span>${S.map(n=>`<span>${kd(pc(n.s,n.f))}</span>`).join('')}</div>
+    <div class="cc-tab" style="--n:${S.length}"><span class="cc-l">String</span>${S.map(n=>`<span>${STR_LET[n.s]}</span>`).join('')}<span class="cc-l">Note</span>${S.map(n=>`<b>${esc(cbSp(pc(n.s,n.f)))}</b>`).join('')}<span class="cc-l">In key</span>${S.map(n=>`<span>${kd(pc(n.s,n.f))}</span>`).join('')}</div>
     <p>Frets <code>${fretText(fr)}</code>. These notes don’t make a chord, so there’s no fingering${FL?' and the dots show note names':''}.</p>
     <div class="row"><button class="chip" data-act="fchear" data-tip="Hear the notes you fretted, low to high.">▶ Hear it</button></div>${tail}`;
 }
@@ -3863,7 +3880,7 @@ function lkChordCardHTML(x,O={}){ // Explore's card for the chord you clicked: t
     const S=x.tri.frets.map((f,s)=>f===null?null:{s,f}).filter(Boolean), nm=n=>{const q=pc(n.s,n.f); return (sp.find(z=>z.p===q)||{name:noteName(q)}).name;};
     const dg=n=>chordIv(ch,(pc(n.s,n.f)-ch.root+12)%12)[0], top=dg(S[2]), bot=dg(S[0]);
     o=`<div class="vc-head"><b>${esc(triName(ch))}</b><b class="rn">${esc(bareRoman(ch.roman))}</b><span>in ${esc(lkScale())} · triad</span></div>
-      <div class="cc-tab" style="--n:3"><span class="cc-l">String</span>${S.map(n=>`<span>${['E','A','D','G','B','e'][n.s]}</span>`).join('')}<span class="cc-l">Note</span>${S.map(n=>`<b style="--c:${COL[(pc(n.s,n.f)-ch.root+12)%12]}">${esc(nm(n))}</b>`).join('')}<span class="cc-l">In ${esc(triName(ch))}</span>${S.map(n=>`<span>${dg(n)}</span>`).join('')}</div>
+      <div class="cc-tab" style="--n:3"><span class="cc-l">String</span>${S.map(n=>`<span>${STR_LET[n.s]}</span>`).join('')}<span class="cc-l">Note</span>${S.map(n=>`<b style="--c:${COL[(pc(n.s,n.f)-ch.root+12)%12]}">${esc(nm(n))}</b>`).join('')}<span class="cc-l">In ${esc(triName(ch))}</span>${S.map(n=>`<span>${dg(n)}</span>`).join('')}</div>
       <p class="kc-mode">${INV_NAME[x.tri.inv]}: ${bot} on the bottom, ${top} on top.</p>`;}
   else if(holds) o+=`<p class="kc-mode">${esc(holds.name)} is the ${mc.mode} color note.</p>`;
   if(v){const degs=v.frets.map((f,s)=>f===null?'×':chordIv(ch,(pc(s,f)-ch.root+12)%12)[0]);
@@ -4800,8 +4817,8 @@ function vpickHTML(sk,n){
   const now_=ownF?fretText(ownF):(list[0]?fretText(list[0].frets):'');
   return `<div class="vpop" role="group" aria-label="Voicing for ${esc(n)}"><div class="vp-top"><b>${esc(n)} in this song</b>${own?`<button class="chip" data-act="vclear" data-n="${esc(n)}">Let Fretmap choose</button>`:''}</div>
     <div class="shapes">${list.map(v=>{const t=fretText(v.frets); return `<button class="shape" data-act="vset" data-n="${esc(n)}" data-f="${t}" aria-pressed="${t===now_}" aria-label="${esc(v.name)}, ${t}">${voiceSVG(v,c.root,c)}<code>${t}</code><span>${esc(t===fretText(ownF||[])?'Yours':v.name)}</span></button>`;}).join('')}</div>
-    <div class="vp-type"><label class="seglab" for="vType">Or type</label><input id="vType" value="${own?esc(own):''}" placeholder="${now_||'x02220'}" autocomplete="off" spellcheck="false" aria-label="${esc(n)} voicing, low E to high E"><button class="btn" data-act="vtype" data-n="${esc(n)}">Use it</button><button class="btn" data-act="vhear" data-n="${esc(n)}">Hear it</button></div>
-    <p class="hint" id="vMsg" role="status">Frets from low E to high E. x mutes a string.</p></div>`;
+    <div class="vp-type"><label class="seglab" for="vType">Or type</label><input id="vType" value="${own?esc(own):''}" placeholder="${now_||'x02220'}" autocomplete="off" spellcheck="false" aria-label="${esc(n)} voicing, ${esc(tunLH())}"><button class="btn" data-act="vtype" data-n="${esc(n)}">Use it</button><button class="btn" data-act="vhear" data-n="${esc(n)}">Hear it</button></div>
+    <p class="hint" id="vMsg" role="status">Frets from ${tunLH()}. x mutes a string.</p></div>`;
 }
 function songEditor(id){
   const sk=LOG.skills[id], parts=songParts(sk), key=sk.key??0, r=sk.rating||0;
@@ -5302,7 +5319,7 @@ const onClick=e=>{
     case 'vset': case 'vtype': case 'vclear':{
       const sk=LOG.skills[st.song], n=b.dataset.n; if(!sk) return;
       let f=act==='vset'?parseFrets(b.dataset.f):act==='vtype'?parseFrets((document.getElementById('vType')||{}).value):null;
-      if(act==='vtype'&&!f){const m=document.getElementById('vMsg'); if(m){m.textContent='That needs six strings, low E to high E, such as x32010 or x02220.'; m.style.color='var(--bad)';} return;}
+      if(act==='vtype'&&!f){const m=document.getElementById('vMsg'); if(m){m.textContent=`That needs six strings, ${tunLH()}, such as x32010 or x02220.`; m.style.color='var(--bad)';} return;}
       const vs={...(sk.voicings||{})}; if(f) vs[n]=fretText(f); else delete vs[n];
       setSong(st.song,{voicings:vs}); if(D.line==='prog'&&D.prog===st.song) refresh();
       if(f) hearFrets(f); render(); return;}
@@ -5602,7 +5619,7 @@ const TIPS=[
  ['[data-act="fcset"]',el=>el.dataset.k?`Start from <b>${esc(el.dataset.k)}</b> as it sits in this position, then change its notes.`:'Mute every string and start from nothing.'],
  ['[data-act="fchear"]',()=>'Hear the notes you fretted, low to high.'],
  ['[data-act="lock"][data-v="off"]',()=>'<b>Make it the key</b>: clicking a note makes it the new key, keeping the scale and mode.'],
- ['[data-act="lkfv"]',el=>{const fr=JSON.parse(el.dataset.j), FA=fingering(fr); return `<b>${esc(el.getAttribute('aria-label'))}</b>. Fingers, low E to high e: ${fr.map((f,s)=>f===null?'×':f===0?'open':FA.fing[s]).join(' ')}${FA.barre?`, finger 1 barred across fret ${FA.barre.f}`:''}. ${wide?'Hover to see it on the neck; click to hear it and keep it there.':'Tap to hear it and see it on the neck.'}`;}],
+ ['[data-act="lkfv"]',el=>{const fr=JSON.parse(el.dataset.j), FA=fingering(fr); return `<b>${esc(el.getAttribute('aria-label'))}</b>. Fingers, ${esc(tunLH())}: ${fr.map((f,s)=>f===null?'×':f===0?'open':FA.fing[s]).join(' ')}${FA.barre?`, finger 1 barred across fret ${FA.barre.f}`:''}. ${wide?'Hover to see it on the neck; click to hear it and keep it there.':'Tap to hear it and see it on the neck.'}`;}],
  ['[data-act="labels"][data-v="fing"]',()=>'<b>Fingers</b>: label a chord\'s dots by the finger that frets them (1 index, 2 middle, 3 ring, 4 pinky, 0 open), with its barre, and list its common shapes up the neck.'],
  ['[data-act="exlab"][data-v="fing"]',()=>'<b>Fingers</b>: label a chord\'s dots by the finger that frets them (1 index, 2 middle, 3 ring, 4 pinky, 0 open), with its barre, and list its common shapes up the neck.'],
  ['[data-act="lktri"]',el=>el.dataset.v==='tri'?'<b>Triads</b>: the chord as three notes on three neighbouring strings, every inversion up the neck. The others show as rings on the neck.':'<b>Full shapes</b>: the chord’s common shapes up the neck, with fingers.'],
@@ -5639,8 +5656,8 @@ const TIPS=[
  ['[data-act="partadd"]',()=>'Add another part, like a chorus or bridge. Parts play one after another when you practice.'],
  ['[data-act="partdel"]',()=>'Remove this part and its chords from the song.'],
  ['[data-act="vpick"]',el=>`Pick how to play <b>${esc(el.dataset.n)}</b> in this song.${el.classList.contains('own')?' Gold frets mean it’s your own choice.':''}`],
- ['[data-act="vset"]',el=>`Play ${esc(el.closest('.vpop').getAttribute('aria-label').replace('Voicing for ',''))} as ${esc(el.dataset.f)}, low E to high E, whenever you practice this song. You’ll hear it.`],
- ['[data-act="vtype"]',()=>'Use the frets typed here, low E to high E.'],
+ ['[data-act="vset"]',el=>`Play ${esc(el.closest('.vpop').getAttribute('aria-label').replace('Voicing for ',''))} as ${esc(el.dataset.f)}, ${esc(tunLH())}, whenever you practice this song. You’ll hear it.`],
+ ['[data-act="vtype"]',()=>`Use the frets typed here, ${tunLH()}.`],
  ['[data-act="vhear"]',()=>'Hear the typed shape, or the current one.'],
  ['[data-act="vclear"]',()=>'Forget your voicing and let Fretmap pick a shape for each box.'],
  ['[data-sg="pat"]',()=>{const sk=LOG.skills[st.song], P=sk&&songPat(sk); return P?`<b>${P.name}</b>: ${counting(P)}. Saved with this song.`:'';}],
@@ -6023,8 +6040,8 @@ function cbHTML(b,ui,o){
   else{
     const V=b.spot?cbVoicings(b.root,b.suf,b.spot.s,b.spot.f):[], mine=!V.some(isOn), ch=cbCh(b.root,b.suf), iv=cbIv(b.suf);
     const own={fr:b.fr,fg:cbFing(b.fr),snd:b.fr.filter(f=>f!=null).length,inner:0,miss:0}, L=mine?[own,...V]:V;
-    const pills=L.map((v,i)=>{const on=isOn(v); return `<button class="chip" data-cb="v" data-i="${i}" data-tip="${esc(`<b>${cbFt(v.fr)}</b>: ${v===own?'the voicing you had':cbDescribe(v)}. Frets from low E to high E.`)}" aria-pressed="${on}">${on?'✓ ':''}<code>${cbFt(v.fr)}</code>${on?`<small>${v===own?'the one you had':cbDescribe(v)}</small>`:''}</button>`;}).join('');
-    const cards=L.map((v,i)=>`<button class="cb-vc" data-cb="v" data-i="${i}" data-tip="${esc(`<b>${cbFt(v.fr)}</b>: ${v===own?'the voicing you had':cbDescribe(v)}. Frets from low E to high E.`)}" aria-pressed="${isOn(v)}">${cbBox(v.fr,b.root,b.suf,ui.mode)}<code>${cbFt(v.fr)}</code><small>${v===own?'The voicing you had':cbDescribe(v)}</small></button>`).join('');
+    const pills=L.map((v,i)=>{const on=isOn(v); return `<button class="chip" data-cb="v" data-i="${i}" data-tip="${esc(`<b>${cbFt(v.fr)}</b>: ${v===own?'the voicing you had':cbDescribe(v)}. Frets from ${tunLH()}.`)}" aria-pressed="${on}">${on?'✓ ':''}<code>${cbFt(v.fr)}</code>${on?`<small>${v===own?'the one you had':cbDescribe(v)}</small>`:''}</button>`;}).join('');
+    const cards=L.map((v,i)=>`<button class="cb-vc" data-cb="v" data-i="${i}" data-tip="${esc(`<b>${cbFt(v.fr)}</b>: ${v===own?'the voicing you had':cbDescribe(v)}. Frets from ${tunLH()}.`)}" aria-pressed="${isOn(v)}">${cbBox(v.fr,b.root,b.suf,ui.mode)}<code>${cbFt(v.fr)}</code><small>${v===own?'The voicing you had':cbDescribe(v)}</small></button>`).join('');
     const tones=iv.map(x=>{const p=(b.root+x)%12, inV=b.fr.some((f,s)=>f!=null&&pc(s,f)===p), d=chordIv(ch,x); return `<span class="cb-tone" style="--c:${COL[x]}${inV?'':';opacity:.45'}"><b>${esc(cbSp(p))}</b><small>${x?d[0]:'root'}${inV?'':' (left out)'}</small></span>`;}).join('');
     p3=drawer('p3',`3 · ${esc(ch.name)} voicings${b.spot?` with the root on the ${cbSpotName(b.spot)}`:''}`,'3 · Voicing',pills,labs,
       `<div class="cb-vs">${cards}</div><div class="cb-res"><span class="cb-nm">${esc(ch.name)}</span><span class="cb-rn big">${esc(ch.roman)}</span><div class="cb-tones">${tones}</div><button class="btn primary cb-hear" data-cb="hear" data-tip="Hear the chord, strummed low to high.">▶ Hear it</button></div>`,true);
@@ -6517,11 +6534,11 @@ function gpOpenFile(buf,name){
   gpStop();
   if(st.ex&&st.ex.ex!=='gploop') exEnd(); // a song loop waits for its file
   stopMet(); st.paused=false;
-  const prev=st.gp&&!st.gp.off&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode}; // the key to come back to
+  const prev=st.gp&&!st.gp.off&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}; // the key and tuning to come back to
   st.gpErr=''; st.gp={song,name,ti,prev,cur:0,playing:false,loop:null,win:0,lap:null};
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
   if(saved.fold.gpkey===undefined) saved.fold.gpkey=true; // the explainer starts folded, as the others do
-  gpBuild(); gpSetKey(); gpKeepFile(bytes,name);
+  gpBuild(); gpSetTune(); gpSetKey(); gpKeepFile(bytes,name);
   if(st.mode!=='drill') setMode('drill'); else render();
   if(gpLoopS()) gpLoopOpened();
   return true;
@@ -6534,7 +6551,7 @@ function gpSetKey(){
 }
 function gpClose(){
   if(!st.gp) return; gpStop(); gpForget(); const p=st.gp.prev; st.gp=null; st.gpErr='';
-  if(p){Object.assign(F,{key:p.key,fam:p.fam,mode:p.mode}); if(p.fmode==='song'&&focusSong()===null) saved.fmode='song';}
+  if(p){Object.assign(F,{key:p.key,fam:p.fam,mode:p.mode}); if(p.fmode==='song'&&focusSong()===null) saved.fmode='song'; if(tunOK(p.tune)) tuneTo(p.tune);}
   refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); regen();
 }
 function gpBuild(){
@@ -6796,11 +6813,14 @@ function gpHead(){
 
 // ---------- the builder rows and the panel ----------
 const GP_STD=[64,59,55,50,45,40];
-function gpTuneName(t){
-  const n=t.tuning.map(m=>noteName(m%12)).reverse().join(' ');
-  if(t.tuning.every((m,i)=>m===GP_STD[i])) return 'standard';
-  if(t.tuning.every((m,i)=>i===5?m===38:m===GP_STD[i])) return `drop D (${n})`;
-  return n;
+function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G A D)", "custom (…)"
+  if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
+  const L=tunLabel(t.tuning.slice().reverse()); return /^[A-Z][a-z]/.test(L)?L[0].toLowerCase()+L.slice(1):L;
+}
+function gpSetTune(){ // the neck takes the open track's tuning, as the key comes from the file; closing the file puts yours back
+  const tr=gpTr(); if(!tr||!gpSix(tr)) return false;
+  const m=tr.tuning.slice().reverse(); if(tunSame(m,MIDI)) return false;
+  tuneTo(m); st.gp.tuned=tunLabel(); return true;
 }
 function gpBuilderHTML(){
   const g=st.gp, s=g.song, tr=gpTr(), K=g.guess, sig=K.ks===0?'no sharps or flats':`${Math.abs(K.ks)} ${K.ks>0?'sharp':'flat'}${Math.abs(K.ks)>1?'s':''}`;
@@ -6850,7 +6870,7 @@ document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target
   const rd=new FileReader(); rd.onload=()=>{const buf=rd.result.slice(0); if(gpOpenFile(rd.result,f.name)) gpImport([{name:f.name,buf}]).then(gpFilesLoad);}; rd.onerror=()=>{if(gpView()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
 document.addEventListener('change',e=>{
   if(!gpOn()) return;
-  if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); render();} // the key stays: it's the song's
+  if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); if(gpSetTune()) fillSelects(); render();} // the key stays: it's the song's
   if(e.target.id==='gpKey'&&e.target.value!=='cur'){const [k,m]=e.target.value.split(':').map(Number); Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();}
 });
 function gpAct(act,b){
@@ -7145,11 +7165,11 @@ const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tu
 
 // ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
 const TU_STD=[64,59,55,50,45,40];
-function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:TU_STD[s-1])+f;}
+function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
 const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
 const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
 function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
-  return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${['','high e','B','G','D','A','low E'][s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
+  return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
 // a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply)
 const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
@@ -7247,12 +7267,13 @@ function tuChordName(fr){ // frets low E to high e (null = not played), named as
   return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
-function tuStdFr(tr,notes){ // a beat's notes as frets on a standard-tuned neck that sound the same pitch classes
+function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track) and fr (frets on fretmap's neck, in its tuning, for the same
+  // notes: the same frets when the neck has the track's tuning, as it does once the file is open)
   const fr=[null,null,null,null,null,null], as=[null,null,null,null,null,null];
-  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-GP_STD[n.s-1])%12)+12)%12; }
+  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-MIDI[i])%12)+12)%12; }
   return {fr,as};
 }
-function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (standard tuning), t, arp}; the fullest voicing of each
+function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (on fretmap's neck), t, arp}; the fullest voicing of each
   const out=[]; const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
   for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm) continue; const L=out[out.length-1];
     if(L&&L.name===nm){ if(as.filter(f=>f!=null).length>L.as.filter(f=>f!=null).length){L.as=as; L.fr=fr;} continue; }
@@ -7572,7 +7593,7 @@ function tuChordNames(fr){
 }
 function tuChordErr(name,frets){
   const c=parseChord(name), fr=parseFrets(frets);
-  if(!fr) return `"${frets}" isn't six frets, low E to high e.`;
+  if(!fr) return `"${frets}" isn't six frets, string 6 (${STR_NAME[0]}) to string 1 (${STR_NAME[5]}).`;
   const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<3) return `${frets} plays fewer than three strings.`;
   const sugg=()=>{const n=tuChordNames(fr); return n.length?` fretmap's names for ${frets}: ${n.join(', ')}. Use one of these, or keep the name and give a shape that matches it.`:` fretmap has no name for ${frets}; use a simpler shape for that bar.`;};
   if(!c) return `fretmap can't read the chord name "${name}".`+sugg();
@@ -8042,7 +8063,7 @@ function gpLoopApply(){ // the file is open: its track, the bars, the speed
   const s=gpLoopS(); if(!s||!gpLoopReady(s)) {render(); return;}
   const g=st.gp; if(g.off) gpSwap(true);
   let ti=g.song.tracks.findIndex((t,i)=>gpSix(t)&&s.track&&t.name===s.track); if(ti<0) ti=g.song.tracks[s.ti]&&gpSix(g.song.tracks[s.ti])?s.ti:g.ti;
-  if(ti!==g.ti){g.ti=ti; gpStop(); gpBuild();}
+  if(ti!==g.ti){g.ti=ti; gpStop(); gpBuild(); if(gpSetTune()) fillSelects();}
   const ia=g.bars.findIndex(b=>b.bi===s.a-1), ib=g.bars.findIndex((b,u)=>u>=ia&&b.bi===s.b-1);
   if(ia>=0&&ib>=0) g.loop=[ia,ib];
   saved.gpSpeed=(s.now||s.from)/100; save(); gpSeek(gpStart());
@@ -8095,6 +8116,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi});
 Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();

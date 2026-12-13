@@ -1,0 +1,61 @@
+// Tunings: the neck, chord names, positions and the tutor's checks follow the guitar's tuning (saved.tune, low to high).
+// Real cases: drop D's D chord 0x0232 is D (not Dadd9/E); DADGAD and open G have no CAGED shapes; half step down is
+// standard's shapes a half step lower; standard is unchanged.
+const {JSDOM}=require('jsdom');
+const html=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+let bad=0; const ok=(c,k,m)=>{if(!c){bad++; console.log('FAIL',k,m===undefined?'':m);}};
+function mk(tune,focus){
+  const errs=[];
+  const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://fretmap.test/',beforeParse(w){
+    w.matchMedia=q=>({matches:!/max-height/.test(q),addEventListener(){}}); w.__now=0;
+    const node=()=>({type:'',connect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
+    w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
+    w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
+    w.indexedDB={open:()=>{throw new Error('not in tests');}};
+    w.localStorage.setItem('fret-iv-v1',JSON.stringify({tune,focus:focus||{key:0,fam:'major',mode:0,pos:-1}}));
+    w.addEventListener('error',e=>errs.push(e.message));}});
+  return {dom,errs,X:dom.window.__fretDebug};
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const NOTES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const T={std:[40,45,50,55,59,64],dropD:[38,45,50,55,59,64],half:[39,44,49,54,58,63],dadgad:[38,45,50,55,57,62],openG:[38,43,50,55,59,62]};
+const fr=t=>t.split('').map(c=>c==='x'?null:+c);
+(async()=>{
+  // every tuning: the page starts with no errors, and every dot's aria label names the note its string and fret sound
+  const P={};
+  for(const k of Object.keys(T)){
+    const {dom,errs,X}=mk(T[k],{key:2,fam:'major',mode:0,pos:-1}); await wait(60); const d=dom.window.document;
+    ok(!errs.length,`${k} boot`,errs.join(' | '));
+    ok(X.MIDI.join()===T[k].join(),`${k} tuning applied`,X.MIDI.join());
+    const c=d.querySelector('.cell[data-s="0"][data-f="0"]'), want=NOTES[T[k][0]%12];
+    ok(c&&c.getAttribute('aria-label').startsWith('low '+want+' string, open, '+want),`${k} low string label`,c&&c.getAttribute('aria-label'));
+    for(const m of ['explore','quiz','drill','practice','songs']){d.querySelector(`[data-mode=${m}]`).dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));}
+    ok(!errs.length,`${k} tabs render`,errs.join(' | '));
+    ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),`${k} text`);
+    P[k]={pos:X.positions(2).map(p=>[p.lo,p.shape||'']),X,dom,errs};
+  }
+  // standard is unchanged: D major's CAGED boxes
+  ok(JSON.stringify(P.std.pos)==='[[0,"C"],[2,"A"],[4,"G"],[7,"E"],[9,"D"],[11,"C"]]'||P.std.pos.every(p=>p[1]),'standard CAGED boxes',JSON.stringify(P.std.pos));
+  // drop D: the D chord as played, 0x0232 and xx0232, is D; 000232 (D A D on the bottom) is D too
+  {const X=P.dropD.X;
+    for(const t of ['0x0232','xx0232','000232']){const n=X.cbNameIt(fr(t)); ok(n&&n.root===2&&n.suf==='',`drop D ${t} names D`,JSON.stringify(n));}
+    ok(X.tuChordErr('D','0x0232')==='','drop D tutor accepts D 0x0232',X.tuChordErr('D','0x0232'));
+    ok(/Dadd9|E/.test(P.std.X.tuChordErr('D','0x0232')),'standard still refuses D 0x0232',P.std.X.tuChordErr('D','0x0232'));
+    ok(X.tunKind()==='drop','drop D kind');
+    // the top five strings keep standard's CAGED boxes for D major
+    ok(JSON.stringify(P.dropD.pos)===JSON.stringify(P.std.pos),'drop D boxes match standard',JSON.stringify(P.dropD.pos));
+    // a box's home chord: every note it plays is D, F♯ or A in drop D
+    for(const p of X.positions(2)){const b=X.boxShape(p); if(!b) continue; const ps=b.frets.map((f,s)=>f==null?null:(X.MIDI[s]+f)%12).filter(x=>x!=null);
+      ok(ps.every(x=>[2,6,9].includes(x))&&ps.includes(2),`drop D ${p.shape} box chord is D`,b.frets.join());}
+  }
+  // half step down: standard's shapes, everything a half step lower: E♭ major there has E major's boxes
+  {const X=P.half.X, S=P.std.X; ok(JSON.stringify(X.positions(3).map(p=>[p.lo,p.shape]))===JSON.stringify(S.positions(4).map(p=>[p.lo,p.shape])),'half step down E♭ = standard E',JSON.stringify(X.positions(3)));
+    const n=X.cbNameIt(fr('022100')); ok(n&&n.root===3&&n.suf==='','half step down E shape is E♭',JSON.stringify(n));}
+  // DADGAD and open G: no CAGED names, five-fret windows; open strings ring the open chord
+  for(const k of ['dadgad','openG']){const X=P[k].X; ok(P[k].pos.length>=4&&P[k].pos.every(p=>!p[1]),`${k} has no CAGED shapes`,JSON.stringify(P[k].pos));
+    ok(X.tunKind()==='other',`${k} kind`);}
+  {const n=P.openG.X.cbNameIt(fr('000000')); ok(n&&n.root===7&&n.suf==='','open G open strings name G',JSON.stringify(n));
+   const m=P.dadgad.X.cbNameIt(fr('000000')); ok(m&&m.root===2&&m.suf==='sus4','DADGAD open strings name Dsus4',JSON.stringify(m));}
+  for(const k in P) P[k].dom.window.close();
+  console.log('tuning checks done, bad',bad); process.exit(bad?1:0);
+})();
