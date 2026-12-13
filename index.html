@@ -7019,6 +7019,15 @@ function gpSongInfo(s){ // everything fretmap can read from a file for its Songs
     tempos:[...new Set((s.tempos||[]).map(t=>t.bpm).filter(x=>x>0))],capo:tr.capo||0,tuning:gpTuneName(tr),meters:[...new Set(meters)],bars:s.bars.length,
     tracks:s.tracks.map(t=>[t.name,gpSix(t)?1:0]),chordTrack:ct.i,sections:s.bars.map((h,i)=>h.marker?[h.marker,i+1]:null).filter(Boolean),
     parts,chordsFrom:any?(tr.beats.some(b=>b.chordName)?'file':'notes'):'none'};}
+function gpNameFromFile(I,file){ // a file with no title or artist inside it: read them from a name like "Artist - Title.gp4" (or Artist_-_Title)
+  const base=file.replace(/\.gp\w*$/i,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim(), m=base.split(/\s+[-–—]\s+/);
+  I.named=[];
+  if(m.length!==2||!m[0]||!m[1]) return I;
+  const same=(a,b)=>a.toLowerCase().replace(/[^a-z0-9]+/g,'')===b.toLowerCase().replace(/[^a-z0-9]+/g,'');
+  if(!I.name){I.name=m[1]; I.named.push('title'); if(!I.artist){I.artist=m[0]; I.named.push('artist');}}
+  else if(!I.artist){const k=same(m[1],I.name)?0:same(m[0],I.name)?1:-1; if(k>=0){I.artist=m[k]; I.named.push('artist');}}
+  return I;
+}
 async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one result each, and one file failing never stops the rest
   // opt.asNew: add it as its own song even when one has its title; opt.into: the song this file is for (replace or add its file)
   const out=[];
@@ -7028,7 +7037,7 @@ async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one resul
       const u=new Uint8Array(f.buf), id=gpHash(u), had=gpSongOf(id);
       if(had&&!(opt.into&&had===opt.into)){r.status='dup'; r.song=had; r.msg=`already in your songs as ${LOG.skills[had].name}`; continue;}
       let song; try{song=gpRead(u.buffer.slice(u.byteOffset,u.byteOffset+u.length));}catch(e){throw new Error(e.message);}
-      const I=gpSongInfo(song); let name=(I.name||f.name.replace(/\.gp\d$/i,'').replace(/[_]+/g,' ')).trim().slice(0,80);
+      const I=gpNameFromFile(gpSongInfo(song),f.name); let name=(I.name||f.name.replace(/\.gp\d$/i,'').replace(/[_]+/g,' ')).trim().slice(0,80);
       const slugOf=n=>'song:'+(n+' '+I.artist).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
       let sid=opt.into||slugOf(name), o=LOG.skills[sid];
       if(!opt.into&&o&&!o.gone&&o.gp){
@@ -7049,7 +7058,7 @@ async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one resul
         setSong(nid,{gp,key:I.key,minor:I.minor,tempo:I.tempo||undefined,capo:Math.min(9,I.capo)}); sid=nid;
         r.status='added';
       }
-      r.song=sid; r.info=I;
+      r.song=sid; r.info=I; if(I.named.length) r.note=`${I.named.join(' and ')} from the file name`;
     }catch(e){r.status='fail'; r.msg=`couldn’t read it: ${String(e&&e.message||e).replace(/\.$/,'')}`;}
     finally{ if(onEach) onEach(r,out.length,files.length); }
   }
@@ -7077,7 +7086,7 @@ function gpImpHTML(){
   const ic={added:'✓',linked:'✓',dup:'!',clash:'!',fail:'✕'};
   const rows=I.res.map((r,i)=>{const sk=r.song&&LOG.skills[r.song], nm=sk?esc(sk.name):'';
     const t=r.status==='added'?`Added · ${nm}${sk&&sk.artist?' — '+esc(sk.artist):''}`:r.status==='linked'?`Linked · ${esc(r.msg)}`:r.status==='dup'?`Already in your songs as ${nm}`:r.status==='clash'?esc(r.msg[0].toUpperCase()+r.msg.slice(1)):`Couldn’t read it: ${esc(r.msg.replace(/^couldn’t read it: /,''))}`;
-    const small=esc(r.file)+(r.status==='added'||r.status==='linked'?' · '+esc(det(r)):r.status==='fail'&&/\.gp\b|Guitar Pro 7/.test(r.msg)?' · save it as .gp5 from Guitar Pro, then add it again':'');
+    const small=esc(r.file)+(r.status==='added'||r.status==='linked'?' · '+esc(det(r))+(r.note?' · '+esc(r.note):''):r.status==='fail'&&/\.gp\b|Guitar Pro 7/.test(r.msg)?' · save it as .gp5 from Guitar Pro, then add it again':'');
     const acts=r.status==='added'||r.status==='linked'||r.status==='dup'?`<button class="chip" data-act="gpshow" data-id="${esc(r.song)}">${r.status==='dup'?'Show song':'Open'}</button>`:r.status==='clash'?`<button class="chip" data-act="gpimpnew" data-i="${i}">Add as its own song</button><button class="chip" data-act="gpshow" data-id="${esc(r.song)}">Show song</button>`:'';
     return `<div class="gp-r ${r.status}"><span class="ic">${ic[r.status]}</span><span><b>${t}</b><small>${small}</small></span><span class="acts">${acts}</span></div>`;}).join('')
     +I.names.slice(n).map((f,k)=>`<div class="gp-r"><span class="ic">…</span><span><b>${k?'Waiting':'Reading…'}</b><small>${esc(f)}</small></span><span></span></div>`).join('');
@@ -8085,7 +8094,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();

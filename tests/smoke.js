@@ -126,6 +126,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(R.map(r=>r.status).join()==='added,added,clash,dup,fail,fail','gp import statuses',R.map(r=>r.status+':'+(r.msg||'')).join(' | '));
         const sk=X.LOG.skills[R[0].song];
         ok(sk&&sk.name==='Highway demo in A minor'&&sk.artist==='Self-made test file'&&sk.key===9&&sk.minor===true&&sk.tempo===84&&sk.gp&&sk.gp.file==='highway-demo.gp5'&&sk.key===9&&sk.minor&&sk.tempo===84,'gp song fields',JSON.stringify(sk&&{k:sk.key,m:sk.minor,t:sk.tempo,gp:sk.gp&&sk.gp.file}));
+        {const N=(f,n,ar)=>X.gpNameFromFile({name:n,artist:ar},f);
+          const a1=N('Pavement_-_Cream_Of_Gold.gp4','',''), a2=N('Cream of Gold - Pavement.gp5','Cream of gold',''), a3=N('riff.gp5','',''), a4=N('X - Y.gp5','T','Me');
+          ok(a1.name==='Cream Of Gold'&&a1.artist==='Pavement'&&a2.artist==='Pavement'&&a2.name==='Cream of gold'&&!a3.name&&!a3.artist&&a4.name==='T'&&a4.artist==='Me'&&!a4.named.length,'gp artist and title from the file name',JSON.stringify([a1,a2,a3,a4]));}
         ok(sk&&sk.parts.map(p=>p.name+': '+p.text).join(' | ')==='Riff: (Am, Am, F, G) x2 | Lick: (Am) x2, F, G','gp song parts',sk&&JSON.stringify(sk.parts)); // A minor: i, ♭VI, ♭VII
         ok((await X.gpDbList()).length===2,'gp files stored once');
         mode('songs'); text('gp songs');

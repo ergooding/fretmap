@@ -157,7 +157,8 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   out everything in code: title, artist, album, key (`gpKeyGuess`), tempo, capo, tuning, meters, tracks, sections
   from markers, and parts in playing order whose chords come from the chord track (`gpChordTrack`, named by the
   tutor's `tuBarChordList` plus power chords, spelled in the song's key by `gpInKey`, squeezed by `gpSqueeze`). The
-  song keeps a small summary in `sk.gp` (synced; no bytes). Linking a typed song fills only empty fields.
+  song keeps a small summary in `sk.gp` (synced; no bytes). A file with no title or artist inside it gets them from an
+  "Artist - Title" file name (`gpNameFromFile`; Evan chose this over a Claude Haiku step, 2026-12-13). Linking a typed song fills only empty fields.
   `gpOpenSong(id)` opens a song's file on the highway.
 - Songs tab UI: `songsPage` is a one-line-per-song table (`songRows`, search `st.songQ`) beside the pane: the song editor
   (with its file row: Play along, Replace file, Remove file), the import results (`st.songPane='imp'`, `gpRunImport`,
