@@ -210,7 +210,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       q('#tuIn').value='how do I play bar 1'; click(q('[data-tu=send]')); await wait(30);
       const last=[...T().querySelectorAll('.tu-msg.ai')].pop();
       ok(last&&last.querySelector('p').textContent==='Hold the shape.'&&last.querySelectorAll('ul li').length===2&&last.querySelector('li b').textContent==='Bars 1–2'&&last.querySelectorAll('li .tun').length===2&&last.querySelector('.tu-offer [data-tu=offer]')&&!/Offer:|\*\*/.test(last.textContent),`${L} tutor reply is scannable`,last&&last.innerHTML.slice(0,300));
-      const n=calls.length; click(last.querySelector('[data-tu=offer]')); await wait(30);
+      { const g=X.tuShape('5-7-7-x-x-x | bar 1 | Hold it'), am=X.tuShape('x-0-2-2-1-0'), nb=X.tuShape('5-8-7-x-x-x | bar 1'), wide4=X.tuShape('1-x-x-x-x-9'), b9=X.tuShape('x02210 | bar 99');
+        ok(g.svg&&g.bar===1&&g.fingers===3&&!g.errs,`${L} shape: one from the bar draws`,JSON.stringify(g.errs));
+        ok(am.name==='Am'&&/<svg class="updiag"/.test(am.svg),`${L} shape: named from its notes`,am.name);
+        ok(nb.errs&&/bar 1 on Lead doesn’t play \{5,8\}/.test(nb.errs[0]),`${L} shape: a note not in the bar is refused`,JSON.stringify(nb.errs));
+        ok(wide4.errs&&/spans frets 1–9/.test(wide4.errs.join()),`${L} shape: an unplayable stretch is refused`,JSON.stringify(wide4.errs));
+        ok(b9.errs&&/no bar 99/.test(b9.errs.join()),`${L} shape: a bar the song doesn't have is refused`);
+        replies.push({content:[{type:'text',text:'Hold one shape.\n\nShape: 5-7-7-x-x-x | bar 1 | Hold it\nShape: 5-8-7-x-x-x | bar 1'}],stop_reason:'end_turn'});
+        q('#tuIn').value='shape?'; click(q('[data-tu=send]')); await wait(30);
+        const m=[...T().querySelectorAll('.tu-msg.ai')].pop(); ok(m.querySelectorAll('.tu-shape svg').length===1&&/Every note is in bar 1/.test(m.textContent)&&m.querySelectorAll('.tu-shx').length===1&&!/Shape:/.test(m.textContent),`${L} tutor draws only checked shapes`,m.innerHTML.slice(0,300)); }
+      replies.push({content:[{type:'text',text:'Ok.\n\nOffer: Loop bars 1–2 from 30%.'}],stop_reason:'end_turn'}); q('#tuIn').value='ok'; click(q('[data-tu=send]')); await wait(30);
+      const last2=[...T().querySelectorAll('.tu-msg.ai')].pop();
+      const n=calls.length; click(last2.querySelector('[data-tu=offer]')); await wait(30);
       ok(calls.length===n+1&&calls.at(-1).b.messages.at(-1).content.at(-1).text==='Yes, set that up as a session.'&&!T().querySelector('[data-tu=offer]'),`${L} tutor offer button asks for the session`);
       if(wide){ const g=q('.tu-grip'); g.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})); ok(X.saved.tuW>=320&&d.documentElement.style.getPropertyValue('--tuw')===X.saved.tuW+'px',`${L} tutor column resizes`,X.saved.tuW);
         g.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true})); ok(X.saved.tuW==null&&!d.documentElement.style.getPropertyValue('--tuw'),`${L} tutor column width resets`); }

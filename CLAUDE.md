@@ -180,6 +180,9 @@ future feature that listens to the guitar.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
   `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
   (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.
+- Shapes: a reply line "Shape: <frets> | bar <n> | <caption>" is drawn by `tuShape` with `uprightSVG` and `fingering()`, only if
+  it's within four frets and four fingers and, with a bar, every fretted note is played in that bar on the open track;
+  otherwise a short refusal shows instead.
 - Keys: `typingIn(target)` (text inputs, textareas, selects, contenteditable, anything in `#tutor`) stops the global
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy

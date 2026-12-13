@@ -1135,6 +1135,13 @@ html:not(.wide) .tu-grip{display:none}
 .tu-warn{border-left:3px solid var(--bad);padding:6px 10px;background:var(--bg);margin:0;font-size:.78rem}
 .gploop{display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:4px}
 .tu-hist{margin:6px 0;padding-left:18px;font-size:.92em;max-height:260px;overflow:auto}.tu-hist li{margin:0 0 6px}
+
+.tu-shape{margin:2px 0 10px;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 4px;background:var(--surface)}
+.tu-shape .updiag{width:170px;min-width:170px;height:auto;flex:none}
+.tu-shape figcaption{display:flex;flex-direction:column;gap:3px;font-size:.88em}
+.tu-shape figcaption b{font-size:1.1em}
+.tu-shok{color:var(--good);font-size:.85em;font-weight:600}
+.tu-shx{font-size:.85em;margin:0 0 9px}
 </style>
 </head>
 <body>
@@ -6797,12 +6804,34 @@ function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
 // a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply)
 const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+// a "Shape:" line: frets low E to high e, an optional bar and a caption. fretmap draws it only if it checks out: playable
+// (four frets, four fingers), named from its notes, and, with a bar, every fretted note is one the open track plays there
+function tuShape(spec){
+  const parts=spec.split('|').map(x=>x.trim()), fr=parseFrets(parts[0]||''), bar=+((parts.find(x=>/^bar\s+\d+$/i.test(x))||'').replace(/\D/g,''))||0;
+  const cap=parts.slice(1).filter(x=>!/^bar\s+\d+$/i.test(x)).join(' · ');
+  const errs=[];
+  if(!fr) return {errs:[`“${parts[0]}” isn’t six frets, low E to high e.`]};
+  const fz=fr.filter(f=>f!=null&&f>0), FG=fingering(fr), used=FG?new Set(FG.fing.filter(n=>n>0)).size:0;
+  if(fr.filter(f=>f!=null).length<2) errs.push('it plays fewer than two strings');
+  if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) errs.push(`it spans frets ${Math.min(...fz)}–${Math.max(...fz)}, more than one hand position`);
+  if(!FG||used>4) errs.push('it needs more than four fingers');
+  if(bar&&gpOn()&&!st.gp.off){ const tr=gpTr(); if(bar>st.gp.song.bars.length) errs.push(`the song has no bar ${bar}`);
+    else{ const have=new Set(tr.beats.filter(b=>b.bar===bar-1).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`)));
+      const miss=fr.map((f,i)=>f==null?null:`${6-i},${f}`).filter(x=>x&&!have.has(x)&&!x.endsWith(',0')); if(miss.length) errs.push(`bar ${bar} on ${tr.name||'this track'} doesn’t play ${miss.map(x=>`{${x}}`).join(', ')}`); } }
+  if(errs.length) return {errs};
+  const name=tuChordName(fr), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
+  return {fr,bar,cap,name,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
+}
+function tuShapeHTML(spec){ const k=tuShape(spec);
+  if(k.errs) return `<div class="tu-err tu-shx">fretmap didn’t draw a shape the tutor gave, because ${esc(k.errs.join('; '))}.</div>`;
+  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
 function tuParas(t,live){
   const out=[]; let list=null, para=[], offer='';
   const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
   for(const raw of String(t||'').split('\n')){ const l=raw.trim(); let m;
     if(!l){endP(); endL(); continue;}
     if((m=/^offer:\s*(.+)$/i.exec(l))){endP(); endL(); offer=m[1]; continue;}
+    if((m=/^shape:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuShapeHTML(m[1])); continue;}
     if((m=/^(?:[-•*])\s+(.+)$/.exec(l))||(m=/^\d+[.)]\s+(.+)$/.exec(l))){ const tag=/^\d/.test(l)?'ol':'ul'; endP(); if(list&&list.tag!==tag) endL(); if(!list) list={tag,items:[]}; list.items.push(m[1]); continue;}
     endL(); para.push(l);
   }
@@ -6990,6 +7019,7 @@ How to write:
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
+  - To show where the fingers go, add a line on its own: "Shape: <frets low E to high e, like x-x-11-10-9-x> | bar <n> | <a few words>". The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 
@@ -7365,7 +7395,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
+Object.assign(window.__fretDebug,{tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
