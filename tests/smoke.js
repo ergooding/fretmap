@@ -66,6 +66,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(d.getElementById('goal').classList.contains('gpg')&&!d.getElementById('gphead').hidden&&/Highway demo/.test(d.getElementById('gphead').textContent)&&d.getElementById('gpKey').value==='9:1'&&/A minor \(from the file\)/.test(d.getElementById('gpKey').selectedOptions[0].textContent)&&X.gpLab()==='fret'&&d.querySelector('#gphead [data-act=gplab][data-v=fret][aria-pressed=true]'),'gp song header',d.getElementById('gphead').textContent);
       ok(!d.getElementById('gpPart')&&!d.querySelector('.gpbar')&&!d.querySelector('#panel [data-act=gplab]')&&d.querySelector('#exhead .fold[data-fold=gpkey] summary')?.textContent==='About this file','gp removals');
       ok(d.querySelector('.neck .cell[data-s="0"][data-f="5"] .dot')?.textContent==='5','gp frets by default');
+      // chord names above the highway: worked out from the Rhythm guitar, named once where each starts, spelled in the key
+      ok(g.chords.map(c=>c.name+(c.src==='notes'?'':'!')).join()==='Am,F,G,Am,F,G,Am,F,G'&&Math.abs(g.chords[1].q-g.bars[2].q0)<1e-6&&g.chordSrc.track==='Rhythm'&&g.chordSrc.from==='notes','gp chord lane',JSON.stringify(g.chords));
+      ok(/Chord names above the highway:.*worked out from the notes Rhythm plays/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp chord names explained');
+      {const H=X.tuScreen().highway; ok(/^Am at bar 1, F at bar 3, G at bar 4/.test(H.chordsAboveHighway)&&/Rhythm's notes/.test(H.chordNamesFrom),'gp tutor sees the chord names',JSON.stringify(H));}
+      {const tr=X.gp.song.tracks[1], pw=X.gpBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7}]},{t:960,notes:[{s:6,f:5},{s:5,f:5}]}]); ok(pw.map(c=>c.name).join()==='A5'&&!pw[0].arp,'gp power chord, and a 4th is not one',JSON.stringify(pw));
+        const ar=X.gpBarChordList(tr,[{t:0,notes:[{s:5,f:0}]},{t:480,notes:[{s:4,f:2}]},{t:960,notes:[{s:3,f:2}]},{t:1440,notes:[{s:2,f:1}]}]); ok(ar.length===1&&ar[0].name==='Am'&&ar[0].arp,'gp arpeggio named',JSON.stringify(ar));}
       click(d.querySelector('[data-act=gplab][data-v=key]'));
       ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
       const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);

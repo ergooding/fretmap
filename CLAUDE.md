@@ -177,6 +177,11 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   line, px per quarter and the quarters in view, and the highway, scrubbing, the strip's frame and `tuScreen` all use
   it. Wheel scrolls, Ctrl+wheel zooms, ← → move a bar (`gpBarStep`), + − zoom. The panel is the play bar with the
   loop chip (✕ = `gpwhole`). The Part picker, bar strip and loop caption are gone.
+- Chord lane (Evan, 2026-12-13): `gpChords` (run by `gpBuild`) fills `g.chords` `{q, name, src: 'file'|'notes', arp}` (and
+  `{q, none}` where a bar has no chord) from `gpChordTrack`'s beats, falling back to the track on the highway in bars where
+  the chord guitar is silent; `gpBarChordList` names a bar (file chord names, else `tuChordName` of the sounding pitches put
+  on the neck's current strings by `gpChordFr`, so tuning and capo name right; power chords; a bar of single notes = arp).
+  Drawn in a 22px lane at the top of `#hw` (derived names slanted), explained in About this file, sent in `tuScreen`.
 
 ## Evan's rig
 

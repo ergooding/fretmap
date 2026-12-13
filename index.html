@@ -6573,7 +6573,44 @@ function gpBuild(){
   const lens={}; g.bars.forEach(b=>{const k=Math.round((b.q1-b.q0)*1000)/1000; lens[k]=(lens[k]||0)+1;}); // zoom counts bars of the song's usual length
   g.barQ=+Object.keys(lens).sort((a,b)=>lens[b]-lens[a])[0]||4;
   g.dens=g.bars.map(()=>0); for(const e of g.ev) g.dens[e.u]+=e.notes.filter(n=>!n.tie).length;
+  gpChords();
   g.cur=Math.min(g.cur||0,g.total); g.win=gpWinFor(g.cur,0);
+}
+// ---- the chord lane: the file's own chord names where it has them; otherwise each chord the chord guitar plays (the
+// track with the file's chord names, else the one with the most beats of three or more strings), named from its notes
+// as Explore names them and spelled in the key at the top, so the names agree with the neck. Pitches are what sounds
+// (tuning and capo included), put on the neck's current strings, so any tuning names right. Two notes a 5th apart with the
+// root lowest are a power chord (A5). A bar of single notes that together spell a chord is an arpeggio of it.
+function gpChordFr(tr,notes){ // a beat's sounding pitches as frets on the neck's strings, same string order
+  const fr=[null,null,null,null,null,null];
+  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s, m=tr.tuning[n.s-1]+tr.capo+n.f; fr[i]=((m-MIDI[i])%12+12)%12; }
+  return fr;
+}
+function gpBarChordList(tr,bs){ // one bar's chords in order: {name, t, src: 'file' | 'notes', arp}
+  const out=[], push=(name,t,src,arp)=>{const L=out[out.length-1]; if(!L||L.name!==name) out.push({name,t,src,...(arp?{arp:true}:{})});};
+  for(const b of bs){
+    if(b.chordName){push(b.chordName,b.t,'file'); continue;}
+    const fr=gpChordFr(tr,b.notes), nm=tuChordName(fr); if(nm){push(nm,b.t,'notes'); continue;}
+    const ns=b.notes.filter(n=>!n.dead).map(n=>tr.tuning[n.s-1]+tr.capo+n.f).sort((x,y)=>x-y), pcs=[...new Set(ns.map(m=>m%12))];
+    if(pcs.length===2&&pcs.includes((ns[0]+7)%12)) push(noteName(ns[0]%12)+'5',b.t,'notes');
+  }
+  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null]; // an arpeggio: every note the bar holds, the first on each string
+    for(const b of bs) gpChordFr(tr,b.notes).forEach((f,i)=>{if(f!=null&&fr[i]==null) fr[i]=f;});
+    const nm=tuChordName(fr); if(nm) push(nm,bs[0].t,'notes',true); }
+  return out;
+}
+function gpChords(){
+  const g=st.gp, s=g.song, ct=gpChordTrack(s); g.chords=[]; g.chordSrc=null; if(!ct) return;
+  const tr=ct.t, own=gpTr(), by=t=>{const o={}; t.beats.forEach(b=>{ if(!b.voice&&!b.rest&&b.notes.length) (o[b.bar]=o[b.bar]||[]).push(b); }); return o;}, byBar=by(tr), byOwn=own!==tr?by(own):null;
+  const files=new Set(); let fell=false;
+  g.bars.forEach(bar=>{const h=s.bars[bar.bi], bs=(byBar[bar.bi]||[]).sort((a,b)=>a.t-b.t);
+    let L=gpBarChordList(tr,bs);
+    if(!L.length&&byOwn&&!bs.length){L=gpBarChordList(own,(byOwn[bar.bi]||[]).sort((a,b)=>a.t-b.t)); if(L.length) fell=true;} // the chord guitar is silent: the track on the highway
+    if(!L.length){const P=g.chords[g.chords.length-1]; if(P&&!P.none) g.chords.push({q:bar.q0,none:true}); return;} // no chord here: the last name stops
+    for(const c of L){ const L=g.chords[g.chords.length-1]; files.add(c.src);
+      if(L&&L.name===c.name&&!c.arp&&!L.arp) continue; // the same chord carrying on: named once, where it starts
+      g.chords.push({q:bar.q0+(c.t-h.start)/GP_TPQ,name:c.name,src:c.src,...(c.arp?{arp:true}:{})}); }});
+  g.chordSrc={track:(tr.name||`Track ${ct.i+1}`)+(fell?` (and ${own.name||'the track on the highway'} where it’s silent)`:''),ti:ct.i,from:files.has('file')&&files.has('notes')?'both':files.has('file')?'file':'notes'};
 }
 const gpBpm=q=>{const T=st.gp.tempos; let b=T[0].bpm; for(const t of T){if(t.q<=q) b=t.bpm; else break;} return b;};
 const gpRate=q=>gpBpm(q)*saved.gpSpeed/60; // quarter notes a second
@@ -6684,7 +6721,7 @@ function gpHighway(){
   const dpr=window.devicePixelRatio||1, W=r.width, H=r.height;
   if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);}
   const x=c.getContext('2d'); if(!x) return; x.setTransform(dpr,0,0,dpr,0,0);
-  const g=st.gp, tr=gpTr(), S=tr.tuning.length, top=30, lh=(H-top-12)/S, y=s=>top+(s-.5)*lh, {NOW,PX}=gpGeom(W), X=q=>NOW+(q-g.cur)*PX;
+  const g=st.gp, tr=gpTr(), S=tr.tuning.length, CL=g.chords&&g.chords.some(c=>!c.none)?22:0, top=30+CL, lh=(H-top-12)/S, y=s=>top+(s-.5)*lh, {NOW,PX}=gpGeom(W), X=q=>NOW+(q-g.cur)*PX;
   const wood=x.createLinearGradient(0,0,0,H); wood.addColorStop(0,'#3A2116'); wood.addColorStop(.22,'#4A2C1D'); wood.addColorStop(.78,'#4A2C1D'); wood.addColorStop(1,'#3A2116');
   x.fillStyle=wood; x.fillRect(0,0,W,H);
   x.fillStyle='rgba(0,0,0,.28)'; x.fillRect(0,0,NOW,H); // what has passed
@@ -6697,6 +6734,17 @@ function gpHighway(){
     const num=String(b.bi+1)+(b.pass>1&&bw>80?' (again)':''); if(bw>28||b.bi%4===0) x.fillText(num,bx+5,top-13);
     if(b.marker&&b.pass===1&&bw>60){x.fillStyle='#E9A93A'; x.font='700 13px Sora,system-ui,sans-serif'; x.fillText(b.marker,bx+14+x.measureText(num).width,top-13);}
   }
+  if(CL){ // chord names where they change; a name that would run into the one before it waits for room
+    x.textBaseline='alphabetic'; x.textAlign='left'; let right=-1e9;
+    const k=g.chords.findIndex(c=>X(c.q)>=0), pin=k<0?g.chords[g.chords.length-1]:g.chords[k-1]; // the chord still sounding at the left edge stays named there
+    if(pin&&!pin.none){ x.font=(pin.src==='file'?'700 ':'italic 700 ')+'14px Sora,system-ui,sans-serif'; const t=pin.name+(pin.arp?' arp.':''), w=x.measureText(t).width, nx=k<0?1e9:X(g.chords[k].q);
+      if(nx>w+16){x.fillStyle='rgba(239,231,214,.6)'; x.fillText(t,5,19); right=5+w;} }
+    for(const c of g.chords){ const cx=X(c.q); if(cx<0) continue; if(cx>W) break; if(c.none) continue;
+      x.font=(c.src==='file'?'700 ':'italic 700 ')+'14px Sora,system-ui,sans-serif'; const t=c.name+(c.arp?' arp.':''), w=x.measureText(t).width;
+      if(cx<right+8) continue; right=cx+w;
+      x.fillStyle='rgba(239,231,214,.35)'; x.fillRect(cx,6,1.5,CL-2);
+      x.fillStyle=c.src==='file'?'#EFE7D6':'#E6DCC6'; x.fillText(t,cx+5,19); }
+    x.fillStyle='rgba(0,0,0,.22)'; x.fillRect(0,CL+2,W,1); }
   if(g.loop){const a=X(g.bars[g.loop[0]].q0), b=X(g.bars[g.loop[1]].q1); x.fillStyle='rgba(0,0,0,.35)'; if(a>0) x.fillRect(0,top-8,a,H); if(b<W) x.fillRect(b,top-8,W-b,H); x.fillStyle='#E9A93A'; x.fillRect(a-2,top-8,4,H); x.fillRect(b-2,top-8,4,H);}
   for(let s=1;s<=S;s++){const w=.6+s*.25; x.fillStyle='rgba(228,221,204,.75)'; x.fillRect(0,y(s)-w/2,W,w);}
   x.fillStyle='#E9A93A'; x.fillRect(NOW-1.5,top-10,3,H-top+6); // now
@@ -6836,7 +6884,7 @@ function gpBuilderHTML(){
     :`The colors are degrees in <b>${esc(kn)}</b>, the key at the top.`;
   const about=fold('gpkey','About this file',`<p class="gpmeta">${s.format.toUpperCase()} · ${s.bars.length} bars${g.bars.length!==s.bars.length?` (${g.bars.length} with repeats)`:''} · ${s.tempo} bpm${s.tempos.length?', with tempo changes':''} · tuning ${esc(gpTuneName(tr))}${tr.capo?` · capo ${tr.capo}`:''}</p>
     <p class="hint gplocal">Read in this browser from your computer and never uploaded. This browser keeps it for next time, until you close it with ✕.</p>
-    <p class="hint">${keyNote}</p><div class="nkey">
+    <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}<div class="nkey">
     ${gpKeyRow(`<span class="dot root" style="--c:${COL[0]}">${gpLab()==='fret'?'5':gpLab()==='notes'?esc(keyName()):'R'}</span>`,'The note to play, colored by its degree. The root is gold with a pearl ring. What the dots say follows Dots show at the top.')}
     ${gpKeyRow(`<span class="dot outk" style="--c:${COL[F.mode===5?11:10]}">${IV[F.mode===5?11:10][0]}</span>`,'A dashed edge: a note from outside the key.')}
     ${gpKeyRow('<span class="gpk">━━</span>','The bar behind a note: how long it rings. The gold line is now.')}
@@ -7414,7 +7462,9 @@ function tuScreen(lean){
     const g=st.gp, tr=gpTr(), u=gpBarAt(Math.max(0,g.cur)), B=g.bars[u], v=gpGeom(gpHwW()), P=gpPartAt(u), LP=g.loop&&g.parts.find(p=>p.a===g.loop[0]&&p.b===g.loop[1]);
     const vis=g.bars.filter(b=>b.q1>v.q0+1e-6&&b.q0<v.q1-1e-6).map(b=>b.bi+1);
     return {file:g.name,track:tr.name||`Track ${g.ti+1}`,state:g.playing?'playing':'stopped',at:`bar ${B.bi+1}${B.pass>1?' (played again)':''} of ${g.song.bars.length}, beat ${gpBeatOf(B)}${P?`, in ${P.name}`:''}`,
-      zoom:`${gpZoom()} bar${gpZoom()>1?'s':''} ahead of the now line`,barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
+      zoom:`${gpZoom()} bar${gpZoom()>1?'s':''} ahead of the now line`,
+      ...(g.chords&&g.chords.some(c=>!c.none)?{chordsAboveHighway:g.chords.filter(c=>!c.none&&c.q>=v.q0-1e-6&&c.q<v.q1).map(c=>`${c.name}${c.arp?' (arpeggio)':''} at bar ${g.bars[gpBarAt(c.q)].bi+1}`).join(', ')||'none in view',
+        chordNamesFrom:g.chordSrc.from==='file'?`the file, on ${g.chordSrc.track}`:g.chordSrc.from==='both'?`the file where it has them, else worked out from ${g.chordSrc.track}'s notes`:`worked out from ${g.chordSrc.track}'s notes`}:{}),barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
       loop:g.loop?`${LP?LP.name+', ':''}bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
       speed:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
   else if(st.mode==='drill') o.drill=safe(()=>{
@@ -8122,7 +8172,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
