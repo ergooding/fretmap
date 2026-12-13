@@ -1244,6 +1244,47 @@ html:not(.wide) .tu-grip{display:none}
 const OPEN=[4,9,2,7,11,4];
 const NF=15; // the neck runs to fret 15, so every key has all five CAGED boxes
 const MIDI=[40,45,50,55,59,64];
+// ---- tuning: the six open strings as MIDI notes, low to high. OPEN and MIDI hold the guitar's tuning now (setTuning changes them in
+// place), so every note name, dot, chord name, voicing and sound follows it. CAGED shapes are standard-tuning shapes: they hold
+// unchanged when every string moves alike (half or whole step down: 'shift'), on the top five strings of a drop tuning ('drop':
+// its lowest string sits two frets higher than in the shape), and not at all in DADGAD or open tunings ('other'), where the
+// positions are plain five-fret windows with no shape names.
+const STD_MIDI=[40,45,50,55,59,64];
+const TUNINGS=[['std','Standard',[40,45,50,55,59,64]],['half','Half step down',[39,44,49,54,58,63]],['whole','Whole step down',[38,43,48,53,57,62]],
+  ['dropD','Drop D',[38,45,50,55,59,64]],['dropCs','Drop C♯',[37,44,49,54,58,63]],['dropC','Drop C',[36,43,48,53,57,62]],
+  ['dadgad','DADGAD',[38,45,50,55,57,62]],['openD','Open D',[38,45,50,54,57,62]],['openG','Open G',[38,43,50,55,59,62]],
+  ['openE','Open E',[40,47,52,56,59,64]],['openC','Open C',[36,43,48,55,60,64]]];
+const REF_OPEN=OPEN.slice(); // the standard-intervals neck the CAGED shapes are read from: OPEN, or for a drop tuning the top five strings' standard
+const STR_LET=['E','A','D','G','B','e'], STR_NAME=['low E','A','D','G','B','high E'];
+let neckBuilt=false;
+function tunKind(m=MIDI){const d=m.map((x,i)=>x-STD_MIDI[i]); if(d.every(x=>x===0)) return 'std'; if(d.every(x=>x===d[0])) return 'shift';
+  if(d.slice(2).every(x=>x===d[1])&&d[0]===d[1]-2) return 'drop'; return 'other';}
+const tunCaged=()=>tunKind()!=='other';
+const tunSame=(a,b)=>!!a&&!!b&&a.length===6&&a.every((x,i)=>x===b[i]);
+const tunFind=m=>TUNINGS.find(t=>tunSame(t[2],m))||null;
+const tunNotes=(m=MIDI)=>m.map(x=>NOTES[x%12]).join(' ');
+const tunName=(m=MIDI)=>{const t=tunFind(m); return t?t[1]:'Custom';};
+const tunLabel=(m=MIDI)=>{const t=tunFind(m); return t&&t[0]==='std'?'standard':`${t?t[1]:'custom'} (${tunNotes(m)})`;}; // "drop D (D A D G B E)"
+const tunLH=()=>`${STR_NAME[0]} to ${STR_NAME[5]}`; // the order frets are written in: "low E to high E"
+const tunOK=m=>Array.isArray(m)&&m.length===6&&m.every(x=>Number.isInteger(x)&&x>=24&&x<=76)&&m.every((x,i)=>!i||x>m[i-1]-12);
+function setTuning(m){
+  if(!tunOK(m)) m=STD_MIDI;
+  MIDI.splice(0,6,...m); OPEN.splice(0,6,...m.map(x=>x%12));
+  const d=m[1]-STD_MIDI[1]; REF_OPEN.splice(0,6,...STD_MIDI.map(x=>(x+d+120)%12));
+  const L=m.map(x=>NOTES[x%12]);
+  STR_LET.splice(0,6,...L.map((n,i)=>i===5&&n===L[0]?n.toLowerCase():n)); // tab writes the top string small when it shares the low one's name
+  STR_NAME.splice(0,6,...L.map((n,i)=>i===0?'low '+n:i===5?'high '+n:n));
+  if(neckBuilt) relabelNeck();
+  return MIDI.slice();
+}
+const pcRef=(s,f)=>(REF_OPEN[s]+f)%12; // the note a CAGED shape's fret names, on the standard-intervals neck
+const dropOff=()=>tunKind()==='drop'?((OPEN[0]-REF_OPEN[0]+12)%12===10?2:0):0; // a drop tuning's lowest string: two frets higher for the same note
+function refToAct(fr,lo=0,hi=NF){ // a CAGED shape's frets (read on the standard-intervals neck) as played in this tuning; a drop string out of reach is left out
+  const k=tunKind(); if(k==='other') return null; const out=fr.slice(), o=dropOff();
+  if(o&&out[0]!=null){const f=out[0]+o; out[0]=f>NF||(f>0&&(f<lo||f>hi))?null:f;}
+  return out;
+}
+function actToRef(fr){const o=dropOff(); if(!o||fr[0]==null) return fr; const out=fr.slice(); out[0]=fr[0]-o<0?fr[0]-o+12:fr[0]-o; return out;}
 const STR_W=[3.2,2.7,2.2,1.7,1.4,1.1];
 const NOTES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const KEY_OPTS=['C','C♯/D♭','D','E♭/D♯','E','F','F♯/G♭','G','A♭/G♯','A','B♭/A♯','B']; // a key's name depends on its scale, so the picker gives both
@@ -1497,6 +1538,7 @@ let saved={hits:0,total:0,streak:0,best:0,weights:Array(12).fill(1),sound:true,l
 const RHY_DEF={pat:'faithful',custom:{res:8,steps:'x.xx.xxx'},swing:false};
 try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); saved=Object.assign(saved,o);
   if(!o.focus) saved.focus={key:0,fam:'major',mode:0,pos:-1}; saved.drill=Object.assign({...DRILL_DEF,b2:0},o.drill||{}); if(!saved.bpm) saved.bpm=80;}}catch(e){}
+if(!tunOK(saved.tune)) saved.tune=STD_MIDI.slice(); setTuning(saved.tune); // the guitar's tuning, low to high, kept with the settings
 saved.rhythm=Object.assign({...RHY_DEF},saved.rhythm||{});
 saved.fold=saved.fold||{}; // explanation blocks you collapsed
 ['bshut','vdots','vbuilt','qall'].forEach(k=>{if(saved.fold[k]===undefined) saved.fold[k]=true;}); // the phone builder and the chord card's explainers start folded
@@ -1560,9 +1602,15 @@ function positions(key){
   // the CAGED positions: each 5-fret box is built around one shape of the home chord (C, A, G, E and D shapes, or
   // their minor versions), found from where its root sits; a box past fret 11 would run off the 15-fret neck
   const minor=cur.A7.includes(3)&&!cur.A7.includes(4);
+  if(!tunCaged()){ // DADGAD and open tunings: CAGED's shapes don't hold, so five five-fret windows an octave, placed as the CAGED boxes
+    // would sit from the root on the lowest string, named only by their frets
+    const r=(key-OPEN[0]+120)%12;
+    for(const d of [-1,1,4,6,9]) for(const o of [0,12,-12]){let lo=r+d+o; if(lo===-1) lo=0; if(lo<0||lo>NF-4||out.some(p=>p.lo===lo)) continue; out.push({lo,hi:lo+4,label:`Frets ${lo}–${lo+4}`});}
+    return out.sort((a,b)=>a.lo-b.lo);
+  }
   CAGED[minor?'min':'maj'].forEach(([name,s,off])=>{
     for(const r of [0,12]){
-      const f=(key-OPEN[s]+120)%12+r; let lo=f+off; if(lo===-1) lo=0; // the open strings stand in for the fret below the nut
+      const f=(key-REF_OPEN[s]+120)%12+r; let lo=f+off; if(lo===-1) lo=0; // the open strings stand in for the fret below the nut
       if(lo<0||lo>NF-4||out.some(p=>p.lo===lo)) continue;
       out.push({lo,hi:lo+4,shape:name,label:`${name} shape, frets ${lo}–${lo+4}`});
     }
@@ -1575,10 +1623,12 @@ function boxShape(p){
   const minor=cur.A7.includes(3)&&!cur.A7.includes(4), rel=minor?'3,7':'4,7', want=new Set([0,minor?3:4,7].map(x=>(cur.key+x)%12));
   const nm=p.shape.replace(/m$/,'')+(minor?'m':'')+' shape', hit=(SHAPES[rel]||[]).find(x=>x[0]===nm);
   const tryOff=off=>{const rs=off.findIndex(o=>o!==null);
-    for(let rf=0;rf<=NF;rf++){ if(pc(rs,rf)!==cur.key) continue;
+    for(let rf=0;rf<=NF;rf++){ if(pcRef(rs,rf)!==cur.key) continue;
       const fr=off.map(o=>o===null?null:rf+o);
       if(fr.some(f=>f!==null&&(f<0||f>NF||(f>0&&(f<p.lo||f>p.hi))||(f===0&&p.lo>1)))) continue;
-      if(fr.every((f,s)=>f===null||want.has(pc(s,f)))&&fingering(fr)) return fr;}
+      if(!fr.every((f,s)=>f===null||want.has(pcRef(s,f)))) continue;
+      let a=refToAct(fr,p.lo,p.hi); if(a&&!fingering(a)&&a[0]!=null){a=a.slice(); a[0]=null;} // a drop string the hand can't add is left out
+      if(a&&a.some(f=>f!=null)&&a.every((f,s)=>f===null||want.has(pc(s,f)))&&fingering(a)) return a;}
     return null;};
   let fr=hit?tryOff(hit[1]):null;
   if(!fr){const keep={chord:cur.chord,pcs:cur.chordPcs,lo:cur.lo,hi:cur.hi}; cur.chord=cur.chords[0]; cur.chordPcs=want; cur.lo=p.lo; cur.hi=p.hi;
@@ -1595,7 +1645,8 @@ const tSetName=k=>(TSTR.find(x=>x[0]===k)||TSTR[0])[1];
 const CAGED_T={maj:[['C',[null,0,-1,-3,-2,-3]],['A',[null,0,2,2,2,0]],['G',[0,-1,-3,-3,-3,0]],['E',[0,2,2,1,0,0]],['D',[null,null,0,2,3,2]]],
   min:[['Cm',[null,0,-2,-3,-2,0]],['Am',[null,0,2,2,1,0]],['Gm',[0,-2,-3,-3,0,0]],['Em',[0,2,2,0,0,0]],['Dm',[null,null,0,2,3,1]]]};
 function triadShape(ch,fr){ // the chord's CAGED shape that holds this triad (C's A shape), or ''
-  const r=ch.rel, fam=r[1]===4&&r[2]===7?'maj':r[1]===3&&r[2]===7?'min':null; if(!fam) return '';
+  const r=ch.rel, fam=r[1]===4&&r[2]===7?'maj':r[1]===3&&r[2]===7?'min':null; if(!fam||!tunCaged()) return '';
+  fr=actToRef(fr); const pc=pcRef; // the CAGED shapes are read on the standard-intervals neck
   // C and D shapes share their top-string triads an octave apart: the shape whose root sits lower on the neck names it
   let best=null;
   for(const [nm,off] of CAGED_T[fam]){const rs=off.findIndex(o=>o!==null);
@@ -1814,12 +1865,12 @@ function findVoicing(){
     for(let s=s0+1;s<6;s++) if(frets[s]!==null&&pc(s,frets[s])===B){if(frets.slice(s).filter(f=>f!==null).length>=4) out.push(frets.map((f,i)=>i<s?null:f)); break;}
     return out;
   };
-  (SHAPES[ch.rel.slice(1,ch.core).join(',')]||[]).forEach(([name,off,open],pri)=>{
+  (tunCaged()?SHAPES[ch.rel.slice(1,ch.core).join(',')]||[]:[]).forEach(([name,off,open],pri)=>{ // the stock shapes are standard-tuning shapes
     const rs=off.findIndex(o=>o!==null);
     for(let rf=0;rf<=NF;rf++){
-      if(pc(rs,rf)!==R||open&&rf) continue;
-      const base=off.map(o=>o===null?null:rf+o);
-      if(base.some(f=>f!==null&&(f<0||f>NF||!inPos(f)))) continue;
+      if(pcRef(rs,rf)!==R||open&&rf) continue;
+      const base=refToAct(off.map(o=>o===null?null:rf+o));
+      if(!base||!base.some(f=>f!==null)||base.some(f=>f!==null&&(f<0||f>NF||!inPos(f)))) continue;
       withBass(base).forEach((frets,k)=>{
         if(!voicingOK(frets,B,want,fifths)) return;
         const fr=frets.filter(f=>f!==null&&f>0); if(fr.length&&Math.max(...fr)-Math.min(...fr)>4) return;
@@ -1879,11 +1930,13 @@ let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, l
     for(let f=0;f<=NF;f++){
       const b=document.createElement('button');
       b.className='cell'; b.dataset.s=s; b.dataset.f=f;
-      b.setAttribute('aria-label',['low E','A','D','G','B','high E'][s]+' string, '+(f?'fret '+f:'open')+', '+noteName(pc(s,f)));
+      b.setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+NOTES[pc(s,f)]);
       neck.appendChild(b); cells[s][f]=b;
     }}
   if(window.ResizeObserver) new ResizeObserver(sizeDots).observe(neck); else addEventListener('resize',sizeDots);
+  neckBuilt=true;
 })();
+function relabelNeck(){for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) cells[s][f].setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+NOTES[pc(s,f)]);}
 function place(el,col,row){el.style.gridColumn=col; el.style.gridRow=row;}
 function layoutNeck(){
   neck.classList.toggle('h',horiz);
@@ -5492,7 +5545,6 @@ addEventListener('popstate',e=>{
 });
 
 // ---------- tooltips (mouse hover and keyboard focus) ----------
-const STR_NAME=['low E','A','D','G','B','high E'];
 const PAT_TIP={updown:'Every scale note in the box: from the root up to the top, down to the bottom, and back up to the root.',
  strings:'Two strings at a time, up and back, so each string pair locks in on its own.',
  thirds:'Skip every other note (1–3, 2–4, 3–5…) to hear the scale in 3rds.',
