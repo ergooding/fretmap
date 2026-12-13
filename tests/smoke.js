@@ -172,6 +172,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(rep.some(e=>/bars 1–3 are all Em7: give each chord once/.test(e)),`${L} a chord three times in a row is refused`,JSON.stringify(rep));
       ok(chk([{ex:'prog',prog:'145',chords:[1,2],why:'x'}]).some(e=>/needs prog "new"/.test(e))&&chk([{ex:'prog',prog:'new',chords:[1,5],why:'x'}]).some(e=>/each from 1 to 4/.test(e))&&chk([{ex:'prog',prog:'new',chords:[2,2],why:'x'}]).some(e=>/two different chords/.test(e)),`${L} chords field is checked`);
       ok(!chk([{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'x'}]).length,`${L} the default chord session passes`);
+      { // the tutor's tools: song facts, options, and a draft checked one change at a time
+        const si=X.tuSongInfo({what:'chords',from_bar:5,to_bar:8});
+        ok(si.eachOnce&&si.eachOnce.join()==='1: Am (x02210),2: F (133211),3: G (320003)'&&/^Am ×2 \(bars 5–6\) → F/.test(si.songOrder),`${L} song_info chords`,JSON.stringify(si));
+        const fe=X.tuSongInfo({what:'feel',from_bar:5,to_bar:8}); ok(fe.feel==='straight'&&fe.steps&&Object.values(fe.steps).every(t=>/: 1 /.test(t)),`${L} song_info feel`,JSON.stringify(fe));
+        const op=X.tuOptions('prog'); ok(op.fields.rpat.some(x=>/^boom: Boom-chuck/.test(x))&&op.fields.rpat.some(x=>/^faithful: Down, down-up, up-down-up: 1 down · 2 down · 2& up · 3& up · 4 down · 4& up$/.test(x)),`${L} exercise_options strums`,JSON.stringify(op.fields.rpat.slice(0,6)));
+        const R=X.tuDraftOps([{op:'clear'},{op:'name',value:'Lick chords'},{op:'progression_from_song',from_bar:5,to_bar:8},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'boom',goal:55,why:'Each chord once.'}},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'zigzag',goal:55,why:'x'}},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',goal:55,why:'x'}},
+          {op:'set',item:1,field:'goal',value:500},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'faithful',chords:[1,2,3],goal:60,why:'The real order.'}}]), res=R.results, D0=R.draft;
+        ok(res[2].ok&&res[2].progression.length===3&&res[2].songOrderAsChords.join()==='1,2,3',`${L} draft: chords from the song, repeats collapsed`,JSON.stringify(res[2]));
+        ok(!res[4].ok&&/rpat "zigzag" isn't one of: .*boom/.test(res[4].errors[0])&&!res[5].ok&&/needs rpat/.test(res[5].errors[0])&&!res[6].ok&&/goal must be/.test(res[6].errors[0])&&res[7].ok,`${L} draft: bad changes refused at once`,JSON.stringify(res.slice(4)));
+        ok(D0.items.length===2&&/Boom-chuck/.test(D0.items[0])&&/goal 55 bpm/.test(D0.items[0])&&/strum Boom-chuck/.test(D0.items[0])&&/Am → F → G/.test(D0.items[1])&&/strum Down, down-up, up-down-up: 1 down/.test(D0.items[1])&&/^nothing/.test(D0.stillToFix),`${L} draft: shown as fretmap builds it`,JSON.stringify(D0));
+        const P0={name:'x',newProgression:X.tu.draft.newProgression,items:X.tu.draft.items,claims:[]};
+        const pe=X.tuCheck({...P0,reply:'Strum straight 8ths at 70 bpm.'}).errs; ok(pe.some(e=>/says straight 8ths, but the session strums boom-chuck and down, down-up/.test(e))&&pe.some(e=>/says 70 bpm/.test(e))&&!X.tuCheck({...P0,reply:'Slow boom-chuck first, so the shapes sink in.'}).errs.length,`${L} reply can't describe another session`,JSON.stringify(pe));
+        ok(X.tuCheck({name:'x',items:[{ex:'prog',prog:'145',plan:'arp',rpat:'faithful',why:'x'}],claims:[]}).errs.some(e=>/rpat only applies/.test(e)),`${L} a strum on a picked item is refused`);
+        X.tuDraftOps([{op:'clear'}]); }
     }
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
@@ -287,6 +305,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(/A → G5/.test(q('.tu-prop').textContent)&&/Em7 → A → G5 → D/.test(q('.tu-prop').textContent),`${L} the card names each item's chords`,q('.tu-prop').textContent.slice(0,300));
       click(q('[data-tu=accept]')); await wait(20); const r=X.LOG.routines[X.saved.rid], P=r.items.map(it=>X.LOG.progs[it.set.prog]);
       ok(P.every(Boolean)&&P[0].bars.map(b=>b.name).join()==='Em7,A,G5,D'&&P[1].bars.map(b=>b.name).join()==='A,G5'&&/Verse: A ↔ G5/.test(P[1].name)&&P[2].bars.length===8&&P[2].bars.map(b=>b.name).join()==='Em7,Em7,Em7,Em7,A,G5,D,D'&&r.items.every(it=>!('chords' in it.set))&&X.R.pat==='faithful',`${L} the session saves its progressions`,JSON.stringify(P.map(p=>p&&[p.name,p.bars.map(b=>b.name)])));
+      if(!wide) click(d.getElementById('tutorBtn')); }
+    { // built with the tools: the card is written from the built session, and the session plays the strum the card shows
+      const k0=calls.length;
+      replies.push({content:[{type:'tool_use',id:'tt1',name:'edit_draft',input:{ops:[{op:'name',value:'Verse shapes'},{op:'progression',name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'}]},{op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'eighths',goal:55,why:'Each chord once.'}}]}}],stop_reason:'tool_use'});
+      replies.push({content:[{type:'tool_use',id:'tt2',name:'edit_draft',input:{ops:[{op:'set',item:1,field:'rpat',value:'boom'}]}}],stop_reason:'tool_use'});
+      replies.push({content:[{type:'text',text:'A slow boom-chuck, so the shapes sink in.'},{type:'tool_use',id:'tt3',name:'propose_session',input:{use_draft:true,claims:[]}}],stop_reason:'tool_use'});
+      q('#tuIn').value='slow boom-chuck please'; click(q('[data-tu=send]')); await wait(60);
+      const tr=calls[k0+1]&&calls[k0+1].b.messages.at(-1).content[0]; const back=tr&&JSON.parse(tr.content);
+      ok(calls.length===k0+3&&tr&&tr.tool_use_id==='tt1'&&back.results.every(x=>x.ok)&&/Straight 8ths/.test(back.draft.items[0]),`${L} tutor tools answer in the loop`,tr&&tr.content.slice(0,300));
+      const card=q('.tu-prop'); ok(card&&/Boom-chuck: the bass note on 1 and 3/.test(card.textContent)&&!/Straight 8ths/.test(card.textContent)&&/Em7 → A → G5/.test(card.textContent),`${L} the card shows the built strum`,card&&card.textContent.slice(0,300));
+      click(q('[data-tu=accept]')); await wait(20);
+      ok(X.st.ex&&X.st.ex.ex==='prog'&&X.D.sbg==='boom'&&/boom-chuck/i.test(X.tuScreen().drill.rows),`${L} the session plays the card's strum`,JSON.stringify([X.D.sbg,X.R.pat,X.tuScreen().drill&&X.tuScreen().drill.rows]));
       if(!wide) click(d.getElementById('tutorBtn')); }
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();

@@ -204,6 +204,16 @@ future feature that listens to the guitar.
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
   can't reach the API.
+- Tools besides `propose_session` (`TU_TOOLS_MORE`, run in `tuRunTool`; `tuCall` loops, up to 12 rounds a message): `song_info`
+  (`tuSongInfo`: chords each once and the song order, hardest changes, strum feel with each pattern's steps), `exercise_options`
+  (`tuOptions`), `edit_draft` (`tuDraftOps` on `st.tu.draft`: name, progression_from_song, progression, add, set, unset,
+  remove, move, clear; a change that makes its item invalid is refused, and every answer shows the draft as the card
+  will, from `tuDraftView`). `propose_session` with `use_draft:true` proposes the draft. Evan wants generic tools plus
+  recipes in the prompt (chord tour, change pairs, song order, song loop), not fixed templates.
+- One function, `tuSetOf`, turns a tutor item into builder settings for the check, the card and the saved session, so
+  they can't disagree (`rpat:'boom'` becomes `sbg:'boom'`; boom-chuck is not an `RPAT`). `tuCheck` requires `rpat` when
+  the plan strums and refuses `rpat`, `pick` or `pattern` where the plan ignores them; it also refuses a reply that
+  names a strum or a bpm/% the session doesn't use. `tuStrumText` spells a strum's steps for the card and the tools.
 - Screen (`tuScreen`, `tuScreenText`): sent with every player message, after the cached prefix: what the screen shows
   now (tab, the focus bar, Drill's state, tempo, bar and beat, tab loop, the count, the builder rows, chord tiles and the lit
   one, the session item, Explore's clicked note or chord, the quiz, the highway's file, bar, bars in view, loop and speed,
