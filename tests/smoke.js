@@ -181,6 +181,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(calls.length===k0+2&&last&&last.type==='tool_result'&&last.is_error&&/zigzag/.test(last.content)&&/\{1,4\} is not in A Aeolian/.test(last.content)&&/pos 4/.test(last.content),`${L} tutor retries with the errors`,last&&last.content);
     ok(calls[k0].b.messages.at(-1).content[0].type==='tool_result'&&calls[k0].b.messages.at(-1).content[0].tool_use_id==='tu1',`${L} tutor reports the accept`);
     ok(!q('.tu-prop')&&q('.tu-err'),`${L} tutor refuses a bad proposal`);
+    { const sentH=calls[k0].b.messages.at(-1).content.map(x=>x.text||'').join(' ');
+      ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
+      const lsH=JSON.parse(w.localStorage.getItem('fret-tutor-history-v1')||'{}');
+      ok(lsH.items&&lsH.items.length===X.tuHist().length&&!('tuhist' in X.LOG)&&!/pull-offs in bar 5/.test(JSON.stringify(X.LOG)),`${L} tutor history stays out of the practice log`);
+      let wrote=''; const hnd={name:'fretmap-tutor-history.json',getFile:async()=>({text:async()=>JSON.stringify({v:1,items:[{id:'hold',k:'said',x:'from the file',t0:1,t:1}]})}),createWritable:async()=>({write:async t=>{wrote=t;},close:async()=>{}})};
+      w.showSaveFilePicker=async()=>hnd; click(q('[data-tu=set]')); ok(/the player said/.test(q('.tu-hist').textContent)&&q('[data-tu=hfile]'),`${L} tutor history in settings`);
+      click(q('[data-tu=hfile]')); await wait(400);
+      ok(X.tuF.ok&&/from the file/.test(q('.tu-hist').textContent)&&/written to fretmap-tutor-history.json/.test(T().textContent)&&/from the file/.test(wrote)&&/pull-offs in bar 5/.test(wrote),`${L} tutor history writes a file`,wrote.slice(0,200));
+      const n0=X.tuHist().length; click(q('[data-tu=hclear]')); await wait(400);
+      ok(!q('.tu-hist')&&!X.tuHist().length&&JSON.parse(wrote).items.length===0,`${L} tutor history clears`,n0);
+      click(q('[data-tu=hstop]')); ok(!X.tuF.h&&q('[data-tu=hfile]'),`${L} tutor stops writing the file`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
     const ck=calls[k0], cc=x=>JSON.stringify(x);
     ok(c0.b.cache_control&&c0.b.cache_control.type==='ephemeral'&&c0.b.cache_control.ttl==='1h'&&c0.b.system[0].cache_control&&c0.b.system[0].cache_control.ttl==='1h',`${L} tutor caches`,cc([c0.b.cache_control,c0.b.system[0].cache_control]));
     ok(cc(ck.b.system)===cc(c0.b.system)&&cc(ck.b.tools)===cc(c0.b.tools)&&cc(ck.b.messages.slice(0,c0.b.messages.length))===cc(c0.b.messages),`${L} tutor prefix stays the same`);

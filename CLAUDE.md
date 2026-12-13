@@ -113,6 +113,10 @@ Everything is kept in the browser's `localStorage`; there is no server.
   Write with `storeLog()` / `saveLog()`. `mergeLogs` joins two copies without dropping anything; `exportLog` and
   `importLog` are the file backup.
 - `fret-claude-key` (`TU_KEY`): the tutor's Claude API key, and `fret-claude-usage` (`TU_USE`) this month's message count and cost. Never synced, exported or put in the repo.
+- `fret-tutor-history-v1` (`TU_HKEY`): the tutor's history (`TUH`: what the player said, proposals and their outcome),
+  local only, never in `LOG`, so never synced or exported (Evan's choice). Optionally mirrored to a JSON file the player
+  picks (File System Access, `tuF`; the handle is kept in IndexedDB `fretmap-files`). The context sends the last 12
+  entries from before this conversation plus proposals with their progress since (`tuHLine`).
 - `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
   `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`. With the tutor's key
   set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.

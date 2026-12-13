@@ -1123,6 +1123,7 @@ html.wide.tu-on .app.wide{padding-right:calc(min(380px,30vw) + 40px)}
 .tu-set .hint a{color:inherit}
 .tu-warn{border-left:3px solid var(--bad);padding:6px 10px;background:var(--bg);margin:0;font-size:.78rem}
 .gploop{display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:4px}
+.tu-hist{margin:6px 0;padding-left:18px;font-size:.92em;max-height:260px;overflow:auto}.tu-hist li{margin:0 0 6px}
 </style>
 </head>
 <body>
@@ -6759,8 +6760,8 @@ const TU_PRICE={'claude-opus-5-5':[4,20,0.2],'claude-sonnet-5-5':[2,10,0.1]}; //
 const tuEl=document.getElementById('tutor');
 const tuKey=()=>{try{return localStorage.getItem(TU_KEY)||'';}catch(e){return '';}};
 const tuModel=()=>TU_MODELS.some(m=>m[0]===saved.tuModel)?saved.tuModel:TU_MODELS[0][0];
-if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; // the explainer starts folded, as the others do
-st.tu={view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
+if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; if(saved.fold.tuhist===undefined) saved.fold.tuhist=true; // the explainer starts folded, as the others do
+st.tu={t0:now(),view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
 function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?{cr:0,cw:0,inp:0,out:0,...u}:{month:m,n:0,usd:0,cr:0,cw:0,inp:0,out:0};}catch(e){return {month:'',n:0,usd:0,cr:0,cw:0,inp:0,out:0};}}
 function tuAddUsage(u){
   // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
@@ -6858,6 +6859,44 @@ function tuSongFacts(g,tr){
     sections:sections.length?sections:'The file has no section markers.',
     playOrder:times?`bars ${times} (repeats as written; D.S. and coda jumps are not followed)`:`bars 1–${B.length} straight through`};
 }
+// ---- the tutor's history: what the player said, what was proposed and how far they got. Local only: its own
+// localStorage key (never in the practice log, so never in Gist sync or a backup), and, when the player picks one, a JSON
+// file on this computer that the browser keeps writing (File System Access; its handle is kept in IndexedDB)
+const TU_HKEY='fret-tutor-history-v1', TU_HMAX=300;
+let TUH=(()=>{try{const o=JSON.parse(localStorage.getItem(TU_HKEY)||'null'); if(o&&Array.isArray(o.items)) return o;}catch(e){} return {v:1,items:[]};})();
+function tuHist(){return TUH.items.slice().sort((a,b)=>a.t0-b.t0);}
+function tuHSave(){TUH.items=tuHist().slice(-TU_HMAX); try{localStorage.setItem(TU_HKEY,JSON.stringify(TUH));}catch(e){} tuFileSoon();}
+function tuHAdd(h){const t=now(); TUH.items.push({...h,t0:t,t}); tuHSave();}
+function tuHSet(id,patch){const h=TUH.items.find(x=>x.id===id); if(h){Object.assign(h,patch,{t:now()}); tuHSave();}}
+function tuHMerge(o){ if(!o||!Array.isArray(o.items)) return; for(const x of o.items){ if(!x||!x.id) continue; const i=TUH.items.findIndex(y=>y.id===x.id);
+  if(i<0) TUH.items.push(x); else if((x.t||0)>(TUH.items[i].t||0)) TUH.items[i]=x; } }
+const tuF={h:null,ok:false,err:'',t:0}, tuFCan=()=>typeof window.showSaveFilePicker==='function';
+function tuIdb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-files',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('h'); q.onerror=()=>rej(q.error);
+  q.onsuccess=()=>{const tx=q.result.transaction('h',mode), r=f(tx.objectStore('h')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+async function tuFileRead(){const f=await tuF.h.getFile(), t=await f.text(); if(t.trim()) tuHMerge(JSON.parse(t));}
+async function tuFileWrite(){ if(!tuF.h||!tuF.ok) return; const w=await tuF.h.createWritable(); await w.write(JSON.stringify(TUH,null,1)); await w.close(); }
+function tuFileSoon(){ if(!tuF.h||!tuF.ok) return; clearTimeout(tuF.t); tuF.t=setTimeout(()=>tuFileWrite().then(()=>{tuF.err='';},e=>{tuF.err=`Couldn’t write ${tuF.h.name}: ${e.message}`; tuRender();}),300); }
+async function tuFileUse(h){ tuF.h=h; tuF.ok=true; tuF.err=''; try{await tuFileRead();}catch(e){} tuHSave(); try{await tuIdb('readwrite',s=>s.put(h,'tuhist'));}catch(e){} tuRender(); }
+async function tuFilePick(){ try{const h=await window.showSaveFilePicker({suggestedName:'fretmap-tutor-history.json',types:[{description:'JSON',accept:{'application/json':['.json']}}]}); await tuFileUse(h);}
+  catch(e){ if(e&&e.name!=='AbortError'){tuF.err=`Couldn’t use that file: ${e.message}`; tuRender();} } }
+async function tuFileAsk(){ // after a reload the browser asks again before writing; a click in the tutor is the gesture it needs
+  if(!tuF.h||tuF.ok||!tuF.h.requestPermission) return; try{ if(await tuF.h.requestPermission({mode:'readwrite'})==='granted') await tuFileUse(tuF.h);}catch(e){} }
+async function tuFileLoad(){ try{const h=await tuIdb('readonly',s=>s.get('tuhist')); if(!h) return; tuF.h=h;
+  if(h.queryPermission&&await h.queryPermission({mode:'readwrite'})==='granted') await tuFileUse(h); else tuRender();}catch(e){} }
+function tuFileStop(){ tuF.h=null; tuF.ok=false; tuF.err=''; tuIdb('readwrite',s=>s.delete('tuhist')).catch(()=>{}); }
+function tuHItem(it){const E=exOf(it.ex)||{name:it.ex};
+  return it.ex==='gploop'?`Song loop, bars ${it.a}–${it.b}, ${it.from}% to ${it.to}%`:`${E.name}${[it.tech,it.pattern,it.prog,it.plan].filter(Boolean).map(x=>', '+x).join('')}${it.goal?`, goal ${it.goal} bpm`:''}`;}
+function tuHLine(h){
+  const d=dayText(h.t0);
+  if(h.k==='said') return `${d}, the player said: “${h.x}”`;
+  let s=`${d}, you proposed “${h.name}” (${(h.items||[]).join('; ')}): ${h.out}`;
+  const r=h.rid&&LOG.routines[h.rid];
+  if(r&&!r.gone){const run=runOf(r); s+='. Since then: '+r.items.filter(it=>exOf(it.ex)).map(it=>{const E=exOf(it.ex), set=fillSet(it.ex,it.set), p=exProgress(E,set);
+    return `${itemLabel(r,it)} ${E.loop?`at ${set.now||set.from}% of ${set.to}%`:`goal ${set.goal} bpm, ${p.n} of ${p.m} clean`}${(run.done||[]).includes(it.uid)?', played this time through':''}`;}).join('; ');}
+  else if(h.rid) s+='. The player has deleted that session since.';
+  return s;
+}
 function tuContext(){
   const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
     positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
@@ -6877,6 +6916,8 @@ function tuContext(){
       noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = high e; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets low E to high e as played on that track; a change inside a bar has its count.',...chords};
   } else c.drill=buildText(captureBuild());
+  // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
+  const H=tuHist().filter(h=>h.t0<st.tu.t0||h.k==='prop').slice(-12); if(H.length) c.history=H.map(tuHLine);
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
   return c;
 }
@@ -6928,6 +6969,7 @@ How fretmap works:
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
+- The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
 - On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore and Quiz.
@@ -7093,6 +7135,7 @@ async function tuCall(tries){
   if(text) st.tu.msgs.push({who:'ai',t:text});
   st.tu.pending={id:tool.id,out:'The player hasn’t answered the proposal.'};
   st.tu.prop={P,items:tuItems(P),checks:k.checks,id:tool.id}; st.tu.edit=false;
+  tuHAdd({id:'p'+tool.id,k:'prop',name:String(P.name||'').slice(0,60),items:P.items.map(tuHItem),out:'not answered'});
   st.tu.msgs.push({who:'prop'});
 }
 async function tuSend(text){
@@ -7101,7 +7144,7 @@ async function tuSend(text){
   const content=[];
   if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
-  const ctx=JSON.stringify(tuContext());
+  const ctx=JSON.stringify(tuContext()); tuHAdd({id:rid('h'),k:'said',x:text.slice(0,240)});
   if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
   content.push({type:'text',text});
   const n0=T.api.length;
@@ -7119,7 +7162,7 @@ function tuAccept(){
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
   const items=p.items.map((it,i)=>({uid:rid('i')+i,ex:it.ex,set:{...it.set,...(it.set.prog==='new'?{prog:pid}:{})}}));
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor'};
-  saved.rid=id; save(); saveLog();
+  saved.rid=id; save(); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false;
   T.msgs.push({who:'note',t:`Saved to Exercises as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
@@ -7148,6 +7191,13 @@ function tuCtxHTML(){
   return `<div class="tu-ctx" id="tuCtx"><div class="tu-tags">${tags.map((t,i)=>`<span class="chip sm${i?'':' on'}">${esc(t)}</span>`).join('')}<span class="chip sm">${esc(c.focus.key)} ${esc(modeName())}</span></div>
     ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${Math.round(txt.length/3.2/100)*100||100} tokens, with your message</span>`,`<pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
 }
+function tuFileHTML(){
+  const f=tuF, err=f.err?`<p class="tu-err" role="alert">${esc(f.err)}</p>`:'';
+  if(!tuFCan()&&!f.h) return `<p class="hint">The history is kept only in this browser, never in Gist sync or a backup. This browser can’t also write it to a file; Chrome and Edge can.</p>`;
+  if(f.h&&f.ok) return `<p class="hint">Kept in this browser and written to <b>${esc(f.h.name)}</b> on this computer after each change. Never in Gist sync or a backup.</p>${err}<div class="tu-acts"><button class="btn" data-tu="hstop" data-tip="Stop writing the file. The file stays where it is, and the history stays in this browser.">Stop writing the file</button></div>`;
+  if(f.h) return `<p class="hint">The browser needs your OK again to keep writing <b>${esc(f.h.name)}</b>.</p>${err}<div class="tu-acts"><button class="btn primary" data-tu="hask">Allow writing ${esc(f.h.name)}</button><button class="btn" data-tu="hstop">Stop using the file</button></div>`;
+  return `<p class="hint">The history is kept only in this browser, never in Gist sync or a backup. You can also keep it in a JSON file on this computer, which you can read and back up.</p>${err}<div class="tu-acts"><button class="btn" data-tu="hfile" data-tip="Pick or create a file. fretmap adds what’s in it, then writes the whole history there after each change.">Also write it to a file…</button></div>`;
+}
 function tuSetHTML(){
   const u=tuUsage(), has=!!tuKey();
   return `<div class="tu-set">
@@ -7160,6 +7210,7 @@ function tuSetHTML(){
     <label>About you (optional, sent with every message)<textarea id="tuAbout" rows="3" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea></label>
     <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</p>
     <p class="hint">The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price and pays in full only for what’s new.</p>
+    ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
     <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
     <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
 }
@@ -7199,15 +7250,19 @@ tuEl.addEventListener('click',e=>{
       saved.tuModel=document.getElementById('tuModel').value; saved.tuScope=document.getElementById('tuScope').value; saved.tuAbout=document.getElementById('tuAbout').value.trim(); save();
       if(tuKey()&&!T.keyErr) T.view='chat'; break;}
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
-    case 'clear': Object.assign(T,{msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
+    case 'hclear': TUH.items=[]; tuHSave(); break;
+    case 'hfile': tuFilePick(); return;
+    case 'hask': tuFileAsk(); return;
+    case 'hstop': tuFileStop(); break;
+    case 'clear': Object.assign(T,{t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
-    case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
+    case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; tuHSet('p'+p.id,{out:'every item removed, nothing saved'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
-    case 'no': T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
+    case 'no': T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
   }
   tuRender();
@@ -7262,11 +7317,12 @@ function gpLoopOpened(){ // after a file is picked during a song loop
   const s=gpLoopS(); if(!s) return; if(st.gp.name!==s.file) st.gpErr=`That’s ${st.gp.name}. This step plays ${s.file}.`; else {st.gpErr=''; gpLoopApply();}
   render();
 }
+tuFileLoad();
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
+Object.assign(window.__fretDebug,{tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
