@@ -80,6 +80,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       {const H=X.tuScreen().highway; ok(/^Am at bar 1, F at bar 3, G at bar 4/.test(H.chordsAboveHighway)&&/Rhythm's notes/.test(H.chordNamesFrom),'gp tutor sees the chord names',JSON.stringify(H));}
       {const tr=X.gp.song.tracks[1], pw=X.gpBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7}]},{t:960,notes:[{s:6,f:5},{s:5,f:5}]}]); ok(pw.map(c=>c.name).join()==='A5'&&!pw[0].arp,'gp power chord, and a 4th is not one',JSON.stringify(pw));
         const ar=X.gpBarChordList(tr,[{t:0,notes:[{s:5,f:0}]},{t:480,notes:[{s:4,f:2}]},{t:960,notes:[{s:3,f:2}]},{t:1440,notes:[{s:2,f:1}]}]); ok(ar.length===1&&ar[0].name==='Am'&&ar[0].arp,'gp arpeggio named',JSON.stringify(ar));}
+      // a simplified accompaniment: the chord lane as roots, power chords or strummed chords, a strike a beat, at the file's tempo
+      {const n0=g.ev.length, tp=JSON.stringify(g.tempos), T6=[64,59,55,50,45,40], mi=n=>T6[n.s-1]+n.f, P=q=>X.parseChord([...g.chords].reverse().find(c=>!c.none&&c.q<=q+1e-6).name);
+        const want={roots:(e,c)=>{const p=e.notes.map(n=>mi(n)%12); return p.length===1&&p[0]===c.root;},
+          power:(e,c)=>{const p=new Set(e.notes.map(n=>mi(n)%12)); return p.size===2&&p.has(c.root)&&p.has((c.root+7)%12)&&Math.min(...e.notes.map(mi))%12===c.root;},
+          strum:(e,c)=>{const p=new Set(e.notes.map(n=>mi(n)%12)), t=new Set(c.rel.map(r=>(c.root+r)%12)); return e.notes.length>=3&&p.size===t.size&&[...t].every(x=>p.has(x))&&Math.min(...e.notes.map(mi))%12===c.root;}};
+        for(const k of ['roots','power','strum']){ click(d.querySelector(`#exhead [data-act=gpacc][data-v=${k}]`));
+          const badE=g.ev.find(e=>!want[k](e,P(e.q0)));
+          ok(g.acc===k&&g.ev.length===48&&g.ev.every((e,i)=>Math.abs(e.q0-i)<1e-6)&&!badE&&JSON.stringify(g.tempos)===tp&&d.querySelector(`#exhead [data-act=gpacc][data-v=${k}][aria-pressed=true]`)&&/chord names above the highway \(Rhythm\)/.test(d.querySelector('#exhead .gpacch')?.textContent||''),`gp accompaniment ${k}`,JSON.stringify(badE||{acc:g.acc,n:g.ev.length}));}
+        ok(X.gpAccVoice([38,45,50,55,59,64],X.parseChord('D5'),'power',null).join()==='0,0,0,,,'&&X.gpAccVoice([40,45,50,55,59,64],X.parseChord('C/G'),'strum',null).join()==='3,3,2,0,1,0','gp accompaniment shapes: drop D, a slash chord');
+        {const v=X.gpAccVoice([42,47,52,57,61,66],X.parseChord('A'),'strum',null), M=[42,47,52,57,61,66], p=v.map((f,i)=>f==null?null:(M[i]+f)%12).filter(x=>x!=null); ok(p[0]===9&&new Set(p).size===3&&[9,1,4].every(x=>p.includes(x)),'gp accompaniment with a capo: frets from the capo',v.join());}
+        click(d.querySelector('#exhead [data-act=gpacc][data-v=""]')); ok(!g.acc&&g.ev.length===n0&&!d.querySelector('#exhead .gpacch'),'gp accompaniment off',g.ev.length);}
       click(d.querySelector('[data-act=gplab][data-v=key]'));
       ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
       const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);
@@ -157,6 +168,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         click(d.querySelector(`.sl-b[data-id="${R[0].song}"]`)); await wait(20);
         ok(/highway-demo\.gp5/.test(d.querySelector('.gp-file')?.textContent||'')&&d.querySelector('.gp-file [data-act=gpplay]'),'song page file row',d.querySelector('.gp-file')?.textContent);
         click(d.querySelector('.gp-file [data-act=gpplay]')); await wait(30); ok(X.gp&&X.st.mode==='drill','Play along opens the highway'); click(d.querySelector('[data-act=gpclose]')); await wait(20);
+        mode('songs'); await wait(30); click(d.querySelector(`.sl-b[data-id="${R[0].song}"]`)); await wait(20); click(d.querySelector('.gp-file [data-act=gpplayacc]')); await wait(30); ok(X.gp&&X.gp.acc==='strum'&&X.gp.accTr&&X.st.mode==='drill','Simplified accompaniment opens the highway with the last kind',X.gp&&X.gp.acc); click(d.querySelector('[data-act=gpclose]')); await wait(20);
         mode('songs'); const F2=(f,n)=>new w.File([require('fs').readFileSync(require('path').join(__dirname,'fixtures',f))],n||f);
         await X.gpRunImport([F2('test-riff-repeat.gp3','another.gp3'),new w.File([new Uint8Array([80,75,3,4])],'later.gp')]); await wait(30);
         const imp=d.querySelector('.gp-imp')?.textContent||''; ok(/Done/.test(imp)&&/already has a different file/.test(imp)&&/Guitar Pro 7 and 8/.test(imp),'import panel',imp.slice(0,300)); text('import panel');

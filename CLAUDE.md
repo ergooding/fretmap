@@ -188,6 +188,19 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 - Arpeggio bands (Evan picked the Band look, 2026-12-13; mockup https://claude.ai/artifact/Qp854JdJfPD81q5nuzDRib):
   `gpArpFind(ev, chords, end, midiOf)` → `g.arps` `{name, root, a, b, s0, s1, n}`; conservative rule in its comment and in
   About this file. Drawn behind the notes in the chord root's color; `tuScreen` lists `arpeggiosInView`.
+- Simplified accompaniment (Evan, 2026-12-13: a part to play along with the song on Spotify). The **Simplify** row under
+  Track (`gpAccHTML`, action `gpacc`; `GP_ACC`: As written, Roots, Power chords, Strummed chords) sets `st.gp.acc`;
+  `gpBuild` makes `g.accTr` with `gpAccTrack(kind)` and `gpTr()` returns it in the track's place, so the highway, playback,
+  loops and the tutor all use it. It's built per bar from the chord guitar (`gpChordTrack` + `gpBarChordList`, the chord
+  lane's names; the picked track where the chord guitar is silent; a bar that plays on without a new chord holds the last),
+  one strike a beat (`gpBeatQ`) and on each change, in the file's bars, repeats and tempo changes. `gpAccVoice(M,P,kind,near)`
+  picks frets on open strings `M` (sounding MIDI with the capo, so frets count from the capo): roots = the bass note (slash
+  bass) on the three low strings; power = root and 5th (♭5/♯5 kept) plus octave within 3 frets; strum = every tone with the
+  bass lowest (perfect 5th optional in 4+ note chords), 3+ strings, at most one muted inside, span 3, 4 fingers (`cbFing`),
+  near the last shape; each chord keeps its first shape. Not found → rests, listed in the hint. `gpChords` reads the real
+  track (`g.song.tracks[g.ti]`), never the accompaniment. Songs tab: **Simplified accompaniment** (`gpplayacc`) opens the
+  file with the last kind (`saved.gpAcc`, default strum); the place keeps `acc`. Sync controls with Spotify (manual: start
+  together, tap to align, nudges) are a mockup awaiting Evan's OK: https://claude.ai/artifact/9PWTAfEbNKMJCZo95uWKkw
 
 ## Evan's rig
 
