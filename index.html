@@ -1266,7 +1266,7 @@ const tunSame=(a,b)=>!!a&&!!b&&a.length===6&&a.every((x,i)=>x===b[i]);
 const tunFind=m=>TUNINGS.find(t=>tunSame(t[2],m))||null;
 const tunNotes=(m=MIDI)=>m.map(x=>NOTES[x%12]).join(' ');
 const tunName=(m=MIDI)=>{const t=tunFind(m); return t?t[1]:'Custom';};
-const tunLabel=(m=MIDI)=>{const t=tunFind(m); return t&&t[0]==='std'?'standard':`${t?t[1]:'custom'} (${tunNotes(m)})`;}; // "drop D (D A D G B E)"
+const tunLabel=(m=MIDI)=>{const t=tunFind(m), n=t?t[1]:'custom'; return t&&t[0]==='std'?'standard':`${/^[A-Z][a-z]/.test(n)?n[0].toLowerCase()+n.slice(1):n} (${tunNotes(m)})`;}; // "drop D (D A D G B E)", "DADGAD (D A D G A D)"
 const tunLH=()=>`${STR_NAME[0]} to ${STR_NAME[5]}`; // the order frets are written in: "low E to high E"
 const tunOK=m=>Array.isArray(m)&&m.length===6&&m.every(x=>Number.isInteger(x)&&x>=24&&x<=76)&&m.every((x,i)=>!i||x>m[i-1]-12);
 function setTuning(m){
@@ -6795,6 +6795,7 @@ function gpHeadHTML(){ // the top bar while the highway shows: the song, the key
     +[0,1].flatMap(m=>[...Array(12).keys()].filter(k=>!(k===K.key&&m===(K.minor?1:0))&&!(k===(K.minor?K.maj:K.min)&&m===(K.minor?0:1))).map(k=>opt(k,m))).join('');
   return `<span class="gpsong" title="${esc(s.title||g.name)}">${esc(s.title||g.name)}${s.artist?` <small>· ${esc(s.artist)}</small>`:''}</span><span class="sp"></span>
     <label class="gpk2"><span class="lab">Key </span><select class="bsel" id="gpKey" aria-label="Key" data-tip="The key the colors are degrees in. Fretmap reads it from the file; change it if that’s wrong.">${opts}</select></label>
+    <label class="gpk2"><span class="lab">Tuning </span><select class="bsel" id="gpTune" aria-label="Tuning" data-tip="The tuning the neck is drawn in. Fretmap takes it from the file’s track; change it to your guitar’s if that’s different (the file’s frets stay as written).">${gpTuneOpts()}</select></label>
     ${seg('Dots show','gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab())}`;
 }
 function gpHwhHTML(){
@@ -6815,8 +6816,12 @@ function gpHead(){
 const GP_STD=[64,59,55,50,45,40];
 function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G A D)", "custom (…)"
   if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
-  const L=tunLabel(t.tuning.slice().reverse()); return /^[A-Z][a-z]/.test(L)?L[0].toLowerCase()+L.slice(1):L;
+  return tunLabel(t.tuning.slice().reverse());
 }
+function gpTuneOpts(){const fileT=gpSix(gpTr())?gpTr().tuning.slice().reverse():null, tf=tunFind(MIDI);
+  return TUNINGS.map(t=>`<option value="${t[0]}"${tf===t?' selected':''}>${t[1]}${fileT&&tunSame(fileT,t[2])?' (from the file)':''}</option>`).join('')
+    +(tf?'':`<option value="custom" selected>Custom: ${esc(tunNotes())}${fileT&&tunSame(fileT,MIDI)?' (from the file)':''}</option>`)
+    +(fileT&&!tunFind(fileT)&&!tunSame(fileT,MIDI)?`<option value="file">Custom: ${esc(tunNotes(fileT))} (from the file)</option>`:'');}
 function gpSetTune(){ // the neck takes the open track's tuning, as the key comes from the file; closing the file puts yours back
   const tr=gpTr(); if(!tr||!gpSix(tr)) return false;
   const m=tr.tuning.slice().reverse(); if(tunSame(m,MIDI)) return false;
@@ -6871,6 +6876,7 @@ document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target
 document.addEventListener('change',e=>{
   if(!gpOn()) return;
   if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); if(gpSetTune()) fillSelects(); render();} // the key stays: it's the song's
+  if(e.target.id==='gpTune'){const v=e.target.value, t=TUNINGS.find(x=>x[0]===v), m=t?t[2]:v==='file'?gpTr().tuning.slice().reverse():null; if(m&&tuneTo(m)){fillSelects(); render();}}
   if(e.target.id==='gpKey'&&e.target.value!=='cur'){const [k,m]=e.target.value.split(':').map(Number); Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();}
 });
 function gpAct(act,b){
@@ -7185,7 +7191,7 @@ function tuFindFrets(spec){
   const ph=cand.filter(c=>/^[xX\s-]+$/.test(c)), real=cand.filter(c=>!ph.includes(c));
   if(ph.length&&!real.length) return {why:'the frets were all x, a placeholder', rest:spec.replace(ph[0],'')};
   const frs=[...new Map(real.map(c=>{const fr=parseFrets(c); return fr?[fretText(fr),{c,fr}]:null;}).filter(Boolean)).values()];
-  if(!frs.length) return {why:'the line has no six frets (low E to high e)'};
+  if(!frs.length) return {why:`the line has no six frets (${tunLH()})`};
   if(frs.length>1) return {why:`the line has more than one set of frets (${frs.map(x=>x.c).join(' and ')})`};
   return {fr:frs[0].fr,rest:spec.replace(frs[0].c,'')};
 }
@@ -7403,6 +7409,7 @@ function tuScreen(lean){
   const safe=f=>{try{return f();}catch(e){return `(fretmap couldn't read this: ${e.message})`;}}, o={tab:TU_TABS[st.mode]||st.mode};
   o.top=st.mode==='songs'?'hidden on Songs':st.mode==='drill'&&gpView()?`the song on the highway: ${st.gp.song.title||st.gp.name} · key ${keyName()} ${modeName()} · dots show ${{key:'degrees',notes:'notes',fret:'frets'}[gpLab()]} (no scale or position here)`
     :`${keyName()} ${modeName()} · ${F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}`;
+  o.tuning=tunLabel();
   if(st.mode==='drill'&&gpView()) o.highway=safe(()=>{
     const g=st.gp, tr=gpTr(), u=gpBarAt(Math.max(0,g.cur)), B=g.bars[u], v=gpGeom(gpHwW()), P=gpPartAt(u), LP=g.loop&&g.parts.find(p=>p.a===g.loop[0]&&p.b===g.loop[1]);
     const vis=g.bars.filter(b=>b.q1>v.q0+1e-6&&b.q0<v.q1-1e-6).map(b=>b.bi+1);
@@ -7453,7 +7460,7 @@ function tuScreenText(){ // the block sent with a message: the screen, capped, a
   return {text:`fretmap screen at ${hh(tm.getHours())}:${hh(tm.getMinutes())}:${hh(tm.getSeconds())} (what the player's screen shows right now, read from fretmap itself):\n${j}${ch}`,flat:now};
 }
 function tuContext(){
-  const c={focus:{key:keyName(),scale:modeName(),positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
+  const c={focus:{key:keyName(),scale:modeName(),tuning:`${tunLabel()}: every {string,fret}, fret set and Shape in this context, on the screen and in your tools is as played in this tuning${tunKind()==='other'?'; CAGED shapes don\'t apply in it, so positions are five-fret windows named by their frets':tunKind()==='drop'?'; the positions are the CAGED shapes on the top five strings, the lowest string tuned a whole step down':''}`,positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
     positionAtTop:F.pos<0?'Whole neck':posLabel(cur.pos.find(p=>p.lo===F.pos)||{lo:F.pos,hi:F.pos+4,label:'Frets'})}};
   if(gpOn()&&!st.gp.off){
     const g=st.gp, tr=gpTr(), all=saved.tuScope==='track';
@@ -7468,10 +7475,10 @@ function tuContext(){
     }
     c.song={file:g.name,title:g.song.title||'',artist:g.song.artist||'',track:tr.name||`Track ${g.ti+1}`,...tuSongFacts(g,tr),bars:bis.length?`${bis[0]+1}–${bis[bis.length-1]+1}`:'',barsInFile:g.song.bars.length,
       looping:!!g.loop,yourSpeed:`${Math.round(saved.gpSpeed*100)}%`,
-      noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = high e; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
+      noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = the highest string; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
     const ct=other||tr, plan=tuChordPlan(ct,bis,g.song.bars), feel=tuFeel(ct,bis,g.song.bars);
     if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
-    if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets low E to high e as played on that track; a change inside a bar has its count.',...chords};
+    if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets string 6 to string 1 as played on that track; a change inside a bar has its count.',...chords};
   }
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
   const H=tuHist().filter(h=>h.t0<st.tu.t0||h.k==='prop').slice(-12); if(H.length) c.history=H.map(tuHLine);
@@ -7515,7 +7522,7 @@ function tuSystem(){
   return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
 How to write:
-- Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the high e, string 6 the low E. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
+- Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
 - Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts.
 - Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way.
 - Make replies easy to scan, under about 120 words unless the player asks for more depth:
@@ -7523,7 +7530,7 @@ How to write:
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
-  - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, low E to high e, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
+  - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 
@@ -7531,7 +7538,7 @@ How fretmap works:
 - Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
 - goal is a tempo in bpm (30 to 260): a run marked clean at that tempo counts. Pick goals a little above where the player is.
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
-- To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
+- To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
 - Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims. Never assume a value was applied; read it back from the draft.
 - Recipes (starting points, not rules; mix and adapt them to what the player asked):
@@ -7567,7 +7574,7 @@ Items fretmap rejected, with its error:
 ${TU_EXAMPLES.bad.map(x=>`- ${JSON.stringify(x.item)} → ${x.err}`).join('\n')}
 ${saved.tuAbout?`\nAbout the player, in their words: ${String(saved.tuAbout).slice(0,600)}`:''}`;
 }
-const TU_INT={type:'integer'}, TU_STR={type:'string'}, TU_NOTE={type:'array',items:TU_INT,description:'[string, fret]; string 1 = high e'};
+const TU_INT={type:'integer'}, TU_STR={type:'string'}, TU_NOTE={type:'array',items:TU_INT,description:'[string, fret]; string 1 = the highest string'};
 const TU_TOOL={name:'propose_session',description:'Propose a practice session made of fretmap exercises. fretmap checks it, shows it to the player, and saves it only if they accept.',
   input_schema:{type:'object',properties:{
     use_draft:{type:'boolean',description:'true: propose the session built with edit_draft (then give only claims, and name or minutes to change them). Otherwise give name, items and claims here.'},
@@ -7829,7 +7836,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=10, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=11, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -7891,7 +7898,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
     if(bad.length&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
-      st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets low E to high e, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
+      st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets string 6 to string 1 as played in the context's tuning, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
       return tuCall(tries,1); }
     return; }
   const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
@@ -8116,7 +8123,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi});
+Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();

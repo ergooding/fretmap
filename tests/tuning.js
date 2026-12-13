@@ -11,7 +11,7 @@ function mk(tune,focus){
     const node=()=>({type:'',connect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
-    w.indexedDB={open:()=>{throw new Error('not in tests');}};
+    const IDB=require('fake-indexeddb'); w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}};
     w.localStorage.setItem('fret-iv-v1',JSON.stringify({tune,focus:focus||{key:0,fam:'major',mode:0,pos:-1}}));
     w.addEventListener('error',e=>errs.push(e.message));}});
   return {dom,errs,X:dom.window.__fretDebug};
@@ -56,6 +56,32 @@ const fr=t=>t.split('').map(c=>c==='x'?null:+c);
     ok(X.tunKind()==='other',`${k} kind`);}
   {const n=P.openG.X.cbNameIt(fr('000000')); ok(n&&n.root===7&&n.suf==='','open G open strings name G',JSON.stringify(n));
    const m=P.dadgad.X.cbNameIt(fr('000000')); ok(m&&m.root===2&&m.suf==='sus4','DADGAD open strings name Dsus4',JSON.stringify(m));}
+  // a Guitar Pro track: its chords are named from the frets as played, and opening it sets the neck's tuning
+  {const X=P.dropD.X, S=P.std.X, tr={tuning:[64,59,55,50,45,38],capo:0}, notes=[{s:6,f:0},{s:4,f:0},{s:3,f:2},{s:2,f:3},{s:1,f:2}];
+    const a=X.tuStdFr(tr,notes); ok(a.as.join()===',,0,2,3,2'.replace(',,','0,,')&&a.fr.join()===a.as.join(),'drop D track frets as played',JSON.stringify(a));
+    ok(X.tuChordName(a.fr)==='D','drop D track chord is D',X.tuChordName(a.fr));
+    const b=S.tuStdFr(tr,notes); ok(b.fr[0]===10&&S.tuChordName(b.fr)==='D','standard neck still names it D',JSON.stringify(b));
+    ok(X.gpTuneName(tr)==='drop D (D A D G B E)','drop D name',X.gpTuneName(tr));
+    ok(X.gpTuneName({tuning:[62,57,55,50,45,38]})==='DADGAD (D A D G A D)','DADGAD name',X.gpTuneName({tuning:[62,57,55,50,45,38]}));
+    ok(S.gpTuneName({tuning:[64,59,55,50,45,40]})==='standard','standard name');
+    ok(X.tuMidi(6,0)===38&&S.tuMidi(6,0)===40,'tutor notes on the neck follow the tuning');
+    ok(/drop D/.test(X.tuContext().focus.tuning)&&X.tuScreen().tuning==="drop D (D A D G B E)",'tutor told the tuning',X.tuContext().focus.tuning);
+  }
+  {const {dom,errs,X}=mk(T.std); await wait(60); const d=dom.window.document;
+    const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures','highway-demo.gp5')), buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
+    X.gpOpenFile(buf,'highway-demo.gp5'); await wait(30);
+    ok(X.MIDI.join()===T.std.join(),'a standard file leaves standard');
+    X.st.gp.song.tracks[X.st.gp.ti].tuning=[64,59,55,50,45,38]; X.gpSetTune(); X.refresh();
+    ok(X.MIDI.join()===T.dropD.join()&&X.saved.tune.join()===T.dropD.join(),'a drop D track sets drop D',X.MIDI.join());
+    X.render&&X.render(); const sel=d.getElementById('gpTune');
+    ok(sel&&sel.value==='dropD'&&/Drop D \(from the file\)/.test(sel.textContent),'highway tuning picker shows the file',sel&&sel.value);
+    sel.value='std'; sel.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    ok(X.MIDI.join()===T.std.join(),'override to standard',X.MIDI.join());
+    sel.value='dropD'; sel.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    X.gpClose(); ok(X.MIDI.join()===T.std.join(),'closing the file puts standard back',X.MIDI.join());
+    const ft=d.getElementById('selTune'); ft.value='dadgad'; ft.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    ok(X.MIDI.join()===T.dadgad.join()&&X.cur.pos.every(p=>!p.shape),'focus picker sets DADGAD',X.MIDI.join());
+    ok(!errs.length,'highway tuning no errors',errs.join(' | ')); dom.window.close();}
   for(const k in P) P[k].dom.window.close();
   console.log('tuning checks done, bad',bad); process.exit(bad?1:0);
 })();
