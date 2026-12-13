@@ -127,8 +127,10 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 
 ## Guitar Pro note highway
 
-- Local only. In Drill, the **Over** dropdown has a **Your songs** group whose last entry is **Guitar Pro file…**
+- Local only. In Drill, the **Play** dropdown ends with a **From a file** group holding **Guitar Pro file…**
   (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5">`).
+  The highway's rows keep the Play row: another Play choice swaps back to Drill (`gpSwap(false)`, `st.gp.off`), and
+  Guitar Pro file swaps back to the open file (`gpSwap(true)`). The file stays open until ✕ (`gpClose`) or the page closes.
 - The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
   (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
   message).

@@ -78,6 +78,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(g.loop&&g.loop.join()==='8,11'&&Math.abs(g.cur-g.bars[8].q0)<1e-6,'gp part loop',g.loop);
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
+      // Play swaps: another Play choice goes back to Drill with your key, Guitar Pro file comes back to the highway
+      ok(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')&&!d.querySelector('#exhead [data-row=prog][data-act=gpopen]'),'gp under Play');
+      bc('plan','line'); ok(X.gp&&X.gp.off&&d.getElementById('hw').hidden&&X.F.key===key0&&X.D.plan==='line','gp swaps out',[X.F.key,X.D.plan]); text('gp swapped out');
+      click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')); ok(!X.gp.off&&!d.getElementById('hw').hidden&&X.F.key===9&&X.gp.loop&&X.gp.loop.join()==='8,11','gp swaps back',[X.F.key,X.gp.loop]);
       click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
     }
     ok(!errs.length,`${L} errors`,errs.join(' | '));

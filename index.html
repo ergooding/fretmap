@@ -1069,6 +1069,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpk{font-weight:700;color:var(--ink);font-size:.8rem;white-space:nowrap}
 .gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
 .gpspd small{white-space:nowrap}
+.exh-top.gptop{margin-top:10px}
 </style>
 </head>
 <body>
@@ -4157,7 +4158,6 @@ function rowOptions(c,r,now,list){
   const yours=r.k==='prog'&&(live||act==='echip')?[...(live&&st.sketch?[o('mine-sketch','Sketch (not saved)',D.prog==='mine-sketch','<b>Your sketch</b>: the chords you sketched, not saved yet. Edit it to save it under Yours.')]:[]),...mineList().map(p=>mk(p.id,p.name)),o('','+ Sketch a progression…',false,'<b>Sketch a progression</b>: type chords or start from any progression, hear them loop, then play them here or save them.','cpnew',r.k,live?'drill':'cedit','add')]:null;
   if(r.k==='prog'&&!live&&yours) groups=[['One chord',one],['Progressions',mine.filter(x=>!mineProg(x.v))],['Your progressions',yours]];
   if(r.k==='prog'&&live) groups=[['One chord',one],['Progressions',mine],['Your progressions',yours],['Your songs',[...songSteps().map(({id,s:k})=>o('',k.name+(k.artist?` · ${k.artist}`:''),id===D.prog,`<b>${esc(k.name)}</b>: play over its chords, in its key.`,'bsongpick',r.k,id)),
-    o('','Guitar Pro file…',gpView(),'<b>Guitar Pro file</b>: open a .gp3, .gp4 or .gp5 file from this computer and play along with its notes on a scrolling highway. It’s read here, never uploaded or kept.','gpopen',r.k,'','add'),
     o('','+ Add a song in the Songs tab',false,'Add a song you’re learning, with its chords, in the Songs tab.','songform',r.k,'','add')]]];
   if(r.k==='rpat'){
     groups=[...RPATS.map(([g,L])=>[g,L.map(p=>mk(p[0],p[1]))]),['Bluegrass',[mk('boom','Boom-chuck')]],...(live?[['Your own',[mk('custom','Your pattern')]]]:[])];
@@ -4166,6 +4166,9 @@ function rowOptions(c,r,now,list){
   if(r.k==='where'&&c.edit){const on=x=>V.where==='focus'&&String(c.pin??'')===x;
     groups=[['Follow the focus',[o('','Follow the focus',on(''),'<b>Follow the focus</b>: use whatever box is picked in the bar at the top.',act,'wpos'),
       ...boxesOf(V,live).map(p=>o(String(p.lo),p.label,on(String(p.lo)),`<b>${esc(p.label)}</b>: always start ${esc(E?E.name:'it')} in this box.`,act,'wpos'))]],['Somewhere else',mine]];}
+  if(r.k==='plan'&&live){ // a Guitar Pro file plays from here too: open one, or swap back to the one that's open
+    const F_=st.gp&&st.gp.song, on=gpView(); if(on) groups.forEach(g=>g[1].forEach(x=>x.on=false));
+    groups.push(['From a file',[o('',F_?`Guitar Pro file: ${F_.title||st.gp.name}`:'Guitar Pro file…',on,F_?`<b>Guitar Pro file</b>: back to ${esc(st.gp.name)} on the note highway, where you left it.`:'<b>Guitar Pro file</b>: open a .gp3, .gp4 or .gp5 file from this computer and play along with its notes on a scrolling highway. It’s read here, never uploaded or kept.','gpopen',r.k,'','add')]]);}
   const every=groups.flatMap(g=>g[1]);
   return {groups,pick:every.find(x=>x.on)||every[0]};
 }
@@ -5023,7 +5026,7 @@ const onClick=e=>{
     case 'play': togglePlay(); return;
     case 'clean': toggleClean(); return;
     case 'exchip': if(st.ex) bchoose(b.dataset.row,b.dataset.v); return;
-    case 'bchip': bchoose(b.dataset.row,b.dataset.v); return;
+    case 'bchip': if(gpView()&&b.dataset.row==='plan') gpSwap(false); bchoose(b.dataset.row,b.dataset.v); return;
     case 'cpnew': cpOpen(b.dataset.id==='cedit'?'cedit':b.dataset.id==='explore'?'explore':'drill',0); return;
     case 'cpedit': st.cpDel=null; if(b.dataset.id==='cedit'){cpOpen('cedit',0); return;} cpOpen('drill',cur.prog&&cur.prog[cur.pci]?cur.prog[cur.pci].bar:0); return;
     case 'cpdel': if(st.cpDel!==b.dataset.id){st.cpDel=b.dataset.id; render(); return;} mineDelete(b.dataset.id); return;
@@ -6284,10 +6287,10 @@ if(typeof module!=='undefined') module.exports={gpRead,gpOrder};
 })(typeof window!=='undefined'?window:globalThis);
 
 function gpOn(){return !!(st.gp&&st.gp.song);}
-function gpView(){return gpOn()&&!st.ex;} // an exercise from a session takes over Drill; the file waits
+function gpView(){return gpOn()&&!st.ex&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
 function gpShow(v){const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
-// Drill's Chords menu opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
+// Drill's Play dropdown (From a file) opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
 // uploaded, and never kept (close the page and it's gone). Its notes scroll along six string lanes toward a gold now
 // line, above the neck, which lights what to play now and shows the next notes as dark dots. Colors are degrees in the
 // focus key, which opening a file sets from the file (closing it puts your key back).
@@ -6305,14 +6308,14 @@ function gpKeyGuess(song){
 }
 function gpOpenFile(buf,name){
   let song;
-  const fail=m=>{if(gpOn()) st.gpErr=m; else st.bmsg=esc(m); render(); return false;}; // shown in the file's rows, or Drill's own
+  const fail=m=>{if(gpView()) st.gpErr=m; else st.bmsg=esc(m); render(); return false;}; // shown in the file's rows, or Drill's own
   try{song=gpRead(buf);}catch(e){return fail(`Couldn’t read ${name}: ${e.message}.`);}
   const ti=song.tracks.findIndex(gpSix);
   if(ti<0) return fail(`${name} has no 6-string guitar track to show.`);
   gpStop();
   if(st.ex) exEnd();
   stopMet(); st.paused=false;
-  const prev=st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode};
+  const prev=st.gp&&!st.gp.off&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode}; // the key to come back to
   st.gpErr=''; st.gp={song,name,ti,prev,cur:0,playing:false,loop:null,win:0,lap:null};
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
   if(saved.fold.gpkey===undefined) saved.fold.gpkey=true; // the explainer starts folded, as the others do
@@ -6553,7 +6556,8 @@ function gpBuilderHTML(){
     ${gpKeyRow('<span class="gpk">↗ full → R</span>','A bend: how far, and the degree it reaches.')}
     ${gpKeyRow('<span class="gpk">∿ PM</span>','Vibrato; PM, a palm mute; (5) a ghost note; × a dead note.')}
     ${gpKeyRow(`<span class="dot nextv" style="--c:var(--pearl)">${lab(7)[0]}</span>`,'On the neck, dark dots are the next notes to play, as Drill previews the next chord.')}</div>`);
-  return `<div class="exh-top"><span class="lab">Guitar Pro file</span><span class="sp"></span><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></div>
+  const play=rowsHTML({V:liveV(),live:true,act:'bchip',fold:true,rows:[bRows(liveV(),true).find(r=>r.k==='plan')]});
+  return `${play}<div class="exh-top gptop"><span class="lab">Guitar Pro file</span><span class="sp"></span><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></div>
     <div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><button class="chip" data-act="gpopen" data-tip="Open another .gp3, .gp4 or .gp5 file from this computer.">Open…</button></div>
     <p class="hint gplocal">Read in this browser from your computer. It’s never uploaded or kept.</p>
     <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
@@ -6580,9 +6584,16 @@ function gpPanelHTML(){
       <button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog" data-tip="The click and the notes you hear.">⚙</button></div>
     ${setsHTML()}`;
 }
+function gpSwap(on){ // Play swaps between the highway and Drill's own setup; the file stays open for this visit
+  const g=st.gp; if(!g||!g.off===on) return;
+  if(on){stopMet(); st.paused=false; g.off=false; g.prev={key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode}; gpSetKey(); render(); return;}
+  gpStop(); g.off=true; const p=g.prev;
+  if(p){Object.assign(F,{key:p.key,fam:p.fam,mode:p.mode}); if(p.fmode==='song'&&focusSong()===null) saved.fmode='song';}
+  refresh(); st.visible=new Set(cur.allowed); save(); fillSelects();
+}
 function gpPickFile(){const i=document.getElementById('gpFile'); if(i){i.value=''; i.click();}}
 document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0]; if(!f) return;
-  const rd=new FileReader(); rd.onload=()=>gpOpenFile(rd.result,f.name); rd.onerror=()=>{if(gpOn()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
+  const rd=new FileReader(); rd.onload=()=>gpOpenFile(rd.result,f.name); rd.onerror=()=>{if(gpView()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
 document.addEventListener('change',e=>{
   if(!gpOn()) return;
   if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); render();} // the key stays: it's the song's
@@ -6591,7 +6602,7 @@ document.addEventListener('change',e=>{
 function gpAct(act,b){
   const g=st.gp;
   switch(act){
-    case 'gpopen': gpPickFile(); return true;
+    case 'gpopen': if(gpOn()&&st.gp.off) gpSwap(true); else gpPickFile(); return true;
     case 'gpclose': gpClose(); return true;
     case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
     case 'gpslow': case 'gpfast': saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
