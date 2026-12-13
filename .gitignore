@@ -1,1 +1,4 @@
 node_modules/
+# the tutor's local files, if saved in this folder: never committed
+fretmap-tutor-log*.jsonl
+fretmap-tutor-history*.json

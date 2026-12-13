@@ -153,6 +153,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const E=X.TU_EXAMPLES; ok(E.ok.every(it=>!X.tuCheck({name:'x',items:[it],claims:[]}).errs.length||it.ex==='gploop'),`${L} tutor examples pass`,JSON.stringify(E.ok.map(it=>X.tuCheck({name:'x',items:[it],claims:[]}).errs)));
       const bad=E.bad.filter(x=>!X.tuCheck({name:'x',items:[x.item],claims:[]}).errs.includes(x.err)); ok(!bad.length,`${L} tutor rejected examples`,JSON.stringify(bad.map(x=>[x.err,X.tuCheck({name:'x',items:[x.item],claims:[]}).errs])));
     }
+    w.localStorage.removeItem('fret-tutor-log-v1'); click(q('[data-tu=lmem]')); ok(X.saved.tuLog==='mem',`${L} developer log turns on`);
     q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
     ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
@@ -249,6 +250,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       if(wide){ const g=q('.tu-grip'); g.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})); ok(X.saved.tuW>=320&&d.documentElement.style.getPropertyValue('--tuw')===X.saved.tuW+'px',`${L} tutor column resizes`,X.saved.tuW);
         g.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true})); ok(X.saved.tuW==null&&!d.documentElement.style.getPropertyValue('--tuw'),`${L} tutor column width resets`); }
     }
+    { // the developer log: one JSON line per call and per answer, local only, no key, no system prompt text, no song notes
+      const raw=w.localStorage.getItem('fret-tutor-log-v1')||'', L2=raw.trim().split('\n').map(x=>JSON.parse(x)), calls1=L2.filter(x=>x.kind==='call');
+      const c1=calls1[0];
+      ok(c1&&c1.v===1&&c1.conv&&c1.turn===1&&c1.model==='claude-opus-5-5'&&c1.prompt.v>0&&/^[0-9a-f]{8}$/.test(c1.prompt.hash)&&c1.prompt.chars>5000&&c1.usage.cacheRead===2500&&c1.state.file==='highway-demo.gp5'&&c1.state.bars&&c1.sent.some(x=>/pull-offs in bar 5/.test(x.text||''))&&c1.sent.some(x=>/^sent, \d+ chars$/.test(x.context||''))&&c1.tools[0].name==='propose_session'&&c1.proposal.shown&&typeof c1.ms==='number',`${L} log: a call`,JSON.stringify(c1).slice(0,400));
+      ok(calls1.some(x=>x.retry==='proposal'&&x.proposal&&!x.proposal.shown)&&calls1.some(x=>x.proposal&&x.proposal.next==='retry'&&x.proposal.errs.length)&&calls1.some(x=>x.retry==='shape')&&calls1.some(x=>x.shapes&&x.shapes.some(y=>!y.ok&&y.errs.length))&&calls1.some(x=>x.error),`${L} log: retries, checks and errors`);
+      ok(L2.some(x=>x.kind==='player'&&x.action==='accepted after editing'&&x.session.items.length===3)&&L2.some(x=>x.kind==='player'&&x.action==='pressed Set it up'),`${L} log: what the player did`);
+      ok(!/sk-ant-test|You are the practice tutor|slur to next|noteFormat/.test(raw)&&!/fret-tutor-log/.test(JSON.stringify(X.LOG)),`${L} log: no key, no prompt text, no notes`);
+      let file=''; const lh={name:'fretmap-tutor-log.jsonl',getFile:async()=>({size:file.length,text:async()=>file}),createWritable:async o=>{let pos=0, buf=o&&o.keepExistingData?file:''; return {seek:async n=>{pos=n;},write:async t=>{buf=buf.slice(0,pos)+t; pos+=t.length;},close:async()=>{file=buf;}};}};
+      w.showSaveFilePicker=async()=>lh; click(q('[data-tu=set]')); click(q('[data-tu=lstop]')); click(q('[data-tu=lpick]')); await wait(60);
+      X.tuLog({kind:'test',n:1}); X.tuLog({kind:'test',n:2}); await wait(80);
+      const fl=file.trim().split('\n').map(x=>JSON.parse(x)); ok(fl.length===2&&fl[1].n===2&&/Writing every call to fretmap-tutor-log.jsonl/.test((X.tuRender(),T().textContent)),`${L} log: appends to a file`,file);
+      click(q('[data-tu=lstop]')); ok(!X.tuL.h&&!X.saved.tuLog,`${L} log: stops`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }

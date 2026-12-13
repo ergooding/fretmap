@@ -6781,7 +6781,7 @@ const tuEl=document.getElementById('tutor');
 const tuKey=()=>{try{return localStorage.getItem(TU_KEY)||'';}catch(e){return '';}};
 const tuModel=()=>TU_MODELS.some(m=>m[0]===saved.tuModel)?saved.tuModel:TU_MODELS[0][0];
 if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; if(saved.fold.tuhist===undefined) saved.fold.tuhist=true; // the explainer starts folded, as the others do
-st.tu={t0:now(),view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
+st.tu={cid:rid('c'),turn:0,calls:0,t0:now(),view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
 function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?{cr:0,cw:0,inp:0,out:0,...u}:{month:m,n:0,usd:0,cr:0,cw:0,inp:0,out:0};}catch(e){return {month:'',n:0,usd:0,cr:0,cw:0,inp:0,out:0};}}
 function tuAddUsage(u){
   // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
@@ -7200,25 +7200,67 @@ async function tuPost(body){
   }
   return j;
 }
+function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArray(m.content)?m.content:[{type:'text',text:String(m.content)}];
+  return c.map(b=>b.type==='tool_result'?{toolResult:b.tool_use_id,isError:!!b.is_error,content:b.content}:/^fretmap context \(/.test(b.text||'')?{context:`sent, ${b.text.length} chars`}:{text:b.text}); }
+// ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
+// .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
+// Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
+const TU_PROMPT_V=7, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
+function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
+const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
+function tuLogMem(){try{return localStorage.getItem(TU_LKEY)||'';}catch(e){return '';}}
+function tuLog(rec){
+  if(!tuLogOn()) return;
+  const line=JSON.stringify({v:1,t:new Date(now()).toISOString(),conv:st.tu.cid,turn:st.tu.turn,...rec})+'\n';
+  if(tuL.h&&tuL.ok){ tuL.q=tuL.q.then(async()=>{const f=await tuL.h.getFile(), w=await tuL.h.createWritable({keepExistingData:true}); await w.seek(f.size); await w.write(line); await w.close(); tuL.bytes=f.size+line.length;})
+    .catch(e=>{tuL.err=`Couldn’t write ${tuL.h.name}: ${e.message}`; tuRender();}); return; }
+  let t=tuLogMem()+line; if(t.length>TU_LMAX) t=t.slice(t.indexOf('\n',t.length-TU_LMAX)+1); try{localStorage.setItem(TU_LKEY,t);}catch(e){}
+}
+function tuLogCtx(){const c=tuContext(), s=c.song; return {key:`${c.focus.key} ${c.focus.scale}`,position:c.focus.positionAtTop,
+  ...(s?{file:s.file,track:s.track,bars:s.bars,looping:s.looping,speed:s.yourSpeed}:{drill:c.drill})};}
+async function tuLogUse(h){ tuL.h=h; tuL.ok=true; tuL.err=''; saved.tuLog='file'; save(); try{tuL.bytes=(await h.getFile()).size;}catch(e){} try{await tuIdb('readwrite',x=>x.put(h,'tulog'));}catch(e){} tuRender(); }
+async function tuLogPick(){ try{await tuLogUse(await window.showSaveFilePicker({suggestedName:'fretmap-tutor-log.jsonl',types:[{description:'JSON lines',accept:{'application/x-ndjson':['.jsonl']}}]}));}
+  catch(e){ if(e&&e.name!=='AbortError'){tuL.err=`Couldn’t use that file: ${e.message}`; tuRender();} } }
+async function tuLogAsk(){ if(!tuL.h||tuL.ok||!tuL.h.requestPermission) return; try{ if(await tuL.h.requestPermission({mode:'readwrite'})==='granted') await tuLogUse(tuL.h);}catch(e){} }
+async function tuLogLoad(){ if(saved.tuLog!=='file') return; try{const h=await tuIdb('readonly',x=>x.get('tulog')); if(!h) return; tuL.h=h;
+  if(h.queryPermission&&await h.queryPermission({mode:'readwrite'})==='granted') await tuLogUse(h); else tuRender();}catch(e){} }
+function tuLogStop(){ tuL.h=null; tuL.ok=false; tuL.err=''; delete saved.tuLog; save(); tuIdb('readwrite',x=>x.delete('tulog')).catch(()=>{}); }
+function tuLogHTML(){
+  const err=tuL.err?`<p class="tu-err" role="alert">${esc(tuL.err)}</p>`:'', warn='It holds your messages and the tutor’s replies in full, kept only on this computer: never in Gist sync, a backup or the repo.';
+  const kb=b=>b<1024?`${b} bytes`:b<1048576?`${(b/1024).toFixed(1)} KB`:`${(b/1048576).toFixed(1)} MB`;
+  let body;
+  if(tuL.h&&tuL.ok) body=`<p class="hint">Writing every call to <b>${esc(tuL.h.name)}</b> (${kb(tuL.bytes)}), one JSON object a line. ${warn}</p>${err}<div class="tu-acts"><button class="btn" data-tu="lstop" data-tip="Stop logging. The file stays where it is.">Stop logging</button></div>`;
+  else if(tuL.h) body=`<p class="hint">The browser needs your OK again to keep writing <b>${esc(tuL.h.name)}</b>.</p>${err}<div class="tu-acts"><button class="btn primary" data-tu="lask">Allow writing ${esc(tuL.h.name)}</button><button class="btn" data-tu="lstop">Stop logging</button></div>`;
+  else if(saved.tuLog==='mem'){const n=tuLogMem(); body=`<p class="hint">Logging in this browser: ${n.split('\n').filter(Boolean).length} lines, ${kb(n.length)}. ${warn}</p><div class="tu-acts"><button class="btn primary" data-tu="ldl">Download the log</button><button class="btn" data-tu="lclear">Clear it</button><button class="btn" data-tu="lstop">Stop logging</button></div>`;}
+  else body=`<p class="hint">For working out a better tutor: a line for every request and reply, with the checks fretmap ran, retries, what you did with proposals, tokens, cache use and time. ${warn}</p>${err}<div class="tu-acts">${tuFCan()?'<button class="btn" data-tu="lpick" data-tip="Pick or create a .jsonl file; each call is added to the end of it.">Log to a file…</button>':'<button class="btn" data-tu="lmem" data-tip="This browser can’t write files: keep the log here and download it when you want it.">Log in this browser</button>'}</div>`;
+  return fold('tulog','Developer log <span class="hint">· '+(tuLogOn()?'on':'off')+'</span>',body);
+}
 async function tuCall(tries,shapeTry=0){
   // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
   // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
   // cache, since you play between messages and 5 minutes would often run out.
   const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL],tool_choice:{type:'auto'},
     output_config:{effort:'medium'},cache_control:{type:'ephemeral',ttl:'1h'},messages:st.tu.api};
-  const j=await tuPost(body);
+  const t0=performance.now(), lg={kind:'call',call:++st.tu.calls,retry:shapeTry?'shape':tries?'proposal':null,model:body.model,prompt:{v:TU_PROMPT_V,hash:tuHash(body.system[0].text+JSON.stringify(TU_TOOL)),chars:body.system[0].text.length},
+    sent:tuLogSent(st.tu.api[st.tu.api.length-1]),state:tuLogCtx()};
+  let j; try{j=await tuPost(body);}catch(e){tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.message||String(e)}); throw e;}
   if(j.usage) tuAddUsage(j.usage);
+  const u=j.usage||{}; Object.assign(lg,{ms:Math.round(performance.now()-t0),stop:j.stop_reason,usage:{input:u.input_tokens||0,output:u.output_tokens||0,cacheRead:u.cache_read_input_tokens||0,cacheWrite:u.cache_creation_input_tokens||0},
+    reply:j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n'),tools:j.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))});
+  const shapes=lg.reply.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuShape(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,name:k.name||null};});
+  if(shapes.length) lg.shapes=shapes;
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
-  if(j.stop_reason==='refusal'){st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
+  if(j.stop_reason==='refusal'){tuLog(lg); st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
   const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session');
   if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
-  if(!tool){ if(text) st.tu.msgs.push({who:'ai',t:text});
+  if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
     if(bad.length&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
       st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets low E to high e, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
       return tuCall(tries,1); }
     return; }
-  const P={...tool.input,reply:text}, k=tuCheck(P);
+  const P={...tool.input,reply:text}, k=tuCheck(P); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
       return tuCall(tries+1);}
@@ -7241,7 +7283,7 @@ async function tuSend(text){
   const ctx=JSON.stringify(tuContext()); tuHAdd({id:rid('h'),k:'said',x:text.slice(0,240)});
   if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
   content.push({type:'text',text});
-  const n0=T.api.length;
+  const n0=T.api.length; T.turn++; T.calls=0;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
   try{await tuCall(0);}
   catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
@@ -7256,7 +7298,7 @@ function tuAccept(){
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
   const items=p.items.map((it,i)=>({uid:rid('i')+i,ex:it.ex,set:{...it.set,...(it.set.prog==='new'?{prog:pid}:{})}}));
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor'};
-  saved.rid=id; save(); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
+  saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false;
   T.msgs.push({who:'note',t:`Saved to Exercises as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
@@ -7305,6 +7347,7 @@ function tuSetHTML(){
     <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</p>
     <p class="hint">The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price and pays in full only for what’s new.</p>
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
+    ${tuLogHTML()}
     <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
     <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
 }
@@ -7348,16 +7391,22 @@ tuEl.addEventListener('click',e=>{
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;
-    case 'clear': Object.assign(T,{t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
+    case 'lpick': tuLogPick(); return;
+    case 'lask': tuLogAsk(); return;
+    case 'lstop': tuLogStop(); break;
+    case 'lmem': saved.tuLog='mem'; save(); break;
+    case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
+    case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
+    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:''}); break;
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
-    case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; tuHSet('p'+p.id,{out:'every item removed, nothing saved'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
+    case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; tuHSet('p'+p.id,{out:'every item removed, nothing saved'}); tuLog({kind:'player',action:'removed every item',proposal:p.id}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
-    case 'offer': T.typing=true; tuSend('Yes, set that up as a session.'); return;
-    case 'no': T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
+    case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
+    case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
   }
   tuRender();
@@ -7412,7 +7461,8 @@ function gpLoopOpened(){ // after a file is picked during a song loop
   const s=gpLoopS(); if(!s) return; if(st.gp.name!==s.file) st.gpErr=`That’s ${st.gp.name}. This step plays ${s.file}.`; else {st.gpErr=''; gpLoopApply();}
   render();
 }
-tuFileLoad();
+tuFileLoad(); tuLogLoad();
+if(saved.fold.tulog===undefined) saved.fold.tulog=true;
 // the column's width: drag its left edge (or arrow keys on it); double-click puts it back
 const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
 function tuWidth(w){ if(w==null) delete saved.tuW; else saved.tuW=Math.round(Math.max(320,Math.min(tuWMax(),w)));
@@ -7429,7 +7479,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
+Object.assign(window.__fretDebug,{tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
