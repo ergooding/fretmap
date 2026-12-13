@@ -6,7 +6,7 @@ const {JSDOM}=require('jsdom');
 const html=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
 let bad=0; const fail=(k,m)=>{bad++; console.log('FAIL',k,m===undefined?'':m);}, ok=(c,k,m)=>{if(!c) fail(k,m);};
 const BAD_TEXT=/undefined|NaN|\[object/;
-function mk(wide,store){
+function mk(wide,store,raw){
   const errs=[];
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://fretmap.test/',beforeParse(w){
     w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}}); w.__now=0;
@@ -14,6 +14,7 @@ function mk(wide,store){
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
     if(store) w.localStorage.setItem('fret-iv-v1',JSON.stringify(store));
+    if(raw) for(const k in raw) w.localStorage.setItem(k,raw[k]);
     w.addEventListener('error',e=>errs.push(e.message));}});
   return {dom,errs};
 }
@@ -82,6 +83,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')&&!d.querySelector('#exhead [data-row=prog][data-act=gpopen]'),'gp under Play');
       bc('plan','line'); ok(X.gp&&X.gp.off&&d.getElementById('hw').hidden&&X.F.key===key0&&X.D.plan==='line','gp swaps out',[X.F.key,X.D.plan]); text('gp swapped out');
       click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')); ok(!X.gp.off&&!d.getElementById('hw').hidden&&X.F.key===9&&X.gp.loop&&X.gp.loop.join()==='8,11','gp swaps back',[X.F.key,X.gp.loop]);
+      // the file and where you were come back on the next visit; the Songs tab opens it too; ✕ forgets it
+      X.gpSeek(g.bars[9].q0); bc('plan','line'); w.dispatchEvent(new w.Event('pagehide'));
+      ok(w.localStorage.getItem(X.GP_FILE_KEY)&&JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)).off===true,'gp kept',w.localStorage.getItem(X.GP_PLACE_KEY));
+      {const raw={}; for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i); raw[k]=w.localStorage.getItem(k);}
+        const r=mk(true,null,raw), w2=r.dom.window, d2=w2.document; await wait(60); const X2=w2.__fretDebug, g2=X2.gp;
+        ok(!r.errs.length&&g2&&g2.name==='highway-demo.gp5'&&g2.off&&g2.loop&&g2.loop.join()==='8,11'&&Math.abs(g2.cur-g2.bars[9].q0)<1e-3&&g2.prev&&g2.prev.key===key0,'gp restored',r.errs.join()+JSON.stringify(g2&&{off:g2.off,loop:g2.loop,cur:g2.cur}));
+        d2.querySelector('[data-mode=songs]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        const it=d2.querySelector('.songlist [data-act=gpsong]'); ok(it&&/highway-demo|Guitar Pro/.test(it.textContent),'gp in Songs',it&&it.textContent);
+        it&&it.dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        ok(X2.st.mode==='drill'&&!X2.gp.off&&!d2.getElementById('hw').hidden&&X2.F.key===9&&Math.abs(X2.gp.cur-g2.bars[9].q0)<1e-3,'gp from Songs',[X2.st.mode,X2.gp.off,X2.F.key]);
+        const t2=d2.querySelector('.app').textContent; ok(!BAD_TEXT.test(t2),'gp restored text');
+        d2.querySelector('[data-act=gpclose]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        ok(!X2.gp&&X2.F.key===key0&&!w2.localStorage.getItem(X2.GP_FILE_KEY)&&!w2.localStorage.getItem(X2.GP_PLACE_KEY),'gp close forgets',X2.F.key);
+        d2.querySelector('[data-mode=songs]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
+        ok(/Open a Guitar Pro file/.test(d2.querySelector('.songlist [data-act=gpsong]')?.textContent||''),'gp Songs entry when closed');
+        w2.close();}
+      click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]'));
       click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
     }
     ok(!errs.length,`${L} errors`,errs.join(' | '));

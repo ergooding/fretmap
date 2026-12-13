@@ -115,7 +115,7 @@ Everything is kept in the browser's `localStorage`; there is no server.
 - `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
   `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`; these are the app's
   only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.
-- `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file); `cur` holds what
+- `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file, which `gpKeepPlace` also keeps); `cur` holds what
   is derived from the focus (key, positions, chord, voicing) and is rebuilt by `refresh()`.
 - Collapsible sections: build them with `fold(key, summary, body)`. A `toggle` listener writes `saved.fold[key]`,
   so the state is remembered. New explanation or settings sections must use this.
@@ -130,12 +130,17 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 - Local only. In Drill, the **Play** dropdown ends with a **From a file** group holding **Guitar Pro file…**
   (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5">`).
   The highway's rows keep the Play row: another Play choice swaps back to Drill (`gpSwap(false)`, `st.gp.off`), and
-  Guitar Pro file swaps back to the open file (`gpSwap(true)`). The file stays open until ✕ (`gpClose`) or the page closes.
+  Guitar Pro file swaps back to the open file (`gpSwap(true)`). The file stays open until ✕ (`gpClose`).
+- The Songs tab's list also has a **From a file** item (`gpSongItem`, action `gpsong`): it picks a file, or with one
+  open goes to Drill and swaps back to it. Same code path as the Play entry.
 - The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
   (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
   message).
-- Nothing is uploaded and the file is not stored: the parsed song lives in `st.gp` and is gone when the page
-  closes. Only two preferences persist, `saved.gpSpeed` and `saved.gplab`.
+- Nothing is uploaded. The open file is kept in this browser only (Evan's choice, 2026-12-13): its bytes (base64)
+  under localStorage `fret-gp-file-v1` and the place (track, loop, spot, swapped out, key to go back to) under
+  `fret-gp-place-v1`, written by `gpKeepFile`/`gpKeepPlace` (on render, pagehide, hidden), read back by `gpRestore`
+  at load, removed by `gpForget` on ✕. Last change wins; never synced or exported. A file too big for localStorage
+  stays open for the visit only. `saved.gpSpeed` and `saved.gplab` are saved with the other settings.
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
 - The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
