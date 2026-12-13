@@ -167,7 +167,11 @@ future feature that listens to the guitar.
 - The browser calls `https://api.anthropic.com/v1/messages` with `fetch` (`tuPost`), headers `x-api-key`,
   `anthropic-version`, `anthropic-dangerous-direct-browser-access: true`, plus the server-side fallback beta (dropped
   automatically if the account refuses it). No SDK. Default model `claude-opus-5-5`, effort medium; the system prompt
-  (`tuSystem`, built from the builder's own lists) is cached. With no key nothing is sent. The offline artifact copy
+  (`tuSystem`, built from the builder's own lists) must stay byte-stable (no times, no state): it carries a 1h
+  `cache_control` breakpoint (tools + system, ~1.6k tokens, above the 512 minimum), and a top-level 1h `cache_control`
+  caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`).
+  `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
+  reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent. The offline artifact copy
   can't reach the API.
 - Context (`tuContext`): the focus, the loop's notes as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chord frets, Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)

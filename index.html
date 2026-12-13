@@ -6751,19 +6751,26 @@ if(gpRestore()) render();
 // data, checked here (every choice is one the builder offers; every note, interval and chord it claims is recomputed)
 // before you see it, and nothing is saved until you press Accept.
 const TU_KEY='fret-claude-key', TU_USE='fret-claude-usage', TU_URL='https://api.anthropic.com/v1/messages';
-const TU_MODELS=[['claude-opus-5-5','Claude Opus 5.5','best answers, about 5–8¢ a message'],['claude-sonnet-5-5','Claude Sonnet 5.5','about 3–4¢ a message']];
-const TU_PRICE={'claude-opus-5-5':[4,20,0.2,5],'claude-sonnet-5-5':[2,10,0.1,2.5]}; // $ per million tokens: in, out, cache read, cache write
+const TU_MODELS=[['claude-opus-5-5','Claude Opus 5.5','best answers, about 4–7¢ a message'],['claude-sonnet-5-5','Claude Sonnet 5.5','about 2–4¢ a message']];
+const TU_PRICE={'claude-opus-5-5':[4,20,0.2],'claude-sonnet-5-5':[2,10,0.1]}; // $ per million tokens: in, out, cache read. A cache write costs 2× in for an hour's cache, 1.25× for 5 minutes
 const tuEl=document.getElementById('tutor');
 const tuKey=()=>{try{return localStorage.getItem(TU_KEY)||'';}catch(e){return '';}};
 const tuModel=()=>TU_MODELS.some(m=>m[0]===saved.tuModel)?saved.tuModel:TU_MODELS[0][0];
 if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; // the explainer starts folded, as the others do
 st.tu={view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',noFb:false};
-function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?u:{month:m,n:0,usd:0};}catch(e){return {month:'',n:0,usd:0};}}
+function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?{cr:0,cw:0,inp:0,out:0,...u}:{month:m,n:0,usd:0,cr:0,cw:0,inp:0,out:0};}catch(e){return {month:'',n:0,usd:0,cr:0,cw:0,inp:0,out:0};}}
 function tuAddUsage(u){
-  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage();
-  o.n++; o.usd+=((u.input_tokens||0)*p[0]+(u.output_tokens||0)*p[1]+(u.cache_read_input_tokens||0)*p[2]+(u.cache_creation_input_tokens||0)*p[3])/1e6;
+  // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
+  // what's new this turn is written to the cache for an hour, at twice the input price, so the next message reads it
+  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
+  const w1=c.ephemeral_1h_input_tokens??(c.ephemeral_5m_input_tokens==null?u.cache_creation_input_tokens||0:0), w5=c.ephemeral_5m_input_tokens||0;
+  const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
+  L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;
+  o.n++; o.usd+=L.usd; o.cr+=L.cr; o.cw+=L.cw; o.inp+=L.inp; o.out+=L.out; st.tu.last=L;
   try{localStorage.setItem(TU_USE,JSON.stringify(o));}catch(e){}
 }
+const tuNum=n=>Math.round(n).toLocaleString('en-US');
+const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
 
 // ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
 const TU_STD=[64,59,55,50,45,40];
@@ -6962,8 +6969,11 @@ async function tuPost(body){
   return j;
 }
 async function tuCall(tries){
-  const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral'}}],tools:[TU_TOOL],tool_choice:{type:'auto'},
-    output_config:{effort:'medium'},messages:st.tu.api};
+  // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
+  // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
+  // cache, since you play between messages and 5 minutes would often run out.
+  const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL],tool_choice:{type:'auto'},
+    output_config:{effort:'medium'},cache_control:{type:'ephemeral',ttl:'1h'},messages:st.tu.api};
   const j=await tuPost(body);
   if(j.usage) tuAddUsage(j.usage);
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
@@ -6993,9 +7003,10 @@ async function tuSend(text){
   const ctx=JSON.stringify(tuContext());
   if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
   content.push({type:'text',text});
+  const n0=T.api.length;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
   try{await tuCall(0);}
-  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.pop(); T.ctxSent='';} // that message didn't happen, so it can be sent again
+  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
   T.busy=false; tuRender();
 }
 function tuAccept(){
@@ -7045,14 +7056,15 @@ function tuSetHTML(){
     <label>Model<select id="tuModel" data-tip="Which Claude answers.">${TU_MODELS.map(([v,n,d])=>`<option value="${v}"${v===tuModel()?' selected':''}>${n} (${d})</option>`).join('')}</select></label>
     <label>From a Guitar Pro file, send<select id="tuScope" data-tip="How much of the song the tutor sees.">${[['loop','the bars I’m looping, or 8 bars from where I am'],['track','the whole track']].map(([v,l])=>`<option value="${v}"${(saved.tuScope||'loop')===v?' selected':''}>${l}</option>`).join('')}</select></label>
     <label>About you (optional, sent with every message)<textarea id="tuAbout" rows="3" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea></label>
-    <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}.</p>
+    <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</p>
+    <p class="hint">The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price and pays in full only for what’s new.</p>
     <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
     <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
 }
 function tuRender(){
   if(tuEl.hidden) return;
   const T=st.tu, set=T.view==='set'||!tuKey();
-  const top=`<div class="tu-top"><b>Tutor</b><span class="tu-pill">${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
+  const top=`<div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
     ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
     <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="${set?'Back to the tutor.':'Your API key, the model, and what the tutor is sent.'}"${set&&!tuKey()?' disabled':''}>${set?'←':'⚙'}</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
