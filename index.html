@@ -1047,6 +1047,28 @@ html.land,html.land body{height:auto}
 /* nothing may widen an upright phone's page: a wide row would shrink the whole page and push the tab bar off the bottom */
 .app.port{overflow-x:clip}
 .cb-dh{flex-wrap:wrap;row-gap:6px}
+/* Guitar Pro files: the note highway above the neck, the bar strip, the file rows */
+.hw{display:block;width:100%;height:clamp(180px,30vh,330px);border-radius:10px;cursor:grab;touch-action:none;margin:0 0 10px;flex:none}
+.hw[hidden]{display:none}
+.app.wide .neck-box.gp{height:auto}
+.neck-box.gp .neck-wrap{flex:none;height:clamp(170px,24vh,280px)}
+.app:not(.wide) .hw{height:190px}
+.gprow{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
+label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
+.gpname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.gplocal{margin:0 0 6px}
+.gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
+.gperr{color:#C2413A;font-size:.85rem;margin:6px 0}
+.gpbars{display:flex;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;user-select:none;-webkit-user-select:none;scrollbar-width:thin}
+.gpbar{flex:0 0 64px;border:0;border-right:1px solid var(--line);background:none;padding:5px 8px;text-align:left;font:inherit;font-size:.8rem;color:var(--ink);cursor:pointer}
+.gpbar small{display:block;color:var(--gold);font-weight:700;min-height:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpbar.on{background:color-mix(in srgb,var(--gold) 30%,var(--surface))}
+.gpbar.out{opacity:.45}
+.gpbar.la{box-shadow:inset 4px 0 0 var(--gold)}.gpbar.lb{box-shadow:inset -4px 0 0 var(--gold)}.gpbar.la.lb{box-shadow:inset 4px 0 0 var(--gold),inset -4px 0 0 var(--gold)}
+.gpcap{margin:4px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gpk{font-weight:700;color:var(--ink);font-size:.8rem;white-space:nowrap}
+.gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
+.gpspd small{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1088,10 +1110,11 @@ html.land,html.land body{height:auto}
   <div class="voice-card" id="voiceCard" hidden></div>
   <div class="voice-card howto" id="howto" hidden></div>
   </aside>
-  <div class="neck-box"><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
+  <div class="neck-box"><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top"></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
   <div class="panel" id="panel"></div>
 </div>
 
+<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5" hidden>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
 <div id="tip" role="tooltip" aria-hidden="true"></div>
@@ -2401,6 +2424,7 @@ function pauseMet(){
   render();
 }
 function togglePlay(){
+  if(st.mode==='drill'&&gpView()) return gpToggle();
   if(st.playing) pauseMet(); else startMet(st.paused?st.resumeK:0);
 }
 function schedule(){
@@ -2852,6 +2876,7 @@ function keepInView(){
 }
 function drawBoard(){
   const q=st.q, cp=capo();
+  {const v=st.mode==='drill'&&gpView(); gpShow(v); if(v){gpNeck(); gpHighway(); return;}} // a Guitar Pro file: the highway and its neck
   fnums[0].textContent=cp?`capo ${cp}`:'open';
   if(st.mode!=='drill') nextTagEl.hidden=true;
   if(st.mode==='practice'||st.mode==='songs') return; // the neck is hidden
@@ -2965,6 +2990,7 @@ function ctx(key){return F.fam==='chrom'?'':` in ${keyName(key)} ${modeName()}`;
 function renderPrompt(){
   const q=st.q;
   promptEl.hidden=false;
+  if(st.mode==='drill'&&gpView()){promptEl.hidden=true; return;}
   if(st.mode==='practice'){promptEl.hidden=true; return;}
   if(st.mode==='songs'){promptEl.hidden=true; return;}
   if(st.mode==='drill'){
@@ -3185,6 +3211,7 @@ function chordFormula(v){
 }
 function renderVoice(){
   const el=document.getElementById('voiceCard');
+  if(st.mode==='drill'&&gpView()){el.hidden=true; el.innerHTML=''; return;} // a file's notes have no chord card
   if(wide&&exSong()&&exSong().c){el.hidden=false; el.innerHTML=exCard(exSong(),true); return;}
   if(wide&&st.mode==='explore'&&!exSong()){ // Explore's card: the key and how to read the neck
     if(fcOn()){el.hidden=false; el.innerHTML=fcCardHTML(); return;}
@@ -4130,6 +4157,7 @@ function rowOptions(c,r,now,list){
   const yours=r.k==='prog'&&(live||act==='echip')?[...(live&&st.sketch?[o('mine-sketch','Sketch (not saved)',D.prog==='mine-sketch','<b>Your sketch</b>: the chords you sketched, not saved yet. Edit it to save it under Yours.')]:[]),...mineList().map(p=>mk(p.id,p.name)),o('','+ Sketch a progression…',false,'<b>Sketch a progression</b>: type chords or start from any progression, hear them loop, then play them here or save them.','cpnew',r.k,live?'drill':'cedit','add')]:null;
   if(r.k==='prog'&&!live&&yours) groups=[['One chord',one],['Progressions',mine.filter(x=>!mineProg(x.v))],['Your progressions',yours]];
   if(r.k==='prog'&&live) groups=[['One chord',one],['Progressions',mine],['Your progressions',yours],['Your songs',[...songSteps().map(({id,s:k})=>o('',k.name+(k.artist?` · ${k.artist}`:''),id===D.prog,`<b>${esc(k.name)}</b>: play over its chords, in its key.`,'bsongpick',r.k,id)),
+    o('','Guitar Pro file…',gpView(),'<b>Guitar Pro file</b>: open a .gp3, .gp4 or .gp5 file from this computer and play along with its notes on a scrolling highway. It’s read here, never uploaded or kept.','gpopen',r.k,'','add'),
     o('','+ Add a song in the Songs tab',false,'Add a song you’re learning, with its chords, in the Songs tab.','songform',r.k,'','add')]]];
   if(r.k==='rpat'){
     groups=[...RPATS.map(([g,L])=>[g,L.map(p=>mk(p[0],p[1]))]),['Bluegrass',[mk('boom','Boom-chuck')]],...(live?[['Your own',[mk('custom','Your pattern')]]]:[])];
@@ -4176,6 +4204,7 @@ function editWhere(E,rid,uid){ // whose settings Customize changes
     :E.user?{lab:'',save:'Save',tip:`Save ${esc(E.name)}.`}:{lab:'your default',save:'Save as default',tip:`${esc(E.name)} starts this way when you try it, and when you add it to a session.`};
 }
 function builderHTML(){
+  if(gpView()) return gpBuilderHTML(); // a Guitar Pro file has rows of its own
   const E=st.ex&&exOf(st.ex.ex), s=E?{...st.ex.base,goal:st.ex.goal}:null;
   const ctx={V:liveV(),live:true,act:'bchip',E,s,fold:true,edit:!!st.edit,pin:st.edit&&st.edit.pos};
   const rows=rowsHTML(ctx);
@@ -4665,7 +4694,7 @@ const cleanChip=()=>canClean()?`<button class="chip tog" data-act="clean" aria-p
 const RAMPS=[[0,'Off'],[2,'+2 bpm a pass'],[4,'+4 bpm a pass'],[8,'+8 bpm a pass']];
 function renderSheet(){
   // what you play: the chord chips for scale lines, or one tile per bar for a progression or song
-  const el=sheetEl, show=st.mode==='drill'&&!picking();
+  const el=sheetEl, show=st.mode==='drill'&&!picking()&&!gpView();
   el.hidden=!show; if(!show){el.innerHTML=''; return;}
   // the builder above picks the chords, how to play each and the pattern; this says what's playing
   if(D.line!=='prog'){
@@ -4772,6 +4801,7 @@ function pbarHTML(){
 function updateLive(){
   // the count in the practice bar: the count-in, the strum count with the current step lit, or what to pick
   const el=document.getElementById('pcount'); if(!el) return;
+  if(st.mode==='drill'&&gpView()) return gpMarkBars();
   const n=st.playing&&st.idx>=0?st.seq[st.idx]:null;
   if(st.playing&&st.count){el.innerHTML=`Count-in <b class="on">${st.count}</b>`; return;}
   if(D.line!=='prog'||!cur.prog){el.innerHTML=''; return;}
@@ -4790,6 +4820,7 @@ function setsHTML(){
   const prog=D.line==='prog'&&cur.prog;
   const line=(label,ctl)=>`<div class="set"><span>${label}</span>${ctl}</div>`;
   const sw=(act,k,on,label)=>line(label,`<button class="sw" data-act="${act}" data-k="${k}" aria-pressed="${on}" aria-label="${label}"></button>`);
+  if(st.mode==='drill'&&gpView()) return `<div class="sets-wrap"><div class="sets" role="dialog" aria-modal="true" aria-label="Drill settings"><div class="sets-top"><b>Drill settings</b><button class="icon" data-act="sheetclose" aria-label="Close settings">✕</button></div><section><h4>What you hear</h4>${sw('tog','click',D.click,'Click')}${sw('tog','notes',D.notes,'Play the notes')}</section></div></div>`;
   const subRow=wide?'':line(prog&&picks(D)?'Picked notes per beat':'Notes per beat',`<select data-set="sub" aria-label="${prog&&picks(D)?'Picked notes per beat':'Notes per beat'}">${opts(SUBS,D.sub)}</select>`); // on a desktop it's on the practice bar
   const play=prog?[ // Add 7ths sits on the Over row
       !wide&&D.plan==='triads'?line('Each triad',`<select data-set="tplay" aria-label="Each triad">${opts(TPLAY,D.tplay)}</select>`):'', // on a desktop it's on the practice bar
@@ -4809,6 +4840,7 @@ function renderPanel(){
   if(st.mode==='practice'){panel.innerHTML=exPageHTML(); return;}
   if(st.mode==='songs'){panel.innerHTML=songsPage(); return;}
   if(st.mode==='drill'){
+    if(gpView()){panel.innerHTML=gpPanelHTML(); gpMarkBars(); return;} // a Guitar Pro file: its bars and the play bar
     if(picking()){
       panel.innerHTML=`<p class="hint">Scale notes for ${keyName()} ${F.fam==='chrom'?'':modeName()} are shown faintly. Pick a spot near the root to start.</p>
         ${!cur.whole?'<div class="actions"><button class="btn" data-act="keepbox">Keep '+cur.posLabel.split(',')[0]+'</button></div>':''}`;
@@ -4850,7 +4882,7 @@ function renderPanel(){
 function setMode(m){
   if(m==='quiz') m=saved.quiz==='find'?'find':'name'; // Name it and Find it share the Quiz tab, which remembers the last one
   if(m==='name'||m==='find') saved.quiz=m;
-  clearTimeout(st.timer); stopMet(); st.mode=m; st.q=null; st.sheet=false; st.exTap=null; panel.scrollTop=0; if(!wide){try{scrollTo(0,0);}catch(e){}}
+  clearTimeout(st.timer); stopMet(); gpStop(); st.mode=m; st.q=null; st.sheet=false; st.exTap=null; panel.scrollTop=0; if(!wide){try{scrollTo(0,0);}catch(e){}}
   if(m==='songs'&&focusSong()&&st.song!==saved.fsong){st.song=saved.fsong; st.vpick=null;} // the Songs tab opens on the song in focus
   if(st.mode==='explore'||st.mode==='practice'||st.mode==='songs') render();
   else if(st.mode==='drill'){st.picking=false; st.seq=genSeq(); render();}
@@ -4920,6 +4952,7 @@ function songChange(e){
   return false;
 }
 const onChange=e=>{
+  if(e.target.classList&&e.target.classList.contains('gpsel')) return; // the file's own rows
   if(e.target.classList&&e.target.classList.contains('bsel')){dropPick(e.target); return;}
   if(e.target.id==='lgFile'){const f=e.target.files[0]; if(!f) return;
     f.text().then(t=>{const err=importLog(t); st.importMsg=err||`Imported ${f.name}.`; render();}); return;}
@@ -4966,6 +4999,7 @@ const onClick=e=>{
   if(e.target.classList.contains('sets-wrap')){st.sheet=false; render(); return;}
   const b=e.target.closest('button'); if(!b) return;
   const act=b.dataset.act, i=+b.dataset.i;
+  if(act&&act.startsWith('gp')&&gpAct(act,b)){if(st.pmenu){st.pmenu=null; renderEx();} return;}
   if(st.exDel&&act!=='exudel') st.exDel=null;
   if(st.pmenu&&act!=='pmenu'){st.pmenu=null; if(act!=='bchip'&&act!=='echip'){if(st.mode==='practice') render(); else renderEx();}} // a click anywhere else closes a dropdown menu
   if(st.bmsg&&act!=='bnewok') st.bmsg='';
@@ -5161,7 +5195,7 @@ document.addEventListener('keydown',e=>{
   else if((e.key==='ArrowRight'||e.key==='ArrowLeft')){ e.preventDefault(); document.querySelector(`[data-step="${e.key==='ArrowRight'?1:-1}"]`).click(); }
   else if('12345'.includes(e.key)&&e.key.length===1){ document.querySelectorAll('#modes button')[+e.key-1].click(); }
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.playing) pauseMet(); if(document.hidden) syncNow();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.playing) pauseMet(); if(document.hidden&&st.gp&&st.gp.playing) gpPause(); if(document.hidden) syncNow();});
 
 
 
@@ -6064,7 +6098,535 @@ cpEl.addEventListener('drop',e=>{const b=e.target.closest('.cpm-bar'); if(!CP||C
   CP.bars=order.flat(); CP.sel=Math.max(0,CP.bars.indexOf(sel)); cpPart();});
 cpEl.addEventListener('dragend',()=>{if(CP) CP.drag=null;});
 
+// gpread: a small Guitar Pro 3/4/5 reader for the note highway. No dependencies, runs in the browser or Node.
+// Reads only what the highway needs: tracks and tunings, bars and time signatures, repeats, tempo changes,
+// and each beat's notes with their techniques. Format details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
+(function(root){
+function gpRead(buf){
+  const u8=buf instanceof Uint8Array?buf:new Uint8Array(buf), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  let p=0;
+  const need=n=>{if(p+n>u8.length) throw new Error('the file ends early, so it may be damaged');};
+  const U8=()=>{need(1);return u8[p++];}, I8=()=>{need(1);return dv.getInt8(p++);}, BOOL=()=>U8()!==0;
+  const I16=()=>{need(2);const v=dv.getInt16(p,true);p+=2;return v;}, I32=()=>{need(4);const v=dv.getInt32(p,true);p+=4;return v;};
+  const SKIP=n=>{need(n);p+=n;};
+  const dec=typeof TextDecoder!=='undefined'?new TextDecoder('windows-1252'):{decode:a=>String.fromCharCode(...a)}; // names are Windows text
+  const STR=(len,size)=>{need(size);const s=dec.decode(u8.subarray(p,p+Math.min(len,size)));p+=size;return s;};
+  const BSTR=size=>{const len=U8();return STR(len,size);};           // byte length, then a fixed-size field
+  const IBSTR=()=>{const n=I32();const len=U8();return STR(len,Math.max(0,n-1));}; // int size, then byte length
+  const ISTR=()=>{const n=I32();return STR(n,n);};
+
+  const head=String.fromCharCode(...u8.subarray(0,4));
+  if(head.startsWith('PK')) throw new Error('this looks like a Guitar Pro 7 or 8 file (.gp); only .gp3, .gp4 and .gp5 files can be read');
+  if(head.startsWith('BCF')) throw new Error('this looks like a Guitar Pro 6 file (.gpx); only .gp3, .gp4 and .gp5 files can be read');
+  if(u8.length<31) throw new Error('it isn’t a Guitar Pro 3, 4 or 5 file');
+  const ver=BSTR(30), m=/^(FICHIER GUITAR PRO|CLIPBOARD) [vL]?(\d)\.(\d+)/.exec(ver);
+  if(!m||+m[2]<3||+m[2]>5) throw new Error('it isn’t a Guitar Pro 3, 4 or 5 file');
+  const V=+m[2], sub=+m[3], v500=V===5&&sub===0, clip=m[1]==='CLIPBOARD';
+  if(clip) throw new Error('it’s a Guitar Pro clipboard file, not a song');
+  const song={format:'gp'+V,version:ver,tracks:[],bars:[],tempos:[]};
+
+  // info
+  song.title=IBSTR(); song.subtitle=IBSTR(); song.artist=IBSTR(); song.album=IBSTR(); song.words=IBSTR();
+  if(V===5) song.music=IBSTR();
+  song.copyright=IBSTR(); song.tab=IBSTR(); song.instructions=IBSTR();
+  for(let n=I32(),i=0;i<n;i++) IBSTR();
+  let triplet=false;
+  if(V<5) triplet=BOOL();
+  if(V>=4){ I32(); for(let i=0;i<5;i++){I32(); ISTR();} } // lyrics
+  if(V===5){
+    if(!v500){I32();I32();SKIP(11);} // master volume, reserved, equalizer
+    SKIP(4*7+2); for(let i=0;i<10;i++) IBSTR(); // page setup
+    IBSTR(); // tempo name
+  }
+  song.tempo=I32();
+  if(V===5&&!v500) BOOL();
+  if(V===5){song.keySig=I8();I32();} else {song.keySig=I32(); if(V===4) I8();} // key signature (sharps +, flats -), octave
+  const chans=[]; for(let i=0;i<64;i++){chans.push({inst:I32()}); SKIP(6+2);}
+  if(V===5){SKIP(19*2); I32();} // directions (coda, segno...) and master reverb
+  const nBars=I32(), nTracks=I32();
+
+  // bar headers
+  let prev=null;
+  for(let b=0;b<nBars;b++){
+    if(V===5&&b>0) SKIP(1);
+    const fl=U8(), h={num:prev?prev.num:4,den:prev?prev.den:4,open:!!(fl&4),close:0,alt:0,marker:'',feel:triplet?8:0};
+    if(fl&1) h.num=I8(); if(fl&2) h.den=I8();
+    if(fl&8) h.close=I8();
+    if(V<5){ if(fl&0x10){const v=U8(); let ex=0; for(let i=song.bars.length-1;i>=0;i--){if(song.bars[i].open) break; ex|=song.bars[i].alt;} h.alt=((1<<v)-1)^ex;} if(fl&0x20){h.marker=IBSTR();SKIP(4);} if(fl&0x40) SKIP(2); }
+    else{
+      if(fl&0x20){h.marker=IBSTR();SKIP(4);} if(fl&0x40) SKIP(2); if(fl&0x10) h.alt=U8();
+      if(h.close>0) h.close-=1; // GP5 stores play count + 1
+      if(fl&3) SKIP(4); if(!(fl&0x10)) SKIP(1);
+      h.feel=[0,8,16][U8()]||0;
+    }
+    song.bars.push(h); prev=h;
+  }
+  // GP3/4 alternative bits are a mask; keep them as given
+
+  // tracks
+  for(let t=0;t<nTracks;t++){
+    if(V===5&&(t===0||v500)) SKIP(1);
+    const fl=U8(), tr={name:BSTR(40).trim(),perc:!!(fl&1),beats:[]};
+    const ns=I32(), tun=[]; for(let i=0;i<7;i++){const x=I32(); if(i<ns) tun.push(x);}
+    tr.tuning=tun; // MIDI notes, string 1 (highest) first
+    I32(); const ch=I32()-1; I32(); if(ch===9) tr.perc=true;
+    tr.frets=I32(); tr.capo=I32(); SKIP(4);
+    if(V===5){
+      I16(); U8(); U8(); U8(); I32(); I32(); I32(); SKIP(12);
+      I32();I32();I32(); if(v500){I16();SKIP(1);} else I32();
+      if(!v500){SKIP(4); IBSTR(); IBSTR();}
+    }
+    song.tracks.push(tr);
+  }
+  if(V===5) SKIP(v500?2:1);
+
+  // the notes
+  const TPQ=960;
+  const bend=()=>{ U8(); I32(); const pts=[]; for(let n=I32(),i=0;i<n;i++){pts.push({pos:I32()/60,val:I32()/50}); BOOL();} return pts.length?pts:null; }; // val in semitones
+  let tick=0;
+  const last=song.tracks.map(()=>({})); // last fret per string, for ties
+  for(let b=0;b<nBars;b++){
+    const h=song.bars[b]; h.start=tick; h.len=Math.round(h.num*TPQ*4/h.den);
+    for(let t=0;t<nTracks;t++){
+      const tr=song.tracks[t];
+      for(let voice=0;voice<(V===5?2:1);voice++){
+        let at=tick;
+        for(let nb=I32(),k=0;k<nb;k++){
+          const fl=U8(); let status=1; if(fl&0x40) status=U8();
+          const dv_=I8(); let dur=TPQ*4/Math.pow(2,dv_+2); if(fl&1) dur*=1.5;
+          if(fl&0x20){const tp=I32(), times={3:2,5:4,6:4,7:4,9:8,10:8,11:8,12:8,13:8}[tp]; if(times) dur=dur*times/tp;}
+          dur=Math.round(dur);
+          const beat={bar:b,t:at,d:dur,notes:[],voice};
+          if(fl&2){ // chord diagram
+            const nf=BOOL();
+            if(!nf){beat.chordName=IBSTR(); if(I32()) SKIP(24);}
+            else if(V===3){BOOL();SKIP(3);SKIP(20);BOOL();beat.chordName=BSTR(22);SKIP(16);SKIP(24);SKIP(4+24);SKIP(7);SKIP(1);}
+            else{BOOL();SKIP(3);SKIP(3);SKIP(8);BOOL();beat.chordName=BSTR(22);SKIP(3);SKIP(4);SKIP(28);SKIP(1+15);SKIP(7);SKIP(1);SKIP(7);SKIP(1);}
+          }
+          if(fl&4) beat.text=IBSTR();
+          let bvib=false, bharm=null;
+          if(fl&8){
+            if(V===3){const f1=U8(); bvib=!!(f1&3); if(f1&0x20){const s=U8(); I32(); if(s) beat.slap=s; else beat.whammy=true;} if(f1&0x40){const d=I8(),u=I8(); beat.stroke=u>0?'up':d>0?'down':null;} if(f1&4) bharm='N'; if(f1&8) bharm='A';}
+            else{const f1=I8(), f2=I8(); if(f1&0x20) beat.slap=I8(); if(f2&4){bend(); beat.whammy=true;} if(f1&0x40){const d=I8(),u=I8(); beat.stroke=u>0?'up':d>0?'down':null; if(V===5&&beat.stroke) beat.stroke=beat.stroke==='up'?'down':'up';} if(f2&2) beat.pick=[null,'up','down'][I8()]||null;}
+          }
+          if(fl&0x10){ // mix table: tempo changes live here
+            I8(); if(V===5){I32();I32();I32(); if(v500){I16();SKIP(1);} else I32(); if(v500) SKIP(1);}
+            const vals=[I8(),I8(),I8(),I8(),I8(),I8()]; if(V===5) IBSTR(); const tempo=I32();
+            vals.forEach(x=>{if(x>=0) I8();});
+            if(tempo>=0){I8(); if(V===5&&!v500) BOOL(); song.tempos.push({t:at,bpm:tempo});}
+            if(V>=4) I8(); if(V===5){I8(); if(!v500){IBSTR();IBSTR();}}
+          }
+          const sf=U8();
+          for(let s=1;s<=tr.tuning.length;s++){
+            if(!(sf&(1<<(7-s)))) continue;
+            const nf=U8(), n={s,f:0};
+            if(V===5&&(nf&2)) n.accent=2;
+            if(nf&4) n.ghost=true; if(nf&0x40) n.accent=1;
+            let type=1; if(nf&0x20) type=U8();
+            if(V<5&&(nf&1)) SKIP(2);
+            if(nf&0x10) I8();
+            if(nf&0x20){const f=I8(); n.f=f;}
+            if(type===2){n.tie=true; n.f=last[t][s]??n.f;}
+            if(type===3) n.dead=true;
+            if(nf&0x80){const l=I8(),r=I8(); if(l>=0) n.lh=l;}
+            if(V===5&&(nf&1)) SKIP(8);
+            if(V===5) U8();
+            if(bvib) n.vib=true; if(bharm) n.harm=bharm;
+            if(nf&8){
+              if(V===3){const ef=U8(); if(ef&2) n.hammer=true; if(ef&8) n.ring=true; if(ef&1) n.bend=bend(); if(ef&0x10){n.grace={f:I8()};U8();U8();I8();} if(ef&4) n.slide='shift';}
+              else{
+                const e1=I8(), e2=I8();
+                if(e1&2) n.hammer=true; if(e1&8) n.ring=true; if(e2&1) n.stacc=true; if(e2&2) n.pm=true; if(e2&0x40) n.vib=true;
+                if(e1&1) n.bend=bend();
+                if(e1&0x10){ if(V===5){n.grace={f:U8()};U8();U8();U8();U8();} else {n.grace={f:I8()};U8();U8();I8();} }
+                if(e2&4){n.trem=I8();}
+                if(e2&8){ if(V===5){const sl=U8(); n.slide=sl&2?'legato':sl&1?'shift':sl&4?'outDown':sl&8?'outUp':sl&0x10?'inBelow':sl&0x20?'inAbove':null;}
+                          else{const sl=I8(); n.slide={1:'shift',2:'legato',3:'outDown',4:'outUp','-1':'inBelow','-2':'inAbove'}[sl]||null;} }
+                if(e2&0x10){const ht=I8(); n.harm=({1:'N',2:'A',3:'T',4:'P',5:'S',15:'A',17:'A',22:'A'})[ht]||'H'; if(V===5){if(ht===2)SKIP(3); else if(ht===3)SKIP(1);}}
+                if(e2&0x20){n.trill=I8(); I8();}
+              }
+            }
+            if(!n.dead) last[t][s]=n.f;
+            beat.notes.push(n);
+          }
+          if(V===5){const f2=I16(); if(f2&0x800) U8();}
+          if(status===0) continue; // an empty beat takes no time
+          if(status===2) beat.rest=true;
+          tr.beats.push(beat); at+=dur;
+        }
+      }
+      if(V===5) U8(); // line break
+    }
+    tick+=h.len;
+  }
+  song.tempos.sort((a,b)=>a.t-b.t);
+  return song;
+}
+// Bends: GP stores 25 per quarter tone (100 = a whole step), so bend() divides by 50 to give semitones.
+// A point's position runs 0..60 across the note, so pos comes out 0..1.
+
+// The playing order with repeats and alternate endings unrolled: a list of bar indexes.
+function gpOrder(song){
+  const out=[], B=song.bars; let b=0, start=0, pass={}, guard=0;
+  while(b<B.length&&guard++<10000){
+    const h=B[b];
+    if(h.open) start=b;
+    const n=(pass[start]||0)+1; // which time through this repeat
+    if(h.alt&&!(h.alt&(1<<(n-1)))){b++; continue;} // an ending for another pass
+    out.push(b);
+    if(h.close>0){ if((pass[start]||0)<h.close){pass[start]=(pass[start]||0)+1; b=start; continue;} pass[start]=0; }
+    b++;
+  }
+  return out;
+}
+root.gpRead=gpRead; root.gpOrder=gpOrder;
+if(typeof module!=='undefined') module.exports={gpRead,gpOrder};
+})(typeof window!=='undefined'?window:globalThis);
+
+function gpOn(){return !!(st.gp&&st.gp.song);}
+function gpView(){return gpOn()&&!st.ex;} // an exercise from a session takes over Drill; the file waits
+function gpShow(v){const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
+// ---------- Guitar Pro files: a note highway ----------
+// Drill's Chords menu opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
+// uploaded, and never kept (close the page and it's gone). Its notes scroll along six string lanes toward a gold now
+// line, above the neck, which lights what to play now and shows the next notes as dark dots. Colors are degrees in the
+// focus key, which opening a file sets from the file (closing it puts your key back).
+const GP_TPQ=960;
+const gpTr=()=>st.gp.song.tracks[st.gp.ti];
+const gpSix=t=>!t.perc&&t.tuning.length===6;
+function gpKeyGuess(song){
+  // the key signature names a major key and its relative minor; the one the music centers on (the pitch that sounds
+  // longest in all the pitched tracks, with the song's last note weighted) wins
+  const ks=Math.max(-7,Math.min(7,song.keySig||0)), maj=((ks*7)%12+12)%12, min=(maj+9)%12, w=new Array(12).fill(0); let last=null, lastT=-1;
+  for(const tr of song.tracks) if(!tr.perc) for(const b of tr.beats) for(const n of b.notes){ if(n.dead) continue; const p=(tr.tuning[n.s-1]+n.f+tr.capo)%12; w[p]+=b.d; if(b.t>=lastT){lastT=b.t; last=p;} }
+  if(last!=null) w[last]+=w.reduce((a,b)=>a+b,0)*.15;
+  const minor=w[min]>w[maj];
+  return {key:minor?min:maj,minor,ks,maj,min};
+}
+function gpOpenFile(buf,name){
+  let song;
+  const fail=m=>{if(gpOn()) st.gpErr=m; else st.bmsg=esc(m); render(); return false;}; // shown in the file's rows, or Drill's own
+  try{song=gpRead(buf);}catch(e){return fail(`Couldn’t read ${name}: ${e.message}.`);}
+  const ti=song.tracks.findIndex(gpSix);
+  if(ti<0) return fail(`${name} has no 6-string guitar track to show.`);
+  gpStop();
+  if(st.ex) exEnd();
+  stopMet(); st.paused=false;
+  const prev=st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode};
+  st.gpErr=''; st.gp={song,name,ti,prev,cur:0,playing:false,loop:null,win:0,lap:null};
+  if(saved.gpSpeed==null) saved.gpSpeed=0.7;
+  if(saved.fold.gpkey===undefined) saved.fold.gpkey=true; // the explainer starts folded, as the others do
+  gpBuild(); gpSetKey();
+  if(st.mode!=='drill') setMode('drill'); else render();
+  return true;
+}
+function gpSetKey(){
+  const g=st.gp, k=gpKeyGuess(g.song); g.guess=k;
+  if(saved.fmode==='song') saved.fmode='key';
+  Object.assign(F,{key:k.key,fam:'major',mode:k.minor?5:0});
+  refresh(); st.visible=new Set(cur.allowed); save(); fillSelects();
+}
+function gpClose(){
+  if(!st.gp) return; gpStop(); const p=st.gp.prev; st.gp=null; st.gpErr='';
+  if(p){Object.assign(F,{key:p.key,fam:p.fam,mode:p.mode}); if(p.fmode==='song'&&focusSong()===null) saved.fmode='song';}
+  refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); regen();
+}
+function gpBuild(){
+  // the playing order (repeats unrolled), each beat of the track at its place in quarter notes, and the tempo changes
+  const g=st.gp, s=g.song, tr=gpTr(), order=gpOrder(s), byBar={};
+  tr.beats.forEach(b=>{(byBar[b.bar]=byBar[b.bar]||[]).push(b);});
+  g.bars=[]; g.ev=[]; g.tempos=[{q:-1e9,bpm:s.tempo}];
+  let q=0;
+  order.forEach((bi,u)=>{const h=s.bars[bi], len=h.len/GP_TPQ;
+    g.bars.push({bi,q0:q,q1:q+len,num:h.num,den:h.den,marker:h.marker||'',pass:order.slice(0,u).filter(x=>x===bi).length+1});
+    for(const b of byBar[bi]||[]) if(!b.rest&&b.notes.length) g.ev.push({q0:q+(b.t-h.start)/GP_TPQ,q1:q+(b.t-h.start+b.d)/GP_TPQ,u,notes:b.notes.map(n=>({...n}))}); // a copy each pass, so the links below stay in one pass
+    for(const t of s.tempos) if(t.t>=h.start&&t.t<h.start+h.len) g.tempos.push({q:q+(t.t-h.start)/GP_TPQ,bpm:t.bpm});
+    q+=len;});
+  g.total=q; g.ev.sort((a,b)=>a.q0-b.q0); g.tempos.sort((a,b)=>a.q-b.q);
+  const last={}; // each note knows the next one on its string: hammer-ons, pull-offs and slides go to it, ties continue it
+  for(const e of g.ev) for(const n of e.notes){ if(last[n.s]) last[n.s].next={e,n}; last[n.s]=n; }
+  g.parts=[]; g.bars.forEach((b,u)=>{ if(b.marker&&b.pass===1) g.parts.push({name:b.marker,a:u}); });
+  g.parts.forEach((p,i)=>{const nx=g.parts[i+1]; p.b=(nx?nx.a:g.bars.length)-1;});
+  g.cur=Math.min(g.cur||0,g.total); g.win=gpWinFor(g.cur,0);
+}
+const gpBpm=q=>{const T=st.gp.tempos; let b=T[0].bpm; for(const t of T){if(t.q<=q) b=t.bpm; else break;} return b;};
+const gpRate=q=>gpBpm(q)*saved.gpSpeed/60; // quarter notes a second
+const gpMidi=n=>{const t=gpTr(); return t.tuning[n.s-1]+t.capo+n.f;};
+const gpIv=n=>((gpMidi(n)-cur.key)%12+12)%12;
+const gpOut=iv=>F.fam!=='chrom'&&!cur.set.has(iv);
+function gpLabel(n){const iv=gpIv(n), L=saved.gplab||'key'; return L==='fret'?String(n.f):L==='notes'?noteName(gpMidi(n)%12):lab(iv)[0];}
+function gpBendTo(n){const top=Math.max(...n.bend.map(p=>p.val)), st_=Math.round(top); return {st:st_,word:st_===1?'½':st_===2?'full':st_===3?'1½':String(Math.round(top*2)/4),to:lab((gpIv(n)+st_)%12)[0]};}
+function gpBarAt(q){const B=st.gp.bars; for(let u=0;u<B.length;u++) if(q<B[u].q1) return u; return B.length-1;}
+function gpBeatQ(b){return b.den===8&&b.num%3===0&&b.num>3?1.5:4/b.den;} // 6/8 and 12/8 count dotted quarters
+// the neck shows about 7 frets, and slides along only when the next notes leave them, as a whole-neck drill does
+function gpWinFor(q,win){
+  const fr=[]; for(const e of st.gp.ev){ if(e.q0>=q+2) break; if(e.q1>q) e.notes.forEach(n=>{if(!n.dead&&n.f>0) fr.push(n.f);}); }
+  if(!fr.length) return win; const lo=Math.min(...fr), hi=Math.max(...fr);
+  if(lo>win&&hi<=win+7&&!(win>0&&hi<=7&&lo<=3)) return win;
+  let w=lo<=3&&hi<=7?0:lo-1; if(hi>w+7) w=hi-7; return Math.max(0,Math.min(NF-7,w));
+}
+
+// ---------- playback: the audio clock leads, the screen follows ----------
+// a lap is a stretch of the song played from q0 at audio time t0; a loop starts a new lap each time round
+function gpTimeOf(L,q){ // the audio time a point of the song plays, within a lap
+  const T=st.gp.tempos; let t=L.t0, x=L.q0;
+  for(const c of T){ if(c.q<=x) continue; if(c.q>=q) break; t+=(c.q-x)/gpRate(x); x=c.q; }
+  return t+(q-x)/gpRate(x);
+}
+function gpQAt(L,t){ // where in the song an audio time falls, within a lap
+  const T=st.gp.tempos; let tt=L.t0, x=L.q0;
+  for(const c of T){ if(c.q<=x) continue; const tc=tt+(c.q-x)/gpRate(x); if(tc>t) break; tt=tc; x=c.q; }
+  return x+(t-tt)*gpRate(x);
+}
+const gpEnd=()=>{const g=st.gp; return g.loop?g.bars[g.loop[1]].q1:g.total;};
+const gpStart=()=>{const g=st.gp; return g.loop?g.bars[g.loop[0]].q0:0;};
+function gpPlay(){
+  const g=st.gp; if(!g) return; ensureAC();
+  let q=g.cur; if(q>=gpEnd()-1e-6||q<gpStart()-1e-6) q=gpStart();
+  q=g.bars[gpBarAt(q)].q0; // like Drill, play counts in and starts from the top of the bar
+  const b=g.bars[gpBarAt(q)], beat=gpBeatQ(b), n=Math.round((b.q1-b.q0)/beat)||4, spb=beat/gpRate(q), t0=ac.currentTime+0.15+n*spb;
+  g.cur=q; g.count={t0,n,spb}; g.lap={t0,q0:q,sq:q}; g.next=null; g.playing=true;
+  if(saved.sound) for(let k=n;k>=1;k--) click(t0-k*spb,k===n?1760:1175,k===n?0.4:0.25); // a bar's count-in, always heard
+  g.timer=setInterval(gpSchedule,25); gpSchedule();
+  cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame);
+  render();
+}
+function gpPause(){const g=st.gp; if(!g||!g.playing) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null; g.next=null; render();}
+function gpStop(){const g=st.gp; if(!g) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null;}
+const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
+function gpSchedule(){
+  // queue the clicks and notes of the next 0.15 seconds; at the loop's end, the next lap starts at the loop's start
+  const g=st.gp; if(!g||!g.playing) return;
+  const until=ac.currentTime+0.15;
+  for(let guard=0;guard<4;guard++){
+    const L=g.next||g.lap, end=gpEnd(), tEnd=gpTimeOf(L,end), qTo=Math.min(end,gpQAt(L,until));
+    if(qTo>L.sq) gpQueue(L,L.sq,qTo), L.sq=qTo;
+    if(L.sq>=end-1e-9&&tEnd<until){ if(!g.loop){ if(!g.next) g.endAt=tEnd; return; } if(g.next) return; g.next={t0:tEnd,q0:gpStart(),sq:gpStart()}; continue; }
+    return;
+  }
+}
+function gpQueue(L,a,b){
+  const g=st.gp; if(!saved.sound) return;
+  if(D.click) for(const bar of g.bars){ if(bar.q1<=a||bar.q0>=b) continue; const bq=gpBeatQ(bar);
+    for(let q=bar.q0;q<bar.q1-1e-9;q+=bq) if(q>=a-1e-9&&q<b-1e-9) click(gpTimeOf(L,q),q===bar.q0?1760:1175,q===bar.q0?0.4:0.25); }
+  if(D.notes) for(const e of g.ev){ if(e.q0>=b-1e-9) break; if(e.q0<a-1e-9) continue;
+    for(const n of e.notes){ if(n.tie||n.dead) continue;
+      let end=e.q1, x=n; while(x.next&&x.next.n.tie&&Math.abs(x.next.e.q0-end)<1e-6){end=x.next.e.q1; x=x.next.n;} // ties ring on
+      const t=gpTimeOf(L,e.q0); gpTone(n,t,Math.min(4,gpTimeOf(L,end)-t)); } }
+}
+function gpTone(n,t,dur){
+  // Drill's plucked tone, bending and sliding with the note
+  try{
+    const f=440*Math.pow(2,(gpMidi(n)-69)/12), o=ac.createOscillator(), o2=ac.createOscillator(), g=ac.createGain(), lp=ac.createBiquadFilter(), g2=ac.createGain();
+    o.type='triangle'; o2.type='sine'; g2.gain.value=0.25;
+    const glide=(hz,at)=>{o.frequency.linearRampToValueAtTime(hz,at); o2.frequency.linearRampToValueAtTime(hz*2,at);};
+    o.frequency.setValueAtTime(f,t); o2.frequency.setValueAtTime(f*2,t);
+    if(n.bend) n.bend.forEach(p=>glide(f*Math.pow(2,p.val/12),t+p.pos*dur));
+    else if(n.slide&&n.next&&(n.slide==='shift'||n.slide==='legato')){o.frequency.setValueAtTime(f,t+dur*.7); o2.frequency.setValueAtTime(f*2,t+dur*.7); glide(f*Math.pow(2,(n.next.n.f-n.f)/12),t+dur*.95);}
+    const len=n.pm?0.18:Math.max(0.15,dur+0.05), vol=n.ghost?0.1:0.26;
+    lp.type='lowpass'; lp.frequency.setValueAtTime(3200,t); lp.frequency.exponentialRampToValueAtTime(700,t+1);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.006); g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+    o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(ac.destination);
+    o.start(t); o2.start(t); o.stop(t+len+0.1); o2.stop(t+len+0.1);
+  }catch(e){}
+}
+function gpFrame(){
+  const g=st.gp; if(!g||!g.playing) return;
+  const now=ac.currentTime;
+  if(g.next&&now>=g.next.t0){g.lap=g.next; g.next=null;}
+  if(g.endAt&&now>=g.endAt&&!g.loop){g.cur=g.total; g.endAt=0; gpStop(); render(); return;}
+  g.cur=now<g.lap.t0?g.lap.q0:Math.min(gpEnd(),gpQAt(g.lap,now));
+  gpDraw(); g.raf=requestAnimationFrame(gpFrame);
+}
+function gpSeek(q){ // jump while playing or stopped
+  const g=st.gp; g.cur=Math.max(0,Math.min(g.total,q)); g.win=gpWinFor(g.cur,g.win);
+  if(g.playing){ g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; }
+  gpDraw();
+}
+
+// ---------- drawing ----------
+function gpDraw(){ if(!gpOn()) return; drawBoard(); gpHighway(); gpMarkBars(); }
+const GP_HPX=110; // the highway's width of a quarter note
+function gpHighway(){
+  const c=document.getElementById('hw'); if(!c||c.hidden) return;
+  const r=c.getBoundingClientRect(); if(!r.width) return;
+  const dpr=window.devicePixelRatio||1, W=r.width, H=r.height;
+  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);}
+  const x=c.getContext('2d'); if(!x) return; x.setTransform(dpr,0,0,dpr,0,0);
+  const g=st.gp, tr=gpTr(), S=tr.tuning.length, top=30, lh=(H-top-12)/S, y=s=>top+(s-.5)*lh, NOW=Math.min(150,W*.14), X=q=>NOW+(q-g.cur)*GP_HPX;
+  const wood=x.createLinearGradient(0,0,0,H); wood.addColorStop(0,'#3A2116'); wood.addColorStop(.22,'#4A2C1D'); wood.addColorStop(.78,'#4A2C1D'); wood.addColorStop(1,'#3A2116');
+  x.fillStyle=wood; x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(0,0,0,.28)'; x.fillRect(0,0,NOW,H); // what has passed
+  const q0=g.cur-NOW/GP_HPX-1, q1=g.cur+(W-NOW)/GP_HPX+1;
+  x.textBaseline='alphabetic';
+  for(const b of g.bars){ if(b.q1<q0||b.q0>q1) continue;
+    const bq=gpBeatQ(b); for(let q=b.q0+bq;q<b.q1-1e-9;q+=bq){x.fillStyle='rgba(239,231,214,.10)'; x.fillRect(X(q),top-6,1,H-top);}
+    const bx=X(b.q0); x.fillStyle='rgba(239,231,214,.55)'; x.fillRect(bx-1,top-10,2,H-top+4);
+    x.fillStyle='#EFE7D6'; x.font='600 12px Sora,system-ui,sans-serif'; x.textAlign='left';
+    const num=String(b.bi+1)+(b.pass>1?' (again)':''); x.fillText(num,bx+5,top-13);
+    if(b.marker&&b.pass===1){x.fillStyle='#E9A93A'; x.font='700 13px Sora,system-ui,sans-serif'; x.fillText(b.marker,bx+14+x.measureText(num).width,top-13);}
+  }
+  if(g.loop){const a=X(g.bars[g.loop[0]].q0), b=X(g.bars[g.loop[1]].q1); x.fillStyle='rgba(0,0,0,.35)'; if(a>0) x.fillRect(0,top-8,a,H); if(b<W) x.fillRect(b,top-8,W-b,H); x.fillStyle='#E9A93A'; x.fillRect(a-2,top-8,4,H); x.fillRect(b-2,top-8,4,H);}
+  for(let s=1;s<=S;s++){const w=.6+s*.25; x.fillStyle='rgba(228,221,204,.75)'; x.fillRect(0,y(s)-w/2,W,w);}
+  x.fillStyle='#E9A93A'; x.fillRect(NOW-1.5,top-10,3,H-top+6); // now
+  const R=Math.max(8,Math.min(14,lh*.42)), F_=`700 ${Math.round(R*.95)}px Sora,system-ui,sans-serif`, small='700 11px Sora,system-ui,sans-serif', pearl='#EFE7D6';
+  const vis=g.ev.filter(e=>e.q1>=q0&&e.q0<=q1);
+  for(const e of vis) for(const n of e.notes){ // how long each note rings, then its technique
+    const iv=gpIv(n), a=X(e.q0), b=X(e.q1)-3, yy=y(n.s), nx=n.next;
+    x.fillStyle=COL[iv]+'99'; x.beginPath(); x.roundRect?x.roundRect(n.tie?a-3:a,yy-4,Math.max(4,b-a+(n.tie?3:0)),8,4):x.rect(a,yy-4,Math.max(4,b-a),8); x.fill();
+    x.strokeStyle=pearl; x.fillStyle=pearl; x.lineWidth=2; x.textAlign='center';
+    if(n.vib){x.lineWidth=1.6; x.beginPath(); for(let px=a+R+4,k=0;px<b;px+=4,k++) x.lineTo(px,yy-R-1+(k%2?3:-3)); x.stroke(); x.lineWidth=2;}
+    if(n.hammer&&nx){const b2=X(nx.e.q0); x.beginPath(); x.moveTo(a,yy-R-2); x.quadraticCurveTo((a+b2)/2,yy-R-16,b2,yy-R-2); x.stroke(); x.font=small; x.fillText(nx.n.f>n.f?'h':'p',(a+b2)/2,yy-R-14);}
+    if((n.slide==='shift'||n.slide==='legato')&&nx){const b2=X(nx.e.q0), up=nx.n.f>n.f; x.lineWidth=2.5; x.beginPath(); x.moveTo(a+R,yy+(up?5:-5)); x.lineTo(b2-R,yy+(up?-5:5)); x.stroke(); x.font=small; x.fillText('sl.',(a+b2)/2,yy+R+7);}
+    else if(n.slide&&n.slide!=='shift'&&n.slide!=='legato'){const out=n.slide.startsWith('out'), up=n.slide==='outUp'||n.slide==='inBelow'; x.lineWidth=2.5; x.beginPath();
+      if(out){x.moveTo(a+R+2,yy); x.lineTo(a+R+22,yy+(up?-8:8));} else {x.moveTo(a-R-22,yy+(up?8:-8)); x.lineTo(a-R-2,yy);} x.stroke();}
+    if(n.pm){x.font=small; x.fillText('PM',a,yy+R+9);}
+    if(n.bend&&!n.tie){const B=gpBendTo(n); x.beginPath(); x.moveTo(a+R,yy); x.quadraticCurveTo(a+R+16,yy,a+R+18,yy-lh*.5); x.stroke();
+      x.beginPath(); x.moveTo(a+R+13,yy-lh*.38); x.lineTo(a+R+18,yy-lh*.54); x.lineTo(a+R+23,yy-lh*.38); x.fill();
+      x.textAlign='left'; x.font=small; x.fillText(`${B.word} → ${B.to}`,a+R+26,yy-lh*.44);}
+  }
+  for(const e of vis){ // heads: the fret to play, colored by its degree
+    const xs=X(e.q0), ns=e.notes.filter(n=>!n.tie).sort((a,b)=>a.s-b.s), now=g.cur>=e.q0&&g.cur<e.q1;
+    if(ns.length>1){x.fillStyle='rgba(239,231,214,.6)'; x.fillRect(xs-1,y(ns[0].s),2,y(ns[ns.length-1].s)-y(ns[0].s));}
+    for(const n of ns){ const iv=gpIv(n), yy=y(n.s);
+      x.save(); if(now){x.shadowColor=COL[iv]; x.shadowBlur=16;}
+      x.beginPath(); x.arc(xs,yy,R,0,7); x.fillStyle=n.dead?'#8d877a':iv===0?COL[0]:COL[iv]; x.fill(); x.shadowBlur=0;
+      if(!n.dead&&iv===0){x.lineWidth=3; x.strokeStyle=pearl; x.stroke();}
+      if(!n.dead&&gpOut(iv)){x.setLineDash([3,2]); x.lineWidth=2; x.strokeStyle='#14110d'; x.beginPath(); x.arc(xs,yy,R-1.5,0,7); x.stroke(); x.setLineDash([]);}
+      if(now){x.lineWidth=3; x.strokeStyle='#1B2620'; x.beginPath(); x.arc(xs,yy,R+3,0,7); x.stroke();}
+      x.fillStyle='#14110d'; x.font=F_; x.textAlign='center'; x.textBaseline='middle';
+      x.fillText(n.dead?'×':n.ghost?`(${n.f})`:String(n.f),xs,yy+1); x.textBaseline='alphabetic'; x.restore(); }
+  }
+  for(let s=1;s<=S;s++){ // the string names, on top
+    x.fillStyle='rgba(20,12,8,.75)'; x.beginPath(); x.arc(16,y(s),10,0,7); x.fill();
+    x.fillStyle=pearl; x.font='700 12px Sora,system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+    const m=tr.tuning[s-1]; x.fillText(s===1&&m%12===4?'e':noteName(m%12),16,y(s)+1); x.textBaseline='alphabetic';}
+}
+function gpNeck(){
+  // the neck: about 7 frets that follow the music, the notes sounding now in their degree colors, the next ones as dark dots
+  const g=st.gp, cp=gpTr().capo;
+  g.win=gpWinFor(g.cur,g.win); setZoom(g.win,Math.min(NF,g.win+7));
+  fnums[0].textContent=cp?`capo ${cp}`:'open';
+  const nowE=g.ev.filter(e=>g.cur>=e.q0-1e-9&&g.cur<e.q1), nq=(g.ev.find(e=>e.q0>g.cur+1e-6)||{}).q0, nextE=nq==null?[]:g.ev.filter(e=>Math.abs(e.q0-nq)<1e-6);
+  const at={}, put=(n,d)=>{ if(n.s<1||n.s>6) return; at[(6-n.s)+':'+n.f]=d; };
+  for(const e of nextE) for(const n of e.notes) if(!n.dead&&!n.tie) put(n,{t:gpLabel(n),c:COL[gpIv(n)],cls:n.f===0?'blank nexto':'nextv'});
+  for(const e of nowE) for(const n of e.notes){ if(n.dead){put(n,{t:'×',cls:'mute'}); continue;} const iv=gpIv(n);
+    put(n,n.f===0?{t:gpLabel(n),c:COL[iv],cls:'openv now'+(gpOut(iv)?' outk':'')}:{t:gpLabel(n),c:COL[iv],cls:(iv===0?'root ':'')+'now'+(gpOut(iv)?' outk':'')}); }
+  const one=nowE.length===1&&nowE[0].notes.length===1?nowE[0].notes[0]:null; // a single note lights its whole string, as in Drill
+  [...strsEl.children].forEach((sp,s)=>{const on=!!one&&6-one.s===s; sp.classList.toggle('play',on); if(on) sp.style.setProperty('--c',COL[gpIv(one)]);});
+  barreEl.style.display='none'; updNextTag(false);
+  for(let s=0;s<6;s++)for(let f=0;f<=NF;f++){const c=cells[s][f]; c.classList.remove('out'); dot(c,at[s+':'+f]||null);}
+}
+function gpMarkBars(){
+  const g=st.gp, u=gpBarAt(Math.max(0,g.cur)), el=document.getElementById('gpbars'); if(!el) return;
+  [...el.children].forEach((e,i)=>{e.classList.toggle('on',i===u); e.classList.toggle('out',!!g.loop&&(i<g.loop[0]||i>g.loop[1])); e.classList.toggle('la',!!g.loop&&i===g.loop[0]); e.classList.toggle('lb',!!g.loop&&i===g.loop[1]);});
+  const t=el.children[u]; if(t&&!gpDrag){const l=t.offsetLeft-el.scrollLeft; if(l<0||l>el.clientWidth-90) el.scrollLeft=t.offsetLeft-el.clientWidth/3;}
+  const pc=document.getElementById('pcount');
+  if(pc){ const C=g.playing&&g.count&&ac&&ac.currentTime<g.count.t0?g.count:null;
+    if(C){const k=Math.min(C.n,Math.max(1,C.n-Math.ceil((C.t0-ac.currentTime)/C.spb)+1)); pc.innerHTML=`Count-in <b class="on">${k}</b>`;}
+    else{const b=g.bars[u]; pc.innerHTML=`<span class="pc2">Bar ${b.bi+1}${b.pass>1?' again':''}<br>beat <b class="on">${Math.min(Math.round((b.q1-b.q0)/gpBeatQ(b)),Math.floor((Math.max(0,g.cur)-b.q0)/gpBeatQ(b)+1e-6)+1)}</b></span>`;} }
+  const bv=document.getElementById('bpmVal'); if(bv) bv.textContent=Math.round(gpBpm(Math.max(0,g.cur))*saved.gpSpeed);
+}
+
+// ---------- the builder rows and the panel ----------
+const GP_STD=[64,59,55,50,45,40];
+function gpTuneName(t){
+  const n=t.tuning.map(m=>noteName(m%12)).reverse().join(' ');
+  if(t.tuning.every((m,i)=>m===GP_STD[i])) return 'standard';
+  if(t.tuning.every((m,i)=>i===5?m===38:m===GP_STD[i])) return `drop D (${n})`;
+  return n;
+}
+function gpBuilderHTML(){
+  const g=st.gp, s=g.song, tr=gpTr(), K=g.guess, sig=K.ks===0?'no sharps or flats':`${Math.abs(K.ks)} ${K.ks>0?'sharp':'flat'}${Math.abs(K.ks)>1?'s':''}`;
+  const tracks=s.tracks.map((t,i)=>`<option value="${i}"${i===g.ti?' selected':''}${gpSix(t)?'':' disabled'}>${esc(t.name||'Track '+(i+1))}${t.perc?' (drums, not shown)':gpSix(t)?'':` (${t.tuning.length} strings, not shown)`}</option>`).join('');
+  const part=g.loop&&g.parts.find(p=>p.a===g.loop[0]&&p.b===g.loop[1]);
+  const parts=`<option value=""${!g.loop?' selected':''}>Whole song</option>`+g.parts.map((p,i)=>`<option value="${i}"${part===p?' selected':''}>${esc(p.name)}</option>`).join('')+(g.loop&&!part?'<option value="loop" selected>Your loop</option>':'');
+  const kn=`${keyName(cur.key)} ${F.mode===5&&F.fam==='major'?'minor':F.mode===0&&F.fam==='major'?'major':modeName()}`;
+  const keyNote=K.key===F.key&&F.fam==='major'&&F.mode===(K.minor?5:0)
+    ?`The key signature has ${sig} (${noteName(K.maj,K.maj)} major or ${noteName(K.min,K.min)} minor), and the music centers on ${keyName(K.key)}, so the colors are degrees in <b>${esc(kn)}</b>. Change the key at the top if that’s wrong.`
+    :`The colors are degrees in <b>${esc(kn)}</b>, the key at the top.`;
+  const key=fold('gpkey','What the highway shows',`<div class="nkey">
+    ${gpKeyRow(`<span class="dot root" style="--c:${COL[0]}">5</span>`,'The fret to play, colored by its degree. The root is gold with a pearl ring; dot labels on the neck follow Labels.')}
+    ${gpKeyRow(`<span class="dot outk" style="--c:${COL[F.mode===5?11:10]}">${IV[F.mode===5?11:10][0]}</span>`,'A dashed edge: a note from outside the key.')}
+    ${gpKeyRow('<span class="gpk">━━</span>','The bar behind a note: how long it rings. The gold line is now.')}
+    ${gpKeyRow('<span class="gpk">h p</span>','A hammer-on or pull-off to the next note on that string. sl.: a slide to it.')}
+    ${gpKeyRow('<span class="gpk">↗ full → R</span>','A bend: how far, and the degree it reaches.')}
+    ${gpKeyRow('<span class="gpk">∿ PM</span>','Vibrato; PM, a palm mute; (5) a ghost note; × a dead note.')}
+    ${gpKeyRow(`<span class="dot nextv" style="--c:var(--pearl)">${lab(7)[0]}</span>`,'On the neck, dark dots are the next notes to play, as Drill previews the next chord.')}</div>`);
+  return `<div class="exh-top"><span class="lab">Guitar Pro file</span><span class="sp"></span><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></div>
+    <div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><button class="chip" data-act="gpopen" data-tip="Open another .gp3, .gp4 or .gp5 file from this computer.">Open…</button></div>
+    <p class="hint gplocal">Read in this browser from your computer. It’s never uploaded or kept.</p>
+    <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
+    <label class="gprow"><span class="blab">Part</span><select class="bsel gpsel" id="gpPart" aria-label="Part" data-tip="Play the whole song, or loop one of the parts the file marks. Drag across the bars under the neck to loop any bars.">${parts}</select></label>
+    <p class="gpmeta"><b>${esc(s.title||g.name)}</b>${s.artist?' · '+esc(s.artist):''}<br>${s.format.toUpperCase()} · ${s.bars.length} bars${g.bars.length!==s.bars.length?` (${g.bars.length} with repeats)`:''} · ${s.tempo} bpm${s.tempos.length?', with tempo changes':''}<br>Tuning ${esc(gpTuneName(tr))}${tr.capo?` · capo ${tr.capo}`:''}</p>
+    <p class="hint">${keyNote}</p>${key}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+}
+const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}</span></div>`;
+function gpPanelHTML(){
+  const g=st.gp, L=saved.gplab||'key';
+  const bars=g.bars.map((b,i)=>`<button class="gpbar" data-act="gpbar" data-i="${i}" aria-label="Bar ${b.bi+1}${b.marker&&b.pass===1?', '+esc(b.marker):''}${b.pass>1?', played again':''}" data-tip="Bar ${b.bi+1}${b.pass>1?', played again for the repeat':''}. Click to go there; drag across bars to loop them."><small>${b.pass===1&&b.marker?esc(b.marker):b.pass>1?'again':''}</small>${b.bi+1}</button>`).join('');
+  const loopCap=g.loop?`Looping bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}. Play repeats them. <button class="chip" data-act="gpwhole" data-tip="Stop looping: play the whole song.">Whole song</button>`:'Drag across the bars to loop a section. Drag the highway to scrub.';
+  const spd=Math.round(saved.gpSpeed*100);
+  return `<div class="toolbar"><div class="tl">${seg('Labels','gplab',[['key','Key'],['notes','Notes'],['fret','Fret']],L)}</div></div>
+    <div class="gpbars" id="gpbars" role="group" aria-label="Bars in playing order">${bars}</div>
+    <p class="hint gpcap">${loopCap}</p>
+    <div class="pbar${wide?' pin':''}" id="pbar">
+      <button class="icon" data-act="gpslow" aria-label="Slower" data-tip="Slower: 5% less of the file’s tempo.">−</button>
+      <span class="bpm gpspd"><span id="bpmVal">${Math.round(gpBpm(Math.max(0,g.cur))*saved.gpSpeed)}</span><small>bpm, ${spd}%</small></span>
+      <button class="icon" data-act="gpfast" aria-label="Faster" data-tip="Faster: 5% more of the file’s tempo.">+</button>
+      <button class="btn primary play" data-act="play">${g.playing?'❚❚ Pause':'▶ Play'}</button>
+      ${!g.playing&&g.cur>gpStart()+1e-6?'<button class="icon" data-act="gprestart" aria-label="Restart from the top" data-tip="Back to the start (of the loop, if there is one).">⏮</button>':''}
+      <span class="pcount" id="pcount"></span>${wide?'<span class="sp"></span>':''}
+      <button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog" data-tip="The click and the notes you hear.">⚙</button></div>
+    ${setsHTML()}`;
+}
+function gpPickFile(){const i=document.getElementById('gpFile'); if(i){i.value=''; i.click();}}
+document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>gpOpenFile(rd.result,f.name); rd.onerror=()=>{if(gpOn()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
+document.addEventListener('change',e=>{
+  if(!gpOn()) return;
+  if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); render();} // the key stays: it's the song's
+  if(e.target.id==='gpPart'){const v=e.target.value, P=st.gp.parts[+v]; st.gp.loop=v===''?null:P?[P.a,P.b]:st.gp.loop; gpSeek(gpStart()); render();}
+});
+function gpAct(act,b){
+  const g=st.gp;
+  switch(act){
+    case 'gpopen': gpPickFile(); return true;
+    case 'gpclose': gpClose(); return true;
+    case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
+    case 'gpslow': case 'gpfast': saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
+      if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0;} render(); return true;
+    case 'gprestart': gpSeek(gpStart()); render(); return true;
+    case 'gpwhole': g.loop=null; render(); return true;
+    case 'gpbar': return true; // pointer events below do the work
+  }
+  return false;
+}
+// the bar strip: click a bar to go there, drag across bars to loop them; the highway: drag to scrub
+let gpDrag=null;
+document.addEventListener('pointerdown',e=>{
+  if(!gpOn()) return;
+  const b=e.target.closest&&e.target.closest('.gpbar'); if(b){gpDrag={a:+b.dataset.i,moved:false}; return;}
+  if(e.target.id==='hw'&&!st.gp.playing){gpDrag={x:e.clientX,q:st.gp.cur,scrub:true}; try{e.target.setPointerCapture(e.pointerId);}catch(_){}}
+});
+document.addEventListener('pointermove',e=>{
+  if(!gpDrag||!gpOn()) return;
+  if(gpDrag.scrub){st.gp.cur=Math.max(0,Math.min(st.gp.total,gpDrag.q-(e.clientX-gpDrag.x)/GP_HPX)); gpDraw(); return;}
+  const el=document.elementFromPoint(e.clientX,e.clientY), b=el&&el.closest&&el.closest('.gpbar'); if(!b) return;
+  const u=+b.dataset.i; if(u!==gpDrag.a||gpDrag.moved){gpDrag.moved=true; st.gp.loop=[Math.min(u,gpDrag.a),Math.max(u,gpDrag.a)]; gpMarkBars(); gpHighway();}
+});
+document.addEventListener('pointerup',e=>{
+  if(!gpDrag||!gpOn()){gpDrag=null; return;}
+  const d=gpDrag; gpDrag=null; if(d.scrub){render(); return;}
+  gpSeek(d.moved?gpStart():st.gp.bars[d.a].q0); render();
+});
+document.addEventListener('keydown',e=>{ // Enter on a bar goes there
+  if(!gpOn()||e.key!=='Enter') return; const b=e.target.closest&&e.target.closest('.gpbar'); if(b){e.preventDefault(); gpSeek(st.gp.bars[+b.dataset.i].q0); render();}
+});
+if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill') gpHighway(); }).observe(document.getElementById('hw'));
+
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

@@ -46,6 +46,40 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       click(d.querySelector('.rstep[data-i="1"]')); ok(X.R.pat==='custom',`${L} strum edit`);
       const before=X.R.custom.steps[2]; click(d.querySelector('.rdir[data-i="2"]')); ok(X.R.custom.steps[2]!==before&&X.st.seq.find(n=>n.chord&&n.k===2).down===false,`${L} strum flip`,X.R.custom.steps);
     } else if(wide) fail('wide strum grid','not shown');
+
+    // Guitar Pro files: every format reads alike, the highway opens on the right key and notes, plays, loops and closes
+    if(wide){
+      const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+      const sig=s=>s.tracks[0].beats.map(b=>`${b.bar}/${b.t}/${b.d}:`+b.notes.map(n=>`${n.s}.${n.f}${n.hammer?'h':''}${n.slide?'s':''}${n.bend?'b'+Math.max(...n.bend.map(p=>p.val)):''}${n.tie?'t':''}`).join(',')).join(' ');
+      const R={}; for(const v of ['gp3','gp4','gp5']){R[v]=X.gpRead(fx('test-riff.'+v)); ok(R[v].format===v&&R[v].tempo===90&&R[v].tracks.length===2,`gp read ${v}`,R[v].format);}
+      ok(sig(R.gp3).replace(/s/g,'')===sig(R.gp5).replace(/s/g,'')&&sig(R.gp4)===sig(R.gp5),'gp formats agree',sig(R.gp3)+' | '+sig(R.gp5));
+      ok(/1\/5760\/960:2\.8b2/.test(sig(R.gp5))&&/0\/1920\/480:5\.5h/.test(sig(R.gp5))&&/1\/3840\/960:3\.7s/.test(sig(R.gp5))&&/3\/11520\/3840:1\.5t/.test(sig(R.gp5)),'gp techniques',sig(R.gp5));
+      const RR=X.gpRead(fx('test-riff-repeat.gp4')); ok(X.gpOrder(RR).join()==='0,1,0,1,2,3'&&RR.tempos.length===1&&RR.tempos[0].bpm===120,'gp repeats and tempo',X.gpOrder(RR).join()+JSON.stringify(RR.tempos));
+      let thrown=''; try{X.gpRead(new Uint8Array([80,75,3,4,0,0]).buffer);}catch(e){thrown=e.message;} ok(/Guitar Pro 7/.test(thrown),'gp rejects .gp',thrown);
+      const key0=X.F.key;
+      mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp;
+      ok(g&&!d.getElementById('hw').hidden&&d.getElementById('gpbars').children.length===12,'gp opens',g&&g.bars.length);
+      ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
+      const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);
+      const first=cell(0,5); ok(first&&first.textContent==='R'&&/now/.test(first.className),'gp neck now',first&&first.className); // A on the low E, 5th fret
+      const nx=cell(0,8); ok(nx&&nx.textContent==='♭3'&&/nextv/.test(nx.className),'gp neck next',nx&&nx.className); // then C: the ♭3
+      const bends=g.ev.flatMap(e=>e.notes).filter(n=>n.bend).map(n=>`${n.s}.${n.f}:`+(B=>B.word+'>'+B.to)(X.gpBendTo(n)));
+      ok(bends.includes('2.8:full>R')&&bends.includes('3.7:full>5'),'gp bend targets',bends.join()); // G bent a whole step is A, D bent a whole step is E
+      const fnote=g.ev.flatMap(e=>e.notes).find(n=>n.s===2&&n.f===6); ok(X.gpLabel(fnote)==='♭6','gp degree',X.gpLabel(fnote)); // F in A minor
+      click(d.querySelector('[data-act=gplab][data-v=notes]')); ok(X.gpLabel(fnote)==='F'&&cell(0,5).textContent==='A','gp note names');
+      click(d.querySelector('[data-act=gplab][data-v=key]'));
+      // play: a bar's count-in, then the song moves with the audio clock at 70% of 84 bpm
+      click(d.querySelector('[data-act=play]')); ok(g.playing,'gp plays'); w.clearInterval(g.timer);
+      const run=secs=>{const stop=w.__now+secs; while(w.__now<stop){w.__now+=0.02; X.gpSchedule(); X.gpFrame();}};
+      run(4.2); ok(g.cur<0.3,'gp count-in',g.cur); run(2); const rate=84*0.7/60; ok(Math.abs(g.cur-(w.__now-g.lap.t0)*rate)<0.05&&g.cur>1,'gp tempo',g.cur);
+      click(d.querySelector('[data-act=play]')); ok(!g.playing,'gp pauses');
+      // the Lick part loops bars 5 to 8
+      const part=d.getElementById('gpPart'); part.value='1'; part.dispatchEvent(new w.Event('change',{bubbles:true}));
+      ok(g.loop&&g.loop.join()==='8,11'&&Math.abs(g.cur-g.bars[8].q0)<1e-6,'gp part loop',g.loop);
+      click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
+      click(d.querySelector('[data-act=play]')); text('gp');
+      click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
+    }
     ok(!errs.length,`${L} errors`,errs.join(' | '));
     w.close();
   }
