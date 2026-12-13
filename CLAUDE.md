@@ -180,6 +180,10 @@ future feature that listens to the guitar.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
   `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
   (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.
+- Chord names (`tuChordErr`): a name must spell exactly its frets' notes (only the perfect 5th may be missing; a bass
+  other than the root needs the slash). A refusal lists fretmap's own names for the frets (`tuChordNames`, over `TU_SUFS`)
+  so the tutor's one automatic retry can pick one. `CHORD_SUF` reads madd11, m7add11, m11, 11, 6sus2, 7sus2, maj7sus2,
+  maj7add11 too.
 - Shapes: a reply line "Shape: <frets> | bar <n> | <caption>" is drawn by `tuShape` with `uprightSVG` and `fingering()`, only if
   it's within four frets and four fingers and, with a bar, every fretted note is played in that bar on the open track;
   otherwise a short refusal shows instead.

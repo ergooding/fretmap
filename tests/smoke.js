@@ -140,6 +140,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const sl=X.tuBarChords(tr,[sh(0,3840,'332010')],H); ok(sl==='C/G (332010)',`${L} chords: a slash chord`,sl);
       const dd=X.tuBarChords({tuning:[64,59,55,50,45,38],capo:0},[sh(0,3840,'000232')],H); ok(dd==='D (000232)',`${L} chords: drop D`,dd);
     }
+    { // chord names from a song's frets: strict, with fretmap's own names offered when the tutor's is wrong
+      const E=(n,f)=>X.tuChordErr(n,f), N=X.tuChordNames(X.parseFrets?X.parseFrets('x20230'):[null,2,0,2,3,0]);
+      ok(N[0]==='Bm7add11'&&N.includes('E7sus4/B')&&N.includes('D6sus2/B'),`${L} chord names for x20230`,JSON.stringify(N));
+      ok(/E, which isn't in Bm7\..*fretmap's names for x20230: Bm7add11/.test(E('Bm7','x20230'))&&E('Bm7add11','x20230')===''&&E('E7sus4/B','x20230')==='',`${L} x20230: Bm7 refused, Bm7add11 and E7sus4/B accepted`,E('Bm7','x20230'));
+      ok(/missing C♯ of Bm11/.test(E('Bm11','x20230')),`${L} x20230: Bm11 needs its 9th`,E('Bm11','x20230'));
+      ok(/E, which isn't in D\/F♯.*Dadd9\/F♯/.test(E('D/F#','2x0230'))&&E('Dadd9/F#','2x0230')==='',`${L} 2x0230: D/F♯ refused, Dadd9/F♯ accepted`,E('D/F#','2x0230'));
+      ok(/so it's a slash chord, not C\..*C\/G/.test(E('C','332010'))&&E('C/G','332010')===''&&E('Am','x02210')==='',`${L} a bass that isn't the root needs a slash name`,E('C','332010'));
+      const pc=X.parseChords('Bm7add11 Dadd9/F# D6sus2/B Em11'); ok(pc.bars.length===4&&!pc.bad.length,`${L} the new names read back in a progression`,JSON.stringify(pc.bad));
+    }
     { // the system prompt's examples are fretmap's own verdicts
       const E=X.TU_EXAMPLES; ok(E.ok.every(it=>!X.tuCheck({name:'x',items:[it],claims:[]}).errs.length||it.ex==='gploop'),`${L} tutor examples pass`,JSON.stringify(E.ok.map(it=>X.tuCheck({name:'x',items:[it],claims:[]}).errs)));
       const bad=E.bad.filter(x=>!X.tuCheck({name:'x',items:[x.item],claims:[]}).errs.includes(x.err)); ok(!bad.length,`${L} tutor rejected examples`,JSON.stringify(bad.map(x=>[x.err,X.tuCheck({name:'x',items:[x.item],claims:[]}).errs])));

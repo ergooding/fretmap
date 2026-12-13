@@ -1291,7 +1291,9 @@ const CHORD_SUF={'':[0,4,7],'maj':[0,4,7],'M':[0,4,7],'m':[0,3,7],'min':[0,3,7],
  'sus2':[0,2,7],'sus4':[0,5,7],'sus':[0,5,7],'7sus4':[0,5,7,10],'add9':[0,2,4,7],'madd9':[0,2,3,7],
  '9':[0,2,4,7,10],'m9':[0,2,3,7,10],'maj9':[0,2,4,7,11],'dim':[0,3,6],'°':[0,3,6],'o':[0,3,6],
  'dim7':[0,3,6,9],'°7':[0,3,6,9],'o7':[0,3,6,9],'m7♭5':[0,3,6,10],'ø':[0,3,6,10],'ø7':[0,3,6,10],'aug':[0,4,8],'+':[0,4,8],
- '+7':[0,4,8,10],'add11':[0,4,5,7],'69':[0,2,4,7,9],'m(add9)':[0,2,3,7]};
+ '+7':[0,4,8,10],'add11':[0,4,5,7],'69':[0,2,4,7,9],'m(add9)':[0,2,3,7],
+ 'madd11':[0,3,5,7],'m(add11)':[0,3,5,7],'m7add11':[0,3,5,7,10],'m7(add11)':[0,3,5,7,10],'m11':[0,2,3,5,7,10],'11':[0,2,4,5,7,10],
+ '6sus2':[0,2,7,9],'7sus2':[0,2,7,10],'maj7sus2':[0,2,7,11],'maj7add11':[0,4,5,7,11]};
 const LETTER={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 // ---------- spelling ----------
 // A note's name depends on its key: each scale uses every letter once, so E major has G♯ (not A♭) and D♭ major has G♭.
@@ -6910,7 +6912,7 @@ function tuSongFacts(g,tr){
   return {key:`The key signature has ${sig} (${noteName(K.maj,K.maj)} major or ${noteName(K.min,K.min)} minor), and the notes center on ${noteName(K.key,K.key)}, so fretmap reads it as ${noteName(K.key,K.key)} ${K.minor?'minor':'major'}. That is a guess from the notes; the key at the top (focus) is what every drill plays in, whatever the song is in.`,
     tuning:gpTuneName(tr)+(tr.capo?`, capo on fret ${tr.capo}: frets here count from the capo, and it sounds ${tr.capo} half step${tr.capo>1?'s':''} higher than the shapes`:', no capo'),
     tempo:`${s.tempo} bpm${tempos.length>1?`; changes: ${tempos.slice(1).join(', ')}`:''}`, meter:meters.join(', '),
-    sections:sections.length?sections:'The file has no section markers.',
+    sections:sections.length?sections:'The file has no section markers, so fretmap doesn’t know where a verse or chorus is. Ask the player which bars they mean before building on a section; don’t guess.',
     playOrder:times?`bars ${times} (repeats as written; D.S. and coda jumps are not followed)`:`bars 1–${B.length} straight through`};
 }
 // ---- the tutor's history: what the player said, what was proposed and how far they got. Local only: its own
@@ -7029,6 +7031,7 @@ How fretmap works:
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
+- A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Offer a simpler shape only if the player agrees.
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
@@ -7067,15 +7070,27 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
   required:['name','items','claims']}};
 
 // ---- checking a proposal against fretmap's own theory and builder
+// chord names: the tutor's name must spell exactly the notes its frets play (only the perfect 5th may be left out); when it
+// doesn't, fretmap offers its own names for those frets so the tutor can retry with one
+const TU_SUFS=['','m','5','6','m6','7','maj7','m7','mmaj7','sus2','sus4','7sus4','7sus2','6sus2','maj7sus2','add9','madd9','add11','madd11','9','m9','maj9','11','m11','m7add11','maj7add11','69','dim','dim7','m7♭5','aug','+7'];
+function tuChordNames(fr){
+  const N=fr.map((f,i)=>f==null?null:(MIDI[i]+f)%12).filter(x=>x!=null), have=new Set(N), bass=N[0], out=[];
+  for(const r of have) for(const suf of TU_SUFS){ const rel=CHORD_SUF[suf], want=new Set(rel.map(x=>(r+x)%12));
+    if([...have].some(p=>!want.has(p))) continue; const miss=rel.filter(x=>!have.has((r+x)%12)); if(miss.some(x=>x!==7)) continue;
+    out.push({name:cbSp(r)+suf+(bass!==r?'/'+noteName(bass,r):''),sc:(bass!==r?2:0)+miss.length+suf.length*0.05}); }
+  return out.sort((a,b)=>a.sc-b.sc).map(x=>x.name).filter((x,i,a)=>a.indexOf(x)===i).slice(0,4);
+}
 function tuChordErr(name,frets){
   const c=parseChord(name), fr=parseFrets(frets);
-  if(!c) return `fretmap can't read the chord name "${name}".`;
   if(!fr) return `"${frets}" isn't six frets, low E to high e.`;
   const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<3) return `${frets} plays fewer than three strings.`;
+  const sugg=()=>{const n=tuChordNames(fr); return n.length?` fretmap's names for ${frets}: ${n.join(', ')}. Use one of these, or keep the name and give a shape that matches it.`:` fretmap has no name for ${frets}; use a simpler shape for that bar.`;};
+  if(!c) return `fretmap can't read the chord name "${name}".`+sugg();
   const want=new Set(c.rel.map(r=>(c.root+r)%12)), have=new Set(notes.map(m=>m%12));
-  const extra=[...have].filter(p=>!want.has(p)); if(extra.length) return `${frets} has ${extra.map(p=>noteName(p,c.root)).join(', ')}, which isn't in ${c.name}.`;
-  const third=c.rel.find(r=>r===3||r===4); if(!have.has(c.root)||third!=null&&!have.has((c.root+third)%12)) return `${frets} is missing the root or third of ${c.name}.`;
-  if(c.bass!=null&&Math.min(...notes)%12!==c.bass) return `${c.name} needs ${noteName(c.bass,c.root)} lowest, but ${frets} has something else.`;
+  const extra=[...have].filter(p=>!want.has(p)); if(extra.length) return `${frets} has ${extra.map(p=>noteName(p,c.root)).join(', ')}, which isn't in ${c.name}.`+sugg();
+  const miss=c.rel.filter(r=>r!==7&&!have.has((c.root+r)%12)); if(miss.length) return `${frets} is missing ${miss.map(r=>noteName((c.root+r)%12,c.root)).join(', ')} of ${c.name}.`+sugg();
+  if(c.bass!=null&&Math.min(...notes)%12!==c.bass) return `${c.name} needs ${noteName(c.bass,c.root)} lowest, but ${frets} has something else.`+sugg();
+  if(c.bass==null&&Math.min(...notes)%12!==c.root) return `${frets} has ${noteName(Math.min(...notes)%12,c.root)} lowest, so it's a slash chord, not ${c.name}.`+sugg();
   return '';
 }
 function tuCheck(P){
@@ -7395,7 +7410,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
+Object.assign(window.__fretDebug,{tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
