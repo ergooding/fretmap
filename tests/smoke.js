@@ -5,6 +5,7 @@
 const {JSDOM}=require('jsdom');
 const html=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
 let bad=0; const fail=(k,m)=>{bad++; console.log('FAIL',k,m===undefined?'':m);}, ok=(c,k,m)=>{if(!c) fail(k,m);};
+const IDB=require('fake-indexeddb'); // Guitar Pro files are kept in IndexedDB, which jsdom lacks; one store shared by every page here, as one browser
 const BAD_TEXT=/undefined|NaN|\[object/;
 function mk(wide,store,raw){
   const errs=[];
@@ -13,6 +14,7 @@ function mk(wide,store,raw){
     const node=()=>({type:'',connect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
+    w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}}; // only the Guitar Pro store: the tutor's handle store can't hold the tests' fake file handle, so it stays off as before
     if(store) w.localStorage.setItem('fret-iv-v1',JSON.stringify(store));
     if(raw) for(const k in raw) w.localStorage.setItem(k,raw[k]);
     w.addEventListener('error',e=>errs.push(e.message));}});
@@ -84,8 +86,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       bc('plan','line'); ok(X.gp&&X.gp.off&&d.getElementById('hw').hidden&&X.F.key===key0&&X.D.plan==='line','gp swaps out',[X.F.key,X.D.plan]); text('gp swapped out');
       click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')); ok(!X.gp.off&&!d.getElementById('hw').hidden&&X.F.key===9&&X.gp.loop&&X.gp.loop.join()==='8,11','gp swaps back',[X.F.key,X.gp.loop]);
       // the file and where you were come back on the next visit; the Songs tab opens it too; ✕ forgets it
-      X.gpSeek(g.bars[9].q0); bc('plan','line'); w.dispatchEvent(new w.Event('pagehide'));
-      ok(w.localStorage.getItem(X.GP_FILE_KEY)&&JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)).off===true,'gp kept',w.localStorage.getItem(X.GP_PLACE_KEY));
+      X.gpSeek(g.bars[9].q0); bc('plan','line'); w.dispatchEvent(new w.Event('pagehide')); await wait(30);
+      const fid=JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)||'{}').fid;
+      ok(fid&&!w.localStorage.getItem(X.GP_FILE_KEY)&&JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)).off===true,'gp kept',w.localStorage.getItem(X.GP_PLACE_KEY));
+      ok((await X.gpDbGet(fid))?.size===2672,'gp file stored in IndexedDB');
       {const raw={}; for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i); raw[k]=w.localStorage.getItem(k);}
         const r=mk(true,null,raw), w2=r.dom.window, d2=w2.document; await wait(60); const X2=w2.__fretDebug, g2=X2.gp;
         ok(!r.errs.length&&g2&&g2.name==='highway-demo.gp5'&&g2.off&&g2.loop&&g2.loop.join()==='8,11'&&Math.abs(g2.cur-g2.bars[9].q0)<1e-3&&g2.prev&&g2.prev.key===key0,'gp restored',r.errs.join()+JSON.stringify(g2&&{off:g2.off,loop:g2.loop,cur:g2.cur}));
@@ -96,11 +100,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const t2=d2.querySelector('.app').textContent; ok(!BAD_TEXT.test(t2),'gp restored text');
         d2.querySelector('[data-act=gpclose]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
         ok(!X2.gp&&X2.F.key===key0&&!w2.localStorage.getItem(X2.GP_FILE_KEY)&&!w2.localStorage.getItem(X2.GP_PLACE_KEY),'gp close forgets',X2.F.key);
+        await wait(30); ok(!(await X2.gpDbGet(fid)),'gp close drops the stored file');
         d2.querySelector('[data-mode=songs]').dispatchEvent(new w2.MouseEvent('click',{bubbles:true}));
         ok(/Open a Guitar Pro file/.test(d2.querySelector('.songlist [data-act=gpsong]')?.textContent||''),'gp Songs entry when closed');
         w2.close();}
       click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]'));
       click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
+      // Guitar Pro files become songs: several at once, each stored once, one failing never stops the rest
+      {const fz=f=>({name:f,buf:fx(f)}), R=await X.gpImport([fz('highway-demo.gp5'),fz('test-riff.gp4'),fz('test-riff-repeat.gp5'),fz('highway-demo.gp5'),{name:'new.gp',buf:new Uint8Array([80,75,3,4]).buffer},{name:'junk.gp5',buf:new Uint8Array(40).buffer}]);
+        ok(R.map(r=>r.status).join()==='added,added,clash,dup,fail,fail','gp import statuses',R.map(r=>r.status+':'+(r.msg||'')).join(' | '));
+        const sk=X.LOG.skills[R[0].song];
+        ok(sk&&sk.name==='Highway demo in A minor'&&sk.artist==='Self-made test file'&&sk.key===9&&sk.minor===true&&sk.tempo===84&&sk.gp&&sk.gp.file==='highway-demo.gp5'&&sk.key===9&&sk.minor&&sk.tempo===84,'gp song fields',JSON.stringify(sk&&{k:sk.key,m:sk.minor,t:sk.tempo,gp:sk.gp&&sk.gp.file}));
+        ok(sk&&sk.parts.map(p=>p.name+': '+p.text).join(' | ')==='Riff: (Am, Am, F, G) x2 | Lick: (Am) x2, F, G','gp song parts',sk&&JSON.stringify(sk.parts)); // A minor: i, ♭VI, ♭VII
+        ok((await X.gpDbList()).length===2,'gp files stored once');
+        mode('songs'); text('gp songs');
+        await X.gpOpenSong(R[0].song); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.st.mode==='drill','gp opens from its song');
+        click(d.querySelector('[data-act=gpclose]')); await wait(30); ok((await X.gpDbList()).length===2,'gp close keeps a song’s file');
+        await X.gpDbClear();}
     }
     ok(!errs.length,`${L} errors`,errs.join(' | '));
     w.close();

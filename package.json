@@ -13,6 +13,7 @@
     "test:audit": "node tests/audit.js"
   },
   "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^24.0.0"
   }
 }

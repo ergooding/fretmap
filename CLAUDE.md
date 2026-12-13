@@ -146,11 +146,20 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 - The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
   (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
   message).
-- Nothing is uploaded. The open file is kept in this browser only (Evan's choice, 2026-12-13): its bytes (base64)
-  under localStorage `fret-gp-file-v1` and the place (track, loop, spot, swapped out, key to go back to) under
-  `fret-gp-place-v1`, written by `gpKeepFile`/`gpKeepPlace` (on render, pagehide, hidden), read back by `gpRestore`
-  at load, removed by `gpForget` on ✕. Last change wins; never synced or exported. A file too big for localStorage
-  stays open for the visit only. `saved.gpSpeed` and `saved.gplab` are saved with the other settings.
+- Nothing is uploaded. Files are kept in this browser only, in IndexedDB `fretmap-gp` (store `files`:
+  `{id, name, size, added, bytes}`, id = `gpHash` of the bytes, so a file is stored once): `gpDb*` helpers. Never in
+  the practice log, Gist sync, a backup or the repo. The open file's place (file id, track, loop, spot, swapped out,
+  key to go back to) is localStorage `fret-gp-place-v1`, written by `gpKeepPlace` (on render, pagehide, hidden), read
+  back by async `gpRestore` at load (which also moves a file the first version kept in `fret-gp-file-v1` into
+  IndexedDB). ✕ (`gpForget`) drops the place, and the file unless a song keeps it. `saved.gpSpeed` and `saved.gplab`
+  are saved with the other settings.
+- Guitar Pro files as songs (Evan, 2026-12-13): `gpImport(files)` takes many files, one result each (added, linked
+  to a typed song of the same title and artist, dup, clash, fail), and never stops on a failure. `gpSongInfo` works
+  out everything in code: title, artist, album, key (`gpKeyGuess`), tempo, capo, tuning, meters, tracks, sections
+  from markers, and parts in playing order whose chords come from the chord track (`gpChordTrack`, named by the
+  tutor's `tuBarChordList` plus power chords, spelled in the song's key by `gpInKey`, squeezed by `gpSqueeze`). The
+  song keeps a small summary in `sk.gp` (synced; no bytes). Linking a typed song fills only empty fields.
+  `gpOpenSong(id)` opens a song's file on the highway. The import UI is still to come.
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
 - The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
