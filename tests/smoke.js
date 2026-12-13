@@ -205,6 +205,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       X.tuRender(); const t2=q('#tuIn'); ok(d.activeElement===t2&&t2.value==='slow '&&t2.selectionStart===5,`${L} tutor keeps focus and draft on re-render`,JSON.stringify([d.activeElement&&d.activeElement.id,t2.value,t2.selectionStart]));
       t2.value='bar 6 too'; click(q('[data-tu=send]')); await wait(30);
       ok(d.activeElement===q('#tuIn')&&q('#tuIn').value==='',`${L} tutor keeps focus after a reply`,d.activeElement&&(d.activeElement.id||d.activeElement.tagName)); }
+    { // replies read as a short answer, a list, bold bars and a session button
+      replies.push({content:[{type:'text',text:'Hold the shape.\n\n- **Bars 1–2**: only the top string moves: {1,5} {1,8}\n- Keep it relaxed.\n\nOffer: Loop bars 1–2 from 30%.'}],stop_reason:'end_turn'});
+      q('#tuIn').value='how do I play bar 1'; click(q('[data-tu=send]')); await wait(30);
+      const last=[...T().querySelectorAll('.tu-msg.ai')].pop();
+      ok(last&&last.querySelector('p').textContent==='Hold the shape.'&&last.querySelectorAll('ul li').length===2&&last.querySelector('li b').textContent==='Bars 1–2'&&last.querySelectorAll('li .tun').length===2&&last.querySelector('.tu-offer [data-tu=offer]')&&!/Offer:|\*\*/.test(last.textContent),`${L} tutor reply is scannable`,last&&last.innerHTML.slice(0,300));
+      const n=calls.length; click(last.querySelector('[data-tu=offer]')); await wait(30);
+      ok(calls.length===n+1&&calls.at(-1).b.messages.at(-1).content.at(-1).text==='Yes, set that up as a session.'&&!T().querySelector('[data-tu=offer]'),`${L} tutor offer button asks for the session`);
+      if(wide){ const g=q('.tu-grip'); g.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})); ok(X.saved.tuW>=320&&d.documentElement.style.getPropertyValue('--tuw')===X.saved.tuW+'px',`${L} tutor column resizes`,X.saved.tuW);
+        g.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true})); ok(X.saved.tuW==null&&!d.documentElement.style.getPropertyValue('--tuw'),`${L} tutor column width resets`); }
+    }
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }

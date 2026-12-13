@@ -1072,11 +1072,11 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpspd small{white-space:nowrap}
 .exh-top.gptop{margin-top:10px}
 /* the tutor: a column on the right on a desktop, the whole screen on a phone */
-.tutor{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:2px solid var(--wood);border-radius:14px;overflow:hidden;font-size:.82rem}
+.tutor{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:2px solid var(--wood);border-radius:14px;overflow:hidden;font-size:.9rem}
 .tutor[hidden]{display:none}
-html.wide .tutor{top:18px;right:18px;bottom:18px;width:min(380px,30vw)}
+html.wide .tutor{top:18px;right:18px;bottom:18px;width:var(--tuw,min(440px,34vw))}
 html:not(.wide) .tutor{inset:0;border-radius:0;border-width:0;z-index:70;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html.wide.tu-on .app.wide{padding-right:calc(min(380px,30vw) + 40px)}
+html.wide.tu-on .app.wide{padding-right:calc(var(--tuw,min(440px,34vw)) + 40px)}
 #tutorBtn[aria-pressed="true"]{background:var(--wood);color:var(--pearl);border-color:var(--wood)}
 .tu-top{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;background:var(--wood);color:var(--pearl);flex:none}
 .tu-top b{font-size:1.05rem}
@@ -1089,11 +1089,22 @@ html.wide.tu-on .app.wide{padding-right:calc(min(380px,30vw) + 40px)}
 .tu-ctx summary{font-size:.76rem;color:var(--muted);cursor:pointer}
 .tu-pre{font-size:.64rem;line-height:1.4;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
 .tu-log{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.tu-msg{line-height:1.5;border-radius:12px;padding:8px 11px;max-width:94%;overflow-wrap:anywhere}
+.tu-msg{line-height:1.55;border-radius:12px;padding:9px 12px;max-width:94%;overflow-wrap:anywhere}
 .tu-msg.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px;white-space:pre-wrap}
 .tu-msg.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
-.tu-msg.ai p{margin:0 0 6px}.tu-msg.ai p:last-child{margin:0}
-.tun{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:600}
+.tu-msg.ai{max-width:100%}
+.tu-msg.ai p{margin:0 0 9px}.tu-msg.ai>:last-child{margin-bottom:0}
+.tu-msg.ai p:first-child{font-weight:600}
+.tu-msg.ai ul,.tu-msg.ai ol{margin:0 0 9px;padding-left:20px}.tu-msg.ai li{margin:0 0 6px}.tu-msg.ai li::marker{color:var(--muted)}
+.tu-msg.ai b{font-weight:700}
+.tu-offer{margin-top:4px;border:2px solid var(--gold);border-radius:10px;padding:9px 11px;background:var(--surface);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.tu-offer .lab{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.tu-offer p{margin:0!important;font-weight:500!important}
+.tu-grip{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:2}
+.tu-grip:hover,.tu-grip:focus-visible,html.tu-drag .tu-grip{background:linear-gradient(90deg,var(--gold) 0 3px,transparent 3px)}
+html.tu-drag,html.tu-drag *{cursor:ew-resize!important;user-select:none}
+html:not(.wide) .tu-grip{display:none}
+.tun{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:600;margin:0 2px;vertical-align:-3px}
 .tun i{font-style:normal;min-width:19px;height:19px;padding:0 3px;border-radius:10px;display:inline-grid;place-items:center;background:var(--c);color:#14110d;font-size:.62rem;font-weight:700}
 .tun i.root{background:var(--gold);box-shadow:inset 0 0 0 2px var(--pearl)}
 .tun i.outk{outline:2px dashed var(--ink);outline-offset:1px}
@@ -6784,7 +6795,21 @@ const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
 function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
   return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${['','high e','B','G','D','A','low E'][s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
-const tuParas=t=>String(t||'').split(/\n{2,}/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${tuText(p).replace(/\n/g,'<br>')}</p>`).join('');
+// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply)
+const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+function tuParas(t,live){
+  const out=[]; let list=null, para=[], offer='';
+  const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
+  for(const raw of String(t||'').split('\n')){ const l=raw.trim(); let m;
+    if(!l){endP(); endL(); continue;}
+    if((m=/^offer:\s*(.+)$/i.exec(l))){endP(); endL(); offer=m[1]; continue;}
+    if((m=/^(?:[-•*])\s+(.+)$/.exec(l))||(m=/^\d+[.)]\s+(.+)$/.exec(l))){ const tag=/^\d/.test(l)?'ol':'ul'; endP(); if(list&&list.tag!==tag) endL(); if(!list) list={tag,items:[]}; list.items.push(m[1]); continue;}
+    endL(); para.push(l);
+  }
+  endP(); endL();
+  if(offer) out.push(`<div class="tu-offer"><span class="lab">Suggested session</span><p>${tuInl(offer)}</p>${live?'<button class="btn primary" data-tu="offer" data-tip="Ask the tutor to put this session together. You still see it before anything is saved.">Set it up</button>':''}</div>`);
+  return out.join('');
+}
 
 // ---- what the tutor is sent
 const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, frets ${p.lo}–${p.hi}`;
@@ -6960,7 +6985,12 @@ function tuSystem(){
 How to write:
 - Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the high e, string 6 the low E. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
 - Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts.
-- Plain, friendly English in short paragraphs. No headings, lists of more than four lines, tables or markdown.
+- Make replies easy to scan, under about 120 words unless the player asks for more depth:
+  - Start with a one-sentence direct answer.
+  - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
+  - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
+  - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
+  - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 
 How fretmap works:
@@ -7217,12 +7247,12 @@ function tuSetHTML(){
 function tuRender(){
   if(tuEl.hidden) return;
   const T=st.tu, set=T.view==='set'||!tuKey();
-  const top=`<div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
+  const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
     ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
     <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="${set?'Back to the tutor.':'Your API key, the model, and what the tutor is sent.'}"${set&&!tuKey()?' disabled':''}>${set?'←':'⚙'}</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
   if(set){tuEl.innerHTML=top+tuSetHTML(); return;}
-  const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t)}</div>`
+  const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
   const ask=gpOn()&&!st.gp.off?'Tell me what’s hard in these bars, and I’ll suggest a practice session made of fretmap’s drills.':'Tell me what you’re struggling with, and I’ll suggest a practice session made of fretmap’s drills. Open a Guitar Pro file in Drill and I’ll see its notes too.';
@@ -7262,6 +7292,7 @@ tuEl.addEventListener('click',e=>{
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
+    case 'offer': T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
   }
@@ -7318,6 +7349,18 @@ function gpLoopOpened(){ // after a file is picked during a song loop
   render();
 }
 tuFileLoad();
+// the column's width: drag its left edge (or arrow keys on it); double-click puts it back
+const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
+function tuWidth(w){ if(w==null) delete saved.tuW; else saved.tuW=Math.round(Math.max(320,Math.min(tuWMax(),w)));
+  if(saved.tuW) document.documentElement.style.setProperty('--tuw',saved.tuW+'px'); else document.documentElement.style.removeProperty('--tuw'); }
+tuWidth(saved.tuW);
+tuEl.addEventListener('pointerdown',e=>{ const g=e.target.closest('.tu-grip'); if(!g) return; e.preventDefault();
+  const x0=e.clientX, w0=tuEl.getBoundingClientRect().width; document.documentElement.classList.add('tu-drag');
+  const mv=ev=>tuWidth(w0+(x0-ev.clientX)), up=()=>{document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); document.documentElement.classList.remove('tu-drag'); save();};
+  document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up); });
+tuEl.addEventListener('dblclick',e=>{ if(e.target.closest('.tu-grip')){tuWidth(null); save();} });
+tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
+  tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};

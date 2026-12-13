@@ -177,6 +177,9 @@ future feature that listens to the guitar.
   caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`).
   `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
   reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent.
+- Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
+  `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
+  (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.
 - Keys: `typingIn(target)` (text inputs, textareas, selects, contenteditable, anything in `#tutor`) stops the global
   shortcuts (space = Play, arrows, 1-5); use it in any new global key handler. `tuRender` restores `#tuIn`'s focus,
   caret and draft (`st.tu.typing` follows focus in and out of the box). The offline artifact copy
