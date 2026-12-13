@@ -130,6 +130,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const v2=G(H(4,4),[B(0,1920,2),B(1920,1920,2),{...B(960,960,4),voice:1,notes:[{s:6,f:3}]}]);
       ok(v2==='4/4: 1 = {3,5}, half | 3 = {3,5}, half || second voice: 1 = nothing written until 2 | 2 = {6,3}, quarter | 3 = nothing written to the end of the bar',`${L} grid: second voice`,v2);
     }
+    { // the system prompt's examples are fretmap's own verdicts
+      const E=X.TU_EXAMPLES; ok(E.ok.every(it=>!X.tuCheck({name:'x',items:[it],claims:[]}).errs.length||it.ex==='gploop'),`${L} tutor examples pass`,JSON.stringify(E.ok.map(it=>X.tuCheck({name:'x',items:[it],claims:[]}).errs)));
+      const bad=E.bad.filter(x=>!X.tuCheck({name:'x',items:[x.item],claims:[]}).errs.includes(x.err)); ok(!bad.length,`${L} tutor rejected examples`,JSON.stringify(bad.map(x=>[x.err,X.tuCheck({name:'x',items:[x.item],claims:[]}).errs])));
+    }
     q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
     ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
@@ -138,6 +142,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       items:[{ex:'tech',tech:'slurs',pos:5,goal:70,why:'The pull-offs of bar 5, such as {1,8} to {1,5}.'},{ex:'prog',prog:'new',plan:'tones',pattern:'arp',pos:5,goal:70,why:'The changes under the Lick.'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the song.'}],
       newProgression:{name:'Lick changes',bars:[{name:'Am',frets:'x02210'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'},{name:'G',frets:'320003'}]},
       claims:[{kind:'inScale',notes:[[1,8],[1,5],[2,8],[2,5],[3,7],[3,5]]},{kind:'inPosition',pos:5,notes:[[1,8],[3,7],[4,5]]},{kind:'interval',from:[3,7],semitones:2,to:[3,9]},{kind:'chord',name:'F',frets:'133211'}]}}],stop_reason:'tool_use'};
+    ok(!X.tuCheck({name:'x',items:[X.TU_EXAMPLES.ok[2]],claims:[]}).errs.length,`${L} tutor song loop example passes`);
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
     const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');

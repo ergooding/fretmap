@@ -6860,13 +6860,22 @@ function tuAllowed(ex,k,it){
   }
   return null;
 }
+const TU_EXAMPLES={ // the rejected ones are checked against tuCheck in the tests, so the errors are fretmap's own
+  ok:[{ex:'tech',tech:'slurs',pattern:'updown',pos:-1,goal:70,why:'Even hammer-ons and pull-offs before the lick.'},
+    {ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:80,why:'Clean chord changes, strummed in time.'},
+    {ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the hard bars.'}],
+  bad:[{item:{ex:'box',pattern:'updown',goal:300,why:'x'},err:'Item 1: goal must be a tempo from 30 to 260 bpm.'},
+    {item:{ex:'gploop',a:5,b:6,from:60,to:85,step:5,goal:80,why:'x'},err:"Item 1 (gploop): goal isn't one of its fields (a, b, from, to, step)."},
+    {item:{ex:'tech',tech:'any',why:'x'},err:'Item 1: a tech item needs a technique (altpick or slurs).'},
+    {item:{ex:'tones',prog:'new',pattern:'arp',why:'x'},err:'Item 1: prog is "new", but there\'s no newProgression.'},
+    {item:{ex:'box',pattern:'zigzag',why:'x'},err:'Item 1 (box): pattern "zigzag" isn\'t one of: updown, thirds, g3, g4, strings.'}]};
 function tuSystem(){
   const ex=[
     `box (Box patterns): a scale line in a position. pattern: ${tuLabs(tuPats(LINE_PATS))}. tech: ${tuLabs(TECH_CH)}.`,
     `tech (Picking technique): the same, for a technique. tech: ${tuLabs(TECH_CH.slice(1))}. pattern as for box.`,
     `tones (Chord tones): chord tones over a progression. pattern: ${tuLabs(tuPats(TONE_PATS))}. prog as for prog.`,
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}.`,
-    'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time Evan marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.'];
+    'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.'];
   return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
 How to write:
@@ -6882,8 +6891,27 @@ How fretmap works:
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (low E to high e, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
 
+What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
+- On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore and Quiz.
+- Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
+- fretmap can't hear the guitar. A run is the time from Play to stop; runs of 15 seconds or more are logged. After one, the player can press "Mark last run clean", which records it as clean at the tempo it ended at. Clean is the player's own judgment: no missed, buzzed or extra notes, and in time with the click.
+- An exercise's goal is a tempo in bpm (80 if none is given). Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
+- The top bar's "N min today" is the time of today's logged Drill runs. Playing the Guitar Pro highway doesn't add to it.
+- The song loop (gploop) uses the note highway: the open file's notes scroll on six string lanes toward a now line above the neck, and the neck lights them. It plays the file's notes and a click after a one-bar count-in, at a speed in percent of the file's own tempo, and repeats bars a to b until stopped. Its goal is that speed, not a bpm. When a pass was clean, the player presses "Clean pass": the next time round is step percent faster, and the item is done once it reaches to.
+- Your proposal shows as a card in your column with each item, its goal and the checks fretmap ran. The player can Accept, Edit (goals and speeds up or down by 5, or remove an item) or answer Not now. You get the answer as the tool result: accepted (and whether edited), not now, or not answered.
+- After Accept, fretmap saves the session in the Exercises tab (the player can resume it later, and its place is kept), switches to Drill and opens the first item, in the key and scale at the top when it was accepted and at the item's position and choices. A strip at the top lists the items: one gets a ✓ for this time through once a run of 15 seconds or more is logged for it (the song loop once it reaches to). The player moves on with ‹ and ›; nothing starts or moves on by itself, and every run starts with Play. During drill items the highway is hidden and the file stays open; the song loop brings it back.
+
+What each exercise plays:
+- box: the pattern as a scale line inside the position, starting and ending on the root, up and back down, in 8ths unless changed. tech: the same line, played with that technique (altpick: strict down-up picking; slurs: hammer-ons and pull-offs). tones: each chord's chord tones in the pattern as the progression goes by. prog: the progression, each chord played the way plan says.
+- Fields that only matter together: for prog, rpat goes with plan strum, both or mix; pick with plan arp or both; pattern and tech with plan line or tones. A song's changes go in newProgression with prog "new".
+
 Exercises (id, what it is, its fields). Every item may also have pos and goal, except gploop.
 ${ex.map(x=>'- '+x).join('\n')}
+
+Examples fretmap accepted (pos values come from the context's positions):
+${TU_EXAMPLES.ok.map(x=>'- '+JSON.stringify(x)).join('\n')}
+Items fretmap rejected, with its error:
+${TU_EXAMPLES.bad.map(x=>`- ${JSON.stringify(x.item)} → ${x.err}`).join('\n')}
 ${saved.tuAbout?`\nAbout the player, in their words: ${String(saved.tuAbout).slice(0,600)}`:''}`;
 }
 const TU_INT={type:'integer'}, TU_STR={type:'string'}, TU_NOTE={type:'array',items:TU_INT,description:'[string, fret]; string 1 = high e'};
@@ -7200,7 +7228,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 
 window.__fretDebug={fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
-Object.assign(window.__fretDebug,{tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
+Object.assign(window.__fretDebug,{TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
