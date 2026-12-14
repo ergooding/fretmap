@@ -220,13 +220,20 @@ html.wide{font-size:19px}
 .smenu.arrw{right:auto;min-width:100%;width:max-content;max-width:min(640px,calc(100vw - 40px))}
 .smenu .mi .marr{margin-left:auto;padding-left:16px;color:var(--muted);white-space:pre;letter-spacing:.04em}
 .neckcap{position:absolute;top:-18px;left:48px;font-size:.75rem;color:var(--muted);z-index:2}
-.sc-chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
-.sc-bar{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:none;text-align:left;padding:8px 10px;display:flex;gap:10px;cursor:pointer;font:inherit;color:var(--ink);min-width:0}
-.sc-bar:nth-child(4n){border-right:0}
-.sc-bar span{display:flex;flex-direction:column;min-width:0}
-.sc-bar b{font-size:1rem}
-.sc-bar i,.sc-card i{font-style:normal;font-family:"Times New Roman",Georgia,serif;color:var(--gold);font-size:.85rem}
-.sc-bar.on{background:color-mix(in srgb,var(--gold) 20%,var(--surface))}
+.sc-chart{display:grid;grid-template-columns:repeat(var(--scc,4),minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+.sc-bar{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:none;text-align:left;padding:0;display:flex;align-items:stretch;min-height:46px;cursor:pointer;font:inherit;color:var(--ink);min-width:0}
+.sc-chart.c4 .sc-bar:nth-child(4n),.sc-chart.c2 .sc-bar:nth-child(2n),.sc-chart.c1 .sc-bar{border-right:0}
+.sc-bar>small{flex:none;width:20px;padding-top:6px;text-align:center;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.sc-slots{flex:1;display:flex;flex-wrap:wrap;position:relative;padding-bottom:5px;min-width:0}
+.sc-chart.fit .sc-slots{flex-wrap:nowrap}
+.sc-slots::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:3px;background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 25%)}
+.sc-s{display:flex;flex-direction:column;padding:4px 6px 3px;border-left:1px dashed var(--line);white-space:nowrap;min-width:max-content}
+.sc-s:first-child{border-left:0}
+.sc-s b{font-size:.92rem;line-height:1.25}
+.sc-s i,.sc-card i{font-style:normal;font-family:"Times New Roman",Georgia,serif;color:var(--gold);font-size:.85rem}
+.sc-s i{font-size:.74rem;line-height:1.1}
+.sc-bar.on{background:color-mix(in srgb,var(--gold) 12%,var(--surface))}
+.sc-s.now{background:color-mix(in srgb,var(--gold) 32%,var(--surface));box-shadow:inset 0 -3px var(--gold)}
 .sc-now{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .sc-card{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
 .sc-card.now{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--surface))}
@@ -3642,7 +3649,7 @@ function markProgChord(){
   document.querySelectorAll('[data-pci]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pci===cur.pci));
   const fk=document.getElementById('fkey'); if(fk) fk.innerHTML=fingOn()?fingKey():'';
   const no=document.getElementById('barNo'); if(no&&cur.prog) no.textContent=`bar ${cur.prog[cur.pci].bar+1} of ${cur.nbars}`;
-  if(wide&&songNow()&&document.querySelector('.sc-chart')){const now=cur.prog[cur.pci]; document.querySelectorAll('.sc-bar').forEach((e,b)=>{e.classList.toggle('on',b===now.bar); e.setAttribute('aria-pressed',String(b===now.bar));}); const sn=document.querySelector('.sc-now'); if(sn){const nx=nextProg(), card=(lab,p,cls)=>p?`<div class="sc-card${cls}"><small>${lab}</small><b>${esc(p.ch.name)}<i>${esc(p.ch.roman)}</i></b><code>${p.voicing?fretText(p.voicing.frets):'picked'}</code></div>`:''; sn.innerHTML=card('Now',now,' now')+card('Next',nx,'');}}
+  if(wide&&songNow()&&document.querySelector('.sc-chart')){const now=cur.prog[cur.pci]; document.querySelectorAll('.sc-bar').forEach((e,b)=>{e.classList.toggle('on',b===now.bar); e.setAttribute('aria-pressed',String(b===now.bar));}); document.querySelectorAll('.sc-s').forEach(e=>e.classList.toggle('now',+e.dataset.i===cur.pci)); const sn=document.querySelector('.sc-now'); if(sn){const nx=nextProg(), card=(lab,p,cls)=>p?`<div class="sc-card${cls}"><small>${lab}</small><b>${esc(p.ch.name)}<i>${esc(p.ch.roman)}</i></b><code>${p.voicing?fretText(p.voicing.frets):'picked'}</code></div>`:''; sn.innerHTML=card('Now',now,' now')+card('Next',nx,'');}}
   {const tn=document.getElementById('triNow'); if(tn) tn.innerHTML=triNowHTML();}
   const strip=document.querySelector('.sh-bars'), b=strip&&strip.querySelector(`[data-pci="${cur.pci}"]`);
   if(wide&&b&&st.playing&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); // the bar playing stays in view in the column beside the neck
@@ -5185,7 +5192,7 @@ function renderSheet(){
   const notes=[borrow,missing.length&&D.plan!=='arp'&&!isLinePlan(D.plan)?`No voicing of ${missing.map(esc).join(', ')} fits this box, so ${missing.length===1?'it is':'they are'} picked instead.`:'',
     cur.chords.length!==7&&!S&&!mineProg(D.prog)&&!PROG_FIX[D.prog]?`${esc(modeName())} has too few notes to build these chords, so they come from ${keyName()} ${FAMS.major.modes[TO_DIATONIC[F.fam][F.mode]||0][0]}, the nearest 7-note mode${F.fam==='blues'?' (the blue note sits outside it)':''}.`:''].filter(Boolean).join(' ');
   const title=`<b class="sh-title sh-static">${S?esc(S.name):D.prog==='one'?`${esc(cur.prog[0].ch.name)}, one chord`:esc(progName(D.prog))}</b>`;
-  if(S&&wide){el.innerHTML=`${songNote()}${songChartHTML(S)}${notes?`<p class="hint">${notes}</p>`:''}<div id="fkey">${fingOn()?fingKey():''}</div>`; return;}
+  if(S&&wide){el.innerHTML=`${songNote()}${songChartHTML(S)}${notes?`<p class="hint">${notes}</p>`:''}<div id="fkey">${fingOn()?fingKey():''}</div>`; scFit(); return;}
   el.innerHTML=`${songNote()}${tri?triCardsHTML():''}
     <div class="sh-top">${title}<span class="sh-sub">${sub}</span><span class="sh-no" id="barNo">bar ${cur.prog[cur.pci].bar+1} of ${n}</span></div>
     <div class="sh-bars" role="group" aria-label="Bars, one chord each">${tiles}</div>
@@ -5210,13 +5217,22 @@ function songChartHTML(S){
   // a song on a desktop: a compact chart, four bars a line, with the chord now and the one next
   const n=cur.nbars, now=cur.prog[cur.pci], partName=S.part||(()=>{const sk=LOG.skills[S.id], P=songParts(sk); return now.part>=0&&P[now.part]?P[now.part].name:'';})();
   const bars=[]; for(let b=0;b<n;b++) bars.push(cur.prog.map((p,i)=>({p,i})).filter(x=>x.p.bar===b));
-  const cells=bars.map((L,b)=>`<button class="sc-bar${b===now.bar?' on':''}" data-pci="${L[0].i}" aria-pressed="${b===now.bar}" aria-label="Bar ${b+1}: ${L.map(x=>esc(x.p.ch.name)).join(', ')}">${L.map(x=>`<span><b>${esc(x.p.ch.name)}</b><i>${esc(x.p.ch.roman)}</i></span>`).join('')}</button>`).join('');
+  // each chord takes the share of the bar it lasts; scFit picks 4, 2 or 1 bars a line so every name shows in full
+  const cells=bars.map((L,b)=>`<button class="sc-bar${b===now.bar?' on':''}" data-pci="${L[0].i}" aria-pressed="${b===now.bar}" aria-label="Bar ${b+1}: ${L.map(x=>esc(x.p.ch.name)).join(', ')}"><small aria-hidden="true">${b+1}</small><span class="sc-slots">${L.map(x=>`<span class="sc-s${x.i===cur.pci?' now':''}" data-i="${x.i}" style="flex:${Math.round(((x.p.to??1)-(x.p.from??0))*1000)/1000} 1 0"><b>${esc(x.p.ch.name)}</b><i>${esc(x.p.ch.roman)}</i></span>`).join('')}</span></button>`).join('');
   const nx=nextProg(), card=(lab,p,cls)=>p?`<div class="sc-card${cls}"><small>${lab}</small><b>${esc(p.ch.name)}<i>${esc(p.ch.roman)}</i></b><code>${p.voicing?fretText(p.voicing.frets):'picked'}</code></div>`:'';
   return `<div class="sh-top"><b class="sh-title sh-static">${esc(S.name)}</b>${partName?`<span class="sh-sub">· ${esc(partName)}</span>`:''}<span class="sh-no" id="barNo">bar ${now.bar+1} of ${n}</span></div>
-    <div class="sc-chart" role="group" aria-label="Bars">${cells}</div>
+    <div class="sc-chart c4" role="group" aria-label="Bars">${cells}</div>
     <div class="sc-now">${card('Now',now,' now')}${card('Next',nx,'')}</div>
     <div class="sh-edit"><button class="chip" data-act="songedit" data-tip="Change the chords, bars and voicings in a pop-up. They save to the song.">✎ Edit song chords</button><button class="chip" data-act="songexplore" data-id="${esc(S.id)}" data-tip="See what each chord does in the key, and what to play over it, in Explore.">Explain in Explore</button></div>`;
 }
+function scFit(){ // the song chart: the most bars a line (4, 2 or 1) that shows every bar's chord names in full; at 1, a bar too wide wraps
+  const c=document.querySelector('.sc-chart'); if(!c) return;
+  c.classList.add('fit'); let n=4;
+  for(n of [4,2,1]){ c.style.setProperty('--scc',n); c.classList.remove('c4','c2','c1'); c.classList.add('c'+n);
+    if([...c.querySelectorAll('.sc-slots')].every(e=>{const L=e.lastElementChild; return !L||L.getBoundingClientRect().right<=e.getBoundingClientRect().right+.5;})) break; }
+  c.classList.remove('fit'); if(scRO&&!c._ro){c._ro=1; scRO.observe(c);}
+}
+var scRO=window.ResizeObserver?new ResizeObserver(E=>E.forEach(e=>{const c=e.target, w=Math.round(e.contentRect.width); if(c._w!==w){c._w=w; scFit();}})):null; // refit when the column's width changes
 function strumOwnerHTML(){
   // where the live pattern is saved: the song, or the part being practiced; a part can take its own pattern here
   const id=songNow(); if(!id) return '';
