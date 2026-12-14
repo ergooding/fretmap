@@ -281,13 +281,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
     const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
-    const T=()=>d.getElementById('tutor'), q=sel=>T().querySelector(sel);
+    const T=()=>d.getElementById('tutor'), q=sel=>T().querySelector(sel)||d.getElementById('setpage').querySelector(sel), TS=()=>T().textContent+d.getElementById('setpage').textContent; // the tutor's settings are in Settings › Tutor
     const calls=[], replies=[];
     w.fetch=async(url,o)=>{calls.push({url,h:o.headers,b:JSON.parse(o.body)}); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'};
       return r.status?{ok:false,status:r.status,json:async()=>({error:{message:'bad key'}})}:{ok:true,status:200,json:async()=>({usage:{input_tokens:300,output_tokens:600,cache_read_input_tokens:2500,cache_creation_input_tokens:200,cache_creation:{ephemeral_1h_input_tokens:200,ephemeral_5m_input_tokens:0}},...r})};};
     const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
     ok(T().hidden,`${L} tutor starts hidden`);
-    click(d.getElementById('tutorBtn')); ok(!T().hidden&&q('#tuKeyIn')&&!/sk-ant-test/.test(T().innerHTML),`${L} tutor asks for a key`);
+    click(d.getElementById('tutorBtn')); ok(!T().hidden&&!T().querySelector('#tuKeyIn')&&(click(q('[data-tu=set]')),q('#tuKeyIn'))&&X.st.setOn&&!/sk-ant-test/.test(T().innerHTML),`${L} tutor asks for a key`);
     { // the beat grid, worked out in code: eighths, a dotted rhythm, rests, triplets, 16ths, 6/8, ties, a gap, a second voice
       const H=(num,den,len)=>({num,den,start:3840,len:len||num*3840/den,feel:0}), B=(t,d,v,o={})=>({bar:0,t:3840+t,d,v,voice:0,notes:o.n===undefined?[{s:3,f:5}]:o.n,...o}), G=(h,bs)=>X.tuBarGrid(bs,h,n=>n.hammer?['slur to next']:[]);
       const e8=G(H(4,4),[0,1,2,3,4,5,6,7].map(i=>B(i*480,480,8)));
@@ -443,24 +443,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
           replies.push({content:[{type:'text',text:'Press closer to the fret.\nNote: the F barre sounds muted on string 3'}],stop_reason:'end_turn'});
           q('#tuIn').value='my F chord'; click(q('[data-tu=send]')); await wait(30); X.tu.cid='cvec';
           const G=[['muffled','muted','buzz','buzzes','dead'],['barre','f']], vecOf=t=>{const v=new Array(32).fill(0); for(const w0 of String(t).toLowerCase().match(/[a-z0-9]+/g)||[]){const g=G.findIndex(x=>x.includes(w0)); v[g>=0?g:2+[...w0].reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,7)%30]+=g>=0?10:1;} const n=Math.hypot(...v)||1; return v.map(x=>x/n);};
-          click(q('[data-tu=set]')); ok(/Search by meaning/.test(T().textContent)&&q('[data-tu=von]')&&!X.saved.tuVec,`${L} meaning: off until turned on`);
+          click(q('[data-tu=set]')); ok(/Search by meaning/.test(TS())&&q('[data-tu=von]')&&!X.saved.tuVec,`${L} meaning: off until turned on`);
           ok(!(await X.tuRecallRun({query:'muffled'})).found,`${L} meaning: words alone don't find it`);
           w.__fretEmbed=async ts=>ts.map(vecOf); click(q('[data-tu=von]')); await wait(80);
-          const nS=X.tuHist().filter(h=>h.k==='said').length; ok(X.saved.tuVec&&X.tuV.vec.size===nS&&new RegExp(`${nS} of ${nS} conversation messages`).test(T().textContent),`${L} meaning: every message gets a vector`,`${X.tuV.vec.size} of ${nS}: ${q('.tu-acts [data-tu=voff]')?'':'no off'}`);
+          const nS=X.tuHist().filter(h=>h.k==='said').length; ok(X.saved.tuVec&&X.tuV.vec.size===nS&&new RegExp(`${nS} of ${nS} conversation messages`).test(TS()),`${L} meaning: every message gets a vector`,`${X.tuV.vec.size} of ${nS}: ${q('.tu-acts [data-tu=voff]')?'':'no off'}`);
           const mv=await X.tuRecallRun({query:'muffled'}); ok(mv.found&&/muted on string 3/.test(mv.results[0].note||'')&&/meaning/.test(mv.how),`${L} meaning: recall finds it by meaning`,JSON.stringify(mv).slice(0,400));
-          click(q('[data-tu=voff]')); ok(!X.tuV.vec.size&&!X.saved.tuVec&&q('[data-tu=von]'),`${L} meaning: turned off, vectors gone`); click(q('[data-tu=set]')); delete w.__fretEmbed; }
+          click(q('[data-tu=voff]')); ok(!X.tuV.vec.size&&!X.saved.tuVec&&q('[data-tu=von]'),`${L} meaning: turned off, vectors gone`); X.setClose(); await wait(30); delete w.__fretEmbed; }
         X.LOG.sessions=X.LOG.sessions.filter(s=>s.id!=='stest'&&s.id!=='sold'); X.tu.pending=pend; }
       let wrote=''; const hnd={name:'fretmap-tutor-history.json',getFile:async()=>({text:async()=>JSON.stringify({v:1,items:[{id:'hold',k:'said',x:'from the file',t0:1,t:1}]})}),createWritable:async()=>({write:async t=>{wrote=t;},close:async()=>{}})};
       w.showSaveFilePicker=async()=>hnd; click(q('[data-tu=set]')); ok(/the player said/.test(q('.tu-hist').textContent)&&q('[data-tu=hfile]'),`${L} tutor history in settings`);
       click(q('[data-tu=hfile]')); await wait(400);
-      ok(X.tuF.ok&&/from the file/.test(q('.tu-hist').textContent)&&/written to fretmap-tutor-history.json/.test(T().textContent)&&/from the file/.test(wrote)&&/pull-offs in bar 5/.test(wrote),`${L} tutor history writes a file`,wrote.slice(0,200));
+      ok(X.tuF.ok&&/from the file/.test(q('.tu-hist').textContent)&&/written to fretmap-tutor-history.json/.test(TS())&&/from the file/.test(wrote)&&/pull-offs in bar 5/.test(wrote),`${L} tutor history writes a file`,wrote.slice(0,200));
       const n0=X.tuHist().length; click(q('[data-tu=hclear]')); await wait(400);
       ok(!q('.tu-hist')&&!X.tuHist().length&&JSON.parse(wrote).items.length===0&&!Object.keys(X.tuMem().links).length,`${L} tutor history clears`,n0);
-      click(q('[data-tu=hstop]')); ok(!X.tuF.h&&q('[data-tu=hfile]'),`${L} tutor stops writing the file`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
+      click(q('[data-tu=hstop]')); ok(!X.tuF.h&&q('[data-tu=hfile]'),`${L} tutor stops writing the file`); delete w.showSaveFilePicker; X.setClose(); await wait(30); }
     const ck=calls[k0], cc=x=>JSON.stringify(x);
     ok(c0.b.cache_control&&c0.b.cache_control.type==='ephemeral'&&c0.b.cache_control.ttl==='1h'&&c0.b.system[0].cache_control&&c0.b.system[0].cache_control.ttl==='1h',`${L} tutor caches`,cc([c0.b.cache_control,c0.b.system[0].cache_control]));
     ok(cc(ck.b.system)===cc(c0.b.system)&&cc(ck.b.tools)===cc(c0.b.tools)&&cc(ck.b.messages.slice(0,c0.b.messages.length))===cc(c0.b.messages),`${L} tutor prefix stays the same`);
-    click(q('[data-tu=set]')); ok(/came from the cache/.test(T().textContent)&&/2,500 tokens read from the cache/.test(T().textContent),`${L} tutor shows cache use`,T().textContent.slice(0,600)); click(q('[data-tu=set]'));
+    click(q('[data-tu=set]')); ok(/came from the cache/.test(TS())&&/2,500 tokens read from the cache/.test(TS()),`${L} tutor shows cache use`,TS().slice(0,600)); X.setClose(); await wait(30);
     replies.push({status:401}); q('#tuIn').value='hello'; click(q('[data-tu=send]')); await wait(30);
     ok(/didn’t accept the API key/.test(T().textContent)&&calls.at(-1).b.messages.at(-1).content[0].tool_use_id==='tu3',`${L} tutor shows an API error`);
     { const ti=q('#tuIn'); ti.focus(); ti.value='slow '; ti.setSelectionRange(5,5); const p0=[X.st.playing,X.gp&&X.gp.playing], mode0=X.st.mode;
@@ -515,8 +515,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       let file=''; const lh={name:'fretmap-tutor-log.jsonl',getFile:async()=>({size:file.length,text:async()=>file}),createWritable:async o=>{let pos=0, buf=o&&o.keepExistingData?file:''; return {seek:async n=>{pos=n;},write:async t=>{buf=buf.slice(0,pos)+t; pos+=t.length;},close:async()=>{file=buf;}};}};
       w.showSaveFilePicker=async()=>lh; click(q('[data-tu=set]')); click(q('[data-tu=lstop]')); click(q('[data-tu=lpick]')); await wait(60);
       X.tuLog({kind:'test',n:1}); X.tuLog({kind:'test',n:2}); await wait(80);
-      const fl=file.trim().split('\n').map(x=>JSON.parse(x)); ok(fl.length===2&&fl[1].n===2&&/Writing every call to fretmap-tutor-log.jsonl/.test((X.tuRender(),T().textContent)),`${L} log: appends to a file`,file);
-      click(q('[data-tu=lstop]')); ok(!X.tuL.h&&!X.saved.tuLog,`${L} log: stops`); delete w.showSaveFilePicker; click(q('[data-tu=set]')); }
+      const fl=file.trim().split('\n').map(x=>JSON.parse(x)); ok(fl.length===2&&fl[1].n===2&&/Writing every call to fretmap-tutor-log.jsonl/.test((X.tuRender(),X.setRender(),TS())),`${L} log: appends to a file`,file);
+      click(q('[data-tu=lstop]')); ok(!X.tuL.h&&!X.saved.tuLog,`${L} log: stops`); delete w.showSaveFilePicker; X.setClose(); await wait(30); }
     { // accepting it: one progression with each chord once, one per change to rock between, one in song order
       const np={name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'},{name:'D',frets:'xx0232'}]};
       replies.push({content:[{type:'text',text:'Chords first.'},{type:'tool_use',id:'tu9',name:'propose_session',input:{name:'Verse chords',how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',newProgression:np,items:[{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'The hardest change.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'The real order.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],claims:[]}}],stop_reason:'tool_use'});

@@ -1331,6 +1331,91 @@ html:not(.wide) .tu-grip{display:none}
 .tu-shok{color:var(--good);font-size:.85em;font-weight:600}
 .tu-msg.ai p.tu-shx{font-size:.82em;margin:0 0 9px;color:var(--muted);font-weight:400}
 .tu-shape svg{user-select:none;-webkit-user-select:none} /* copying a reply copies its words, not the diagram's labels */
+/* the Settings page (#setpage): one section at a time beside its links */
+.app.m-set>*:not(header):not(.modes):not(#setpage){display:none!important}
+.app.wide.m-set{grid-template-areas:"head head" "set set" "set set" "set set";grid-template-rows:auto minmax(0,1fr) 0 0}
+#setpage{grid-area:set;display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:start;min-height:0;overflow:auto}
+#setpage[hidden]{display:none}
+.app:not(.wide) #setpage{grid-template-columns:minmax(0,1fr);gap:12px}
+.app.port #setpage{padding-bottom:84px}
+.setnav{display:flex;flex-direction:column;gap:4px;position:sticky;top:0}
+.app:not(.wide) .setnav{flex-direction:row;overflow-x:auto;position:static;gap:6px}
+.app:not(.wide) .setnav a small{display:none}
+.setback{flex:none;text-align:left;margin-bottom:8px}
+.app:not(.wide) .setback{margin:0}
+.setnav a{display:block;flex:none;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:.9rem}
+.setnav a:hover{background:var(--surface)}
+.setnav a[aria-current="page"]{background:var(--surface);box-shadow:inset 3px 0 0 var(--gold)}
+.setnav a b{display:block;font-weight:600}
+.setnav a small{display:block;color:var(--muted);font-size:.74rem}
+.setnav a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.setmain{display:flex;flex-direction:column;gap:14px;min-width:0;max-width:1240px}
+.setmain h2{margin:2px 0 0;font-size:1.15rem}
+.setmain h3{margin:0 0 6px;font-size:.92rem}
+.scard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:stretch}
+.app:not(.wide) .sgrid{grid-template-columns:minmax(0,1fr)}
+.srow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:7px 0;border-top:1px dashed var(--line)}
+.scard h3+.srow,.scard>.srow:first-child{border-top:0}
+.slab{flex:0 0 9.5em;color:var(--muted);font-size:.86rem}
+.sctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sctl select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 8px;max-width:100%}
+.sctl input[type=number]{font:inherit;font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 8px;width:5.5em}
+.sctl input[type=range]{width:180px;accent-color:var(--wood)}
+.sval{font-size:.88rem}
+.settag{font-size:.72rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.scard .btn,.setnav .btn{flex:none;padding:7px 14px;font-size:.86rem}
+.btn.sm{padding:5px 10px;font-size:.8rem}
+.chmini{display:inline-block;width:26px;height:6px;border-radius:3px;margin-left:6px;background:color-mix(in srgb,currentColor 18%,transparent);overflow:hidden;vertical-align:middle}
+.chmini i{display:block;height:100%;width:calc(var(--v,0)*100%);background:var(--good)}
+.smon{background:#1B2620;color:#ECE4D3;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.smtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.85rem;margin-bottom:4px}
+.smtop .sp{flex:1}
+.smon .chip{background:#26323a;border-color:#4a565e;color:#ECE4D3}
+.smon .hint{color:#98A39D}
+.slive{display:inline-flex;align-items:center;gap:6px;color:#98A39D;font-size:.8rem}
+.slive i{width:8px;height:8px;border-radius:50%;background:#98A39D}
+.slive.on i{background:var(--good);box-shadow:0 0 0 3px rgba(47,158,107,.3)}
+.smeter{display:grid;grid-template-columns:22px minmax(0,1fr) 66px 46px;align-items:center;gap:8px}
+.sch{font-weight:700;font-size:.8rem;color:#98A39D}
+.smeter.pick .sch{color:var(--gold)}
+.strack{position:relative;height:16px;border-radius:5px;background:#26323a;overflow:hidden}
+.strack i{position:absolute;top:0;bottom:0}
+.szone{left:66.7%;right:11.1%;border-left:1px dashed rgba(236,228,211,.35);border-right:1px dashed rgba(236,228,211,.35)}
+.sfill{left:0;right:0;background:linear-gradient(90deg,#2F9E6B 0 72%,#E9A93A 72% 90%,#D1495B 90%);clip-path:inset(0 calc(100% - var(--v,0%)) 0 0)}
+.spk{width:2px;background:#ECE4D3;left:0}
+.sdb{font-variant-numeric:tabular-nums;font-size:.78rem;text-align:right}
+.sclip{border:1px solid #4a565e;border-radius:6px;background:#26323a;color:#98A39D;font-size:.66rem;font-weight:700;padding:3px 0;cursor:pointer}
+.sclip.hit{background:var(--bad);color:#fff;border-color:var(--bad)}
+.sscale{font-size:.66rem;color:#98A39D}
+.sscale>div{position:relative;height:14px}
+.sscale>div span{position:absolute;transform:translateX(-50%)}
+#smWave{width:100%;height:110px;display:block;margin-top:6px;border-radius:8px;background:#121a1f}
+.smcap{display:flex;justify-content:space-between;font-size:.72rem;color:#98A39D}
+.smstat{margin:4px 0 0;font-size:.82rem}
+.smstat.warn{color:var(--gold)}
+.smstat.bad{color:#ff8a96}
+.slat{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sbig{font-size:2.1rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.sbig small{font-size:.95rem;font-weight:600;color:var(--muted)}
+#setLatCard input[type=range]{width:100%;max-width:540px;accent-color:var(--wood);margin:8px 0}
+#setLatCard>.sctl{margin-bottom:4px}
+.sdots{display:flex;align-items:flex-end;gap:4px;height:46px;max-width:540px;margin:6px 0 4px}
+.sdots span{flex:1;height:4px;border-radius:3px 3px 0 0;background:var(--line)}
+.sdots span.got{background:var(--wood);height:24px}
+.slist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.slist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.88rem}
+.sbar{display:inline-block;width:180px;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.sbar i{display:block;height:100%;background:var(--wood)}
+.stutor .tu-set{padding:0;gap:0;overflow:visible}
+.stutor .sctl{flex:1 1 300px}
+.stutor #tuKeyIn,.stutor textarea{flex:1;min-width:0;width:100%}
+.stutor .tu-warn{margin:2px 0 6px;font-size:.78rem}
+.stutor .tu-acts{margin:6px 0 10px}
+.stutor .tu-set>.srow:first-child{border-top:0}
+.stutor .fold{border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
+.lsline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lsline .sval{font-size:.82rem}
 </style>
 </head>
 <body>
@@ -1342,6 +1427,7 @@ html:not(.wide) .tu-grip{display:none}
     <button class="icon hicon" id="glossBtn" aria-label="Glossary"></button>
     <button class="icon hicon" id="layoutBtn"></button>
     <button class="icon hicon" id="soundBtn" aria-label="Toggle sound"></button>
+    <button class="icon hicon" id="setBtn" aria-label="Settings" aria-pressed="false"></button>
   </header>
   <div class="goal" id="goal" role="region" aria-label="Focus: key, scale, mode and position for every tab">
     <div class="focus">
@@ -1377,6 +1463,7 @@ html:not(.wide) .tu-grip{display:none}
   </aside>
   <div class="neck-box"><div class="gpov" id="gpov" hidden><div class="ovh"><b>Whole song</b><span class="hint">Click to jump · drag the white frame to scrub · drag across bars, or click a section’s name, to loop it</span></div><canvas id="ov" tabindex="0" aria-label="The whole song: its sections, how busy each bar is, the gold now line, a white frame around what the highway shows, and the loop in gold"></canvas></div><div class="hwh" id="hwh" hidden></div><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top. Drag or use the wheel to scrub; Ctrl and the wheel zoom."></canvas><div class="gparp" id="gparp" hidden role="dialog" aria-label="A chord diagram"></div><canvas class="gpsheet" id="gpsheet" hidden aria-label="The bars around the now line as standard notation with tab under it and the count under each note; the white line is now. Click a note to jump there."></canvas><canvas class="gpsheet" id="gpsheet2" hidden aria-label="The next bars, coming up (when looping, the loop's start), as notation and tab. Click a note to jump there."></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
   <div class="panel" id="panel"></div>
+  <section class="setpage" id="setpage" aria-label="Settings" hidden></section>
 </div>
 
 <input type="file" id="gpFile" accept=".gp3,.gp4,.gp5,.gpx,.gp" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gpx,.gp" multiple hidden>
@@ -2174,7 +2261,8 @@ const ICONS={
   wide:ICO('<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M8.5 20h7M12 16.5V20"/>'),
   compact:ICO('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>'),
   sound:ICO('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  mute:ICO('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>')};
+  mute:ICO('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  gear:ICO('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/>')};
 document.getElementById('glossBtn').innerHTML=ICONS.help;
 const mq=matchMedia('(min-width: 1000px) and (orientation: landscape)');
 const mqLand=matchMedia('(orientation: landscape) and (max-height: 540px)'); // phones held sideways
@@ -3127,7 +3215,7 @@ async function syncNow(){
   sync.busy=false; renderSyncState();
 }
 function syncSoon(){ if(!token()) return; clearTimeout(sync.timer); sync.timer=setTimeout(syncNow,4000); }
-function renderSyncState(){ renderStats(); if(st.mode==='practice'){renderPrompt(); renderPanel();} }
+function renderSyncState(){ renderStats(); if(st.setOn) setShow(); else if(st.mode==='practice'){renderPrompt(); renderPanel();} }
 // ---- totals for the views
 const entriesSince=t=>LOG.sessions.flatMap(s=>s.entries).filter(e=>e.t>=t);
 const startOfDay=t=>{const d=new Date(t); d.setHours(0,0,0,0); return d.getTime();};
@@ -3148,7 +3236,7 @@ function render(){
   appEl.classList.toggle('m-practice',st.mode==='practice'||st.mode==='songs'); appEl.classList.toggle('m-songs',st.mode==='songs'); appEl.classList.toggle('m-drill',st.mode==='drill');
   if(saved.fmode==='song'&&!focusSong()) saved.fmode='key'; // the song was removed
   if(st.gp) gpKeepPlace();
-  fillSongSel(); renderStats(); focusText(); gpHead(); renderBoard(); renderPrompt(); renderPanel(); renderSheet(); renderVoice(); renderHowto(); renderEx(); updateLive(); navSync(); padForBar();
+  fillSongSel(); renderStats(); focusText(); gpHead(); renderBoard(); renderPrompt(); renderPanel(); renderSheet(); renderVoice(); renderHowto(); renderEx(); updateLive(); setShow(); navSync(); padForBar();
 }
 let pbarSeen=null, pbarRO=null;
 function padForBar(){
@@ -4796,7 +4884,7 @@ function exPageHTML(){
     <div class="exgrp">Yours</div>${mine.length?mine.map(tile).join(''):'<p class="hint">Set Drill up the way you like, then Save as a new exercise, and it shows up here.</p>'}
     <div class="exgrp">Ear</div>${EXS.filter(E=>E.grp==='Ear').map(tile).join('')}
     <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}
-    <details class="psync"${st.syncOpen?' open':''}><summary>Sync and backup</summary>${syncHTML()}</details></section>`;
+    <p class="psync lsline"><span class="sval">${token()?({working:'Syncing…',ok:`Synced at ${hhmm(sync.at)}.`,err:'<span style="color:var(--bad)">Sync failed.</span>'}[sync.state]||'Gist sync is on.'):'Sync and backup'}</span><button class="chip" data-act="setopen" data-v="data" data-tip="Gist sync, export and import are in Settings › Sync and storage.">Settings ›</button></p></section>`;
   return `<div class="expage">${sess}<div class="exmain">${open}${lib}</div></div>`;
 }
 function exNewRoutine(name,items){
@@ -5395,6 +5483,7 @@ function renderPanel(){
 function setMode(m){
   if(m==='quiz') m=saved.quiz==='find'?'find':'name'; // Name it and Find it share the Quiz tab, which remembers the last one
   if(m==='name'||m==='find') saved.quiz=m;
+  if(st.setOn) setClose(true); // a tab button closes Settings
   clearTimeout(st.timer); stopMet(); gpStop(); st.mode=m; st.q=null; st.sheet=false; st.exTap=null; panel.scrollTop=0; if(!wide){try{scrollTo(0,0);}catch(e){}}
   if(m==='songs'&&focusSong()&&st.song!==saved.fsong){st.song=saved.fsong; st.vpick=null;} // the Songs tab opens on the song in focus
   if(st.mode==='explore'||st.mode==='practice'||st.mode==='songs') render();
@@ -5491,7 +5580,7 @@ const onChange=e=>{
   if(k==='pattern'||k==='sub'||k==='tplay') regen(); else render();
   if(e.target.closest('.sets')) keepSets(`[data-set="${k}"]`);
 };
-[panel,sheetEl,exHeadEl].forEach(el=>el.addEventListener('change',onChange));
+[panel,sheetEl,exHeadEl,document.getElementById('setpage')].forEach(el=>el.addEventListener('change',onChange));
 function keepSets(sel){ // the settings sheet redraws with every change; keep its scroll and focus
   const box=document.querySelector('.sets'), top=st.setsTop||0;
   if(box) box.scrollTop=top;
@@ -5642,6 +5731,7 @@ const onClick=e=>{
     case 'spown':{const id=songNow(), k=id?songPart(id):-1; if(k<0) return; setPartOwn(id,k,!partStrum(id,k)); regen(); return;}
     case 'lgtoken':{const t=(document.getElementById('lgToken').value||'').trim(); if(!t) return; setToken(t); sync.state=''; render(); syncNow(); return;}
     case 'lgsync': syncNow(); return;
+    case 'setopen': setOpen(b.dataset.v); return;
     case 'lgforget': setToken(''); sync.state=''; render(); return;
     case 'lgexport': exportLog(); return;
     case 'lgimport': document.getElementById('lgFile').click(); return;
@@ -5702,7 +5792,7 @@ const onClick=e=>{
   }
   save(); render();
 };
-[panel,sheetEl,exHeadEl,exStripEl].forEach(el=>el.addEventListener('click',onClick));
+[panel,sheetEl,exHeadEl,exStripEl,document.getElementById('setpage')].forEach(el=>el.addEventListener('click',onClick));
 panel.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('.sl-t tbody tr'); if(tr&&!e.target.closest('button')){const b=tr.querySelector('.sl-b'); if(b) b.click();}});
 panel.addEventListener('input',e=>{if(e.target.id==='exFind'){st.exQ=e.target.value; const t=document.getElementById('exGroups'); if(t) t.innerHTML=exGroupsHTML(openRoutine()); return;}
   if(e.target.id!=='slFind') return; st.songQ=e.target.value; const t=document.getElementById('slRows'); if(t) t.innerHTML=songRows(songSteps());});
@@ -5712,7 +5802,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.sheet&&document
 // Space always plays or pauses the drill while the page has focus, whatever control was last clicked.
 // Captured before buttons and menus see it, so it never also re-clicks a focused button.
 let spaceHandled=false;
-const typingIn=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit|reset|color|file)$/i.test(t.type)||!!(t.closest&&t.closest('#tutor')));
+const typingIn=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit|reset|color|file)$/i.test(t.type)||!!(t.closest&&t.closest('#tutor'))||!!st.setOn);
 document.addEventListener('keydown',e=>{
   if(e.key!==' '||typingIn(e.target)||e.metaKey||e.ctrlKey||e.altKey||st.mode!=='drill'||picking()||!document.getElementById('gloss').hidden||cpOpen_()) return;
   e.preventDefault(); e.stopPropagation(); spaceHandled=true;
@@ -5838,19 +5928,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 // ---------- browser history ----------
 // The app stays one page, but each tab, the song open in Songs, the settings sheet and the glossary get an entry in the browser's history, so Back returns to the previous screen.
 const exKey=()=>st.ex?`${st.ex.rid||''}/${st.ex.uid||st.ex.ex}`:null;
-function navNow(){return {mode:st.mode,song:st.mode==='songs'?(st.newSong?'+':st.song||null):null,sheet:!!st.sheet&&st.mode==='drill',gloss:!document.getElementById('gloss').hidden,ex:exKey()};}
-const navKey=s=>s?[s.mode,s.song,s.sheet,s.gloss,s.ex||''].join('|'):'';
+function navNow(){return {mode:st.mode,song:st.mode==='songs'?(st.newSong?'+':st.song||null):null,sheet:!!st.sheet&&st.mode==='drill',gloss:!document.getElementById('gloss').hidden,ex:exKey(),set:!!st.setOn};}
+const navKey=s=>s?[s.mode,s.song,s.sheet,s.gloss,s.ex||'',!!s.set].join('|'):'';
 function navSync(){
   if(st.navBusy||!window.history||!history.replaceState) return;
   const now=navNow(), hs=history.state, was=hs&&hs.fm;
   if(!was){history.replaceState({fm:now},''); return;} // the entry the page loaded into
   if(navKey(now)===navKey(was)) return;
   // closing the sheet or the glossary steps back over the entry that opening it added
-  if(hs.pushed&&(was.sheet||was.gloss)&&navKey({...was,sheet:now.sheet,gloss:now.gloss})===navKey(now)){history.back(); return;}
+  if(hs.pushed&&(was.sheet||was.gloss||was.set)&&navKey({...was,sheet:now.sheet,gloss:now.gloss,set:now.set})===navKey(now)){st.navSelf=true; history.back(); return;}
   history.pushState({fm:now,pushed:true},'');
 }
 addEventListener('popstate',e=>{
   const s=e.state&&e.state.fm; if(!s) return;
+  if(st.navSelf){ st.navSelf=false; const n=navNow(); if(navKey(n)!==navKey(s)) history.pushState({fm:n,pushed:true},''); return; } // our own step back, after closing something; something opened since keeps its entry
   st.navBusy=true;
   try{
     if(!s.gloss&&!document.getElementById('gloss').hidden) closeGloss();
@@ -5863,6 +5954,7 @@ addEventListener('popstate',e=>{
       st.newSong=s.song==='+'; st.vpick=null;
       if(s.song&&s.song!=='+'&&LOG.skills[s.song]){st.song=s.song; if(focusSong()&&saved.fsong!==s.song) setFocusSong(s.song);}
     }
+    if(!!s.set!==!!st.setOn){ if(s.set) st.setOn=true; else setClose(true); }
     st.sheet=s.sheet&&st.mode==='drill'; render();
     if(s.gloss&&document.getElementById('gloss').hidden) openGloss();
   }finally{st.navBusy=false;}
@@ -8529,17 +8621,17 @@ function lsFromWorker(m){
 }
 // ---- the input: one device, one channel, all of the browser's voice processing off (it would damage the guitar and merge the channels)
 const LS_WORKLET=`class FretmapTap extends AudioWorkletProcessor{
-  constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0;
+  constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0; this.w=new Float32Array(16);
     this.port.onmessage=e=>{ const d=e.data; if('ch' in d) this.ch=d.ch; if('on' in d){ if(!d.on&&this.n) this.flush(); this.on=d.on; } }; }
   flush(){ this.port.postMessage({f0:this.f0,pcm:this.b.slice(0,this.n)}); this.n=0; }
   process(inputs){ const I=inputs[0]; if(!I||!I.length) return true; const L=I[0], R=I[1]||I[0], N=L.length;
-    for(let i=0;i<N;i++){ const a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>this.pk[0]) this.pk[0]=a; if(b>this.pk[1]) this.pk[1]=b; }
+    let w=0; for(let i=0;i<N;i++){ const a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>this.pk[0]) this.pk[0]=a; if(b>this.pk[1]) this.pk[1]=b; const c=this.ch===0?a:this.ch===1?b:Math.abs(L[i]+R[i])*.5; if(c>w) w=c; } this.w[this.k]=w;
     if(this.on){ if(!this.n) this.f0=currentFrame; for(let i=0;i<N;i++) this.b[this.n++]=this.ch===0?L[i]:this.ch===1?R[i]:(L[i]+R[i])*.5; if(this.n>this.b.length-N) this.flush(); }
-    if(++this.k>=16){ this.port.postMessage({lvl:this.pk}); this.pk=[0,0]; this.k=0; }
+    if(++this.k>=16){ this.port.postMessage({lvl:this.pk,wv:this.w.slice()}); this.pk=[0,0]; this.k=0; }
     return true; } }
 registerProcessor('fretmap-tap',FretmapTap);`;
-const LS_CHS=[['L','Left (input 1)'],['R','Right (input 2)'],['B','Both, mixed']];
-const lsCh=()=>LS_CHS.some(c=>c[0]===saved.lsCh)?saved.lsCh:'L';
+const LS_CHS=[['L','Left'],['R','Right'],['B','Both, mixed']];
+const lsCh=()=>{ if(lsMono()) return 'L'; const v=saved.lsChs&&saved.lsChs[lsInKey()]||saved.lsCh; return LS_CHS.some(c=>c[0]===v)?v:'L'; }; // remembered per input (Settings › Audio input)
 const lsCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.AudioWorkletNode);
 const lsInKey=()=>(saved.lsIn&&(saved.lsIn.label||saved.lsIn.id))||'default';
 async function lsDevices(){ try{ LS.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'); }catch(e){ LS.devs=[]; } return LS.devs; }
@@ -8558,13 +8650,14 @@ async function lsOpen(){ // open the input (asks for the microphone the first ti
     node.port.onmessage=e=>lsTap(e.data); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())});
     LS.rec={stream,src,node,mute,chs:s.channelCount||tr&&tr.getSettings&&tr.getSettings().channelCount||null,label:dev?dev.label:(tr&&tr.label)||'Default input'};
     tr.addEventListener('ended',()=>{LS.rec=null; LS.inErr='The input went away (unplugged?).'; lsShow();});
+    LS_CHN()[lsInKey()]=LS.rec.chs||2; save(); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())}); // a mono input reads its one channel
     LS.inErr=LS.inErr||''; lsShow(); return LS.rec; })();
   try{ return await LS.opening; }catch(e){ LS.inErr=e.name==='NotAllowedError'?'The browser wasn’t allowed to use the input. Allow the microphone for this page (the icon in the address bar), then turn Record takes on again.':`Couldn’t open the input: ${e.message||e.name}.`; lsShow(); throw e; }
   finally{ LS.opening=null; }
 }
 function lsClose(){ const r=LS.rec; if(!r) return; try{r.src.disconnect(); r.node.disconnect(); r.mute.disconnect(); r.stream.getTracks().forEach(t=>t.stop());}catch(e){} LS.rec=null; }
 function lsTap(d){ // a block from the input: the level, or recorded samples with the audio-clock frame of the first one
-  if(d.lvl){ LS.lvl=d.lvl; lsMeter(); return; }
+  if(d.lvl){ LS.lvl=d.lvl; lsMeter(); if(st.setOn) setMonTap(d); return; }
   if(LS.cal&&LS.cal.on) LS.cal.blocks.push(d);
   const T=LS.take; if(!T||!d.pcm) return;
   if(T.f0==null){ T.f0=d.f0; T.rate=ac.sampleRate; T.t0=d.f0/ac.sampleRate; }
@@ -8628,7 +8721,7 @@ async function lsTidy(){ // the newest LS_KEEP of each loop, starred ones always
 // ---- recording a take: from Play to pause or stop on the highway
 function lsNewTake(g){ // what a take keeps while it records
   return {id:rid('k'),g,at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:0,u0:null,
-    fid:g.fid||null,file:g.name,ti:g.ti,track:(gpTr()||{}).name||'',acc:g.acc||'',tab:!!g.tab,skill:gpSkill().id,lk:gpLoopKey(),loop:g.loop?g.loop.slice():null,lq:gpLoopBeats()?{a:g.loopQ.a,b:g.loopQ.b}:null,bars:gpSkill().a?[gpSkill().a,gpSkill().b]:null,pct:gpPct(),bpm:gpBpmNow(),lat:lsLat()};
+    fid:g.fid||null,file:g.name,ti:g.ti,track:(gpTr()||{}).name||'',acc:g.acc||'',tab:!!g.tab,skill:gpSkill().id,lk:gpLoopKey(),loop:g.loop?g.loop.slice():null,lq:gpLoopBeats()?{a:g.loopQ.a,b:g.loopQ.b}:null,bars:gpSkill().a?[gpSkill().a,gpSkill().b]:null,pct:gpPct(),bpm:gpBpmNow(),lat:lsLat(),inp:lsInKey()};
 }
 function lsBegin(){
   const g=st.gp; if(!saved.lsRec||!g||LS.take) return;
@@ -8659,7 +8752,7 @@ function lsMapTick(){ const T=LS.take, g=st.gp; if(!T||g!==T.g||!g.lap||ac.curre
 function lsSeekCut(){ const T=LS.take; if(!T) return; const t=ac.currentTime*1000; T.exp=T.exp.filter(x=>x.t<t); T.lap=null; } // a jump: what was queued past now won't play
 function lsMeta(T){ // a finished take's record: times in ms from its first sample; exp = [ms, q, string, fret, midi, notes in the chord, length ms, flags, bend, pass, bar]
   const rel=ms=>Math.round(ms-T.t0*1000);
-  return {id:T.id,at:T.at,fid:T.fid,file:T.file,ti:T.ti,track:T.track,acc:T.acc,tab:T.tab,skill:T.skill,lk:T.lk,loop:T.loop,lq:T.lq,bars:T.bars,pct:T.pct,bpm:T.bpm,lat:T.lat,secs:Math.round(T.secs*10)/10,
+  return {id:T.id,at:T.at,fid:T.fid,file:T.file,ti:T.ti,track:T.track,acc:T.acc,tab:T.tab,skill:T.skill,lk:T.lk,loop:T.loop,lq:T.lq,bars:T.bars,pct:T.pct,bpm:T.bpm,lat:T.lat,inp:T.inp,secs:Math.round(T.secs*10)/10,
     eids:T.eid?[T.eid]:[],star:false,peak:Math.round(T.peak*100)/100,
     exp:T.exp.map(x=>[rel(x.t),Math.round(x.q*1e4)/1e4,x.s,x.f,x.m,x.ch,x.d,x.fl,x.bt,x.p,x.u]).filter(x=>x[0]>=0&&x[0]<=T.secs*1000+50),
     map:T.map.map(([t,q,p])=>[rel(t),q,p]).filter(x=>x[0]>=0)};
@@ -8741,7 +8834,7 @@ function lsSum(R,pass){ // counts for the whole take, or one pass of it
 function lsPassAt(R,t){ let p=1; for(const x of R.exp){ if(x.t>t) break; p=x.p; } return p; }
 const lsSumText=c=>!c?'':!c.total?'No notes to check in this take.':`Heard ${c.heard} of ${c.total}${c.early?` · ${c.early} early`:''}${c.late?` · ${c.late} late`:''}${c.miss?` · ${c.miss} missed`:''}${c.wrong?` · ${c.wrong} wrong`:''}`;
 // ---- the latency check: 16 clicks at 80 bpm, a muted strum on each; the median gap is what the input and output add
-const lsLat=()=>{const L=saved.lsLat&&saved.lsLat[lsInKey()]; return L?L.ms:0;};
+const lsLat=()=>lsLatOf(lsInKey()); // measured, or set by hand in Settings
 function lsOnsets(pcm,rate){ // attacks in a recording, in seconds: the high-passed level jumping well above what was there just before
   const hop=Math.round(rate*0.002), n=Math.floor(pcm.length/hop), E=new Float32Array(n); let prev=0;
   for(let k=0;k<n;k++){ let s=0; for(let i=k*hop;i<(k+1)*hop;i++){ const d=pcm[i]-prev; prev=pcm[i]; s+=d*d; } E[k]=Math.sqrt(s/hop); }
@@ -8756,8 +8849,8 @@ async function lsLatCheck(){
   LS.cal={on:true,blocks:[],clicks,end:t0+(n+4)*spb+0.4,res:null}; r.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh()),on:true}); lsShow();
   const tick=()=>{ if(!LS.cal||!LS.cal.on) return; if(ac.currentTime<LS.cal.end){ LS.cal.left=Math.max(0,Math.ceil(n-(ac.currentTime-clicks[0])/spb)); lsShow(); setTimeout(tick,250); return; }
     if(!LS.take) r.node.port.postMessage({on:false}); setTimeout(()=>{ LS.cal.on=false; LS.cal.res=lsLatFrom(LS.cal.blocks,LS.cal.clicks,ac.sampleRate);
-      if(LS.cal.res.ok){ saved.lsLat=saved.lsLat||{}; saved.lsLat[lsInKey()]={ms:LS.cal.res.ms,sd:LS.cal.res.sd,n:LS.cal.res.n,at:now(),outL:Math.round((ac.outputLatency||0)*1000),baseL:Math.round((ac.baseLatency||0)*1000)}; save(); }
-      LS.cal.blocks=[]; lsShow(); },80); };
+      if(LS.cal.res.ok){ saved.lsLat=saved.lsLat||{}; saved.lsLat[lsInKey()]={ms:LS.cal.res.ms,sd:LS.cal.res.sd,n:LS.cal.res.n,offs:LS.cal.res.offs,at:now(),outL:Math.round((ac.outputLatency||0)*1000),baseL:Math.round((ac.baseLatency||0)*1000)}; save(); }
+      LS.cal.blocks=[]; if(LS.cal.res.ok) lsRemarkSoon(lsInKey()); lsShow(); },80); };
   tick();
 }
 function lsLatFrom(blocks,clicks,rate){ // the recorded blocks and the clicks' audio times → {ok, ms, sd, n}
@@ -8768,7 +8861,7 @@ function lsLatFrom(blocks,clicks,rate){ // the recorded blocks and the clicks' a
   if(offs.length<8) return {ok:false,n:offs.length,why:`Heard ${offs.length} of 16 strums. Check the input and channel (the level should move when you strum), then try again.`};
   const med=a=>{const s=a.slice().sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2;};
   let m=med(offs); const keep=offs.filter(d=>Math.abs(d-m)<=60); m=med(keep); const sd=Math.round(1.4826*med(keep.map(d=>Math.abs(d-m))));
-  return {ok:true,ms:Math.round(m),sd,n:keep.length};
+  return {ok:true,ms:Math.round(m),sd,n:keep.length,offs:keep.map(Math.round)};
 }
 // ---- reviewing a take: marks on the highway and the tab, a result per bar, play it back against the highway
 async function lsView(id,fresh){ // id null hides the marks
@@ -8855,12 +8948,10 @@ function lsPanelHTML(){
   const where=g.loop?`bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}`:'the whole song';
   const body=(!can?`<p class="hint">This browser can’t record from an input. Chrome or Edge can.</p>`:`
     <div class="gprow"><span class="blab">Record takes</span><button class="chip" data-act="gplsrec" aria-pressed="${on}" data-tip="${on?'Recording each Play: click to stop recording takes.':'Record your guitar every time you press Play here, then check each take against the file. Audio stays in this browser.'}">${on?'On':'Off'}</button>${LS.take?'<span class="lsrec"><i></i>Recording</span>':''}</div>
-    ${on?`<label class="gprow"><span class="blab">Input</span><select class="bsel" id="gpLsIn" aria-label="Input" data-tip="The audio interface your guitar comes in on.">${opts}</select></label>
-    <label class="gprow"><span class="blab">Channel</span><select class="bsel" id="gpLsCh" aria-label="Channel" data-tip="Which of the interface’s inputs is the guitar: input 1 is Left, input 2 is Right. Strum and watch which level moves.">${LS_CHS.map(([v,l])=>`<option value="${v}"${lsCh()===v?' selected':''}>${l}</option>`).join('')}</select></label>
-    <div class="gprow lslv"><span class="blab">Level</span>${bar(0,'L')}${bar(1,'R')}</div>
-    <div class="gprow"><span class="blab">Latency</span><span class="lslat">${esc(latT)}</span><button class="chip" data-act="gplslat" data-tip="Plays a bar to count in, then 16 clicks at 80 bpm: strum muted strings on each click. Fretmap measures how late they come in and takes that off every mark."${cal&&cal.on?' disabled':''}>${L?'Check again':'Check latency'}</button></div>
+    ${on?`<div class="gprow lsline"><span class="blab">Input</span><span class="sval">${esc((LS.rec&&LS.rec.label)||(saved.lsIn&&saved.lsIn.label)||'Default')} · ${esc(lsChText())} · ${lsLat()} ms</span><button class="chip" data-act="gplsset" data-tip="The input, its channel, the signal monitor and latency are in Settings › Audio input.">Settings ›</button></div>
+    <div class="gprow lslv"><span class="blab">Level</span>${lsMono()?bar(0,'M'):bar(0,'L')+bar(1,'R')}</div>
     ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}
-    <p class="hint">Note reader: ${esc(lsStatus())}</p>`:''}`)+`
+    ${saved.lsLat&&saved.lsLat[lsInKey()]?'':'<p class="hint">Latency isn’t checked for this input yet: marks need it (Settings ›).</p>'}`:''}`)+`
     ${takes.length?`<p class="st-lab">Takes of ${esc(where)}</p>${shown.map(row).join('')}${takes.length>6?`<p class="hint">And ${takes.length-6} older.</p>`:''}`:on?`<p class="hint">Press Play: each run is recorded and checked when you stop.</p>`:''}
     ${LS.metas.length?`<p class="hint">${mb(LS.used)} of takes in this browser. The newest ${LS_KEEP} of each loop and starred ones are kept, up to ${(saved.lsCap||LS_CAP_MB)/1024} GB. Audio never leaves this computer.</p>`:''}`;
   return `<div id="lspanel">${fold('listen','Listen',body)}</div>`;
@@ -8880,7 +8971,8 @@ function lsBarHTML(){ // in the play bar: recording, checking, or the take on sh
 function lsSug(r){ // the result fretmap would give the stretch, when the take on show is this stretch's
   const m=LS.view; if(!m||!m.sum||!lsHere()||!r) return ''; const ids=[r.prev&&r.prev.id,r.e&&r.e.id].filter(Boolean);
   return (m.eids||[]).some(id=>ids.includes(id))||!m.eids.length&&m.skill===gpSkill().id?m.sum.sug:''; }
-function lsShow(){ // redraw just the Listen parts
+function lsShow(){ // redraw just the Listen parts (and Settings › Audio input)
+  if(st.setOn&&setSec()==='audio'){ setInRefresh(); setLatSync(); if(document.getElementById('setMon')&&!!document.querySelector('#setMon .slive.on')!==!!LS.rec) setMonRefresh(); }
   if(!gpOn()||!gpView()) return; const p=document.getElementById('lspanel'); if(p) p.outerHTML=lsPanelHTML(); lsShowBar(); }
 function lsShowBar(){ const b=document.getElementById('lsbar'); if(b) b.outerHTML=lsBarHTML(); renderGpPass(); }
 const lsLvV=pk=>Math.max(0,Math.min(1,(20*Math.log10((pk||0)+1e-9)+54)/54)); // the level meter: −54 dB to 0 dB (the red end is the last 5 dB before clipping)
@@ -8896,6 +8988,7 @@ function lsAct(act,b){
   switch(act){
     case 'gplsrec': lsRecSet(!saved.lsRec); return true;
     case 'gplslat': lsLatCheck(); return true;
+    case 'gplsset': setOpen('audio'); return true;
     case 'gplsview': lsView(id&&(!LS.view||LS.view.id!==id)?id:null,true); return true;
     case 'gplsplay': lsPlayTake(id); return true;
     case 'gplspass': { const ps=LS.R?Math.max(...LS.view.exp.map(x=>x[9])):1; LS.pass=Math.max(1,Math.min(ps,LS.pass+(+b.dataset.v))); lsShowBar(); gpDraw(); return true; }
@@ -9818,7 +9911,7 @@ function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) ret
   q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
   q.onsuccess=()=>{const tx=q.result.transaction('v',mode), r=f(tx.objectStore('v')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
 async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
-const tuVShow=()=>{ if(st.tu.view==='set') tuRender(); };
+const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRender(); };
 async function tuVEmbedFn(){ // texts → unit vectors
   if(typeof window.__fretEmbed==='function') return window.__fretEmbed;
   if(tuV.ext) return tuV.ext;
@@ -10631,32 +10724,30 @@ function tuFileHTML(){
   if(f.h) return `<p class="hint">The browser needs your OK again to keep writing <b>${esc(f.h.name)}</b>.</p>${err}<div class="tu-acts"><button class="btn primary" data-tu="hask">Allow writing ${esc(f.h.name)}</button><button class="btn" data-tu="hstop">Stop using the file</button></div>`;
   return `<p class="hint">The history is kept only in this browser, never in Gist sync or a backup. You can also keep it in a JSON file on this computer, which you can read and back up.</p>${err}<div class="tu-acts"><button class="btn" data-tu="hfile" data-tip="Pick or create a file. fretmap adds what’s in it, then writes the whole history there after each change.">Also write it to a file…</button></div>`;
 }
-function tuSetHTML(){
+function tuSetHTML(){ // Settings › Tutor (the tutor's ⚙ opens it)
   const u=tuUsage(), has=!!tuKey();
   return `<div class="tu-set">
-    <label>Claude API key<input id="tuKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${has?'A key is saved. Paste a new one to replace it.':'sk-ant-…'}" data-tip="Your own key from the Claude Console. It’s kept only in this browser."></label>
+    ${setRow('Claude API key',`<input id="tuKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="${has?'A key is saved. Paste a new one to replace it.':'sk-ant-…'}" data-tip="Your own key from the Claude Console (platform.claude.com). It’s kept only in this browser, never in the repo, Gist sync or a backup, and use is billed to that Console account.">${has?'<button class="btn sm" data-tu="forget" data-tip="Delete the key from this browser.">Remove</button>':''}`)}
     ${st.tu.keyErr?`<p class="tu-err" role="alert">${esc(st.tu.keyErr)}</p>`:''}
-    <p class="hint">Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It stays saved in this browser for this page’s address, through reloads and restarts, and never goes in the repo, Gist sync or a backup file, and use is billed to that Console account (not a claude.ai plan).</p>
-    <p class="tu-warn">Anything that runs on this page, such as a browser extension, can read the key. Make one just for fretmap, in its own Console workspace with a monthly spend limit.</p>
-    <label>Model<select id="tuModel" data-tip="Which Claude answers.">${TU_MODELS.map(([v,n,d])=>`<option value="${v}"${v===tuModel()?' selected':''}>${n} (${d})</option>`).join('')}</select></label>
-    <label>From a Guitar Pro file, send<select id="tuScope" data-tip="How much of the song the tutor sees.">${[['loop','the bars I’m looping, or 8 bars from where I am'],['track','the whole track']].map(([v,l])=>`<option value="${v}"${(saved.tuScope||'loop')===v?' selected':''}>${l}</option>`).join('')}</select></label>
-    <label>About you (optional, sent with every message)<textarea id="tuAbout" rows="3" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea></label>
-    <p class="hint">This month in this browser: ${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</p>
-    <p class="hint">The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price and pays in full only for what’s new.</p>
+    <p class="tu-warn">Anything running on this page, such as a browser extension, can read the key: use one made just for fretmap, with a monthly spend limit (<a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>).</p>
+    ${setRow('Model',`<select id="tuModel" data-tip="Which Claude answers.">${TU_MODELS.map(([v,n,d])=>`<option value="${v}"${v===tuModel()?' selected':''}>${n} (${d})</option>`).join('')}</select>`)}
+    ${setRow('From a Guitar Pro file, send',`<select id="tuScope" data-tip="How much of the song the tutor sees.">${[['loop','the bars I’m looping, or 8 bars from where I am'],['track','the whole track']].map(([v,l])=>`<option value="${v}"${(saved.tuScope||'loop')===v?' selected':''}>${l}</option>`).join('')}</select>`)}
+    ${setRow('About you',`<textarea id="tuAbout" rows="2" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea>`)}
+    ${setRow('This month',`<span class="sval" data-tip="The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price.">${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</span>`)}
+    <div class="tu-acts"><button class="btn primary" data-tu="setok" data-tip="Save the key, the model and what you wrote about yourself.">Save</button></div>
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
     ${tuVecHTML()}
-    ${tuLogHTML()}
-    <div class="tu-acts">${has?'<button class="btn" data-tu="forget" data-tip="Delete the key from this browser.">Remove the key</button>':''}<button class="btn primary" data-tu="setok" data-tip="Save and go back to the tutor.">Save</button></div>
-    <p class="hint">Without a key, the tutor shows only this form. Everything else in fretmap works the same.</p></div>`;
+    ${tuLogHTML()}</div>`;
 }
 function tuRender(){
+  if(st.setOn&&setSec()==='tutor') setShow(); // Settings › Tutor shows the same state
   if(tuEl.hidden) return;
-  const T=st.tu, set=T.view==='set'||!tuKey();
+  const T=st.tu, set=!tuKey();
   const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
     ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
-    <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="${set?'Back to the tutor.':'Your API key, the model, and what the tutor is sent.'}"${set&&!tuKey()?' disabled':''}>${set?'←':'⚙'}</button>
+    <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="Settings › Tutor: your API key, the model, and what the tutor is sent.">⚙</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
-  if(set){tuEl.innerHTML=top+tuSetHTML(); return;}
+  if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
   const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
@@ -10677,11 +10768,11 @@ function tuShow(on){
   tuRender(); if(gpOn()&&st.mode==='drill') requestAnimationFrame(()=>{gpHighway(); gpOv();});
 }
 document.getElementById('tutorBtn').addEventListener('click',()=>tuShow(tuEl.hidden));
-tuEl.addEventListener('click',e=>{
+const tuClick=e=>{
   const b=e.target.closest('[data-tu]'); if(!b) return; const a=b.dataset.tu, T=st.tu, i=+b.dataset.i, p=T.prop;
   switch(a){
     case 'close': tuShow(false); return;
-    case 'set': T.view=T.view==='set'?'chat':'set'; break;
+    case 'set': setOpen('tutor'); return;
     case 'setok':{const k=document.getElementById('tuKeyIn').value.trim(); T.keyErr=''; if(k){try{localStorage.setItem(TU_KEY,k);}catch(_){} if(tuKey()!==k) T.keyErr='This browser wouldn’t save the key. Its storage for this page may be full (a large Guitar Pro file is kept there too) or turned off, as in a private window.';}
       saved.tuModel=document.getElementById('tuModel').value; saved.tuScope=document.getElementById('tuScope').value; saved.tuAbout=document.getElementById('tuAbout').value.trim(); save();
       if(tuKey()&&!T.keyErr) T.view='chat'; break;}
@@ -10713,8 +10804,9 @@ tuEl.addEventListener('click',e=>{
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
   }
-  tuRender();
-});
+  tuRender(); if(st.setOn&&setSec()==='tutor') setRender();
+};
+tuEl.addEventListener('click',tuClick); document.getElementById('setpage').addEventListener('click',tuClick); // Settings › Tutor holds the tutor's settings form
 document.addEventListener('focusin',e=>{if(e.target.id==='tuIn') st.tu.typing=true; else if(!tuEl.contains(e.target)) st.tu.typing=false;});
 tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); if(st.tu.busy) return; const v=e.target.value; e.target.value=''; tuSend(v);}});
 // the "what it's sent" box follows the file, the loop and the key
@@ -10871,7 +10963,239 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+// ---------- the Settings page
+// Evan, 2026-12-14 (mockup https://claude.ai/artifact/1KTEJzwTboCk2YzToowm9L): one page for the setup you do once. The top bar's ⚙
+// (#setBtn) opens it in place of the tab (class m-set on .app); the links on its left show one section at a time, in place
+// (saved.setSec), never scrolling. Back, Esc or a tab button closes it. Things you touch while playing stay where they are and
+// show here too ("Also …" tags); what moved here left a one-line pointer behind (Listen's input line, Exercises' sync line, the
+// tutor's ⚙). Settings text is generic: it must not assume anyone's rig (Evan).
+const setEl=document.getElementById('setpage'), setBtn=document.getElementById('setBtn');
+const SET_SECS=[['audio','Audio input','Input, channel, monitor, latency'],['sound','Sound and backing','Click, notes, other tracks'],
+  ['tutor','Tutor','Key, model, memory, log'],['data','Sync and storage','Gist, backup, files, takes'],['display','Display','Layout, dots, finger colors']];
+const setSec=()=>SET_SECS.some(s=>s[0]===saved.setSec)?saved.setSec:'audio';
+const MODE_NAME={explore:'Explore',name:'Quiz',find:'Quiz',drill:'Drill',practice:'Exercises',songs:'Songs'};
+function setOpen(sec){
+  if(sec) {saved.setSec=sec; save();}
+  stopMet(); if(st.gp&&st.gp.playing) gpPause(); st.sheet=false;
+  st.setOn=true; render(); const a=setEl.querySelector('.setnav a[aria-current="page"]'); if(a) a.focus({preventScroll:true});
+}
+function setClose(quiet){
+  if(!st.setOn) return; st.setOn=false; setMonDone();
+  if(!quiet){ render(); setBtn.focus({preventScroll:true}); }
+}
+function setShow(){ // from render(): the page, or the tab (runs from the first render, so it finds its elements itself)
+  const setEl=document.getElementById('setpage'), setBtn=document.getElementById('setBtn');
+  appEl.classList.toggle('m-set',!!st.setOn); setEl.hidden=!st.setOn; setBtn.setAttribute('aria-pressed',!!st.setOn);
+  if(!st.setOn){ if(setEl.innerHTML) setEl.innerHTML=''; return; }
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed','false')); // no tab is on while Settings shows
+  const a=document.activeElement; if(a&&setEl.contains(a)&&setTyping(a)) return; // don't redraw under someone typing
+  setRender();
+}
+function setTyping(t){ return !!t&&(t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'&&!/^(range|button|checkbox|radio)$/i.test(t.type)); }
+const setTag=t=>`<span class="settag">${t}</span>`;
+const setRow=(lab,ctl,extra='')=>`<div class="srow"><span class="slab">${lab}</span><div class="sctl">${ctl}</div>${extra}</div>`;
+const setSw=(sa,on,lab,v)=>`<button class="sw" data-sa="${sa}"${v?` data-v="${v}"`:''} aria-pressed="${!!on}" aria-label="${lab}" data-tip="${on?'On':'Off'}: click to turn ${on?'off':'on'}."></button>`;
+const setSeg=(sa,list,v,lab)=>`<div class="seg" role="group" aria-label="${lab}">${list.map(([k,l,t])=>`<button data-sa="${sa}" data-v="${k}" aria-pressed="${k===v}"${t?` data-tip="${esc(t)}"`:''}>${l}</button>`).join('')}</div>`;
+function setRender(){
+  const sec=setSec();
+  const nav=`<nav class="setnav" aria-label="Settings sections"><button class="btn setback" data-sa="close" data-tip="Close Settings and go back to ${MODE_NAME[st.mode]||'the tab'}. Esc does the same.">← Back to ${MODE_NAME[st.mode]||'the tab'}</button>
+    ${SET_SECS.map(([k,n,d])=>`<a href="#" data-sa="sec" data-v="${k}"${k===sec?' aria-current="page"':''}><b>${n}</b><small>${d}</small></a>`).join('')}</nav>`;
+  const body={audio:setAudioHTML,sound:setSoundHTML,tutor:setTutorHTML,data:setDataHTML,display:setDisplayHTML}[sec]();
+  const S=SET_SECS.find(s=>s[0]===sec);
+  setEl.innerHTML=`${nav}<div class="setmain" role="region" aria-label="${S[1]}"><h2>${S[1]}</h2>${body}</div>`;
+  if(sec==='audio'){ setLatSync(); setMonInit(); }
+}
+// ---- Audio input: the device and channel, the monitor, latency
+function LS_CHN(){ return saved.lsChN||(saved.lsChN={}); } // channels each input reported when it was last opened, by input
+function lsMono(){ return LS.rec?LS.rec.chs===1:LS_CHN()[lsInKey()]===1; }
+const lsChText=()=>lsMono()?'mono':{L:'left',R:'right',B:'both channels'}[lsCh()];
+function setAudioHTML(){
+  if(!lsCan()) return `<div class="scard"><p class="hint">This browser can’t use an audio input. Chrome or Edge can.</p></div>`;
+  return `<div class="sgrid"><div class="scard" id="setInCard">${setInHTML()}</div><div class="smon" id="setMon">${setMonHTML()}</div></div>
+    <div class="scard" id="setLatCard"><h3>Latency compensation</h3>
+      <div class="slat"><span class="sbig" id="setLatV"></span><span class="hint" id="setLatSrc"></span></div>
+      <input type="range" id="setLatR" min="0" max="250" step="1" aria-label="Latency compensation, ms" data-tip="Drag to set the latency by hand.">
+      <div class="sctl"><input type="number" id="setLatN" min="0" max="250" step="1" aria-label="Latency compensation in ms" data-tip="Type the latency in milliseconds."><span class="hint">ms</span>
+        <span id="setLatBtns"></span></div>
+      <div class="sdots" id="setLatDots" aria-hidden="true"></div>
+      <p class="hint" id="setLatProg"></p></div>`;
+}
+function setInHTML(){
+  const devs=LS.devs||[], pick=saved.lsIn||{}, named=devs.some(d=>d.label);
+  const cur=LS.rec&&devs.find(d=>d.label===LS.rec.label);
+  const sel=d=>cur?d===cur:(d.deviceId===pick.id||!pick.id&&d.deviceId==='default'||pick.label&&d.label===pick.label);
+  const opts=devs.length?devs.map((d,i)=>`<option value="${esc(d.deviceId)}"${sel(d)?' selected':''}>${esc(d.label||(d.deviceId==='default'?'Default':`Input ${i+1}`))}</option>`).join(''):`<option value="">${esc(pick.label||'Default')}</option>`;
+  const ch=lsCh(), lv=LS.lvl||[0,0], mini=i=>`<span class="chmini"><i id="setChLv${i}" style="--v:${lsLvV(lv[i]).toFixed(3)}"></i></span>`;
+  return `<h3>Input</h3>
+    ${setRow('Device',`<select id="setIn" aria-label="Input device" data-tip="Every audio input this computer reports.">${opts}</select><button class="icon sm" data-sa="devs" aria-label="Look for inputs again" data-tip="Look for inputs again, after plugging one in.">↻</button>`)}
+    ${named||!devs.length?'':setRow('',`<span class="hint">Names show once the browser may use an input.</span><button class="chip" data-sa="mon" data-tip="Ask the browser for the input, to list its name and show its signal.">Allow</button>`)}
+    ${setRow('Channel',lsMono()?'<span class="sval">Mono</span>':`<div class="seg" role="group" aria-label="Channel" data-tip="Pick the side whose meter moves when you play.">${[['L','Left',0],['R','Right',1],['B','Both']].map(([k,l,i])=>`<button data-sa="ch" data-v="${k}" aria-pressed="${k===ch}" data-tip="${k==='B'?'Both channels, mixed.':`The ${l.toLowerCase()} channel.`}">${l}${i!=null?mini(i):''}</button>`).join('')}</div>`)}
+    ${setRow('Record takes',setSw('rec',saved.lsRec,'Record takes'),setTag('Also on the highway’s Listen'))}
+    ${setRow('Note reader',`<span class="sval">${esc(lsStatus())}</span>`)}
+    ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}`;
+}
+function setMonHTML(){
+  const on=!!LS.rec, mono=lsMono(), ch=lsCh();
+  const m=(i,lab)=>`<div class="smeter${!mono&&(ch==='B'||'LR'[i]===ch)?' pick':''}"><span class="sch">${lab}</span><div class="strack"><i class="szone"></i><i class="sfill" id="smF${i}"></i><i class="spk" id="smP${i}"></i></div><span class="sdb" id="smD${i}">−∞ dB</span><button class="sclip${SM.clip[i]?' hit':''}" data-sa="clip" data-v="${i}" id="smC${i}" aria-label="Clip light: click to clear" data-tip="Lights when the signal reaches the top, and stays lit until you click it.">CLIP</button></div>`;
+  return `<div class="smtop"><b>Signal monitor</b><span class="slive${on?' on':''}"><i></i>${on?'Listening, not recording':'Off'}</span><span class="sp"></span>
+      ${on?(saved.lsRec?'<span class="hint">On while Record takes is on</span>':'<button class="chip" data-sa="moff" data-tip="Close the input.">Stop</button>'):'<button class="chip" data-sa="mon" data-tip="Listen to the input without recording.">Start</button>'}</div>
+    ${mono?m(0,'M'):m(0,'L')+m(1,'R')}
+    <div class="smeter sscale" aria-hidden="true"><span></span><div>${[-54,-42,-30,-18,-12,-6,0].map(d=>`<span style="left:${((d+54)/54*100).toFixed(1)}%">${d}</span>`).join('')}</div><span class="sdb">peak</span><span></span></div>
+    <canvas id="smWave" aria-label="The last 4 seconds of the channel you picked"></canvas>
+    <div class="smcap"><span>4 s ago</span><span>${mono?'Mono':{L:'Left',R:'Right',B:'Both, mixed'}[ch]}</span><span>now</span></div>
+    <p class="smstat" id="smStat">${on?'':'Start the monitor to see the input.'}</p>`;
+}
+// the monitor's state: peaks held 1.5 s, clip lights latched, and 4 s of the picked channel's peaks (one a 128-sample block)
+const SM={n:1500,buf:null,head:0,pk:[0,0],pkT:[0,0],clip:[false,false],raf:0,last:[0,0],mine:false};
+function setMonInit(){ if(!SM.buf) SM.buf=new Float32Array(SM.n);
+  if(lsCan()&&!LS.rec&&!LS.opening&&(saved.lsRec||SM.mine)){ setMonStart(); return; }
+  if(lsCan()&&!LS.rec&&!LS.devs) lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); });
+  setMonLoop(); }
+async function setMonStart(){ SM.mine=!saved.lsRec; LS.inErr='';
+  try{ await lsOpen(); }catch(e){ LS.inErr=e&&e.name==='NotAllowedError'?'The browser wasn’t allowed to use the input. Allow it in the address bar, then Start again.':`The input couldn’t be opened: ${e&&e.message||e}`; SM.mine=false; }
+  if(LS.rec) LS_CHN()[lsInKey()]=LS.rec.chs||2, save();
+  if(LS.rec&&lsMono()) LS.rec.node.port.postMessage({ch:0});
+  if(st.setOn&&setSec()==='audio'){ setInRefresh(); setMonRefresh(); } }
+function setMonDone(){ cancelAnimationFrame(SM.raf); SM.raf=0; if(SM.mine&&!saved.lsRec&&!LS.take&&!(LS.cal&&LS.cal.on)) lsClose(); SM.mine=false; }
+function setInRefresh(){ const c=document.getElementById('setInCard'); if(c&&!(document.activeElement&&document.activeElement.id==='setIn')) c.innerHTML=setInHTML(); }
+function setMonRefresh(){ const c=document.getElementById('setMon'); if(c){ c.innerHTML=setMonHTML(); setMonLoop(); } }
+function setMonTap(d){ // from lsTap: a level message, with the picked channel's block peaks
+  const t=performance.now()/1000;
+  for(let i=0;i<2;i++){ const v=d.lvl[i]||0; SM.last[i]=v; if(v>=SM.pk[i]||t-SM.pkT[i]>1.5){SM.pk[i]=v; SM.pkT[i]=t;} if(v>=0.999) SM.clip[i]=true; }
+  if(d.wv&&SM.buf) for(const v of d.wv){ SM.head=(SM.head+1)%SM.n; SM.buf[SM.head]=v; }
+}
+const smDb=v=>v>1e-6?20*Math.log10(v):-Infinity;
+function setMonLoop(){ cancelAnimationFrame(SM.raf); SM.raf=requestAnimationFrame(setMonFrame); }
+function setMonFrame(){
+  SM.raf=0; if(!st.setOn||setSec()!=='audio') return;
+  const on=!!LS.rec, mono=lsMono();
+  for(let i=0;i<2;i++){ const f=document.getElementById('smF'+i); if(!f) continue;
+    const lv=on?SM.last[i]:0, pk=on?SM.pk[i]:0, d=smDb(pk);
+    f.style.setProperty('--v',(lsLvV(lv)*100).toFixed(1)+'%'); document.getElementById('smP'+i).style.left=`calc(${(lsLvV(pk)*100).toFixed(1)}% - 1px)`;
+    document.getElementById('smD'+i).textContent=isFinite(d)?`${d.toFixed(1)} dB`:'−∞ dB';
+    document.getElementById('smC'+i).classList.toggle('hit',SM.clip[i]); }
+  for(let i=0;i<2;i++){ const e=document.getElementById('setChLv'+i); if(e) e.style.setProperty('--v',(on?lsLvV(SM.last[i]):0).toFixed(3)); }
+  const cv=document.getElementById('smWave');
+  if(cv&&cv.getContext&&cv.clientWidth){ const dpr=window.devicePixelRatio||1, W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
+    if(cv.width!==W||cv.height!==H){cv.width=W; cv.height=H;}
+    const x=cv.getContext('2d'); if(x){ x.clearRect(0,0,W,H); const mid=H/2;
+      x.strokeStyle='rgba(236,228,211,.14)'; x.lineWidth=1; for(const db of [-6,-18]){ const a=Math.pow(10,db/20)*mid; [mid-a,mid+a].forEach(y=>{x.beginPath(); x.moveTo(0,y); x.lineTo(W,y); x.stroke();}); }
+      if(on&&SM.buf){ const per=SM.n/W; for(let px=0;px<W;px++){ let v=0; const a=Math.floor(px*per), b=Math.max(a+1,Math.floor((px+1)*per)); for(let k=a;k<b;k++){ const s=SM.buf[(SM.head+1+k)%SM.n]; if(s>v) v=s; }
+        if(v<1e-4) continue; const h=Math.max(1,Math.min(1,v)*mid); x.fillStyle=v>=0.999?'#D1495B':v>=0.5?'#E9A93A':'#2F9E6B'; x.fillRect(px,mid-h,1,h*2); } } } }
+  const s=document.getElementById('smStat');
+  if(s&&on){ const ix=mono?[0]:lsCh()==='B'?[0,1]:[lsCh()==='R'?1:0], pk=Math.max(...ix.map(i=>SM.pk[i])), d=smDb(pk), clip=ix.some(i=>SM.clip[i]);
+    s.className='smstat'+(clip?' bad':d>-6?' warn':'');
+    s.textContent=clip?'Clipping: turn the input’s gain down until the clip light stays dark.':d<-40?'Very quiet: play, and check the channel or the input’s gain.':d>-6?'Hot: loud notes may clip.':'Good level.'; }
+  SM.raf=requestAnimationFrame(setMonFrame);
+}
+// latency: per input, measured by Check latency (ms, sd, at, offs) or set by hand (set); lsLat() reads it
+function lsLatOf(k){ const L=saved.lsLat&&saved.lsLat[k]; return L?(L.set!=null?L.set:L.ms||0):0; }
+function setLatSync(){
+  const L=saved.lsLat&&saved.lsLat[lsInKey()], v=lsLat(), cal=LS.cal;
+  const V=document.getElementById('setLatV'); if(!V) return;
+  V.innerHTML=`${v}<small> ms</small>`;
+  document.getElementById('setLatSrc').textContent=!L?'Not checked yet':L.set!=null?(L.ms!=null?`Set by hand · measured ${L.ms} ms`:'Set by hand'):`Measured ${new Date(L.at).toDateString()===new Date().toDateString()?'today':new Date(L.at).toLocaleDateString()}${L.sd!=null?`, ±${L.sd} ms`:''}`;
+  const R=document.getElementById('setLatR'), N=document.getElementById('setLatN');
+  if(document.activeElement!==R) R.value=v; if(document.activeElement!==N) N.value=v;
+  const busy=cal&&cal.on;
+  document.getElementById('setLatBtns').innerHTML=`<button class="btn primary" data-sa="lat" data-tip="One bar counts in, then strum muted strings on each of 16 clicks. Fretmap measures how late they come in."${busy?' disabled':''}>${L&&L.ms!=null?'Check again':'Check latency'}</button>${L&&L.set!=null&&L.ms!=null?`<button class="btn" data-sa="latm" data-tip="Go back to the measured ${L.ms} ms.">Use measured</button>`:''}`;
+  const offs=cal&&cal.res&&cal.res.offs||L&&L.set==null&&L.offs||null, dots=document.getElementById('setLatDots');
+  dots.innerHTML=busy?Array.from({length:16},(_,i)=>`<span class="${i<16-Math.min(16,cal.left==null?16:cal.left)?'got':''}"></span>`).join(''):offs?offs.map(o=>`<span class="got" style="height:${Math.max(4,Math.min(44,4+o*0.8)).toFixed(0)}px" title="${Math.round(o)} ms"></span>`).join(''):'';
+  document.getElementById('setLatProg').textContent=busy?(cal.left==null||cal.left>16?'Counting in…':`Strum muted strings on each click: ${cal.left} to go.`):cal&&cal.res&&!cal.res.ok?cal.res.why:'Taken off each note fretmap hears when it marks a take. The click and playback don’t change.';
+}
+function lsLatSet(v){ // by hand, for the input in use; older takes on it are marked again
+  const k=lsInKey(); v=Math.max(0,Math.min(250,Math.round(+v||0)));
+  saved.lsLat=saved.lsLat||{}; const L=saved.lsLat[k]=saved.lsLat[k]||{};
+  if(L.ms!=null&&v===L.ms) delete L.set; else L.set=v; if(L.at==null) L.at=now();
+  save(); setLatSync(); lsRemarkSoon(k);
+}
+let lsRemarkT=0;
+function lsRemarkSoon(k){ clearTimeout(lsRemarkT); lsRemarkT=setTimeout(()=>lsRemark(k),500); }
+async function lsRemark(k){ // the takes recorded on input k, marked again with its latency now
+  const cur=lsInKey(), lat=lsLatOf(k), mine=LS.metas.filter(m=>(m.inp||cur)===k&&m.cand);
+  for(const m of mine){ if(m.lat===lat) continue; m.lat=lat; m.sum=lsSum(lsMatch(m,lat)); try{ await lsPut(m,null); }catch(e){} }
+  if(LS.view&&mine.includes(LS.view)) await lsView(LS.view.id); else lsShow();
+}
+function lsInPick(id){ // a device picked here or in Listen: remembered by id and label; its channel comes back with it
+  const d=(LS.devs||[]).find(d=>d.deviceId===id); saved.lsIn={id,label:d?d.label:''}; save();
+  const was=!!LS.rec; lsClose(); LS.inErr='';
+  if(was||saved.lsRec) lsOpen().then(()=>{ if(LS.rec){ LS_CHN()[lsInKey()]=LS.rec.chs||2; save(); if(lsMono()) LS.rec.node.port.postMessage({ch:0}); } if(st.setOn) setRender(); lsShow(); }).catch(()=>{ if(st.setOn) setRender(); });
+  if(st.setOn) setRender(); lsShow();
+}
+function lsChSet(v){ saved.lsChs=saved.lsChs||{}; saved.lsChs[lsInKey()]=v; saved.lsCh=v; save(); if(LS.rec) LS.rec.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())}); }
+// ---- Sound and backing
+function setSoundHTML(){
+  const nud=Object.entries(saved.gpSync||{}).filter(([,S])=>S&&((+S.off||0)||Object.values(S.from||{}).some(v=>+v)));
+  const nm=k=>{const sid=gpSongOf(k), sk=sid&&LOG.skills[sid]; return sk?sk.name:k;};
+  const ms=v=>`${v>0?'+':''}${v} ms`;
+  return `<div class="scard">
+    ${setRow('Sound',setSw('sound',saved.sound,'Sound'),setTag('Also the speaker in the top bar'))}
+    ${setRow('Click',setSw('dtog',D.click,'Click','click'),setTag('Also in Drill ⚙'))}
+    ${setRow('Play the notes',setSw('dtog',D.notes,'Play the notes','notes'),setTag('Also in Drill ⚙'))}
+    ${setRow('Others',`${setSw('back',saved.gpBack,'Others: the file’s other tracks')}<input type="range" id="setBackVol" min="0" max="100" step="5" value="${gpBackVol()}" aria-label="Others’ volume" data-tip="How loud the file’s other tracks are.">`,setTag('Also on the highway'))}
+    ${setRow('Spotlight',`<input type="range" id="setSpot" min="0" max="100" step="5" value="${gpSpot()}" aria-label="Spotlight on your track" data-tip="To the right, the other tracks get softer and duller.">`,setTag('Also on the highway'))}
+    ${setRow('Play along nudges',nud.length?`<ul class="slist">${nud.map(([k,S])=>{const n=Object.values(S.from||{}).filter(v=>+v).length; return `<li><b>${esc(nm(k))}</b><span class="hint">${[S.off?`whole song ${ms(S.off)}`:'',n?`${n} section nudge${n>1?'s':''}`:''].filter(Boolean).join(' · ')}</span><button class="btn sm" data-sa="nudx" data-v="${esc(k)}" data-tip="Clear this file’s nudges.">Clear</button></li>`;}).join('')}</ul>`:'<span class="hint">None. Set them in Play along on the highway.</span>')}
+    <p class="hint">Drill ⚙ keeps the rest: notes per beat, strumming each bar, start and end on, while playing, tempo ramp.</p></div>`;
+}
+// ---- Tutor: the tutor's own settings form, handled by its own click handler (tuClick)
+function setTutorHTML(){ return `<div class="scard stutor">${tuSetHTML()}</div>`; }
+// ---- Sync and storage
+function setDataHTML(){
+  if(st.gpFiles===undefined) gpFilesLoad().then(()=>{ if(st.setOn&&setSec()==='data') setRender(); });
+  const F=st.gpFiles||[], mb=x=>x>=1048576?`${(x/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(x/1024))} KB`, cap=(saved.lsCap||LS_CAP_MB)*1048576;
+  return `<div class="scard"><h3>Gist sync and backup</h3>${syncHTML()}</div>
+    <div class="scard"><h3>Kept in this browser</h3>
+      ${setRow('Guitar Pro files',`<span class="sval">${st.gpFiles?F.length?`${F.length} file${F.length===1?'':'s'}, ${mb(F.reduce((a,f)=>a+(f.size||0),0))}`:'None':'…'}</span><button class="btn sm" data-sa="gpfiles" data-tip="Open the stored files on the Songs tab.">Manage in Songs</button>`)}
+      ${setRow('Takes',`<span class="sbar"><i style="width:${Math.min(100,LS.used/cap*100).toFixed(1)}%"></i></span><span class="sval">${LS.used?mb(LS.used):'None'} of ${(cap/1073741824).toFixed(cap%1073741824?1:0)} GB</span>`)}
+      <p class="hint">Takes, Guitar Pro files and the tutor’s key, history and log stay in this browser: never in Gist sync or a backup.</p></div>`;
+}
+// ---- Display
+function setDisplayHTML(){
+  return `<div class="scard">
+    ${setRow('Layout',setSeg('layout',[['auto','Automatic','From the window’s shape.'],['wide','Desktop'],['compact','Phone']],saved.layout,'Layout'),setTag('Also the top bar’s layout button'))}
+    ${setRow('Highway dots show',setSeg('gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab(),'Highway dots show'),setTag('Also in the song header'))}
+    ${setRow('Finger colors',setSw('gpfing',gpFingOn(),'Finger colors'),setTag('Also in the song header'))}
+    <p class="hint">Key, tuning and position stay in the focus bar; zoom, speed and Select stay on the highway.</p></div>`;
+}
+setEl.addEventListener('click',e=>{
+  const b=e.target.closest('[data-sa]'); if(!b) return; const a=b.dataset.sa, v=b.dataset.v;
+  switch(a){
+    case 'close': setClose(); return;
+    case 'sec': e.preventDefault(); if(v!==setSec()){ setMonDone(); saved.setSec=v; save(); setRender(); } { const n=setEl.querySelector(`.setnav [data-v="${v}"]`); if(n) n.focus({preventScroll:true}); } return;
+    case 'devs': lsDevices().then(setInRefresh); return;
+    case 'mon': setMonStart(); return;
+    case 'moff': SM.mine=true; setMonDone(); setInRefresh(); setMonRefresh(); return;
+    case 'ch': lsChSet(v); setInRefresh(); setMonRefresh(); lsShow(); return;
+    case 'rec': lsRecSet(!saved.lsRec).then(()=>{ if(st.setOn) setRender(); }); return;
+    case 'clip': SM.clip[+v]=false; b.classList.remove('hit'); return;
+    case 'lat': lsLatCheck(); return;
+    case 'latm': { const L=saved.lsLat[lsInKey()]; delete L.set; save(); setLatSync(); lsRemarkSoon(lsInKey()); return; }
+    case 'sound': saved.sound=!saved.sound; save(); renderStats(); if(saved.sound) tone(57); setRender(); return;
+    case 'dtog': D[v]=!D[v]; save(); render(); return;
+    case 'back': saved.gpBack=!saved.gpBack; if(!saved.gpBack&&gpOn()) gpBackHush(); save(); render(); return;
+    case 'nudx': if(saved.gpSync) delete saved.gpSync[v]; save(); render(); return;
+    case 'gpfiles': setClose(true); setMode('songs'); st.newSong=false; st.songPane='files'; gpFilesLoad(); render(); return;
+    case 'layout': saved.layout=v; save(); applyLayout(); render(); return;
+    case 'gplab': saved.gplab=v; save(); render(); return;
+    case 'gpfing': saved.gpFing=!gpFingOn(); save(); render(); return;
+  }
+});
+setEl.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='setIn'){ lsInPick(t.value); return; }
+  if(t.id==='setLatN'||t.id==='setLatR'){ lsLatSet(t.value); return; }
+  if(t.id==='setBackVol'){ saved.gpBackVol=+t.value; if(gpOn()) gpBackApply(); save(); return; }
+  if(t.id==='setSpot'){ saved.gpSpot=+t.value; if(gpOn()) gpBackApply(); save(); return; }
+});
+setEl.addEventListener('input',e=>{ const t=e.target;
+  if(t.id==='setLatR'){ document.getElementById('setLatN').value=t.value; document.getElementById('setLatV').innerHTML=`${t.value}<small> ms</small>`; }
+  if(t.id==='setLatN'&&t.value!==''){ const r=document.getElementById('setLatR'); r.value=t.value; } });
+setBtn.innerHTML=ICONS.gear;
+setBtn.addEventListener('click',()=>st.setOn?setClose():setOpen());
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document.getElementById('gloss').hidden&&!setTyping(e.target)){ e.preventDefault(); setClose(); } });
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
+
+window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

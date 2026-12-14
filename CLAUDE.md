@@ -16,7 +16,7 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   `node_modules/` is ignored by git.
 - Sharing (Evan, 2026-12-14): `.claude/skills/setup-fretmap/SKILL.md` is the `/setup-fretmap` skill a new player runs after
   cloning (Node check, `npm start`, Claude API key in its own Console workspace with a spend limit, pasted only into the
-  tutor's ⚙, never into chat or a file, a short tour). The README's "Set it up" points to it. Every feature, Guitar Pro
+  Settings › Tutor, never into chat or a file, a short tour). The README's "Set it up" points to it. Every feature, Guitar Pro
   and the tutor included, works on GitHub Pages too (Evan chose to keep them there): nothing needs a server, and files,
   progress and the key stay in each visitor's browser, per address. Keep the skill's tour and steps in step with the
   app, and never add a feature that needs a server or a key on disk without updating it.
@@ -136,7 +136,7 @@ Everything is kept in the browser's `localStorage`; there is no server.
   whenever `tuSystem` or `TU_TOOL` changes.
 - `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
   `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`. With the tutor's key
-  set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls. The UI is under Sync and backup on the Exercises tab. Never put a token in the repo.
+  set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls. The UI is in Settings › Sync and storage (`syncHTML`); the Exercises tab keeps a one-line status with a Settings › link. Never put a token in the repo.
 - `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file, which `gpKeepPlace` also keeps); `cur` holds what
   is derived from the focus (key, positions, chord, voicing) and is rebuilt by `refresh()`.
 - Collapsible sections: build them with `fold(key, summary, body)`. A `toggle` listener writes `saved.fold[key]`,
@@ -297,8 +297,10 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 
 Boss GT-1000 into a Focusrite Scarlett 8i6 on Windows. The amp-modelled guitar is on Analog 1 (a browser's left channel).
 For Listen, Evan (2026-12-14) runs a clean Send from before any effects into the 8i6's front input 2, which a browser
-sees as the RIGHT channel: that is what Listen should analyse, not the GT-1000's USB "DRY" input. The input and channel
-are picked in Listen and remembered per input (`saved.lsIn`, `saved.lsCh`).
+sees as the RIGHT channel: that is what Listen should analyse, not the GT-1000's USB "DRY" input. Later the same day he said
+the clean signal is the 8i6's "Analogue 2" input, which Windows lists as a mono input of its own. The input and channel are
+picked in Settings › Audio input; the channel is remembered per input (`saved.lsChs`), and a mono input has none.
+Settings text must stay generic, never about this rig (Evan).
 
 ## Listen (record takes, check them with Basic Pitch)
 
@@ -306,13 +308,23 @@ Plan Evan approved 2026-12-14: https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB
 Guitar Pro loop, analyse it after it stops, marks on the highway, a suggested result). Phase 3 (feed take summaries to the
 tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (just before the GP-files-as-songs block), all `ls*`.
 
-- Panel: `lsPanelHTML` in `gpBuilderHTML` (fold `listen`): **Record takes** switch (`saved.lsRec`), input picker (`lsDevices`,
-  labels need mic permission), channel L/R/Both (`LS_CHS`, `lsCh`), level meter (`lsMeter`, dB −54..0), **Check latency**
-  (`lsLatCheck`: 4 count-in + 16 clicks at 80 bpm, muted strums, `lsOnsets` + median, stored per input label in `saved.lsLat`),
-  model status, and the takes of this loop (`lsTakesHere`: view, play, star, delete with two clicks).
+- Panel: `lsPanelHTML` in `gpBuilderHTML` (fold `listen`): **Record takes** switch (`saved.lsRec`), one line with the input,
+  channel and latency and a **Settings ›** chip (action `gplsset`), the level meter (`lsMeter`, dB −54..0; one bar for a mono
+  input), and the takes of this loop (`lsTakesHere`: view, play, star, delete with two clicks). The input picker, channel,
+  monitor, **Check latency** and the note reader's state are in Settings › Audio input (see "Settings page").
+- Inputs: `lsDevices` lists every `audioinput` (labels need mic permission; `devicechange` refreshes). `lsCh()` = the channel
+  for this input (`saved.lsChs[lsInKey()]`, falling back to `saved.lsCh`), always `L` for a mono input (`lsMono`: the open
+  track's `channelCount`, or `saved.lsChN[key]` from the last open: with discrete 2-channel input a mono device's channel 2 is
+  silent). `lsOpen` records the count and posts the channel index to the worklet.
+- Latency per input in `saved.lsLat[key]`: `{ms, sd, n, offs, at}` from **Check latency** (`lsLatCheck`: 4 count-in + 16 clicks
+  at 80 bpm, muted strums, `lsOnsets` + median, `lsLatFrom` also returns the kept offsets), plus `set` when set by hand
+  (`lsLatSet`; equal to `ms` clears it). `lsLat()` = `lsLatOf(lsInKey())` = `set` ?? `ms`. A take keeps `lat` and `inp`;
+  changing an input's latency re-marks its takes (`lsRemark`: `m.lat`, `m.sum`, written back with `lsPut(m,null)`; Evan's
+  choice was asked, the recommended re-mark was built).
 - Audio in: `lsOpen` = getUserMedia channelCount 2, echoCancellation/noiseSuppression/autoGainControl off, on the app's own
   AudioContext; an AudioWorklet `fretmap-tap` (`LS_WORKLET`) posts blocks stamped with `currentFrame`, so a take lines up with
-  the click and the highway with no guessing.
+  the click and the highway with no guessing. Every 16 render quanta it also posts `{lvl:[L,R] peaks, wv}` (`wv`: the picked
+  channel's peak per 128-sample quantum) for the meters and Settings' waveform (`setMonTap`).
 - A take: `lsBegin` (hooked before every `gpSchedule` start: Play, Start together, Tap) → `lsExpect` (from `gpQueue`, the notes
   each lap/pass will play, with dead/ghost/legato/bend flags) → `lsEnd` (from gpPause/gpStop) saves it. Store: IndexedDB
   `fretmap-takes` (`meta`, `audio`); Opus VBR via WebCodecs `AudioEncoder` in our own Ogg muxer (`lsOgg`, `lsCrc`), WAV
@@ -338,6 +350,41 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   pinned to 4.22.0; model files cached in `node_modules/.cache/fretmap-listen`).
 - Real-browser check: Playwright + Chrome with a fake getUserMedia (a MediaStreamDestination fed by a synth); routes
   jsDelivr to local node_modules files. Not yet checked: Evan's real input, his latency, distorted patches, CPU load.
+
+## Settings page
+
+Evan, 2026-12-14 (mockup https://claude.ai/artifact/1KTEJzwTboCk2YzToowm9L, his comments: show one section at a time in place,
+list every input, generic text, plain label/control rows with help in tooltips). Block `// ---------- the Settings page`
+(just before `window.__fretDebug`), names `set*`, `SM`.
+
+- Entry: `#setBtn` (gear, `ICONS.gear`) at the right of the header. `st.setOn` (this visit only); `setOpen(sec)` stops Drill
+  and pauses the highway, `setClose(quiet)`. `render()` calls `setShow()`, which toggles `.app.m-set` (every child of `.app`
+  but the header, `.modes` and `#setpage` hidden; wide grid area `set`), clears the tab buttons' pressed state and redraws
+  with `setRender()` unless a text box, select or number box in the page has focus. A tab button closes it (`setMode`), as do
+  Back (`data-sa=close`) and Esc. History: `navNow().set`; closing steps back like the sheet and glossary; `st.navSelf` makes
+  the popstate of our own step back harmless if something reopened meanwhile. `typingIn` is true while Settings shows, so the
+  global shortcuts (space, arrows, 1-5) stay off.
+- Sections (`SET_SECS`, `saved.setSec`): links on the left show one section at a time in the same place (no scrolling).
+  Rows are `setRow(label, control, tag)`; `setTag` is the "Also …" pill for controls that also live elsewhere. Actions are
+  `data-sa` on `#setpage` (its own click/change/input listeners); `onClick`/`onChange` and `tuClick` are attached to it too,
+  for `syncHTML`'s `lg*` buttons and the tutor's `data-tu` form.
+  - Audio input: `setInHTML` (device select `#setIn` → `lsInPick`, ↻ `lsDevices`, channel seg → `lsChSet` with small meters
+    `setChLv0/1`, or "Mono"; Record takes → `lsRecSet`; note reader `lsStatus`), the monitor `setMonHTML` (meters −54..0 dB
+    with the −18..−6 zone, peak held 1.5 s, clip lights latched at ≥0.999 until clicked, `#smWave` = the last 4 s of `SM.buf`,
+    a status line), latency card (`setLatSync`: value, source, range `#setLatR` + number `#setLatN` → `lsLatSet` on change,
+    Check latency, Use measured, 16 bars). The monitor opens the input with `lsOpen` (Start, or automatically when Record takes
+    is on); `SM.mine` means Settings opened it, and `setMonDone` closes it on leaving unless Record takes, a take or a check
+    needs it. `lsShow` also refreshes these parts. `setMonFrame` runs on rAF only while the section shows.
+  - Sound and backing: Sound, Click and Play the notes (`D.click`, `D.notes`), Others (`saved.gpBack`, `#setBackVol`),
+    Spotlight (`#setSpot`), Play along nudges per file in `saved.gpSync` (name via `gpSongOf`, Clear).
+  - Tutor: `tuSetHTML()` (the only place the form shows now; rows with the same ids, `data-tu` actions). The tutor's ⚙
+    (`data-tu=set`) opens it; without a key the tutor column shows one line and an Open Settings button. `tuRender` and
+    `tuVShow` refresh the section.
+  - Sync and storage: `syncHTML()`, the Guitar Pro files kept (`st.gpFiles`, Manage in Songs opens `st.songPane='files'`) and
+    the takes' share of the cap (`LS.used`, `saved.lsCap || LS_CAP_MB`; read-only, no control).
+  - Display: layout (`saved.layout`, `applyLayout`), highway dots (`saved.gplab`), finger colors (`saved.gpFing`).
+- Tests: `tests/listen.js` "settings:" checks (Listen's Settings › opens Audio input, channel per input, mono, latency by hand
+  and back, peaks and clip latch, every section on its own, sync moved, Back); smoke.js reaches the tutor form through it.
 
 ## Exercise results (one place for every exercise type)
 
@@ -390,7 +437,7 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   `cache_control` breakpoint (tools + system, ~2.7k tokens, above the 512 minimum), and a top-level 1h `cache_control`
   caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`), and then only its changed parts (`tuCtxDiff`: top-level keys and `song.*` one by one, against `st.tu.ctxParts`; whole for a first context, another song file, or when most of it changed), so a speed or loop change doesn't resend the bars.
   `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
-  reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent.
+  reply in `st.tu.last`, shown in Settings › Tutor and on the model pill's tip. With no key nothing is sent.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
   `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
   (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.

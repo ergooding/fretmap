@@ -142,8 +142,22 @@ function mk(opts={}){
    const rec=d.querySelector('#lspanel [data-act=gplsrec]'); ok(rec&&rec.getAttribute('aria-pressed')==='false','mic: Record takes off by default');
    rec.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await wait(60);
    const t=d.getElementById('lspanel').textContent;
-   ok(X.saved.lsRec&&/Input/.test(t)&&/Channel/.test(t)&&/Latency/.test(t)&&/wasn’t allowed to use the input/.test(t),'mic: the rows show, and a refusal is explained',t.replace(/\s+/g,' ').slice(0,400));
-   const ch=d.getElementById('gpLsCh'); ch.value='R'; ch.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.lsCh==='R'&&d.getElementById('gpLsCh').value==='R','mic: the channel is remembered',X.saved.lsCh);
+   ok(X.saved.lsRec&&/Input/.test(t)&&/Settings ›/.test(t)&&/Level/.test(t)&&/wasn’t allowed to use the input/.test(t),'mic: the rows show, and a refusal is explained',t.replace(/\s+/g,' ').slice(0,400));
+   // Settings › Audio input (Evan, 2026-12-14): the input, its channel per input, the monitor, latency by hand
+   d.querySelector('#lspanel [data-act=gplsset]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await wait(60);
+   const S=d.getElementById('setpage'); ok(X.st.setOn&&!S.hidden&&d.querySelector('.app').classList.contains('m-set')&&S.querySelector('#setIn')&&S.querySelector('#setMon')&&S.querySelector('#setLatCard'),'settings: Listen’s Settings › opens Audio input',S.textContent.replace(/\s+/g,' ').slice(0,300));
+   ok(w.getComputedStyle(d.getElementById('panel')).display==='none'&&d.querySelector('.app').classList.contains('m-set'),'settings: the tab steps aside');
+   const chB=S.querySelector('[data-sa=ch][data-v=R]'); chB.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+   ok(X.saved.lsChs&&X.saved.lsChs[X.saved.lsIn?X.saved.lsIn.label||X.saved.lsIn.id||'default':'default']==='R'&&X.saved.lsCh==='R'&&S.querySelector('[data-sa=ch][data-v=R]').getAttribute('aria-pressed')==='true','settings: the channel is remembered for this input',JSON.stringify(X.saved.lsChs));
+   X.saved.lsIn={id:'other',label:'Other input'}; X.saved.lsChN={'Other input':1}; X.setRender();
+   ok(X.lsMono()&&/Mono/.test(S.querySelector('#setInCard').textContent)&&!S.querySelector('[data-sa=ch]')&&S.querySelectorAll('.smeter:not(.sscale)').length===1,'settings: a mono input has no channel to pick and one meter');
+   X.saved.lsIn=null; X.saved.lsChN={}; X.setRender(); ok(S.querySelector('[data-sa=ch][data-v=R]').getAttribute('aria-pressed')==='true','settings: the first input’s channel comes back');
+   X.lsLatSet(40); ok(X.lsLatOf('default')===40&&/40/.test(S.querySelector('#setLatV').textContent)&&/Set by hand/.test(S.textContent),'settings: latency set by hand',S.querySelector('#setLatSrc').textContent);
+   X.saved.lsLat.default.ms=23; X.lsLatSet(23); ok(X.lsLatOf('default')===23&&X.saved.lsLat.default.set==null,'settings: back to the measured value');
+   X.setMonTap({lvl:[0.5,1],wv:[0.1,0.2,1]}); ok(X.SM.clip[1]&&!X.SM.clip[0]&&X.SM.pk[0]===0.5,'settings: the monitor holds peaks and latches clipping');
+   for(const sec of ['sound','tutor','data','display','audio']){ S.querySelector(`[data-sa=sec][data-v=${sec}]`).dispatchEvent(new w.MouseEvent('click',{bubbles:true})); ok(X.saved.setSec===sec&&S.querySelectorAll(".setmain").length===1&&!/undefined|NaN|\[object/.test(S.textContent),`settings: ${sec} shows on its own`,(S.textContent.match(/.{0,80}(undefined|NaN|\[object).{0,40}/)||[""])[0]); }
+   ok(/Gist/.test((S.querySelector('[data-sa=sec][data-v=data]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})),S.textContent))&&S.querySelector('[data-act=lgexport]'),'settings: sync and backup moved here');
+   S.querySelector('[data-sa=close]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); ok(!X.st.setOn&&S.hidden&&d.getElementById('lspanel'),'settings: Back returns to the highway');
    ok(!errs.length,'mic errors',errs.join(' | ')); w.close();}
   console.log('listen checks done, bad',bad); process.exit(bad?1:0);
 })();
