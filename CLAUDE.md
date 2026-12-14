@@ -210,7 +210,7 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   hidden; `gpNeck` is gone). Block `// ---- notation and tab under the highway`. `gpSheetModel(u0,N)` works out a page of N bars
   (`gpSheetN`: width/480, 1 to 4; pages from the loop's first bar, `gpSheetU0`), cached in `st.gp.sheet` by `gpSheetGet`;
   `gpSheet()` draws it on canvas each frame (called at the end of `gpHighway`). A second line (`#gpsheet2`, Evan 2026-12-14) shows the incoming bars (`gpSheetNext`: the next N bars, the loop's start once the
-  line reaches the loop's end, none past the song's end) when the desktop layout has room above the play bar; cached in `st.gp.sheet2`. Written pitch = the track's sounding MIDI with capo
+  line reaches the loop's end, none past the song's end) when the desktop layout has room above the play bar; the desktop top is kept tight for it (Evan, 2026-12-14: highway `clamp(170px,21vh,260px)`, #ov 50px, slimmer strip and bar line paddings) so two lines fit on a ~1200px+ tall window, tutor open or not; cached in `st.gp.sheet2`. Written pitch = the track's sounding MIDI with capo
   + 12, spelled by `gpSig()` (the header key's speller and key signature) through `gpWritten` (pos: staff steps, E4 = 0). Values
   come from gpRead's `v`/`dot`/`tup`; tracks without them (accompaniment, tab exercises) use `gpVal`/`gpPieces` (tied pieces).
   Accidentals last the bar; beams per `gpBeatQ` beat or tuplet; two voices = stems up/down; 8va above 4 ledger lines; glyphs are
