@@ -1289,7 +1289,7 @@ html:not(.wide) .tu-grip{display:none}
   <div class="voice-card" id="voiceCard" hidden></div>
   <div class="voice-card howto" id="howto" hidden></div>
   </aside>
-  <div class="neck-box"><div class="gpov" id="gpov" hidden><div class="ovh"><b>Whole song</b><span class="hint">Click to jump · drag the white frame to scrub · drag across bars, or click a section’s name, to loop it</span></div><canvas id="ov" tabindex="0" aria-label="The whole song: its sections, how busy each bar is, the gold now line, a white frame around what the highway shows, and the loop in gold"></canvas></div><div class="hwh" id="hwh" hidden></div><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top. Drag or use the wheel to scrub; Ctrl and the wheel zoom."></canvas><div class="gparp" id="gparp" hidden role="dialog" aria-label="The arpeggio's shape"></div><canvas class="gpsheet" id="gpsheet" hidden aria-label="The bars around the now line as standard notation with tab under it and the count under each note; the white line is now. Click a note to jump there."></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
+  <div class="neck-box"><div class="gpov" id="gpov" hidden><div class="ovh"><b>Whole song</b><span class="hint">Click to jump · drag the white frame to scrub · drag across bars, or click a section’s name, to loop it</span></div><canvas id="ov" tabindex="0" aria-label="The whole song: its sections, how busy each bar is, the gold now line, a white frame around what the highway shows, and the loop in gold"></canvas></div><div class="hwh" id="hwh" hidden></div><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top. Drag or use the wheel to scrub; Ctrl and the wheel zoom."></canvas><div class="gparp" id="gparp" hidden role="dialog" aria-label="The arpeggio's shape"></div><canvas class="gpsheet" id="gpsheet" hidden aria-label="The bars around the now line as standard notation with tab under it and the count under each note; the white line is now. Click a note to jump there."></canvas><canvas class="gpsheet" id="gpsheet2" hidden aria-label="The next bars, coming up (when looping, the loop's start), as notation and tab. Click a note to jump there."></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
   <div class="panel" id="panel"></div>
 </div>
 
@@ -6594,7 +6594,7 @@ if(typeof module!=='undefined') module.exports={gpRead,gpOrder};
 
 function gpOn(){return !!(st.gp&&st.gp.song);}
 function gpView(){return gpOn()&&(st.gp.tab?!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
-function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('gpov').hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
+function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('gpov').hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; if(!v) document.getElementById('gpsheet2').hidden=true; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
 // A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is
 // read as standard shapes, as tabs for those songs are written (Evan chose this, 2026-12-13): a G shape is named G, the key
@@ -7221,16 +7221,30 @@ function gpSheetLay(M,W,L){ // where everything goes on a page W px wide
   const xq=q=>{const b=bars.find(b=>q<b.q0+b.len/GP_TPQ-1e-9)||bars[bars.length-1]; return b?xt(b,Math.max(0,Math.min(b.len,(q-b.q0)*GP_TPQ))):0;};
   return {L,TL,yS,y,tabTop,tabY,tabBot,cy,H:cy+1.2*L,hx,bars,xt,xq,q0:bars.length?bars[0].q0:0,q1:bars.length?bars[bars.length-1].q0+bars[bars.length-1].len/GP_TPQ:0};
 }
-function gpSheetGet(W){ // the page around the now line, worked out again only when it changes
-  const g=st.gp, N=gpSheetN(W), u0=gpSheetU0(gpBarAt(Math.max(0,g.cur)),N), tr=gpTr();
+function gpSheetGet(W,u,slot){ // a page of the notation (the one around the now line unless u is given), worked out again only when it changes
+  const g=st.gp, N=gpSheetN(W), u0=u??gpSheetU0(gpBarAt(Math.max(0,g.cur)),N), tr=gpTr(), k=slot||'sheet';
   const key=[u0,N,g.ti,g.acc||'',cur.key,F.fam,F.mode,tr.capo,tr.tuning.join(),tr.beats.length,g.loop?g.loop[0]:''].join('|');
-  if(!g.sheet||g.sheet.key!==key) g.sheet={key,M:gpSheetModel(u0,N)};
-  return g.sheet.M;
+  if(!g[k]||g[k].key!==key) g[k]={key,M:gpSheetModel(u0,N)};
+  return g[k].M;
+}
+function gpSheetNext(u0,N){ // the incoming line under the one being played (Evan, 2026-12-14): the next bars; when looping, the loop's start
+  // once the line being played reaches the loop's end; none past the song's end or when it would repeat the line above
+  const g=st.gp; let u=u0+N;
+  if(g.loop&&u0<=g.loop[1]&&u-1>=g.loop[1]) u=g.loop[0];
+  return u>=g.bars.length||u===u0?null:u;
 }
 function gpSheet(){
-  const c=document.getElementById('gpsheet'); if(!c||c.hidden||!gpOn()) return;
+  const c=document.getElementById('gpsheet'), c2=document.getElementById('gpsheet2'); if(!c||c.hidden||!gpOn()) return;
   const r=c.getBoundingClientRect(); if(!r.width) return;
-  const g=st.gp, W=r.width, M=gpSheetGet(W), Y=gpSheetDraw(c,g,M,W,r.height); if(Y) g.sheet.Y=Y;
+  const g=st.gp, W=r.width, M=gpSheetGet(W), Y=gpSheetDraw(c,g,M,W,r.height); if(Y) g.sheet.Y=Y; c._Y=Y; c._arp=g.shArpHits;
+  if(!c2) return;
+  // a second line, the incoming bars, when the desktop layout has room for it under the first: the play bar sits at the foot of
+  // the window, so the room is what's left between the notation and it (with the line already there counted back in)
+  const pb=document.getElementById('pbar'), on=!c2.hidden, H=r.height+4, room=wide&&!land&&pb?pb.getBoundingClientRect().top-(on?c2.getBoundingClientRect().bottom:r.bottom)-16+(on?H:0):-1;
+  const u2=room>=H?gpSheetNext(M.bars.length?M.bars[0].u:0,gpSheetN(W)):null;
+  if(u2==null){ if(on) c2.hidden=true; return; }
+  if(!on) c2.hidden=false;
+  const M2=gpSheetGet(W,u2,'sheet2'), Y2=gpSheetDraw(c2,g,M2,W,c2.getBoundingClientRect().height||null); if(Y2) g.sheet2.Y=Y2; c2._Y=Y2; c2._arp=g.shArpHits; g.shArpHits=c._arp;
 }
 function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W px wide; its height follows. → the layout (null with no canvas)
   const L=W<640?7:9, Y=gpSheetLay(M,W,L), H=Math.ceil(Y.H);
@@ -7374,8 +7388,8 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
     x.beginPath(); x.moveTo(nx-5,yS-3.3*L); x.lineTo(nx+5,yS-3.3*L); x.lineTo(nx,yS-2.6*L); x.closePath(); x.fill(); }
   return Y;
 }
-function gpSheetQAt(clientX){ // the beat nearest a click on the notation, as a place in the song
-  const c=document.getElementById('gpsheet'), g=st.gp, Y=g&&g.sheet&&g.sheet.Y; if(!c||!Y) return null;
+function gpSheetQAt(clientX,c){ // the beat nearest a click on a line of the notation, as a place in the song
+  c=c||document.getElementById('gpsheet'); const g=st.gp, Y=c&&(c._Y||c.id==='gpsheet'&&g&&g.sheet&&g.sheet.Y); if(!c||!Y) return null;
   const X=clientX-c.getBoundingClientRect().left, B=Y.bars.find(b=>X<b.x1)||Y.bars[Y.bars.length-1]; if(!B) return null;
   let best=B.q0, bd=1e9; for(const V of B.voices) for(const it of V.items){const d=Math.abs(Y.xt(B,it.t)-X); if(d<bd){bd=d; best=B.q0+it.t/GP_TPQ;}}
   return best;
@@ -7408,7 +7422,8 @@ function gpSheetText(){ // what the notation shows, for the tutor
   const g=st.gp, c=document.getElementById('gpsheet'), M=gpSheetGet(c&&c.getBoundingClientRect().width||gpHwW()); if(!M||!M.bars.length) return null;
   const a=M.bars[0], b=M.bars[M.bars.length-1], sg=M.sig?`${Math.abs(M.sig)} ${M.sig>0?'sharp':'flat'}${Math.abs(M.sig)>1?'s':''}`:'no sharps or flats';
   const meters=[...new Set(M.bars.map(B=>`${B.num}/${B.den}`))].join(', ');
-  return `bars ${a.bi+1}${b!==a?'–'+(b.bi+1):''} written out under the highway as standard notation (treble clef, an octave above how it sounds) with tab below and the count under each note; key signature ${sg} (${M.keyName}), time ${meters}${M.shift?`; written as the shapes, which sound ${gpShiftWord(M.shift)}`:''}${M.capo?`; capo ${M.capo}, written as it sounds`:''}`;
+  const c2=document.getElementById('gpsheet2'), M2=c2&&!c2.hidden&&g.sheet2&&g.sheet2.M, n2=M2&&M2.bars.length?` (and under it the incoming line, bars ${M2.bars[0].bi+1}${M2.bars.length>1?'–'+(M2.bars[M2.bars.length-1].bi+1):''})`:'';
+  return `bars ${a.bi+1}${b!==a?'–'+(b.bi+1):''}${n2} written out under the highway as standard notation (treble clef, an octave above how it sounds) with tab below and the count under each note; key signature ${sg} (${M.keyName}), time ${meters}${M.shift?`; written as the shapes, which sound ${gpShiftWord(M.shift)}`:''}${M.capo?`; capo ${M.capo}, written as it sounds`:''}`;
 }
 const gpPartAt=u=>st.gp.parts.find(p=>u>=p.a&&u<=p.b)||null;
 const gpBeatOf=b=>Math.min(Math.round((b.q1-b.q0)/gpBeatQ(b)),Math.floor((Math.max(0,st.gp.cur)-b.q0)/gpBeatQ(b)+1e-6)+1);
@@ -7622,9 +7637,9 @@ document.addEventListener('keydown',e=>{
   else {const i=GP_ZS.indexOf(gpZoom()); gpZoomTo(GP_ZS[Math.max(0,Math.min(4,i+(k==='-'?1:-1)))]);}
 },true);
 if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill'){gpHighway(); gpOv();} }).observe(document.getElementById('hw'));
-document.getElementById('gpsheet').addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill') return;
-  const c=e.currentTarget, r=c.getBoundingClientRect(), h=gpArpHit(st.gp.shArpHits,e.clientX-r.left,e.clientY-r.top); if(h){gpArpOpen(h.A,c,h); return;}
-  const q=gpSheetQAt(e.clientX); if(q!=null){gpSeek(q); render();} });
+['gpsheet','gpsheet2'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill') return;
+  const c=e.currentTarget, r=c.getBoundingClientRect(), h=gpArpHit(c._arp||(id==='gpsheet'?st.gp.shArpHits:null),e.clientX-r.left,e.clientY-r.top); if(h){gpArpOpen(h.A,c,h); return;}
+  const q=gpSheetQAt(e.clientX,c); if(q!=null){gpSeek(q); render();} }));
 // a click (not a drag) on a band on the highway opens its shape
 {const hw=document.getElementById('hw'); let down=null;
   hw.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});
@@ -9497,7 +9512,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

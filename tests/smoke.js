@@ -157,6 +157,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(I(4).length===1&&I(4)[0].full,'gp notation whole bar rest');
         ok(JSON.stringify(X.gpPieces(1200))==='[{"v":4,"d":960},{"v":16,"d":240}]'&&JSON.stringify(X.gpVal(320))==='{"v":8,"tup":3}'&&JSON.stringify(X.gpVal(1440))==='{"v":4,"dot":true}','gp notation lengths',JSON.stringify(X.gpPieces(1200)));
         X.tabPutBack(); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.F.key===9,'gp notation tab put back',X.gp&&X.gp.name);
+        { // the incoming line under the one being played: the next bars; the loop's start once the line reaches the loop's end; none past the end
+          const L0=g.loop, nx=X.gpSheetNext; g.loop=null; const plain=[nx(0,2),nx(8,2),nx(10,2)].join();
+          g.loop=[8,11]; const loop=[nx(8,2),nx(10,2),nx(8,4)].join(); g.loop=[8,9]; const short=nx(8,2); g.loop=L0;
+          ok(plain==='2,10,'&&loop==='10,8,'&&short==null,'gp notation incoming line',JSON.stringify([plain,loop,short]));}
         // finger colors: one finger a fret in a position, chords as their chord diagram, open strings no finger
         X.tabOpen({tab:{name:'Fingers',tempo:84,time:'4/4',tuning:[40,45,50,55,59,64],capo:0,bars:['4:2/7 4:2/7 4:6/8 4:6/6+5/6','4:5/3+4/2+3/0+2/1+1/0 4:6/3+5/2+4/0+3/0+2/0+1/3 4:6/5+5/7+4/7+3/6+2/5+1/5 4:6/0']}});
         const fgs=X.gp.ev.map(e=>e.notes.map(n=>n.fg).join('')).join(' ');
