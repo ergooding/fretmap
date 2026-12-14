@@ -674,10 +674,15 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .se-go{flex:0 0 auto;padding:10px 20px}
 .se-link{color:inherit;font-size:.85rem;align-self:center}
 .sbox{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px}
-.sb-top{display:flex;align-items:baseline;gap:10px}
+.sb-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sb-top .pname{flex-shrink:0}
 .sb-top small{color:var(--muted);font-size:.78rem}
 .sb-top .chip{margin-left:auto;padding:4px 10px}
-.sb-top .chip+.chip{margin-left:0}
+.sb-top .chip+.chip,.sb-top .sbp+.chip{margin-left:0}
+.sbp{position:relative;margin-left:auto}
+.sbp .chip{margin-left:0}
+.sbmenu{left:auto;right:0;min-width:9em}
+.smenu .mi[disabled]{color:var(--muted);cursor:default}
 .pname{font:inherit;font-weight:700;font-size:1rem;color:var(--ink);background:none;border:0;border-bottom:1px dashed var(--muted);padding:1px 0;width:8em;min-width:0}
 .sbox textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;resize:vertical}
 .hint.bad{color:var(--bad)}
@@ -4866,8 +4871,10 @@ function sumList(E,s){
 }
 const sumChips=(E,s)=>`<span class="sumc">${sumList(E,s).map(x=>`<span class="chip sm">${esc(x)}</span>`).join('')}</span>`;
 const goalText=(E,s)=>(E.loop?`speed ${s.now||s.from}% now, up to ${s.to}%`:E.id==='songs'?'each song’s own tempo':`goal ${s.goal}${isQuiz(E)?'% right':' bpm'}`)+(!isQuiz(E)&&+s.timer?` · ⏱ ${timeLabel(s.timer)}`:'');
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.spm!=null){st.spm=null; render(); const n=document.querySelector('[data-act=spmenu]'); if(n) n.focus({preventScroll:true});} });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.pmenu){const m=st.pmenu; st.pmenu=null; if(st.mode==='practice') render(); else renderEx();
   const n=document.querySelector(`[data-act="pmenu"][data-m="${m}"]`); if(n) n.focus(); e.stopPropagation();} },true);
+document.addEventListener('click',e=>{ if(st.spm!=null&&!e.target.closest('.sbp')){st.spm=null; render();} });
 document.addEventListener('click',e=>{ if(st.pmenu&&!e.target.closest('.smenu,[data-act="pmenu"]')&&!e.target.closest('button')){st.pmenu=null; if(st.mode==='practice') render(); else renderEx();} });
 exHeadEl.addEventListener('input',e=>{ if(e.target.id==='edName'&&st.edit) st.edit.name=e.target.value; });
 exHeadEl.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='bName'){e.preventDefault(); const b=exHeadEl.querySelector('[data-act="bnewok"]'); if(b) b.click();} });
@@ -5046,6 +5053,16 @@ function vpickHTML(sk,n){
     <div class="vp-type"><label class="seglab" for="vType">Or type</label><input id="vType" value="${own?esc(own):''}" placeholder="${now_||'x02220'}" autocomplete="off" spellcheck="false" aria-label="${esc(n)} voicing, ${esc(tunLH())}"><button class="btn" data-act="vtype" data-n="${esc(n)}">Use it</button><button class="btn" data-act="vhear" data-n="${esc(n)}">Hear it</button></div>
     <p class="hint" id="vMsg" role="status">Frets from ${tunLH()}. x mutes a string.</p></div>`;
 }
+function partGoHTML(id,sk,p,k){ // a part's practice control: Song (its Guitar Pro file) or Drill (its chords with the metronome); a song without a file has only Drill
+  const drillTip=`Drill ${esc(p.name)}’s chords to the metronome, to get used to them: in this order, with its repeats and the shapes shown here, one down strum on each beat (quarter notes). Change the Strum row in Drill to play the song’s pattern.`;
+  const drill=`data-act="songplay" data-id="${esc(id)}" data-part="${k}" data-how="drill"`;
+  if(!sk.gp) return `<button class="chip sb-drill" ${drill} data-tip="${drillTip}">▶ Drill this part</button>`;
+  const has=songPartFile(id), open=st.spm===k;
+  const menu=open?`<div class="smenu sbmenu" role="menu" aria-label="Practice ${esc(p.name)}">
+      <button class="mi" role="menuitem" data-act="songplay" data-id="${esc(id)}" data-part="${k}" data-how="song"${has?'':' disabled'} data-tip="${has?`Open the song’s Guitar Pro file on the note highway, looped on ${esc(p.name)}’s section. If the file has no section that matches this part, Drill plays its chords instead.`:`${esc(sk.gp.file)} isn’t in this browser. Add it again with Add the file… above.`}">Song</button>
+      <button class="mi" role="menuitem" ${drill} data-tip="${drillTip}">Drill</button></div>`:'';
+  return `<span class="sbp"><button class="chip sb-drill" data-act="spmenu" data-part="${k}" aria-haspopup="menu" aria-expanded="${open}" data-tip="Practice ${esc(p.name)}: Song plays it on the Guitar Pro file, Drill practices its chords with the metronome.">▶ Practice this part ▾</button>${menu}</span>`;
+}
 function songEditor(id){
   const sk=LOG.skills[id], parts=songParts(sk), key=sk.key??0, r=sk.rating||0;
   const rate=[1,2,3,4,5].map(x=>`<button data-act="rate" data-id="${esc(id)}" data-v="${x}" aria-pressed="${r>=x}" aria-label="${x} of 5">★</button>`).join('');
@@ -5068,7 +5085,7 @@ function songEditor(id){
     <p class="hint">${[`Tuning ${esc(G.tuning||'standard')}`,G.meters&&G.meters.length?`Time ${esc(G.meters.join(', '))}`:'',G.tempos&&G.tempos.length>1?`Tempo changes ${esc(G.tempos.join(', '))} bpm`:'',G.tracks?`Tracks ${G.tracks.map(t=>esc(t[0]||'Untitled')).join(', ')}`:'',G.album?`Album ${esc(G.album)}`:''].filter(Boolean).join(' · ')}${G.chordsFrom==='notes'&&G.tracks&&G.tracks[G.chordTrack]?`. The chords were worked out from the notes on the ${esc(G.tracks[G.chordTrack][0]||'guitar')} track, so check them against the recording.`:G.chordsFrom==='file'?'. The chords are the file’s own chord names.':G.chordsFrom==='none'?'. The file has no chords fretmap could find: practice it with Play along.':''}</p>`;
   const partsHTML=parts.map((p,k)=>{
     const pc=parseChords(p.text), n=pc.bars.length;
-    return `<section class="sbox"><div class="sb-top"><input class="pname" data-part-name="${k}" value="${esc(p.name)}" aria-label="Part name" autocomplete="off"><small id="pbars${k}">${n?`${n} bar${n>1?'s':''}`:'type its chords'}</small>${n?`<button class="chip sb-drill" data-act="songplay" data-id="${esc(id)}" data-part="${k}" data-tip="${songPartFile(id)?`Open the song’s Guitar Pro file on the note highway, looped on ${esc(p.name)}’s bars. If the file’s sections don’t match this part, Drill plays its chords instead.`:`Open Drill on ${esc(p.name)} only: its chords in this order, with its repeats, the shapes shown here and ${p.strum?'its own':'the song’s'} strum pattern.`}">▶ Drill this part</button>`:''}${parts.length>1?`<button class="chip" data-act="partdel" data-part="${k}">Remove</button>`:''}</div>
+    return `<section class="sbox"><div class="sb-top"><input class="pname" data-part-name="${k}" value="${esc(p.name)}" aria-label="Part name" autocomplete="off"><small id="pbars${k}">${n?`${n} bar${n>1?'s':''}`:'type its chords'}</small>${n?partGoHTML(id,sk,p,k):''}${parts.length>1?`<button class="chip" data-act="partdel" data-part="${k}">Remove</button>`:''}</div>
       <textarea data-part="${k}" rows="2" placeholder="(A, E6, Dmaj7) x2, A, E6, D, A" aria-label="${esc(p.name)} chords, a bar each" spellcheck="false">${esc(p.text)}</textarea>
       <p class="hint bad" id="pbad${k}">${pc.bad.length?`Fretmap can't read ${pc.bad.slice(0,4).map(x=>`“${esc(x)}”`).join(', ')}. Write chords like A, E6, Dmaj7, F#m, Bb7 or C/G.`:''}</p>
       <div class="cchips" id="cchips${k}" role="group" aria-label="Chords in ${esc(p.name)}, tap one to pick its voicing">${chordChips(sk,k,p.text)}</div>
@@ -5545,9 +5562,13 @@ const onClick=e=>{
     case 'songplay':{const id=b.dataset.id; if(!LOG.skills[id]) return;
       if(saved.fmode!=='song') saved.fkey={key:F.key,fam:F.fam,mode:F.mode,pos:F.pos,line:D.line,prog:songProg(D.prog)?'pop':D.prog}; // Practice puts the focus on the song
       saved.fmode='song'; saved.fsong=id;
-      if(b.dataset.part!==undefined) saved.spart={...(saved.spart||{}),[id]:+b.dataset.part}; // Drill this part: only that part; Practice keeps the part picked last
-      if(b.dataset.part!==undefined&&songPartFile(id)){gpOpenSongPart(id,+b.dataset.part); return;} // the song's Guitar Pro file first, looped on the part's bars
+      const how=b.dataset.how; st.spm=null;
+      if(how) saved.spart={...(saved.spart||{}),[id]:+b.dataset.part}; // a part's Song or Drill: only that part; Practice keeps the part picked last
+      if(how==='song'&&songPartFile(id)){gpOpenSongPart(id,+b.dataset.part); return;} // the song's Guitar Pro file, looped on the part's bars
+      if(how==='drill'){if(st.gp&&!st.gp.off) gpSwap(false); applySetup({...songSetup(LOG.skills[id],id),plan:'strum'},false); D.sbg=''; R.pat='quarters'; R.swing=false; save(); // its chords, a down strum a beat to the click (not saved to the song)
+        document.querySelector('#modes [data-mode="drill"]').click(); return;}
       applySetup(songSetup(LOG.skills[id],id)); return;}
+    case 'spmenu':{const k=+b.dataset.part; st.spm=st.spm===k?null:k; render(); const n=st.spm!=null&&document.querySelector('.sbmenu .mi:not([disabled])'); if(n) n.focus({preventScroll:true}); return;}
     case 'partadd':{const sk=LOG.skills[st.song]; if(!sk) return; const parts=songParts(sk).map(p=>({...p})), used=new Set(parts.map(p=>p.name));
       parts.push({name:['Chorus','Bridge','Intro','Outro','Solo'].find(x=>!used.has(x))||`Part ${parts.length+1}`,text:''}); saveParts(st.song,parts); render();
       {const ta=document.querySelector(`textarea[data-part="${parts.length-1}"]`); if(ta) ta.focus();} return;}

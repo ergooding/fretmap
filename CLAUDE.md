@@ -163,7 +163,9 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   song keeps a small summary in `sk.gp` (synced; no bytes). A file with no title or artist inside it gets them from an
   "Artist - Title" file name (`gpNameFromFile`; Evan chose this over a Claude Haiku step, 2026-12-13). Linking a typed song fills only empty fields.
   `gpOpenSong(id)` opens a song's file on the highway.
-  **Drill this part** (Evan, 2026-12-14; `songplay` with `data-part`, block `// ---- Drill this part`) sets `saved.spart` and, when the
+  A part's practice control (Evan, 2026-12-14; `partGoHTML`): with `sk.gp`, a **Practice this part ▾** menu (`spmenu`, `st.spm`) of
+  Song and Drill; without a file, a plain **Drill this part**. Both are `songplay` with `data-part` and `data-how`, and set `saved.spart`.
+  Drill = the part's chords, plan strum, `R.pat='quarters'` (not written to the song). Song (block `// ---- Drill this part`), when the
   song's file is in this browser (`songPartFile`), opens it looped on the part's bars (`gpOpenSongPart`): `gpPartBars` gives the file's
   parts as `gpSongParts` makes them, with unrolled bars; `songPartBars` takes part k when the song's part names still match the
   file's, else the nth part of the same name; no match = the part's chords in Drill with a note. ▶ Practice keeps the part picked last.
