@@ -476,6 +476,49 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }
+  // page links: a reply's View lines become buttons that set the page, checked against fretmap's own lists; Back puts it back
+  for(const wide of [true,false]){
+    const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const calls=[], replies=[];
+    w.fetch=async(url,o)=>{calls.push(JSON.parse(o.body)); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'}; return {ok:true,status:200,json:async()=>({usage:{input_tokens:1,output_tokens:1},...r})};};
+    const now=()=>JSON.stringify({m:X.st.mode,k:X.F.key,f:X.F.fam,o:X.F.mode,p:X.F.pos,v:[...X.st.visible].sort((a,b)=>a-b),lab:X.saved.labels,ex:X.st.ex?X.st.ex.ex:null});
+    const s0=now(), P=X.tuPg;
+    { const k=P('{"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | D Dorian: natural minor with a raised 6, so its 6 is the sound');
+      ok(!k.errs&&k.label==='Explore · D Dorian · whole neck'&&now()===s0,`${L} link: checked and labelled in fretmap's words, the page left as it was`,JSON.stringify(k.errs||k.label));
+      const e=s=>(P(s).errs||[]).join(' | ');
+      ok(/says Phrygian, but the link shows D Dorian/.test(e('{"key":"D","mode":"Dorian"} | E Phrygian'))&&/says E, but the link shows D Dorian/.test(e('{"key":"D","mode":"Dorian"} | E Phrygian')),`${L} link: a caption naming another key or mode is refused`,e('{"key":"D","mode":"Dorian"} | E Phrygian'));
+      ok(/names ♭6, which isn’t in D Dorian/.test(e('{"key":"D","mode":"Dorian"} | Dorian’s ♭6'))&&!e('{"key":"D","mode":"Dorian"} | the 6 and ♭7 of Dorian'),`${L} link: a caption's degrees must be in the scale`,e('{"key":"D","mode":"Dorian"} | Dorian’s ♭6'));
+      ok(/spells it B♭/.test(e('{"key":"Bb","scale":"major","mode":"Ionian"} | A♯ major')),`${L} link: the caption spells the key as fretmap does`,e('{"key":"Bb","scale":"major","mode":"Ionian"} | A♯ major'));
+      ok(/tempo isn’t a control/.test(e('{"tempo":90}'))&&/position "99" isn’t one of C Ionian/.test(e('{"key":"C","scale":"major","mode":"Ionian","position":99}'))&&/more than one scale/.test(e('{"mode":"Harmonic minor"}'))===false,`${L} link: unknown controls and positions are refused`,e('{"key":"C","scale":"major","mode":"Ionian","position":99}'));
+      ok(/\{2,2\} is D♭, not in C Ionian/.test(e('{"tab":"explore","key":"C","scale":"major","mode":"Ionian","note":[2,2]}'))&&/only on Explore/.test(e('{"tab":"drill","note":[2,1]}')),`${L} link: a clicked note must be in the scale, on Explore`,e('{"tab":"explore","key":"C","scale":"major","mode":"Ionian","note":[2,2]}'));
+      ok(!e('{"tab":"explore","key":"C","scale":"major","mode":"Ionian","chord":"Dm"}')&&/chord "D" isn’t one of C Ionian \(major\)’s chords/.test(e('{"tab":"explore","key":"C","scale":"major","mode":"Ionian","chord":"D"}')),`${L} link: a chord must be one of the key's`,e('{"tab":"explore","key":"C","scale":"major","mode":"Ionian","chord":"D"}'));
+      ok(/drill: .*pattern "zigzag"/.test(e('{"drill":{"ex":"box","pattern":"zigzag"}}'))&&/song needs a Guitar Pro file/.test(e('{"song":{"zoom":4}}'))&&/doesn’t parse|must start/.test(e('tab=explore')),`${L} link: drills are checked like sessions; song needs a file; JSON only`,e('{"drill":{"ex":"box","pattern":"zigzag"}}'));
+      const pm=P('{"tab":"explore","key":"A","scale":"pent","mode":"Minor pentatonic","degrees":["b3","5"]} | A minor pentatonic’s ♭3 and 5'); ok(!pm.errs&&/A Minor pentatonic · .* · R ♭3 5$/.test(pm.label),`${L} link: degrees to show, labelled as fretmap labels them`,JSON.stringify(pm.errs||pm.label));
+      ok(now()===s0,`${L} link: checking never changes the page`,now()); }
+    { // open, step through, go back
+      ok(X.tuPgGo('{"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole","degrees":["6"]} | Dorian’s 6'),`${L} link opens`);
+      ok(X.st.mode==='explore'&&X.F.key===2&&X.modeName()==='Dorian'&&d.getElementById('focusTitle').textContent==='D Dorian'&&[...X.st.visible].join()==='9',`${L} link: the page shows what the label says`,now()+d.getElementById('focusTitle').textContent);
+      const chips=[...d.querySelectorAll('.ivchip[data-act=iv]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent); ok(chips.join()==='6',`${L} link: Explore's degree chips agree`,chips.join());
+      ok(X.tuPgGo('{"tab":"explore","note":[3,7],"chord":"G"}'),`${L} second link opens`);
+      ok(X.st.lkSel===2&&X.st.lkPin==='G'&&X.F.key===2,`${L} link: a note explained and a chord shown, in the same key`,JSON.stringify([X.st.lkSel,X.st.lkPin]));
+      const sc=X.tuScreen(); ok(sc.tutor&&/opened your link/.test(sc.tutor.linkOpened||''),`${L} link: the tutor's screen says a link is open`,JSON.stringify(sc.tutor));
+      X.tuPgBack(); ok(now()===s0&&!X.st.tu.back,`${L} link: Back puts the player's own setup back`,now()+' vs '+s0);
+      ok(X.tuPgGo('{"drill":{"ex":"box","pattern":"thirds","goal":80},"key":"G","mode":"Mixolydian"}')&&X.st.mode==='drill'&&X.st.ex&&X.st.ex.ex==='box'&&X.F.key===7&&X.modeName()==='Mixolydian'&&X.D.pattern==='thirds',`${L} link: opens a drill without saving it`,now());
+      ok(!Object.values(X.LOG.routines||{}).some(r=>r.from==='tutor'),`${L} link: no session saved`);
+      X.tuPgBack(); ok(now()===s0,`${L} link: Back after a drill`,now()+' vs '+s0); }
+    { // in a reply: a button, a quiet note for a bad one, one retry
+      X.tuShow(true); X.st.tu.msgs.push({who:'me',t:'how do I use modes?'},{who:'ai',t:'Each mode is the same notes from a new root.\n\nView: {"tab":"explore","key":"D","scale":"major","mode":"Dorian"} | D Dorian\nView: {"tab":"explore","key":"E","scale":"major","mode":"Phrygian"} | E Dorian'}); X.tuRender();
+      const T=d.getElementById('tutor'), bs=T.querySelectorAll('.tu-link [data-tu=view]');
+      ok(bs.length===1&&/^▸ Explore · D Dorian/.test(bs[0].textContent)&&/Link not shown: the caption says Dorian, but the link shows E Phrygian/.test(T.textContent)&&!/View:/.test(T.textContent),`${L} link: a button for the good line, a quiet note for the bad one`,T.querySelector('.tu-msg.ai:last-child')&&T.querySelector('.tu-msg.ai:last-child').innerHTML.slice(0,400));
+      click(bs[0]); if(!wide) X.tuShow(true); ok(X.st.mode==='explore'&&X.F.key===2&&d.querySelector('#tutor .tu-back [data-tu=vback]'),`${L} link: the button opens it, and Back is offered`,now());
+      click(d.querySelector('#tutor [data-tu=vback]')); ok(now()===s0&&!d.querySelector('#tutor .tu-back'),`${L} link: the Back button`,now());
+      replies.push({content:[{type:'text',text:'Try it.\n\nView: {"tab":"explore","key":"D","mode":"Dorian","position":99} | D Dorian'}],stop_reason:'end_turn'});
+      const n=calls.length; d.getElementById('tuIn').value='modes?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+      const rq=calls[n+1]&&calls[n+1].messages.at(-1).content[0].text||'';
+      ok(/These View lines weren't shown as links/.test(rq)&&/position "99"/.test(rq),`${L} link: the tutor is asked once to correct a bad View line`,rq.slice(0,300)); }
+    ok(!errs.length,`${L} link errors`,errs.join(' | ')); w.close();
+  }
   // the tutor's tab exercises: the song's bars as tab (simplified in code), checked, drawn on the card, played on the highway, then the song comes back
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

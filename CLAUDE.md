@@ -354,6 +354,14 @@ future feature that listens to the guitar.
   The recall tool runs `tuRecallRun`: the query's vector, cosine against each message, added to the BM25 score scaled to
   0-1; a message with no matching word needs cosine ≥ `TU_VMIN`. Tests set `window.__fretEmbed` (texts → unit vectors)
   in place of the model; jsdom can't fetch it, so the real model is checked only in a browser.
+- Page links (Evan, 2026-12-14: the tutor can set any set of controls in bulk and give clickable links; block
+  `// ---- page links`). A reply line `View: {json} | caption` (`tuParas` → `tuPgHTML`). Fields (`TU_PG_F`): tab (`TU_PG_TAB`),
+  key, scale, mode, position, labels, Explore's show/degrees/note/chord, drill (one session item, checked by `tuCheck`, built by
+  `tuItems`, opened with `exStart`, not saved), song (zoom, simplify). `tuPg(spec)` checks it on the real state in a sandbox
+  (`tuPgSnap`/`tuPgPut` put everything back), writes the button's label from what the page will show, and refuses a caption that
+  names another key or mode, a degree the scale lacks, or {string,fret} notes. Bad lines get one retry in `tuCall` (with Shape
+  lines). `tuPgGo` applies it (keeping `st.tu.back`, the player's setup before the first link) and `tuPgBack` restores it ("Back
+  to where you were", `.tu-back`). Never the tuning. The screen sends `linksInYourLastReply` and `linkOpened`. smoke.js "page links".
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

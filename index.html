@@ -1182,6 +1182,13 @@ html:not(.wide) .tu-grip{display:none}
 .tu-err ul{margin:4px 0 0;padding-left:18px}
 .tu-busy{margin:0}
 .tu-in{border-top:1px solid var(--line);padding:9px 10px;display:flex;gap:8px;align-items:flex-end;flex:none}
+.tu-link{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:0 0 8px}
+.tu-link .chip{cursor:pointer;border-color:var(--gold);background:var(--surface);font-weight:600;font-size:.8rem;padding:5px 11px;white-space:normal;text-align:left}
+.tu-link .chip:hover{background:color-mix(in srgb,var(--gold) 14%,var(--surface))}
+.tu-link>span{font-size:.86em;color:var(--muted)}
+.tu-back{display:flex;align-items:center;gap:8px;padding:7px 10px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--gold) 12%,var(--surface));font-size:.78rem;flex:none}
+.tu-back span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tu-back .btn{flex:none;padding:5px 10px;font-size:.78rem}
 .tu-in textarea{flex:1 1 auto;width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--bg);color:var(--ink);resize:vertical;min-height:48px;max-height:160px}
 .tu-in .btn{flex:none;padding:9px 14px}
 .tu-prop{border:2px solid var(--gold);border-radius:12px;background:var(--surface);padding:10px;display:flex;flex-direction:column;gap:8px}
@@ -7824,7 +7831,8 @@ const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
 function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
   return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
-// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply)
+// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply);
+// "Shape: " lines are drawn as chord diagrams and "View: " lines become page links
 const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 // a "Shape:" line: frets low E to high e, an optional bar and a caption. fretmap draws it only if it checks out: playable
 // (four frets, four fingers), named from its notes, and, with a bar, every fretted note is one the open track plays there
@@ -7869,12 +7877,176 @@ function tuParas(t,live){
     if((m=/^offer:\s*(.+)$/i.exec(l))){endP(); endL(); offer=m[1]; continue;}
     if((m=/^note:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(`<p class="hint tu-note" data-tip="Kept in your tutor history on this computer, so later conversations can find it.">Remembered: ${tuInl(m[1])}</p>`); continue;}
     if((m=/^shape:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuShapeHTML(m[1])); continue;}
+    if((m=/^view:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuPgHTML(m[1])); continue;}
     if((m=/^(?:[-•*])\s+(.+)$/.exec(l))||(m=/^\d+[.)]\s+(.+)$/.exec(l))){ const tag=/^\d/.test(l)?'ol':'ul'; endP(); if(list&&list.tag!==tag) endL(); if(!list) list={tag,items:[]}; list.items.push(m[1]); continue;}
     endL(); para.push(l);
   }
   endP(); endL();
   if(offer) out.push(`<div class="tu-offer"><span class="lab">Suggested session</span><p>${tuInl(offer)}</p>${live?'<button class="btn primary" data-tu="offer" data-tip="Ask the tutor to put this session together. You still see it before anything is saved.">Set it up</button>':''}</div>`);
   return out.join('');
+}
+
+// ---- page links (Evan, 2026-12-14): a reply line "View: {json} | caption" becomes a button that sets fretmap's controls in
+// bulk to show what the tutor means: the tab, key, scale and mode, position, dot labels, Explore's degrees, clicked note and
+// chord, one Drill exercise (opened, not saved) and the open song's zoom and Simplify. tuPg checks it in a sandbox (the page
+// is put back as it was), writes the button's label itself from what the page will then show, and refuses a caption whose
+// key, mode or degrees disagree with it. tuPgGo applies it; the first link keeps the player's setup for "Back to where you were".
+const TU_PG_TAB={explore:'explore',quiz_name:'name',quiz_find:'find',drill:'drill',exercises:'practice',songs:'songs'};
+const TU_PG_TABN={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'};
+const TU_PG_WORDY=['Chromatic','Suspended','Altered']; // common words: they name a mode only when capitalized
+const TU_PG_F=['tab','key','scale','mode','position','labels','show','degrees','note','chord','drill','song'];
+const tuPgAcc=s=>String(s).replace(/#/g,'♯').replace(/(?<=[A-G])b/g,'♭'); // C# → C♯, Bb → B♭
+const tuPgDeg=s=>{const m=/^([♭♯♮b#]*)(\d{1,2})$/.exec(String(s).trim().replace(/^R$/,'1')); if(!m) return null; let n=+m[2]; if(n>7&&n<=13) n-=7; // 9 → 2, 11 → 4, 13 → 6
+  return n<1||n>7?null:m[1].replace(/b/g,'♭').replace(/#/g,'♯').replace(/♮/g,'')+n;};
+const tuPgLab=iv=>{const l=lab(iv)[0]; return l==='R'?'1':l;};
+function tuPgPc(s){const m=/^([A-G])([♯#]|[♭b])?$/.exec(String(s).trim()); if(!m) return null; return ({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]?/[♯#]/.test(m[2])?1:-1:0)+12)%12;}
+function tuPgSnap(){ return {mode:st.mode,F:{...F},D:{...D},R:{...R},labels:saved.labels,lkLock:saved.lkLock,lkChg:saved.lkChg,lkFing:saved.lkFing,lkFlab:saved.lkFlab,
+  fmode:saved.fmode,vis:[...st.visible],lkSel:st.lkSel,lkAt:st.lkAt,lkPin:st.lkPin,cbx:!!(st.cbx&&st.cbx.on),gpOff:gpOn()?!!st.gp.off:null,zoom:saved.gpZoom,acc:gpOn()?st.gp.acc||'':null,ex:st.ex}; }
+function tuPgPut(b){ // the page's own state back, as tuPgSnap kept it (no rendering)
+  Object.assign(F,b.F); Object.assign(D,b.D); Object.assign(R,b.R);
+  Object.assign(saved,{labels:b.labels,lkLock:b.lkLock,lkChg:b.lkChg,lkFing:b.lkFing,lkFlab:b.lkFlab,fmode:b.fmode});
+  st.visible=new Set(b.vis); st.lkSel=b.lkSel; st.lkAt=b.lkAt; st.lkPin=b.lkPin; if(st.cbx) st.cbx.on=b.cbx; st.mode=b.mode; refresh();
+}
+function tuPgParse(spec){ // "{json} | caption"
+  const s=String(spec||'').trim(); if(s[0]!=='{') return {errs:['it must start with a JSON object of controls, like {"tab":"explore","key":"D","mode":"Dorian"}']};
+  let depth=0, end=-1, q=false; for(let i=0;i<s.length;i++){const c=s[i]; if(q){if(c==='\\') i++; else if(c==='"') q=false; continue;} if(c==='"') q=true; else if(c==='{') depth++; else if(c==='}'&&!--depth){end=i; break;}}
+  if(end<0) return {errs:['its JSON object isn’t closed']};
+  let o; try{o=JSON.parse(s.slice(0,end+1));}catch(e){return {errs:[`its JSON doesn’t parse (${e.message})`]};}
+  return {o,cap:s.slice(end+1).replace(/^\s*\|\s*/,'').trim()};
+}
+function tuPg(spec){ // → {v (what to apply), label, cap, errs}
+  const P=tuPgParse(spec); if(P.errs) return P;
+  const o=P.o, cap=P.cap, errs=[], v={};
+  if(!o||typeof o!=='object'||Array.isArray(o)) return {errs:['it must be a JSON object']};
+  Object.keys(o).filter(k=>!TU_PG_F.includes(k)).forEach(k=>errs.push(`${k} isn’t a control a link can set (${TU_PG_F.join(', ')})`));
+  if(!Object.keys(o).some(k=>TU_PG_F.includes(k))) errs.push('it sets nothing');
+  if(o.tab!=null){ if(!TU_PG_TAB[o.tab]) errs.push(`tab must be one of ${Object.keys(TU_PG_TAB).join(', ')}`); else v.tab=TU_PG_TAB[o.tab]; }
+  if(o.key!=null){ const p=tuPgPc(o.key); if(p===null) errs.push(`key "${o.key}" isn’t a note name like D, F♯ or B♭`); else v.key=p; }
+  // the scale and mode, by id or name; a mode alone is looked for in every scale
+  const nm=x=>String(x).toLowerCase().trim(), fams=Object.keys(FAMS);
+  if(o.scale!=null){ const f=fams.find(k=>k===o.scale||nm(FAMS[k].name)===nm(o.scale)||nm(FAMS[k].name).split(' (')[0]===nm(o.scale)); if(!f) errs.push(`scale "${o.scale}" isn’t one of ${fams.join(', ')}`); else v.fam=f; }
+  if(o.mode!=null){ const mm=(f)=>FAMS[f].modes.findIndex(m=>{const n=nm(m[0]), alt=(/\(([^)]+)\)/.exec(n)||[])[1]; return n===nm(o.mode)||n.split(' (')[0]===nm(o.mode)||alt===nm(o.mode);});
+    const hits=(v.fam?[v.fam]:fams).map(f=>[f,mm(f)]).filter(x=>x[1]>=0);
+    if(!hits.length) errs.push(`mode "${o.mode}" isn’t a mode of ${v.fam?FAMS[v.fam].name:'any of fretmap’s scales'}${v.fam?` (${FAMS[v.fam].modes.map(m=>m[0]).join(', ')})`:''}`);
+    else if(hits.length>1&&!v.fam) errs.push(`mode "${o.mode}" is in more than one scale; give scale too`);
+    else {v.fam=hits[0][0]; v.mode=hits[0][1];} }
+  else if(v.fam) v.mode=v.fam===F.fam?F.mode:0;
+  if(o.labels!=null){ if(!['degrees','notes'].includes(o.labels)) errs.push('labels must be degrees or notes'); else v.labels=o.labels; }
+  const tab=v.tab||st.mode, xp=['show','degrees','note','chord'].filter(k=>o[k]!=null);
+  if(xp.length&&tab!=='explore') errs.push(`${xp.join(', ')} ${xp.length>1?'are':'is'} only on Explore; add "tab":"explore"`);
+  if(o.show!=null&&!['scale','chord_tones'].includes(o.show)) errs.push('show must be scale or chord_tones');
+  if(o.show!=null&&o.degrees!=null) errs.push('give show or degrees, not both');
+  if(o.drill!=null&&o.tab!=null&&v.tab!=='drill') errs.push('drill opens Drill, so tab must be drill or left out');
+  if(o.drill!=null&&xp.length) errs.push('drill and Explore’s controls don’t go together');
+  if(o.song!=null){ if(!gpOn()) errs.push('song needs a Guitar Pro file open, and none is');
+    else if(typeof o.song!=='object') errs.push('song must be an object with zoom and/or simplify');
+    else { const z=o.song.zoom, a=o.song.simplify;
+      if(z!=null&&![1,2,4,8,16].includes(z)) errs.push('song.zoom must be 1, 2, 4, 8 or 16 bars'); 
+      if(a!=null&&!GP_ACC.some(x=>x[0]===a)) errs.push(`song.simplify must be one of ${GP_ACC.map(x=>`"${x[0]}"`).join(', ')}`);
+      Object.keys(o.song).filter(k=>k!=='zoom'&&k!=='simplify').forEach(k=>errs.push(`song.${k} isn’t a song control (zoom, simplify)`));
+      if(!errs.length) v.song={...(z!=null?{zoom:z}:{}),...(a!=null?{simplify:a}:{})}; }
+    if(o.tab!=null&&v.tab!=='drill') errs.push('song shows on the highway, in Drill'); }
+  if(errs.length) return {errs,cap};
+  // the rest needs the page as the link would set it: work it out on the real state, then put everything back
+  const was=tuPgSnap(), lk=lkCache; let label=[], deg=[];
+  try{
+    if(v.key!=null||v.fam||xp.length) saved.fmode='key';
+    if(v.key!=null) F.key=v.key; if(v.fam){F.fam=v.fam; F.mode=v.mode;} if(F.key<0&&(xp.length||o.position!=null)) F.key=cur.key;
+    st.mode=tab; refresh();
+    if(o.position!=null){ const P=cur.pos, s=nm(o.position);
+      const p=s==='whole'||s==='whole neck'||o.position===-1?{lo:-1}:Number.isInteger(o.position)?P.find(p=>p.lo===o.position):P.find(p=>p.shape&&(nm(p.shape+' shape')===s||nm(p.shape)===s)||nm(p.label)===s);
+      if(!p) errs.push(`position "${o.position}" isn’t one of ${keyName()} ${modeName()}’s: "whole", ${P.map(p=>`${p.lo}${p.shape?` (${p.shape} shape)`:''}`).join(', ')}`);
+      else {v.pos=p.lo; F.pos=p.lo; refresh();} }
+    else if(v.key!=null||v.fam){ if(F.pos>=0&&!cur.pos.some(p=>p.lo===F.pos)){v.pos=-1; F.pos=-1; refresh();} } // a box of the old key isn't one of this one's
+    const labs=cur.allowed.map(i=>[i,tuPgLab(i)]);
+    if(o.degrees!=null){ if(!Array.isArray(o.degrees)||!o.degrees.length) errs.push('degrees must be a list like ["♭3","6"]');
+      else { const ivs=[]; o.degrees.forEach(d=>{const n=tuPgDeg(d); if(n==='1') return; const h=n&&labs.find(x=>x[1]===n); if(!h) errs.push(`degree "${d}" isn’t in ${keyName()} ${modeName()}, whose degrees are R ${labs.map(x=>lab(x[0])[0]).join(' ')}`); else ivs.push(h[0]);});
+        v.vis=ivs; st.visible=new Set(ivs); } }
+    if(o.show==='chord_tones'){ if(F.fam==='chrom') errs.push('All notes has no chord tones'); else {v.vis=chordTones(); st.visible=new Set(v.vis);} }
+    if(o.show==='scale') v.vis=cur.allowed.slice();
+    if(o.note!=null||o.chord!=null){ saved.lkLock=true; saved.lkChg=false; v.lock=true; }
+    if(o.note!=null){ const n=o.note;
+      if(!tuNoteOk(n)) errs.push('note must be [string, fret], string 1 the highest');
+      else { const s=6-n[0], q=pc(s,n[1]), iv=(q-cur.key+12)%12;
+        if(!cur.set.has(iv)) errs.push(`{${n[0]},${n[1]}} is ${noteName(q)}, not in ${keyName()} ${modeName()}`);
+        else if(!cur.whole&&n[1]>0&&(n[1]<cur.lo||n[1]>cur.hi)) errs.push(`{${n[0]},${n[1]}} is outside ${cur.posLabel}`);
+        else {v.note={s,f:n[1],q}; st.lkSel=q; st.lkAt={s,f:n[1]}; st.lkPin=null;} } }
+    if(o.chord!=null&&!errs.length){ const L=lkChords(), x=L.find(c=>c.ch.name===String(o.chord).replace(/#/g,'♯').replace(/(?<=^[A-G])b/,'♭'));
+      if(!x) errs.push(`chord "${o.chord}" isn’t one of ${keyName()} ${modeName()}’s chords${v.note?' that use that note':''} (${L.map(c=>c.ch.name).join(', ')||'none'})`); else {v.chord=x.ch.name; st.lkPin=x.ch.name;} }
+    if(o.drill!=null){ const it=o.drill;
+      if(!it||typeof it!=='object'||Array.isArray(it)) errs.push('drill must be one exercise item, as in propose_session');
+      else if(it.ex==='tab') errs.push('a tab goes in a session (propose_session), not a link');
+      else { const item={...it,why:'link'}; ['focus','move_on'].forEach(k=>delete item[k]); if(item.pos==null&&v.pos!=null&&item.ex!=='gploop') item.pos=v.pos;
+        const k=tuCheck({name:'link',items:[item],claims:[],reply:''});
+        k.errs.forEach(e=>errs.push('drill: '+e.replace(/^Item 1(?: \([a-z]+\))?: /,'')));
+        if(!k.errs.length){ const I=tuItems({items:[item]})[0]; v.drill={ex:I.ex,set:I.set}; } } }
+    if(errs.length) return {errs,cap};
+    // the button's words: what the page will show, in fretmap's own names
+    const E=v.drill&&exOf(v.drill.ex);
+    label.push(TU_PG_TABN[v.drill?'drill':tab]||tab);
+    if(v.drill) label.push(E?E.name:v.drill.ex);
+    if(!(v.drill&&v.drill.ex==='gploop')&&tab!=='songs'&&tab!=='practice'&&!(v.song&&!v.key&&!v.fam)) label.push(F.fam==='chrom'?`${keyName()}, all notes`:`${keyName()} ${modeName()}`,cur.whole?'whole neck':cur.posLabel.split(',')[0]);
+    if(v.drill) label.push(...tuChips({ex:v.drill.ex,set:v.drill.set},null).filter(c=>v.drill.ex==='gploop'||!/^Key of |^Whole neck$|, frets \d|^Frets \d/.test(c)&&!(/^One chord/.test(c)&&(v.drill.ex==='box'||v.drill.ex==='tech')))); // the key and position are said once
+    if(v.labels) label.push(v.labels==='notes'?'note names':'degrees');
+    if(o.show==='chord_tones') label.push('chord tones');
+    if(v.vis&&o.degrees!=null) label.push(`R ${v.vis.map(i=>lab(i)[0]).join(' ')}`);
+    if(v.note) label.push(`${noteName(v.note.q)} (${lab((v.note.q-cur.key+12)%12)[0]}) explained`);
+    if(v.chord) label.push(v.chord);
+    if(v.song){ if(v.song.zoom) label.push(`${v.song.zoom} bar${v.song.zoom>1?'s':''} in view`); if(v.song.simplify!=null) label.push(GP_ACC.find(x=>x[0]===v.song.simplify)[1]); }
+    deg=labs.map(x=>x[1]); const K=keyName(), M=modeName();
+    // the caption must agree with the page: its key, its mode and any degree it names
+    if(/\{\s*\d\s*,\s*\d{1,2}\s*\}/.test(cap)) errs.push('the caption names notes as {string,fret}; the button’s page shows them, so leave them out of it');
+    const modes=fams.flatMap(f=>FAMS[f].modes.map((m,i)=>({f,i,n:m[0]}))).flatMap(x=>{const a=[x.n,x.n.split(' (')[0]]; return [...new Set(a)].map(n=>({...x,n}));}).filter(x=>!/^(major|minor)$/i.test(x.n)).sort((a,b)=>b.n.length-a.n.length);
+    let rest=cap; const said=[];
+    for(const x of modes){ const re=new RegExp(`(?<![A-Za-z])${x.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![A-Za-z])`,TU_PG_WORDY.includes(x.n)?'g':'gi'); if(re.test(rest)){said.push(x); rest=rest.replace(re,' ');} }
+    said.filter(x=>!(x.f===F.fam&&x.i===F.mode)&&!(F.fam!=='chrom'&&FAMS[F.fam].name.split(' (')[0].toLowerCase()===x.n.toLowerCase())).forEach(x=>errs.push(`the caption says ${x.n}, but the link shows ${K} ${M}`));
+    const sw=[...new Set(modes.map(x=>x.n.split(' ')[0].toLowerCase())),'major','minor','pentatonic','blues','scale','mode','harmonic','melodic','natural'].join('|');
+    for(const m of cap.matchAll(new RegExp(`(?<![A-Za-z0-9])([A-G])([♯#♭b]?)(?=\\s+(?:${sw})(?![a-z]))`,'gi'))){ if(!/[A-G]/.test(m[1])) continue;
+      const w=tuPgAcc(m[1]+m[2]); if(tuPgPc(w)!==cur.key) errs.push(`the caption says ${w}, but the link shows ${K} ${M}`); else if(w!==K) errs.push(`the caption spells the key ${w}; fretmap spells it ${K} in ${M}`); }
+    for(const m of cap.matchAll(/(?<![\w♭♯♮#])([♭♯♮b#])(\d{1,2})(?!\d)/g)){ const n=tuPgDeg(m[1]+m[2]); if(n&&!deg.includes(n)) errs.push(`the caption names ${m[0]}, which isn’t in ${K} ${M} (R ${labs.map(x=>lab(x[0])[0]).join(' ')})`); }
+  } finally { tuPgPut(was); lkCache=lk; }
+  return errs.length?{errs,cap}:{v,label:label.filter(Boolean).join(' · '),cap};
+}
+function tuPgHTML(spec,live){
+  const k=tuPg(spec);
+  if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Link not shown: ${esc(k.errs.join('; '))}.</p>`;
+  return `<div class="tu-link"><button class="chip" data-tu="view" data-j="${esc(spec)}" data-tip="Set fretmap up like this. “Back to where you were” in the tutor puts your own setup back."${live===false?' disabled':''}>▸ ${esc(k.label)}</button>${k.cap?`<span>${tuInl(k.cap)}</span>`:''}</div>`;
+}
+function tuPgGo(spec){
+  const T=st.tu, k=tuPg(spec);
+  if(k.errs){T.msgs.push({who:'err',t:`That link can’t be opened now: ${k.errs.join('; ')}.`}); tuRender(); return false;}
+  if(!T.back) T.back=tuPgSnap();
+  const v=k.v, tab=v.drill?'drill':v.tab||st.mode;
+  stopMet(); st.paused=false;
+  if(st.ex&&!v.drill&&!v.song) exEnd();
+  if(gpOn()){ if(tab==='drill'&&!v.song&&!(v.drill&&v.drill.ex==='gploop')&&!st.gp.off&&(v.key!=null||v.fam||v.drill)) gpSwap(false); // Drill's own setup in place of the highway
+    else if(v.song&&st.gp.off) gpSwap(true); }
+  if(v.key!=null||v.fam||tab==='explore'&&focusSong()) saved.fmode='key';
+  if(v.key!=null) F.key=v.key; if(v.fam){F.fam=v.fam; F.mode=v.mode; D.chord=0;} if(v.pos!=null) F.pos=v.pos;
+  if(v.pos!=null||v.key!=null||v.fam){st.picking=false; refresh(); focusPosChanged();}
+  refresh(); st.visible=new Set(v.vis||cur.allowed);
+  if(v.labels){ fingOff(); saved.labels=v.labels==='notes'?'notes':'iv'; if(v.labels==='degrees'&&tab==='drill') D.ref='key'; }
+  if(tab==='explore'){ if(st.cbx) st.cbx.on=false; if(v.lock){saved.lkLock=true; saved.lkChg=false;}
+    st.lkSel=v.note?v.note.q:null; st.lkAt=v.note?{s:v.note.s,f:v.note.f}:null; st.lkPin=v.chord||null; st.lkHov=null; st.lkFv=null; st.lkFh=null; }
+  fillSelects(); save();
+  if(v.drill){ exStart({ex:v.drill.ex,set:v.drill.set}); }
+  else if(st.mode!==tab) setMode(tab);
+  else if(tab==='drill') regen(); else if(tab==='name'||tab==='find') newQuestion(); else render();
+  if(tab==='explore') render(); // the note and chord, drawn
+  if(v.song&&gpOn()){ if(v.song.zoom) saved.gpZoom=v.song.zoom; if(v.song.simplify!=null&&(st.gp.acc||'')!==v.song.simplify) gpAct('gpacc',{dataset:{v:v.song.simplify}}); save(); render(); }
+  T.pgNow=k.label; tuLog({kind:'player',action:'opened a link',link:k.label}); tuRender();
+  if(!wide) tuShow(false); // on a phone the tutor covers the page: show it
+  return true;
+}
+function tuPgBack(){ // the player's own setup, as it was before the first link
+  const T=st.tu, b=T.back; if(!b) return; T.back=null; T.pgNow=null; stopMet(); st.paused=false;
+  if(b.ex){ if(st.ex!==b.ex) exStart({rid:b.ex.rid,uid:b.ex.uid,ex:b.ex.ex,set:b.ex.base}); } else if(st.ex) exEnd();
+  if(gpOn()&&b.gpOff!=null&&!!st.gp.off!==b.gpOff) gpSwap(!b.gpOff);
+  if(gpOn()&&b.acc!=null&&(st.gp.acc||'')!==b.acc) gpAct('gpacc',{dataset:{v:b.acc}});
+  saved.gpZoom=b.zoom;
+  const m=b.mode; tuPgPut({...b,mode:st.mode}); fillSelects(); save();
+  if(st.mode!==m) setMode(m); else if(m==='drill') regen(); else if(m==='name'||m==='find') newQuestion(); else render();
+  tuRender();
 }
 
 // ---- what the tutor is sent
@@ -8095,7 +8267,9 @@ function tuScreen(lean){
   const nk=safe(()=>tuNeck(lean)); if(nk) o.neck=nk;
   const T=st.tu, t={open:!tuEl.hidden};
   if(T.prop) t.proposalOnScreen={name:T.prop.P.name,items:T.prop.items.map(it=>`${(exOf(it.ex)||{name:it.ex}).name}: ${tuChips(it).join(', ')}`),editing:!!T.edit};
-  const ai=[...T.msgs].reverse().find(m=>m.who==='ai'); if(ai){const sh=ai.t.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>m[1]).filter(x=>!tuShape(x).errs); if(sh.length) t.diagramsInYourLastReply=sh;}
+  const ai=[...T.msgs].reverse().find(m=>m.who==='ai'); if(ai){const sh=ai.t.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>m[1]).filter(x=>!tuShape(x).errs); if(sh.length) t.diagramsInYourLastReply=sh;
+    const lk=ai.t.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>tuPg(m[1])).filter(k=>!k.errs).map(k=>k.label); if(lk.length) t.linksInYourLastReply=lk;}
+  if(T.back) t.linkOpened=`the player opened your link${T.pgNow?` “${T.pgNow}”`:''}; the page shows it (they may have changed things since), and “Back to where you were” is offered`;
   o.tutor=t;
   const al=[...document.querySelectorAll('[role=alert]')].filter(tuSeen).map(e=>e.textContent.replace(/\s+/g,' ').trim().slice(0,200)).filter(Boolean).slice(0,5); if(al.length) o.notices=al;
   return o;
@@ -8162,7 +8336,7 @@ function tuAbout(){ // what the player has open as they write: the tags a later 
 const tuAboutText=a=>!a?'':[a.songName&&`${a.songName}${a.bars?` bars ${a.bars[0]}–${a.bars[1]}`:''}`,a.chords&&a.chords.join(' '),a.skillName,a.session&&a.session.name].filter(Boolean).join(' · ');
 function tuHReply(hid,texts){ // the tutor's answer to one message: its gist and its takeaway go on that exchange
   const full=texts.join('\n'), notes=[...full.matchAll(/^\s*note:\s*(.+)$/gim)].map(m=>m[1].trim()).filter(Boolean);
-  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|shape):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
+  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|shape|view):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
   const p={a:gist.slice(0,400)}; if(notes.length) p.note=notes.join('; ').slice(0,240);
   tuHSet(hid,p); tuEmbedSoon(hid);
 }
@@ -8313,11 +8487,11 @@ function tuSystem(){
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
     'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
     'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. chord_names (optional): one string per bar naming the chords under it, like "Am" or "Am F@3" (F from beat 3). fretmap checks it and draws it on the card.'];
-  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player is working on a song or a drill and tells you what is hard. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
+  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
 How to write:
 - Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
-- Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts.
+- Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts, except in a View line's caption, which fretmap checks against the page it opens.
 - Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way; how to work through it goes in the session's own words (below).
 - Make replies easy to scan, under about 120 words unless the player asks for more depth:
   - Start with a one-sentence direct answer.
@@ -8325,6 +8499,7 @@ How to write:
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
   - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
+  - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
@@ -8353,7 +8528,7 @@ How fretmap works:
 
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
 - Each of the player's messages comes with a "fretmap screen" block: what their screen shows at that moment (the tab, what's playing and where, the tempo, the chords and which one is lit, every dot on the neck, an open proposal, any notices) and what changed since their last message. fretmap reads it from itself, so it is the truth: trust it over anything earlier in the conversation, and when the player says "this", "here" or "now", they mean what it shows.
-- On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore and Quiz.
+- On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore (the key's scale on the neck, each degree in its own color, with chips to show or hide degrees; clicking a note explains it against the root and lists the key's chords that use it; clicking a chord shows its shape), Quiz (Name it and Find it) and Songs.
 - Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
 - fretmap can't hear the guitar. A run is the time from Play to stop; runs of 15 seconds or more are logged. After one, the player can press "Mark last run clean", which records it as clean at the tempo it ended at. Clean is the player's own judgment: no missed, buzzed or extra notes, and in time with the click.
 - An exercise's goal is a tempo in bpm (80 if none is given). Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
@@ -8747,7 +8922,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=15, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=16, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -8792,6 +8967,8 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     reply:j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n'),tools:j.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))});
   const shapes=lg.reply.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuShape(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,name:k.name||null};});
   if(shapes.length) lg.shapes=shapes;
+  const views=lg.reply.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuPg(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,label:k.label};});
+  if(views.length) lg.views=views;
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
   const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
@@ -8808,8 +8985,12 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
   if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
-    if(bad.length&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
-      st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nReply with only the corrected Shape lines, each "Shape: <six frets string 6 to string 1 as played in the context's tuning, like x-0-2-2-1-0> | bar <n> | <caption>", or one short line saying you'll leave the shape out.`}]});
+    const badV=text.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuPg(m[1])]).filter(([,k])=>k.errs);
+    if((bad.length||badV.length)&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
+      const say=[];
+      if(bad.length) say.push(`These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "Shape: <six frets string 6 to string 1 as played in the context's tuning, like x-0-2-2-1-0> | bar <n> | <caption>", or say in one short line that you'll leave the shape out.`);
+      if(badV.length) say.push(`These View lines weren't shown as links:\n${badV.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "View: {controls} | <caption>", or say in one short line that you'll leave the link out.`);
+      st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) ${say.join('\n')}\nReply with only the corrected lines.`}]});
       return tuCall(tries,1); }
     return; }
   const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
@@ -8922,6 +9103,7 @@ function tuRender(){
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+    ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
     <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
@@ -8963,6 +9145,8 @@ tuEl.addEventListener('click',e=>{
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
+    case 'view': tuPgGo(b.dataset.j); return;
+    case 'vback': tuPgBack(); return;
     case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
@@ -9134,7 +9318,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
