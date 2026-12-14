@@ -317,6 +317,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       { // the tutor's tools: song facts, options, and a draft checked one change at a time
         const si=X.tuSongInfo({what:'chords',from_bar:5,to_bar:8});
         ok(si.eachOnce&&si.eachOnce.join()==='1: Am (x02210),2: F (133211),3: G (320003)'&&/^Am ×2 \(bars 5–6\) → F/.test(si.songOrder),`${L} song_info chords`,JSON.stringify(si));
+        { const c0={focus:{key:'A'},song:{file:'f',bars:'1–8'.repeat(40),yourSpeed:'50%',chordsOn_X:{a:1}},progress:['p']}, D0=X.tuCtxDiff(c0,null), c1={focus:{key:'A'},song:{file:'f',bars:'1–8'.repeat(40),yourSpeed:'60%'},progress:['p']}, D1=X.tuCtxDiff(c1,D0.flat), D2=X.tuCtxDiff({...c1,song:{...c1.song,file:'g'}},D1.flat);
+          ok(!D0.part&&JSON.stringify(D1.part)==='{"song":{"yourSpeed":"60%"},"noLongerSent":["song: chordsOn_X"]}'&&!D2.part,`${L} the context sends only the parts that changed`,JSON.stringify([D1.part,D2.part])); }
+        ok(X.tuBarSpan([3,4,5,9])==='3–5, 9'&&/from the notes in the file/.test(si.about||''),`${L} song_info says where its chords come from`,JSON.stringify([X.tuBarSpan([3,4,5,9]),si.about]));
         const fe=X.tuSongInfo({what:'feel',from_bar:5,to_bar:8}); ok(fe.feel==='straight'&&fe.steps&&Object.values(fe.steps).every(t=>/: 1 /.test(t)),`${L} song_info feel`,JSON.stringify(fe));
         const op=X.tuOptions('prog'); ok(op.fields.rpat.some(x=>/^boom: Boom-chuck/.test(x))&&op.fields.rpat.some(x=>/^faithful: Down, down-up, up-down-up: 1 down · 2 down · 2& up · 3& up · 4 down · 4& up$/.test(x)),`${L} exercise_options strums`,JSON.stringify(op.fields.rpat.slice(0,6)));
         const R=X.tuDraftOps([{op:'clear'},{op:'name',value:'Lick chords'},{op:'progression_from_song',from_bar:5,to_bar:8},
@@ -625,6 +628,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     { const tip=d.querySelector('#exhead .extip'); ok(tip&&/^LeadFocus: Each note on the click\.Move on when: it reaches the top speed\.?How to use this session/.test(tip.textContent)&&X.LOG.routines[X.saved.rid].how&&X.LOG.routines[X.saved.rid].items[0].tip.focus==='Each note on the click.',`${L} Drill shows the step's focus`,tip&&tip.textContent); }
     const g=X.gp; ok(X.st.ex&&X.st.ex.ex==='tab'&&g&&g.tab&&g.keep&&g.keep.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden&&g.bars.length===2&&g.loop.join()==='0,1'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9&&d.querySelector('#exhead .tu-tab'),`${L} tab plays on the highway`,JSON.stringify([X.st.ex&&X.st.ex.ex,g&&g.name,g&&g.loop]));
     ok(X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' ')==='1/8 2/8 3/7 4/7 3/7 3/5 4/7'&&/Tab: Lick/.test(X.tuScreen().highway.file),`${L} the highway plays the tab's notes`,X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' '));
+    { // a song loop proposed while a tab plays is checked against the song file, not the tab (log 2026-12-13)
+      const lp={ex:'gploop',a:5,b:8,from:60,to:85,step:5,why:'x'}, e=X.tuCheck({name:'x',items:[lp],claims:[]}).errs, its=X.tuItems({name:'x',items:[lp]});
+      ok(!e.length&&its[0].set.file==='highway-demo.gp5'&&its[0].set.a===5,`${L} a song loop is checked against the song while a tab plays`,JSON.stringify([e,its[0].set])); }
     d.querySelector('[data-act=exnext]').click(); await wait(10);
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&X.gp&&!X.gp.tab&&X.gp.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden,`${L} the song comes back after the tab`,JSON.stringify([X.gp&&X.gp.name,X.st.ex&&X.st.ex.ex]));
     { // a proposal without its own words is sent back once, then shown anyway

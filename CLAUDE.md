@@ -274,7 +274,7 @@ future feature that listens to the guitar.
   (`tuSystem`, built from the builder's own lists, plus a walkthrough of what the player sees and `TU_EXAMPLES`, whose
   rejected items smoke.js checks against `tuCheck`; update the walkthrough when the behavior it describes changes) must stay byte-stable (no times, no state): it carries a 1h
   `cache_control` breakpoint (tools + system, ~2.7k tokens, above the 512 minimum), and a top-level 1h `cache_control`
-  caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`).
+  caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`), and then only its changed parts (`tuCtxDiff`: top-level keys and `song.*` one by one, against `st.tu.ctxParts`; whole for a first context, another song file, or when most of it changed), so a speed or loop change doesn't resend the bars.
   `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
   reply in `st.tu.last`, shown in ⚙ and on the model pill's tip. With no key nothing is sent.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
@@ -307,7 +307,7 @@ future feature that listens to the guitar.
   song loops and tabs. The tutor: item `ex:'tab'` (title, tempo, time, bars, from, to, step; `tuSetOf` adds the neck's
   tuning and the track's capo), `song_info` what `tab` (`tabFromSong`: the open track's bars as tab, `simplify` beats,
   first_note, top_note, bass_note, no_effects done in code), `tabAscii` draws it on the card and in the builder. Tools and
-  `tuContext` read the song file (`st.gp.keep`) while a tab plays. Evan asked for this to build up to hard songs step by step.
+  `tuContext` read the song file (`st.gp.keep`) while a tab plays, and so do `tuCheck` and `tuItems` for a song loop (`tuSongGp`). Evan asked for this to build up to hard songs step by step.
 - Session commentary and kinds (Evan: say how to use a session; keep chords and single-note lead apart, and build up leads
   over their chords): `propose_session` takes `how_to_use`, each item `focus` and `move_on` (`TU_TALK`, allowed on every
   item; edit_draft can set them). `tuGuideErrs` asks for them once in `tuCall` (not in `tuCheck`); a second proposal
@@ -321,7 +321,7 @@ future feature that listens to the guitar.
   drawn over the tab by `tabAscii`, and named over the highway (`song.tabChords`, `gpChords` with `chordSrc.from:'tab'`);
   `tabFromSong` fills them from the chord track.
 - Tools besides `propose_session` (`TU_TOOLS_MORE`, run in `tuRunTool`; `tuCall` loops, up to 12 rounds a message): `song_info`
-  (`tuSongInfo`: chords each once and the song order, hardest changes, strum feel with each pattern's steps), `exercise_options`
+  (`tuSongInfo`: chords from `tuChordTrack` = `gpChordTrack`, the chord lane's guitar, falling back to the open track in bars where it plays none, said in `fromYourTrack`; chords each once and the song order, hardest changes, strum feel with each pattern's steps), `exercise_options`
   (`tuOptions`), `edit_draft` (`tuDraftOps` on `st.tu.draft`: name, progression_from_song, progression, add, set, unset,
   remove, move, clear; a change that makes its item invalid is refused, and every answer shows the draft as the card
   will, from `tuDraftView`). `propose_session` with `use_draft:true` proposes the draft. Evan wants generic tools plus
