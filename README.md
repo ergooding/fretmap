@@ -4,6 +4,18 @@ A guitar fretboard trainer that runs as a single page: intervals, scales and mod
 
 **Live:** https://ergooding.github.io/fretmap/
 
+## Set it up
+
+Use it right away at the live address above: everything works there, Guitar Pro files and the tutor included, because
+nothing needs a server. Your files, progress and API key stay in your own browser.
+
+To run your own copy, clone the repo and, with [Claude Code](https://claude.com/claude-code), run **`/setup-fretmap`**
+in the folder. It walks you through it step by step: checking for Node.js, starting fretmap with `npm start`
+(http://localhost:8000/), getting a Claude API key for the tutor (its own workspace with a spend limit, pasted only
+into the tutor's ⚙ and never into a file or the repo), and a short tour. Without Claude Code: install Node.js 18+, run
+`npm start`, and open http://localhost:8000/. Each address keeps its own progress; move it with Exercises › Sync and
+backup.
+
 ## Modes
 
 - **Explore**: see every degree of a scale around the key. It draws the neck the way Drill does: the whole neck in a 7-fret window you scroll, a card beside the neck with the same What the neck shows key, and Show: Chord tones as solid chord tones over pearl passing tones. The lock beside the position arrows (on by default) keeps the key and position when you click: a click explains the note against the root (its degree and interval, what it tends to do, its neighbors, whether your pentatonic has it, where it sits and how to find it from R, with lines on the neck from each R), and narrows the chord list to the chords that use it. Before you click, the list shows every chord of the key, triads or with Add 7ths, each shape inside the position. Hover a chord to see it on the neck, click it to hear it and keep it there. Unlocked, a click makes that note the key. With a song in focus, it explains the song instead: its key and the pentatonic to solo with, what each chord does there, the notes and mode to play over it (with swaps for chords from outside the key), and how it leads into the next chord.
@@ -41,8 +53,10 @@ The layout switches between phone and desktop based on the window shape. The ◐
 
 - `index.html`: the whole app, with no build step. Edit it and push; GitHub Pages redeploys in about a minute.
 - `tests/`: checks that run the app in a simulated browser (jsdom). Run `npm install` once. `tests/fixtures/` holds tiny self-made Guitar Pro files for the file reader's checks.
-  - `npm test` runs the **smoke** tests (`tests/smoke.js` and `tests/tuning.js`, a few seconds): the page starts from any saved setup, every tab renders in both layouts, and the core actions work. Run it before each commit.
+  - `npm test` runs the **smoke** tests (`tests/smoke.js`, `tests/tuning.js` and `tests/hosted.js`, a few seconds): the page starts from any saved setup, every tab renders in both layouts, and the core actions work. Run it before each commit.
   - `npm run test:regression` runs the full **regression** suite (boot, tips, rhythm, log and the exhaustive audit, about 15 minutes). It runs on GitHub Actions after each push to main, which is when Pages deploys (`.github/workflows/regression.yml`), and can be started by hand from the Actions tab.
+- `serve.js`: `npm start` serves this folder at http://localhost:8000/ (only to this computer; no dependencies).
+- `.claude/skills/setup-fretmap/`: the `/setup-fretmap` Claude Code skill for new players.
 - `.nojekyll`: tells GitHub Pages to serve the files as-is.
 
 ## Running the tests

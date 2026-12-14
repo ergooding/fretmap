@@ -11,7 +11,15 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   A push to `main` redeploys in about a minute.
 - The whole app is one self-contained `index.html` (about 560 KB, about 6,600 lines, some very long): inline CSS and
   JS, no build step, no framework. The only outside resource is the Sora font from Google Fonts. Keep it that way.
-- `package.json` exists only for the tests (dev dependency: jsdom). `node_modules/` is ignored by git.
+- `package.json` is for the tests (dev dependency: jsdom) and `npm start`, which runs `serve.js`: a dependency-free static
+  server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git` and `node_modules`).
+  `node_modules/` is ignored by git.
+- Sharing (Evan, 2026-12-14): `.claude/skills/setup-fretmap/SKILL.md` is the `/setup-fretmap` skill a new player runs after
+  cloning (Node check, `npm start`, Claude API key in its own Console workspace with a spend limit, pasted only into the
+  tutor's ⚙, never into chat or a file, a short tour). The README's "Set it up" points to it. Every feature, Guitar Pro
+  and the tutor included, works on GitHub Pages too (Evan chose to keep them there): nothing needs a server, and files,
+  progress and the key stay in each visitor's browser, per address. Keep the skill's tour and steps in step with the
+  app, and never add a feature that needs a server or a key on disk without updating it.
 
 ## Working rules (Evan's)
 
@@ -36,7 +44,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 
 | Command | What | Time | When |
 | --- | --- | --- | --- |
-| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js` then `tests/tuning.js` (drop D, DADGAD, open G, half step down, standard: names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit` in turn | about 15 min | after a deploy |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
