@@ -272,6 +272,15 @@ Evan, 2026-12-14: one result UI and one progress text for every exercise, so a f
   speed against the top. `exProgress` (n of m chips ✓) is only the library's breadth (Your songs, the tutor's overview).
 - Choice names: `rowLabel` names your own progression or a song's chords by name (`choiceProg`), never `mine-…`.
 
+Exercises tab layout (Evan approved layout A, 2026-12-14; mockup https://claude.ai/artifact/8LT9VpMCuauqQ8Ha6ok7vj), block
+`// ---- the Exercises tab`: left = `.expick` (the started, unfinished session last played; action `expick`), `#exFind` (`st.exQ`, redraws
+`#exGroups` only), `exGroupsHTML` (sessions by `routineSong(r)`, `foldAt('exg:<song|none|done>')`, which start shut unless they hold
+the open session); middle = the session (`exStepsHTML`: a `.exkind` header when `tip.kind` changes, Focus / Move on when in
+`exItemHTML`, How to use in fold `exhow`, Open the song = `exsong`); right = `sessRuns(r)` (entries tagged `rid`/`uid` by `exTag()` in
+`logStop`, `gpLogBegin`, quiz entries; older ones matched by `stepRun`) and the library in `foldAt('exlib')`. `routineSong`: `r.song` if
+set (`''` = none, from Edit's `#exSong`; `tuAccept` saves `tuAbout().song`), else a song loop's file, a song's chords, or a song named in
+the session or its progression. `itemLabel` names a step by its own progression, `Song loop, bars a–b` or `Tab: name`.
+
 To add an exercise type: give it an entry in `EXS` (or an `exOf` case like `GPLOOP_EX`/`TAB_EX`), log its runs as `LOG` entries with
 `bpm` (or `pct`), `secs` and `passes`, show `resultHTML` in its play bar with its own action calling `gradeEntry`, and add a
 branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit it.

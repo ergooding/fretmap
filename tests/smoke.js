@@ -381,7 +381,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(calls[k0].b.messages.at(-1).content[0].type==='tool_result'&&calls[k0].b.messages.at(-1).content[0].tool_use_id==='tu1',`${L} tutor reports the accept`);
     ok(!q('.tu-prop')&&q('.tu-err'),`${L} tutor refuses a bad proposal`);
     { const sentH=calls[k0].b.messages.at(-1).content.map(x=>x.text||'').join(' ');
-      ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
+      ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop, bars 5–6 at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
       const lsH=JSON.parse(w.localStorage.getItem('fret-tutor-history-v1')||'{}');
       ok(lsH.items&&lsH.items.length===X.tuHist().length&&!('tuhist' in X.LOG)&&!/pull-offs in bar 5/.test(JSON.stringify(X.LOG)),`${L} tutor history stays out of the practice log`);
       { // the tutor's memory: each exchange tagged with what was open, its answer and Note kept; results linked both ways; recall and progress tools
@@ -666,6 +666,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(d.querySelector('[data-act=exedit]')); click(d.querySelector('[data-act=exdel][data-i="1"]'));
     ok(r.items.length===2&&d.querySelector('[data-act=exundo]'),`${L} step removed, Undo shown`);
     click(d.querySelector('[data-act=exundo]')); ok(r.items.map(x=>x.uid).join()===ids.join()&&!d.querySelector('[data-act=exundo]'),`${L} Undo puts the step back`,r.items.map(x=>x.uid));
+    { // the page: sessions by song, pick up where you stopped, this session's practice, steps named by their own progression
+      const fire=(el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true})), redraw=()=>{click(d.querySelector('[data-mode=drill]')); click(d.querySelector('[data-mode=practice]'));};
+      const nm=d.querySelector('#exName'); nm.value='Keep me: the chords'; fire(nm,'change');
+      X.LOG.progs=X.LOG.progs||{}; X.LOG.progs['mine-test']={id:'mine-test',name:'Keep me changes',key:7,created:1,updated:1,bars:[{name:'G',frets:'320003'},{name:'C',frets:'x32010'}]};
+      r.items.push({uid:'ptest',ex:'prog',set:{prog:'mine-test'},tip:{kind:'chords',focus:'Keep the strum going.',moveOn:'it is clean at the goal'}});
+      click(d.querySelector('[data-act=exdone]')); X.LOG.runs[r.id]={at:1,done:[],t:Date.now()};
+      X.LOG.sessions.push({start:Date.now(),end:Date.now(),entries:[{id:'etest',skill:'prog:x',t:Date.now(),secs:300,bpm:[60,64],rid:r.id,uid:'ptest',grade:'mostly'}]});
+      redraw(); const txt=d.querySelector('.expage').textContent;
+      const grp=[...d.querySelectorAll('.exgroups>.fold')].find(f=>/Keep me/.test(f.querySelector('summary').textContent));
+      ok(grp&&grp.open&&/The chords/.test(grp.textContent),`${L} page: session filed under its song`,grp&&grp.textContent);
+      ok(/Resume at 2/.test(d.querySelector('.expick')?.textContent||''),`${L} page: pick up where you stopped`);
+      ok(/Keep me changes/.test(txt)&&!/mine-test/.test(txt)&&/Focus: Keep the strum going/.test(txt)&&d.querySelector('.exkind')?.textContent==='Chords',`${L} page: step named by its progression, with its kind and focus`,txt.slice(0,400));
+      ok(/Keep me changes/.test(d.querySelector('.exrun')?.textContent||'')&&/5 min · 60→64 bpm · Mostly/.test(d.querySelector('.exrun').textContent),`${L} page: this session's practice`,d.querySelector('.exrun')?.textContent);
+      ok(d.querySelector('.exlib>.fold')&&!d.querySelector('.exlib>.fold').open,`${L} page: library folded as Add an exercise`);
+      click(d.querySelector('[data-act=exedit]')); const sg=d.querySelector('#exSong'); sg.value=''; fire(sg,'change'); click(d.querySelector('[data-act=exdone]'));
+      ok([...d.querySelectorAll('.exgroups>.fold summary')].some(s=>/Not tied to a song/.test(s.textContent))&&r.song==='',`${L} page: Edit sets no song`);
+      const fd=d.querySelector('#exFind'); fd.value='nothing like it'; fire(fd,'input'); ok(/No session matches/.test(d.querySelector('#exGroups').textContent),`${L} page: search`);
+      fd.value=''; fire(fd,'input');
+    }
     ok(!errs.length,`${L} delete errors`,errs.join(' | ')); w.close();
   }
   console.log('smoke checks done, bad',bad); process.exit(bad?1:0);

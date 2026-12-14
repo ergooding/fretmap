@@ -842,8 +842,8 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .exgrp{font-size:.8rem;font-weight:700;margin-top:4px}
 .extile{display:flex;flex-direction:column;align-items:stretch;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 10px}
-.et-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.intag{font-size:.7rem;font-weight:700;background:color-mix(in srgb,var(--gold) 22%,var(--surface));border-radius:8px;padding:2px 8px;white-space:nowrap;color:var(--ink)}
+.et-h{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.intag{font-size:.7rem;font-weight:700;background:color-mix(in srgb,var(--gold) 22%,var(--surface));border-radius:8px;padding:2px 8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;color:var(--ink)}
 .et-f{display:flex;gap:6px;justify-content:flex-end;align-items:center}
 .extile .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
 .extile small{color:var(--muted);font-size:.76rem}
@@ -851,7 +851,28 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .chip.add{border-style:dashed}
 .app.wide.m-practice:not(.m-songs){grid-template-areas:"head head" "goal goal" "panel panel" "panel panel"}
 .app.wide.m-practice .side{display:none}
-.app.wide.m-practice .panel>.expage{max-width:1500px;display:grid;grid-template-columns:250px minmax(0,1fr) 360px;gap:22px;align-items:start}
+.app.wide.m-practice .panel>.expage{max-width:1500px;display:grid;grid-template-columns:280px minmax(0,1fr) 340px;gap:22px;align-items:start}
+.expick{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:2px solid var(--gold);background:var(--surface);border-radius:12px;padding:10px 12px;line-height:1.35}
+.expick small{color:var(--muted);font-size:.78rem}
+.expick .btn{margin-top:4px}
+.exgroups{display:flex;flex-direction:column;gap:6px}
+.exgroups>.fold{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:7px 10px}
+.exgroups>.fold>summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:.9rem}
+.exgroups>.fold>summary small{color:var(--muted);font-size:.74rem;margin-left:auto}
+.exgroups>.fold .exsess-list{flex-direction:column;margin-top:6px}
+.exgroups>.fold .exsess-item{align-self:stretch;border-color:transparent;background:none}
+.exgroups>.fold .exsess-item[aria-pressed="true"]{border-color:var(--gold);background:var(--bg)}
+.exgroups>.exsess-item{align-self:stretch}
+.exi .tx small.extalk{color:var(--ink)}
+.exkind{margin:6px 0 -2px}
+.exruns{display:flex;flex-direction:column;gap:6px}
+.exrun{list-style:none;margin:0;padding:8px 12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:.8rem}
+.exrun li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.exrun-r{color:var(--muted);font-variant-numeric:tabular-nums}
+.exrun b.ok{color:var(--good)}
+.exlib>.fold>summary{font-weight:600}
+.exlib>.fold>summary small{color:var(--muted);font-weight:400}
+#exSong{font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
 .app.wide .exsess-list{flex-direction:column;overflow:visible}
 .app.wide .exsess-item{align-self:stretch}
 .sets-top small{color:var(--muted);font-size:.8rem;font-weight:400}
@@ -2908,11 +2929,12 @@ function logStart(){
   if(D.where==='cycle') lg.cur.shapes=[F.pos];
 }
 function logPass(){if(lg.cur){lg.cur.passes++; lg.cur.bpm[1]=saved.bpm;}}
+const exTag=()=>st.ex&&st.ex.rid?{rid:st.ex.rid,uid:st.ex.uid}:{}; // the session step a run was played in, for the Exercises tab's list of this session's practice
 function logStop(){
   const e=lg.cur; lg.cur=null; if(!e) return;
   const t=now(), secs=Math.round((t-e.t0)/1000); if(secs<MIN_SECS) return;
   e.bpm[1]=saved.bpm;
-  const out={id:rid('e'),skill:e.skill,t:e.t0,secs,bpm:e.bpm,sub:e.sub,passes:e.passes};
+  const out={id:rid('e'),skill:e.skill,t:e.t0,secs,bpm:e.bpm,sub:e.sub,passes:e.passes,...exTag()};
   ['pattern','chord','prog','plan','swing','tech','shapes'].forEach(k=>{if(e[k]!==undefined&&!(k==='tech'&&e[k]==='any')) out[k]=e[k];});
   const s=sessionFor(e.t0); s.entries.push(out); s.end=Math.max(s.end,t);
   lg.last=out; exRunMark(); saveLog(); tuLinkEntry(out);
@@ -2921,7 +2943,7 @@ function logAnswer(iv,ok){
   const t=now(); let q=lg.quiz;
   if(!q||t-q.lastT>QUIZ_GAP||q.m!==st.mode){ // Name it and Find it are logged apart
     if(!LOG.skills.iv) LOG.skills.iv={kind:'iv',name:'Intervals (Name it and Find it)'};
-    const e={id:rid('e'),skill:'iv',t,secs:0,asked:0,right:0,miss:{},q:st.mode}; sessionFor(t).entries.push(e);
+    const e={id:rid('e'),skill:'iv',t,secs:0,asked:0,right:0,miss:{},q:st.mode,...exTag()}; sessionFor(t).entries.push(e);
     q=lg.quiz={id:e.id,lastT:t,m:st.mode};
   }
   const e=findEntry(q.id); if(!e) {lg.quiz=null; return logAnswer(iv,ok);}
@@ -4151,8 +4173,13 @@ function dayText(t){
   return d<=0?'today':d===1?'yesterday':d<7?new Date(t).toLocaleDateString('en-US',{weekday:'long'}):new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 }
 const items=r=>r.items.filter(it=>exOf(it.ex)); // a saved setup you deleted drops out of its sessions
-function itemLabel(r,it){ // the exercise's name, plus its main choice when the session has it more than once
-  const E=exOf(it.ex), s=fillSet(it.ex,it.set), twice=r.items.filter(x=>x.ex===it.ex).length>1;
+function itemLabel(r,it){ // a step's name: your own progression or song by its name, a loop by its bars, else the exercise's name plus its main choice when the session has it more than once
+  const E=exOf(it.ex); if(!E) return '';
+  const s=fillSet(it.ex,it.set), own=mineProg(s.prog)||/^song:/.test(s.prog||'')&&LOG.skills[s.prog]?choiceProg(s.prog):'';
+  if(E.loop) return s.tab?`Tab: ${s.tab.name||'tab'}`:`Song loop, bars ${s.a}–${s.b}`;
+  if(own&&E.rows.some(x=>x.k==='prog')) return own;
+  if(own&&s.prog!=='one') return `${E.name} over ${own}`;
+  const twice=r.items.filter(x=>x.ex===it.ex).length>1;
   if(!twice||!E.rows.length) return E.name;
   const main=E.rows[0].k==='pos'?'':rowLabel(E.rows[0],s[E.rows[0].k]);
   return main?`${E.name} · ${main}`:E.name;
@@ -4594,42 +4621,114 @@ function renderEx(){
   exStripEl.hidden=!strip; exStripEl.innerHTML=strip?exStripHTML():'';
   appEl.classList.toggle('has-ex',show); appEl.classList.toggle('has-strip',strip);
 }
-// ---- the Exercises tab: your sessions, the open session, and the library
+// ---- the Exercises tab (Evan approved layout A, 2026-12-14; mockup https://claude.ai/artifact/8LT9VpMCuauqQ8Ha6ok7vj): pick up where
+// you stopped and your sessions grouped by song on the left, the open session in the middle (steps under the tutor's kinds, with
+// Focus and Move on when), this session's practice and the library, folded as Add an exercise, on the right
+const kindLabel=k=>{try{return TU_KIND[k]||'';}catch(e){return '';}}; // the tutor's section comes later in the file
+const talkText=t=>{try{return tuText(t);}catch(e){return esc(t);}};
+const isSong=id=>!!id&&!!LOG.skills[id]&&LOG.skills[id].kind==='song'&&!LOG.skills[id].gone;
+function routineSong(r){ // the song a session is for: the one it was made or set for, else the file its song loop plays, else a song it names
+  if(r.song!==undefined) return isSong(r.song)?r.song:null; // '' = set to no song in Edit
+  const songs=songSteps(), lc=x=>String(x||'').toLowerCase().trim();
+  for(const it of r.items){ const s=it.set||{};
+    if(it.ex==='gploop'&&s.file){const m=songs.find(({s:sk})=>sk.gp&&sk.gp.file===s.file); if(m) return m.id;}
+    if(isSong(s.prog)) return s.prog; if(it.ex==='songs'&&isSong(s.song)) return s.song; }
+  const names=[lc(r.name),...r.items.map(it=>{const M=mineProg((it.set||{}).prog); return M?lc(M.name):'';}).filter(Boolean)];
+  const by=test=>songs.filter(({s})=>lc(s.name).length>=3&&names.some(n=>test(n,lc(s.name)))).sort((a,b)=>b.s.name.length-a.s.name.length)[0];
+  const m=by((n,x)=>n.startsWith(x))||by((n,x)=>new RegExp(`\\b${x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`).test(n));
+  return m?m.id:null;
+}
+function shortName(r,sid){ // a session's name without its song's name in front
+  const n=sid&&LOG.skills[sid].name, m=n&&r.name.match(new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\s*[:\\-–—·]\\s*(.+)$`,'i'));
+  return m?m[1].charAt(0).toUpperCase()+m[1].slice(1):r.name;
+}
+function stepRun(o,e){ // is this logged run a run of session step o ({it, E, s})
+  const s=o.s;
+  if(o.E.loop) return s.tab?e.skill.startsWith(`tab:${gpSlug(s.tab.name||'tab')}:`):/^gp:/.test(e.skill)&&!!e.bars&&e.bars[0]===+s.a&&e.bars[1]===+s.b&&e.skill.split(':')[2]===String(s.ti||0);
+  if(isQuiz(o.E)) return e.skill==='iv'&&e.q===s.quiz;
+  return o.E.id!=='songs'&&!!e.bpm&&setupRun(s,e);
+}
+function sessRuns(r){ // this session's runs, newest first: tagged with it (from 2026-12-14), else a run of one of its steps since it was made
+  const its=r.items.filter(it=>exOf(it.ex)).map(it=>({it,E:exOf(it.ex),s:fillSet(it.ex,it.set)})), out=[];
+  LOG.sessions.forEach(x=>x.entries.forEach(e=>{
+    const o=e.rid?e.rid===r.id&&(its.find(o=>o.it.uid===e.uid)||{it:null}):e.t>=(r.created||0)&&its.find(o=>stepRun(o,e));
+    if(o) out.push({e,it:o.it});}));
+  return out.sort((a,b)=>b.e.t-a.e.t);
+}
+function runRowHTML(r,{e,it}){
+  const sp=(a,u)=>a&&a.length?`${a[0]===a[1]?a[1]:`${a[0]}→${a[1]}`}${u}`:'', g=gradeOf(e), gl=(RESULTS.find(x=>x[0]===g)||[])[1];
+  const how=e.skill==='iv'?`${e.right} of ${e.asked} right`:e.pct?sp(e.pct,'%'):sp(e.bpm,' bpm');
+  return `<li><span><b>${dayText(e.t)}</b> · ${esc(it?itemLabel(r,it):'a step since removed')}</span><span class="exrun-r">${Math.max(1,Math.round((e.secs||0)/60))} min${how?` · ${how}`:''}${gl?` · <b class="${g==='clean'?'ok':''}">${gl}</b>`:''}</span></li>`;
+}
 function exItemHTML(r,it,k,next){
   const E=exOf(it.ex); if(!E) return ''; // a saved setup you deleted
-  const s=fillSet(it.ex,it.set), pr=stepProgress(E,s), all=pr.done;
+  const s=fillSet(it.ex,it.set), pr=stepProgress(E,s), all=pr.done, name=esc(itemLabel(r,it)), t=it.tip||{};
   const mk=all?'<span class="mk ok">✓</span>':next?'<span class="mk">▶</span>':`<span class="mk">${k+1}</span>`;
   if(st.exEdit&&st.cedit&&st.cedit.uid===it.uid) return ceditHTML(r,it,k);
   if(st.exEdit) return `<div class="exi edit" draggable="true" data-i="${k}"><span class="grip" aria-hidden="true">⋮⋮</span>
-    <span class="tx"><b>${E.name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small></span>
-    <span class="row exi-acts"><button class="icon sm" data-act="exup" data-i="${k}" aria-label="Move up" data-tip="Move ${E.name} up."${k?'':' disabled'}>↑</button><button class="icon sm" data-act="exdown" data-i="${k}" aria-label="Move down" data-tip="Move ${E.name} down."${k<r.items.length-1?'':' disabled'}>↓</button>
-    ${E.loop?'':`<button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${E.name} starts here and its goal. It opens right in the list.">Customize</button>`}<button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${E.name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
-  return `<div class="exi${next?' next':''}">${mk}<span class="tx"><b>${E.name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
+    <span class="tx"><b>${name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small></span>
+    <span class="row exi-acts"><button class="icon sm" data-act="exup" data-i="${k}" aria-label="Move up" data-tip="Move ${name} up."${k?'':' disabled'}>↑</button><button class="icon sm" data-act="exdown" data-i="${k}" aria-label="Move down" data-tip="Move ${name} down."${k<r.items.length-1?'':' disabled'}>↓</button>
+    ${E.loop?'':`<button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${name} starts here and its goal. It opens right in the list.">Customize</button>`}<button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
+  return `<div class="exi${next?' next':''}">${mk}<span class="tx"><b>${name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
+    ${t.focus?`<small class="extalk"><b>Focus:</b> ${talkText(t.focus)}</small>`:''}${t.moveOn?`<small class="extalk"><b>Move on when:</b> ${talkText(t.moveOn)}</small>`:''}
     <span class="exprog"><span class="bar"><i style="width:${Math.round(pr.frac*100)}%"></i></span><small>${pr.text}</small></span></span>
-    <button class="btn" data-act="exitem" data-i="${k}" data-tip="Open ${E.name} in ${isQuiz(E)?'Quiz':'Drill'}, set up as this session has it.">Start</button></div>`;
+    <button class="btn" data-act="exitem" data-i="${k}" data-tip="Open ${name} in ${isQuiz(E)?'Quiz':'Drill'}, set up as this session has it.">Start</button></div>`;
+}
+function exStepsHTML(r,at){ // the steps, under a header each time the tutor's kind changes (Chords, Lead, Lead over the chords, The song)
+  let was=null;
+  return r.items.map((it,k)=>{const kd=kindLabel((it.tip||{}).kind), h=kd&&kd!==was?`<p class="st-lab exkind">${kd}</p>`:''; if(kd) was=kd;
+    return h+exItemHTML(r,it,k,at===k);}).join('');
+}
+const foldAt=(k,sum,body,open)=>`<details class="fold" data-fold="${k}"${(saved.fold[k]===undefined?open:!saved.fold[k])?' open':''}><summary>${sum}</summary>${body}</details>`; // like fold, but starts shut unless open
+function exSessBtn(x,r,sid){
+  const run=runOf(x), fin=runDone(x), n=shortName(x,sid);
+  return `<button class="exsess-item" data-act="exsel" data-id="${esc(x.id)}" aria-pressed="${!!r&&x.id===r.id}" data-tip="Open ${esc(x.name)}."><b>${esc(n)}</b><small>${x.items.length} step${x.items.length===1?'':'s'} · ${run.t?`${dayText(run.t)} · ${fin?'finished':`stopped at ${(run.at||0)+1}`}`:'not played yet'}</small></button>`;
+}
+function exGroupsHTML(r){ // your sessions by song, the ones with no song, then the finished ones; a search lists every match instead
+  const list=routines(), q=(st.exQ||'').trim().toLowerCase(), song=new Map(list.map(x=>[x.id,routineSong(x)]));
+  const sname=x=>song.get(x.id)?LOG.skills[song.get(x.id)].name:'';
+  if(q){const hit=list.filter(x=>(x.name+' '+sname(x)).toLowerCase().includes(q));
+    return hit.length?hit.map(x=>exSessBtn(x,r,null)).join(''):'<p class="hint">No session matches.</p>';}
+  const last=x=>runOf(x).t||x.created||0, groups=new Map(), done=[];
+  list.forEach(x=>{if(runDone(x)&&!(r&&x.id===r.id)) {done.push(x); return;} const g=song.get(x.id)||''; if(!groups.has(g)) groups.set(g,[]); groups.get(g).push(x);});
+  const order=[...groups.keys()].sort((a,b)=>(!a)-(!b)||Math.max(...groups.get(b).map(last))-Math.max(...groups.get(a).map(last)));
+  const grp=(k,label,xs,sid)=>{const t=Math.max(...xs.map(x=>runOf(x).t||0)), has=!!r&&xs.some(x=>x.id===r.id);
+    return foldAt(k,`<b>${esc(label)}</b><small>${xs.length} session${xs.length===1?'':'s'}${t?` · ${dayText(t)}`:''}</small>`,`<div class="exsess-list">${xs.sort((a,b)=>last(b)-last(a)).map(x=>exSessBtn(x,r,sid)).join('')}</div>`,has);};
+  return order.map(g=>grp(`exg:${g||'none'}`,g?LOG.skills[g].name:'Not tied to a song',groups.get(g),g||null)).join('')
+    +(done.length?grp('exg:done','Finished',done,null):'');
 }
 function exPageHTML(){
   const list=routines(), r=openRoutine(), today=mins(entriesSince(startOfDay(now())));
-  const sess=`<section class="exsess"><p class="st-lab">Practice sessions</p><div class="exsess-list">${list.map(x=>{const run=runOf(x), fin=runDone(x);
-      return `<button class="exsess-item" data-act="exsel" data-id="${esc(x.id)}" aria-pressed="${!!r&&x.id===r.id}" data-tip="Open ${esc(x.name)}."><b>${esc(x.name)}</b><small>${x.items.length} exercise${x.items.length===1?'':'s'} · ${run.t?`${dayText(run.t)} · ${fin?'finished':`stopped at ${(run.at||0)+1}`}`:'not played yet'}</small></button>`;}).join('')}
-    <button class="exsess-item add" data-act="exnew" data-tip="Start a new practice session and name it.">+ New session</button></div>
+  const pick=list.filter(x=>runOf(x).t&&!runDone(x)&&x.items.length).sort((a,b)=>runOf(b).t-runOf(a).t)[0];
+  const pat=pick?Math.min(runOf(pick).at||0,pick.items.length-1):0;
+  const sess=`<section class="exsess">${pick?`<div class="expick"><p class="st-lab">Pick up where you stopped</p><b>${esc(pick.name)}</b>
+      <small>${dayText(runOf(pick).t)} · stopped at ${pat+1} of ${pick.items.length}, ${esc(itemLabel(pick,pick.items[pat]))}</small>
+      <span><button class="btn primary" data-act="expick" data-id="${esc(pick.id)}" data-tip="Open step ${pat+1} of ${esc(pick.name)}, where you stopped.">▶ Resume at ${pat+1}</button></span></div>`:''}
+    <input type="search" class="sl-find" id="exFind" placeholder="Find a session or song (${list.length})" value="${esc(st.exQ||'')}" aria-label="Find a session or song" autocomplete="off">
+    <p class="st-lab">Practice sessions, by song</p><div class="exgroups" id="exGroups">${exGroupsHTML(r)}</div>
+    <button class="exsess-item add" data-act="exnew" data-tip="Start a new practice session and name it.">+ New session</button>
     <p class="hint">${today} min practiced today. A clean run at the goal tempo counts in every session.</p></section>`;
   let open='';
-  if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises from the library.</p></section>`;
+  if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises from Add an exercise.</p></section>`;
   else if(st.exEdit){
+    const sid=routineSong(r);
     open=`<section class="exopen"><div class="exs-head"><span class="st-lab">Edit session</span><span class="sp"></span><button class="btn primary" data-act="exdone" data-tip="Finish editing.">Done</button></div>
       <label class="st-lab" for="exName">Name</label><input id="exName" value="${esc(r.name)}" maxlength="60" aria-label="Session name">
-      <div class="exlist" id="exList">${r.items.map((it,k)=>exItemHTML(r,it,k,false)).join('')||'<p class="hint">No exercises yet. Add some from the library.</p>'}</div>
+      <label class="st-lab" for="exSong">Song</label><select id="exSong" aria-label="The song this session is for">${[['','No song'],...songSteps().map(({id,s})=>[id,s.name])].map(([v,l])=>`<option value="${esc(v)}"${(sid||'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select>
+      <div class="exlist" id="exList">${r.items.map((it,k)=>exItemHTML(r,it,k,false)).join('')||'<p class="hint">No exercises yet. Add some from Add an exercise.</p>'}</div>
       ${st.exUndo&&st.exUndo.rid===r.id&&exOf(st.exUndo.it.ex)?`<p class="hint exundo" role="status">Removed ${exOf(st.exUndo.it.ex).name}. <button class="chip" data-act="exundo" data-tip="Put ${exOf(st.exUndo.it.ex).name} back where it was.">Undo</button></p>`:''}
       <div class="row"><button class="chip" data-act="exdup" data-tip="Make a copy of ${esc(r.name)} with the same exercises and settings.">Duplicate session</button><button class="chip" data-act="exrm" data-tip="Delete ${esc(r.name)}. Your ✓ progress stays.">Delete session</button></div>
       ${st.exConfirm?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(r.name)}"><span><b>Delete ${esc(r.name)}?</b> Your ✓ progress stays.</span><span class="row"><button class="btn" data-act="exrmno" data-tip="Keep the session.">Cancel</button><button class="btn danger" data-act="exrmyes" data-tip="Delete ${esc(r.name)} on every device that syncs.">Delete</button></span></div>`:''}</section>`;
   }else{
-    const run=runOf(r), fin=runDone(r), at=Math.min(run.at||0,Math.max(0,r.items.length-1)), started=!!run.t&&!fin;
-    const go=r.items.length?(started?`<button class="btn primary" data-act="exresume" data-tip="Open exercise ${at+1}, where you stopped.">▶ Resume at ${at+1}</button>`:`<button class="btn primary" data-act="exover" data-tip="Start ${esc(r.name)} from its first exercise.">▶ Start</button>`):'';
-    const when=run.t?`Last played ${dayText(run.t)}, ${fin?'finished':`stopped at ${esc(itemLabel(r,r.items[at]||r.items[0]||{ex:'box'}))}`}`:'Not played yet';
-    open=`<section class="exopen"><div class="exs-head"><b>${esc(r.name)}</b><span class="sp"></span><button class="chip" data-act="exedit" data-tip="Rename ${esc(r.name)}, reorder or remove its exercises, and customize each one.">Edit</button>${started?`<button class="btn" data-act="exover" data-tip="Start ${esc(r.name)} again from its first exercise.">Start over</button>`:''}${go}</div>
-      <p class="hint">${when}. Exercises set to Follow the focus play in the key and position in the bar above.</p>
-      <div class="exlist">${r.items.map((it,k)=>exItemHTML(r,it,k,started&&k===at)).join('')||'<p class="hint">No exercises yet. Add some from the library.</p>'}</div></section>`;
+    const run=runOf(r), fin=runDone(r), at=Math.min(run.at||0,Math.max(0,r.items.length-1)), started=!!run.t&&!fin, sid=routineSong(r);
+    const go=r.items.length?(started?`<button class="btn primary" data-act="exresume" data-tip="Open step ${at+1}, where you stopped.">▶ Resume at ${at+1}</button>`:`<button class="btn primary" data-act="exover" data-tip="Start ${esc(r.name)} from its first step.">▶ Start</button>`):'';
+    const when=run.t?`last played ${dayText(run.t)}, ${fin?'finished':`stopped at ${esc(itemLabel(r,r.items[at]||r.items[0]||{ex:'box'}))}`}`:'not played yet';
+    const sub=[sid?esc(LOG.skills[sid].name):'',r.from==='tutor'?'from the tutor':'',when].filter(Boolean).join(' · ');
+    open=`<section class="exopen"><div class="exs-head"><b>${esc(r.name)}</b><span class="sp"></span><button class="chip" data-act="exedit" data-tip="Rename ${esc(r.name)}, set its song, reorder or remove its steps, and customize each one.">Edit</button>${started?`<button class="btn" data-act="exover" data-tip="Start ${esc(r.name)} again from its first step.">Start over</button>`:''}${go}</div>
+      <p class="hint">${sub.charAt(0).toUpperCase()+sub.slice(1)}.${sid?` <button class="chip sm" data-act="exsong" data-id="${esc(sid)}" data-tip="Open ${esc(LOG.skills[sid].name)} in the Songs tab.">Open the song</button>`:''}</p>
+      ${r.how?fold('exhow','How to use this session',`<p class="hint">${talkText(r.how)}</p>`):''}
+      <p class="hint">Exercises set to Follow the focus play in the key and position in the bar above.</p>
+      <div class="exlist">${exStepsHTML(r,started?at:-1)||'<p class="hint">No exercises yet. Add some from Add an exercise.</p>'}</div></section>`;
   }
   const tile=E=>{
       const inR=!!r&&r.items.some(x=>x.ex===E.id), del=E.user&&st.exDel===E.id;
@@ -4638,12 +4737,13 @@ function exPageHTML(){
         <span class="et-f"><button class="chip" data-act="extry" data-ex="${esc(E.id)}" data-tip="Try ${esc(E.name)} on its own, outside a session.">Try</button>
         <button class="chip add" data-act="exadd" data-ex="${esc(E.id)}" data-tip="${r?`Add ${esc(E.name)} to the end of ${esc(r.name)}${inR?' again, with its own settings':''}.`:`Start a new session with ${esc(E.name)}.`}">${inR?'+ Add again':'+ Add'}</button>
         ${E.user?`<button class="${del?'btn danger sm':'icon sm'}" data-act="exudel" data-ex="${esc(E.id)}" aria-label="Delete ${esc(E.name)}" data-tip="${del?`Delete ${esc(E.name)} for good, and take it out of every session.`:`Delete ${esc(E.name)}. Click again to confirm.`}">${del?'Delete':'✕'}</button>`:''}</span></div>`;};
-  const mine=userExs();
-  const lib=`<section class="exlib"><p class="st-lab">Library${r?` · adds to ${esc(r.name)}`:''}</p><p class="hint">Each one opens the same rows in Drill, set up its way.</p>
+  const mine=userExs(), runs=r?sessRuns(r):[];
+  const done=r?`<section class="exruns"><p class="st-lab">This session’s practice</p>${runs.length?`<ul class="exrun">${runs.slice(0,8).map(x=>runRowHTML(r,x)).join('')}</ul>${runs.length>8?`<p class="hint">And ${runs.length-8} earlier.</p>`:''}`:'<p class="hint">Nothing played yet. Each run of a step shows up here, from the practice log.</p>'}</section>`:'';
+  const lib=`<section class="exlib">${done}${foldAt('exlib',`Add an exercise${r?` <small>to ${esc(r.name)}</small>`:''}`,`<p class="hint">Each one opens the same rows in Drill, set up its way.</p>
     <div class="exgrp">Starting points</div>${EXS.filter(E=>E.grp==='Starting points').map(tile).join('')}
     <div class="exgrp">Yours</div>${mine.length?mine.map(tile).join(''):'<p class="hint">Set Drill up the way you like, then Save as a new exercise, and it shows up here.</p>'}
     <div class="exgrp">Ear</div>${EXS.filter(E=>E.grp==='Ear').map(tile).join('')}
-    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button></section>`;
+    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}</section>`;
   return `<div class="expage">${sess}${open}${lib}</div>
     <details class="psync"${st.syncOpen?' open':''}><summary>Sync and backup</summary>${syncHTML()}</details>`;
 }
@@ -5297,6 +5397,7 @@ const onChange=e=>{
   if(e.target.id==='lgFile'){const f=e.target.files[0]; if(!f) return;
     f.text().then(t=>{const err=importLog(t); st.importMsg=err||`Imported ${f.name}.`; render();}); return;}
   if(st.mode==='songs'&&songChange(e)) return;
+  if(e.target.id==='exSong'){const r=openRoutine(); if(r){r.song=e.target.value; touch(r);} render(); return;}
   if(e.target.id==='exName'){const r=openRoutine(), v=e.target.value.trim(); if(r&&v&&v!==r.name){r.name=v.slice(0,60); touch(r);} render(); return;}
   if(e.target.dataset.ectm){if(st.cedit){st.cedit.d.timer=+e.target.value||0; render();} return;}
   if(e.target.dataset.tm){saved.timer=+e.target.value||0; save(); // a new time starts now
@@ -5404,6 +5505,8 @@ const onClick=e=>{
     case 'exrmyes':{const r=openRoutine(); if(!r) return; r.gone=true; r.items=[]; touch(r); // kept as a marker, so a sync doesn't bring it back
       if(st.ex&&st.ex.rid===r.id) st.ex=null; st.exConfirm=false; st.exEdit=false; saved.rid=null; save(); render(); return;}
     case 'exitem': exGo(openRoutine(),i); return;
+    case 'expick':{const r=LOG.routines[b.dataset.id]; if(r){st.exEdit=false; exGo(r,Math.min(runOf(r).at||0,r.items.length-1));} return;}
+    case 'exsong':{const id=b.dataset.id; if(!isSong(id)) return; setMode('songs'); st.song=id; st.newSong=false; st.vpick=null; st.songPane=null; render(); return;}
     case 'exresume':{const r=openRoutine(); if(r) exGo(r,Math.min(runOf(r).at||0,r.items.length-1)); return;}
     case 'exover':{const r=openRoutine(); if(!r||!r.items.length) return; LOG.runs[r.id]={at:0,done:[],t:0}; exGo(r,0); return;}
     case 'extry': exStart({ex:b.dataset.ex}); return;
@@ -5522,7 +5625,8 @@ const onClick=e=>{
 };
 [panel,sheetEl,exHeadEl,exStripEl].forEach(el=>el.addEventListener('click',onClick));
 panel.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('.sl-t tbody tr'); if(tr&&!e.target.closest('button')){const b=tr.querySelector('.sl-b'); if(b) b.click();}});
-panel.addEventListener('input',e=>{if(e.target.id!=='slFind') return; st.songQ=e.target.value; const t=document.getElementById('slRows'); if(t) t.innerHTML=songRows(songSteps());});
+panel.addEventListener('input',e=>{if(e.target.id==='exFind'){st.exQ=e.target.value; const t=document.getElementById('exGroups'); if(t) t.innerHTML=exGroupsHTML(openRoutine()); return;}
+  if(e.target.id!=='slFind') return; st.songQ=e.target.value; const t=document.getElementById('slRows'); if(t) t.innerHTML=songRows(songSteps());});
 function hearFrets(f){ try{ensureAC(); let j=0; f.forEach((x,s)=>{if(x!==null) toneAt(MIDI[s]+capo()+x,ac.currentTime+0.02+(j++)*0.03,0.16);});}catch(err){} }
 function strumNow(){ if(!cur.voicing) return; try{ensureAC(); strum(ac.currentTime+0.02,0.2);}catch(err){} st.flashUntil=Date.now()+1600; renderBoard(); setTimeout(renderBoard,1650); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.sheet&&document.getElementById('gloss').hidden){st.sheet=false; render(); const g=document.querySelector('[data-act="sheet"]'); if(g) g.focus();} });
@@ -5819,6 +5923,7 @@ const TIPS=[
  ['[data-act="feel"]',el=>el.dataset.v==='shuffle'?'<b>Shuffle</b>: the second note of each pair lands late, two thirds of the way through the pair, like a triplet with the middle note left out.':'<b>Straight</b>: notes split each beat evenly.'],
  ['[data-act="xtab"]',el=>el.dataset.v==='build'?'<b>Build a chord</b>: pick where the root sits, then a chord on that root, then a voicing.':'<b>The key’s chords</b>, each voiced where you are on the neck.'],
  ['select[data-set="sub"]',()=>'<b>Notes a beat</b>: how many notes to play on each beat.'],
+ ['#exSong',()=>'The song this session is for. The Exercises tab lists the session under it. No song puts it under Not tied to a song.'],
  ['#selMode',()=>`<b>${esc(modeName())}</b>: R ${cur.allowed.map(i=>lab(i)[0]).join(' ')}${F.fam==='pent'&&PENT_TXT[F.mode]?'. '+PENT_TXT[F.mode]:''}`],
  ['#selPos',()=>'A 5-fret box built around one CAGED shape of the home chord, or the whole neck: in Drill, scale lines then run up through every shape, and strummed chords take the usual shape closest to the nut.'],
  ['#stats',()=>'Your quiz score and streak from Name it and Find it, and your practice time today.'],
@@ -7021,7 +7126,7 @@ function gpSkill(){ // what the log calls this: the song (or tab), the track and
 function gpLogBegin(){
   const g=st.gp; if(!g||!g.playing) return; if(g.lg) gpLogEnd(g);
   const sk=gpSkill(), p=gpPct(), b=gpBpmNow();
-  g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b]};
+  g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b],...exTag()};
   if(g.noMerge){g.lg.fresh=true; g.noMerge=false;} // after a clean stretch sped up, the next one is its own
   g.passOk=!!g.lap&&gpAtStart(g.lap.q0);
 }
@@ -7048,7 +7153,7 @@ function gpLogEnd(g){ // the run stops (pause, stop, time up, another file or ta
   if(!LOG.skills[e.skill]||LOG.skills[e.skill].name!==e.name) LOG.skills[e.skill]={kind:'gp',name:e.name,updated:t};
   const out={id:rid('e'),skill:e.skill,t:e.t0,secs,bpm:e.bpm,pct:e.pct,passes:e.passes,bars:e.bars};
   if(e.grade) out.grade=e.grade; if(e.clean) Object.assign(out,{clean:e.clean,cleanPct:e.cleanPct});
-  if(e.song) out.song=e.song; if(g.acc) out.acc=g.acc;
+  if(e.song) out.song=e.song; if(g.acc) out.acc=g.acc; if(e.rid) Object.assign(out,{rid:e.rid,uid:e.uid});
   const s=sessionFor(e.t0); s.entries.push(out); s.end=Math.max(s.end,t);
   g.lgLast=out.id; g.lgEnd=t; lg.last=out; saveLog(); tuLinkEntry(out);
 }
@@ -9318,7 +9423,8 @@ function tuAccept(){
   const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
       LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
   const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200)}};});
-  LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
+  const song=(()=>{try{return tuAbout().song||null;}catch(e){return null;}})(); // the song open as it's accepted, so the Exercises tab files the session under it
+  LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(song?{song}:{}),...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false; T.draft=null;
