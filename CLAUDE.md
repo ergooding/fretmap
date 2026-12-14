@@ -223,6 +223,10 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   `gpArpShape(A)` = the band's own notes as frets on the open track (from the capo; shapes for tuned-down tracks) in `uprightSVG`
   with fingers and each note's degree in the band's chord (`chordIv`); a second note on a string is an extra dot (`o.more`).
   `gpArpOpen`/`gpArpShow`/`gpArpClose` (✕ or Esc); `gpBuild` and leaving the highway close it.
+- Chord name diagrams (Evan, 2026-12-14): hovering (tapping on touch) a chord name over the highway (`g.chHits`) or the notation
+  (`g.shChHits`, per canvas `c._ch`) shows it in `#gparp` (`arpPop.C`, `hover` closes on leaving). `gpChordShape(C)`: the frets of
+  the beat the name was read from (`C.fr`, kept by `gpBarChordList` as `pl`, on track `C.tri`), else the notes under the name
+  (tab names); degrees in the named chord, so a slash bass shows as its degree.
 - Simplified accompaniment (Evan, 2026-12-13: a part to play along with the song on Spotify). The **Simplify** row under
   Track (`gpAccHTML`, action `gpacc`; `GP_ACC`: As written, Roots, Power chords, Strummed chords) sets `st.gp.acc`;
   `gpBuild` makes `g.accTr` with `gpAccTrack(kind)` and `gpTr()` returns it in the track's place, so the highway, playback,

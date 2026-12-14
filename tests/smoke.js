@@ -165,7 +165,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         X.tabOpen({tab:{name:'Fingers',tempo:84,time:'4/4',tuning:[40,45,50,55,59,64],capo:0,bars:['4:2/7 4:2/7 4:6/8 4:6/6+5/6','4:5/3+4/2+3/0+2/1+1/0 4:6/3+5/2+4/0+3/0+2/0+1/3 4:6/5+5/7+4/7+3/6+2/5+1/5 4:6/0']}});
         const fgs=X.gp.ev.map(e=>e.notes.map(n=>n.fg).join('')).join(' ');
         ok(fgs==='2 2 3 11 32010 210003 134211 0','gp finger colors',fgs);
-        X.tabPutBack();}
+        X.tabPutBack();
+        { // a chord name's diagram: the chord as played where it's named (frets from the beat, degrees in that chord), slash bass kept;
+          // a tab's names, which have no beat of their own, use the notes under them
+          const sh=C=>{const k=X.gpChordShape(C); return k.fr.map(f=>f==null?'x':f).join('')+' '+k.degs.join(' ');};
+          const ch=X.gp.chords.filter(c=>!c.none), am=sh(ch[0]), f=sh(ch[1]);
+          ok(ch[0].name==='Am'&&am==='x02210 × R 5 R ♭3 5'&&ch[1].name==='F'&&f==='133211 R 5 R 3 5 R','gp chord name shape',JSON.stringify([am,f]));
+          X.gpArpOpen(null,d.getElementById('hw'),{x0:10,x1:60,y0:2,y1:24,C:ch[1]}); const el=d.getElementById('gparp');
+          ok(!el.hidden&&/^F/.test(el.textContent)&&el.querySelector('svg.updiag')&&/degree in F/.test(el.textContent),'gp chord name diagram',el.textContent);
+          X.gpArpClose();
+          X.tabOpen({tab:{name:'Slash',tempo:84,time:'4/4',tuning:[40,45,50,55,59,64],capo:0,chords:['D/A'],bars:['4:5/0+4/0+3/2+2/3+1/2 2:r 4:r']}});
+          const sl=X.gp.chords.find(c=>!c.none), ss=sl&&sh(sl); ok(sl&&sl.name==='D/A'&&ss==='x00232 × 5 R 5 R 3','gp slash chord shape',JSON.stringify([sl&&sl.name,ss]));
+          X.tabPutBack();}}
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
       { // the timer on the highway: it runs from Go, pause keeps what's left, and when time's up the loop finishes its pass
