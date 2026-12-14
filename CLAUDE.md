@@ -366,6 +366,13 @@ future feature that listens to the guitar.
   names another key or mode, a degree the scale lacks, or {string,fret} notes. Bad lines get one retry in `tuCall` (with Shape
   lines). `tuPgGo` applies it (keeping `st.tu.back`, the player's setup before the first link) and `tuPgBack` restores it ("Back
   to where you were", `.tu-back`). Never the tuning. The screen sends `linksInYourLastReply` and `linkOpened`. smoke.js "page links".
+- Context pills (Evan approved the mockup https://claude.ai/artifact/L5EwxuhW7B98siTRV4eyNU, 2026-12-14; block
+  `// ---- what goes to the tutor: pills`). `tuPills(c)` makes groups from the context: File (song) › Track › Bars, Chords;
+  Key (focus) › Position; loose Screen and Your practice. ✕/↺ keep `id:sig` in `st.tu.off` (a pill is known by what it shows,
+  so another file or loop comes back in); a parent takes its children. The pin (`st.tu.pins.song|focus`) keeps a copy of
+  that part as it was. `tuCtxSend()` is the one place that applies them: what `tuSend` sends (the context, and the screen
+  only if kept), the "What the tutor is sent" text, the token count and the log; `notSent` tells the tutor what was left out.
+  New conversation (clear) resets both. smoke.js "the pills".
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

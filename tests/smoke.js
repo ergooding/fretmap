@@ -526,6 +526,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const n=calls.length; d.getElementById('tuIn').value='modes?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
       const rq=calls[n+1]&&calls[n+1].messages.at(-1).content[0].text||'';
       ok(/These View lines weren't shown as links/.test(rq)&&/position "99"/.test(rq),`${L} link: the tutor is asked once to correct a bad View line`,rq.slice(0,300)); }
+    { // the pills: what goes to the tutor, nested; take parts out, put them back, pin the song while the file is closed
+      const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+      click(d.querySelector('[data-mode=drill]')); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.tuShow(true); X.tuRender();
+      const T=()=>d.getElementById('tutor'), seg=id=>T().querySelector(`.tu-seg[data-p=${id}]`), btn=(id,v)=>T().querySelector(`[data-tu=cx][data-id=${id}][data-v=${v}]`);
+      const tok=()=>+(/about ([\d,]+) tokens/.exec(T().querySelector('#tuCtx summary').textContent)||[0,'0'])[1].replace(/,/g,'');
+      const grp=T().querySelector('.tu-grp'), t0=tok();
+      ok(grp&&/highway-demo\.gp5/.test(grp.querySelector('.tu-seg.top').textContent)&&grp.querySelector('.tu-row.kid [data-id=track]')&&grp.querySelector('.tu-row.kid [data-id=bars]')&&T().querySelectorAll('.tu-grp').length===2&&seg('screen'),`${L} pills: the file heads its group, the track and bars under it, then the key`,T().querySelector('.tu-tags').textContent);
+      click(btn('bars','off')); let k=X.tuCtxSend();
+      ok(k.c.song&&!k.c.song.notes&&/the bars’ notes/.test(k.c.notSent)&&seg('bars').classList.contains('off')&&btn('bars','on')&&tok()<t0,`${L} pills: ✕ on the bars leaves out their notes, and the count drops`,JSON.stringify([tok(),t0,k.c.notSent]));
+      click(btn('song','off')); k=X.tuCtxSend();
+      ok(!k.c.song&&seg('track').classList.contains('off')&&!btn('track','on')&&!btn('track','off'),`${L} pills: ✕ on the file takes its children with it`);
+      click(btn('song','on')); k=X.tuCtxSend(); ok(k.c.song&&k.c.song.track&&!k.c.song.notes,`${L} pills: ↺ puts the file back, the bars stay out`);
+      click(btn('bars','on')); click(btn('song','pin')); X.gpClose(); X.tuRender(); k=X.tuCtxSend();
+      ok(k.c.song&&k.c.song.notes&&/kept as it was/.test(k.c.song.pinned)&&T().querySelector('.tu-grp.pin .tu-pnote'),`${L} pills: a pinned song is still sent with the file closed`,JSON.stringify(k.c.song&&k.c.song.pinned));
+      click(btn('song','unpin')); k=X.tuCtxSend(); ok(!k.c.song&&!T().querySelector('.tu-grp.pin'),`${L} pills: unpinned, it follows the page again`);
+      click(btn('screen','off')); const n=calls.length; replies.push({content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'});
+      d.getElementById('tuIn').value='hi'; click(T().querySelector('[data-tu=send]')); await wait(30);
+      const sent=calls[n].messages.at(-1).content.map(x=>x.text||'').join('\n');
+      ok(!/fretmap screen at/.test(sent)&&/chose not to send the screen/.test(sent)&&/screen isn’t sent/.test(T().querySelector('#tuCtx').innerHTML),`${L} pills: the screen left out of the message`,sent.slice(0,200));
+      click(T().querySelector('[data-tu=clear]')); ok(!X.st.tu.off.size&&!Object.keys(X.st.tu.pins).length&&!seg('screen').classList.contains('off'),`${L} pills: a new conversation sends everything again`); }
     ok(!errs.length,`${L} link errors`,errs.join(' | ')); w.close();
   }
   // the tutor's tab exercises: the song's bars as tab (simplified in code), checked, drawn on the card, played on the highway, then the song comes back

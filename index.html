@@ -1155,6 +1155,23 @@ html.wide.tu-on .app.wide{padding-right:calc(var(--tuw,min(440px,34vw)) + 40px)}
 .tu-tags{display:flex;flex-wrap:wrap;gap:4px}
 .tu-tags .chip{cursor:default;padding:3px 9px;font-size:.72rem;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tu-tags .chip.on{border-color:var(--gold)}
+.tu-tags{flex-direction:column;flex-wrap:nowrap;gap:6px}
+.tu-grp{border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 8px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
+.tu-grp.pin{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 25%,transparent)}
+.tu-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.tu-row.kid{padding-left:14px;position:relative}
+.tu-row.kid::before{content:"";position:absolute;left:5px;top:-3px;width:7px;height:13px;border-left:1px solid var(--muted);border-bottom:1px solid var(--muted);border-bottom-left-radius:4px;opacity:.6}
+.tu-row .sep{color:var(--muted);font-size:.74rem}
+.tu-seg{display:inline-flex;align-items:center;gap:2px;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:1px 3px 1px 9px;font-size:.72rem;background:color-mix(in srgb,var(--ink) 5%,var(--surface));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:22px;box-sizing:border-box}
+.tu-seg.top{font-weight:600;border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
+.tu-seg.off{text-decoration:line-through;color:var(--muted);background:transparent;border-style:dashed}
+.tu-seg.pin{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--surface))}
+.tu-seg .k{font-size:.62rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:4px;font-weight:600;text-decoration:none}
+.tu-seg .ib{width:20px;height:20px;flex:none;border:0;border-radius:999px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;font-size:.7rem;text-decoration:none}
+.tu-seg .ib:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.tu-seg .ib.on{color:#B97A12}
+@media (hover:hover){.tu-seg .ib{opacity:0}.tu-seg:hover .ib,.tu-seg:focus-within .ib,.tu-seg .ib.on,.tu-seg.off .ib{opacity:1}}
+.tu-pnote{font-size:.68rem;color:var(--muted);padding-left:2px}
 .tu-ctx summary{font-size:.76rem;color:var(--muted);cursor:pointer}
 .tu-pre{font-size:.64rem;line-height:1.4;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
 .tu-log{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
@@ -8941,7 +8958,7 @@ function tuLog(rec){
     .catch(e=>{tuL.err=`Couldn’t write ${tuL.h.name}: ${e.message}`; tuRender();}); return; }
   let t=tuLogMem()+line; if(t.length>TU_LMAX) t=t.slice(t.indexOf('\n',t.length-TU_LMAX)+1); try{localStorage.setItem(TU_LKEY,t);}catch(e){}
 }
-function tuLogCtx(){const c=tuContext(), s=c.song; return {key:`${c.focus.key} ${c.focus.scale}`,position:c.focus.positionAtTop,
+function tuLogCtx(){const c=tuContext(), s=c.song, k=tuCtxSend(), pins=Object.keys(st.tu.pins||{}); return {...(k.c.notSent?{notSent:k.c.notSent}:{}),...(pins.length?{pinned:pins}:{}),key:`${c.focus.key} ${c.focus.scale}`,position:c.focus.positionAtTop,
   ...(s?{file:s.file,track:s.track,bars:s.bars,looping:s.looping,speed:s.yourSpeed}:{drill:tuPlain(buildText(captureBuild()))}),...(st.tu.scrLog?{screen:st.tu.scrLog}:{})};}
 async function tuLogUse(h){ tuL.h=h; tuL.ok=true; tuL.err=''; saved.tuLog='file'; save(); try{tuL.bytes=(await h.getFile()).size;}catch(e){} try{await tuIdb('readwrite',x=>x.put(h,'tulog'));}catch(e){} tuRender(); }
 async function tuLogPick(){ try{await tuLogUse(await window.showSaveFilePicker({suggestedName:'fretmap-tutor-log.jsonl',types:[{description:'JSON lines',accept:{'application/x-ndjson':['.jsonl']}}]}));}
@@ -9020,9 +9037,9 @@ async function tuSend(text){
   const content=[];
   if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
-  const ctx=JSON.stringify(tuContext()), hid=rid('h'); tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
+  const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=rid('h'); tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
   if(ctx!==T.ctxSent){content.push({type:'text',text:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx;}
-  const scr=tuScreenText(), scrWas=T.scrWas; content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};
+  const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
   const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
@@ -9064,11 +9081,80 @@ function tuPropHTML(){
     <div class="tu-acts">${ed?'<button class="btn primary" data-tu="edok" data-tip="Done changing the session.">Done</button>'
       :`<button class="btn primary" data-tu="accept" data-tip="Save this as a practice session in Exercises and start its first exercise.">Accept</button><button class="btn" data-tu="edit" data-tip="Remove exercises or change their goals before you accept.">Edit</button><button class="btn" data-tu="no" data-tip="Don’t save it. Nothing changes.">Not now</button>`}</div></div>`;
 }
+// ---- what goes to the tutor: pills (Evan approved the mockup https://claude.ai/artifact/L5EwxuhW7B98siTRV4eyNU, 2026-12-14).
+// The context as groups: the song file (its track and bars, the other track's chords), the key (its position), the screen and
+// your practice. ✕ takes a pill out (a parent takes its children with it) and ↺ puts it back; a pin keeps the song's or the
+// key's group as it was while you look around. Both last for the conversation. A pill is known by what it shows (another file,
+// track or loop is a new pill, so it comes in); the screen and your practice stay out once taken out.
+function tuCtxRaw(){ // the context, with the pinned groups in place of the live ones
+  const c=tuContext(), P=st.tu.pins||{};
+  if(P.song) c.song=JSON.parse(JSON.stringify(P.song.v));
+  if(P.focus) c.focus=JSON.parse(JSON.stringify(P.focus.v));
+  return c;
+}
+function tuPills(c){
+  const G=[], s=c.song;
+  if(s){ const ck=Object.keys(s).find(k=>/^chordsOn_/.test(k)), cf=ck?ck.slice(9):s.chordsToLearn&&s.chordsToLearn.from;
+    G.push({id:'song',k:'File',label:s.file,sig:s.file,pin:'song',kids:[
+      {id:'track',k:'Track',label:s.track,sig:s.track,kids:s.notes?[{id:'bars',k:'Bars',label:`${s.bars} at ${s.yourSpeed}`,sig:s.bars,tip:'The notes of these bars, each with its count.'}]:[]},
+      ...(ck||s.chordsToLearn?[{id:'chords',k:'Chords',label:cf?`from ${cf}`:'to learn',sig:ck||'learn',tip:'The chords per bar, the hardest changes and the strum feel.'}]:[])]}); }
+  if(c.focus){ const f=c.focus, tn=String(f.tuning||'').split(':')[0];
+    G.push({id:'focus',k:'Key',label:`${f.key} ${f.scale}${tn&&!/^standard/i.test(tn)?` · ${tn}`:''}`,sig:`${f.key} ${f.scale}`,pin:'focus',kids:f.positionAtTop?[{id:'pos',k:'Position',label:f.positionAtTop,sig:f.positionAtTop}]:[]}); }
+  G.push({id:'screen',k:'Screen',label:`${TU_TABS[st.mode]||st.mode}, as it is now`,sig:'screen',tip:'What your screen shows when you send: the tab, what’s playing, the dots on the neck, and what changed.'});
+  const pr=[c.history&&'history',c.notesAboutWhatIsOpen&&'notes',c.progress&&'progress'].filter(Boolean);
+  if(pr.length) G.push({id:'practice',k:'Your practice',label:pr.join(', '),sig:'practice',tip:'What you said before, earlier notes about what’s open, and your clean counts.'});
+  return G;
+}
+function tuPillsOff(G){ // pill id → taken out (by itself or with its parent)
+  const off={}, O=st.tu.off||new Set(), walk=(p,up)=>{off[p.id]=up||O.has(`${p.id}:${p.sig}`); (p.kids||[]).forEach(k=>walk(k,off[p.id]));};
+  G.forEach(p=>walk(p,false)); return off;
+}
+function tuCtxSend(){ // what this message would send: the context with the pills taken out, and whether the screen goes
+  const T=st.tu, c=tuCtxRaw(), G=tuPills(c), off=tuPillsOff(G), gone=[], P=T.pins||{};
+  if(c.song){ const s=c.song;
+    if(off.song){delete c.song; gone.push('the song file');}
+    else{ if(off.track){['track','notes','noteFormat','bars','looping','yourSpeed'].forEach(k=>delete s[k]); gone.push('the track and its bars');}
+      else if(off.bars){['notes','noteFormat','bars','looping'].forEach(k=>delete s[k]); gone.push('the bars’ notes');}
+      if(off.chords){Object.keys(s).filter(k=>/^chordsOn_|^chordsToLearn$/.test(k)).forEach(k=>delete s[k]); gone.push('the chords');}
+      if(P.song) s.pinned=`kept as it was at ${P.song.at} on ${P.song.tab}; the page may show something else now`; } }
+  if(c.focus){ if(off.focus){delete c.focus; gone.push('the key, scale and position');}
+    else{ if(off.pos){delete c.focus.positions; delete c.focus.positionAtTop; gone.push('the position');}
+      if(P.focus) c.focus.pinned=`kept as it was at ${P.focus.at} on ${P.focus.tab}; the page may show another key now`; } }
+  if(off.practice){delete c.history; delete c.notesAboutWhatIsOpen; delete c.progress; gone.push('their practice and history');}
+  if(off.screen) gone.push('the screen');
+  if(gone.length) c.notSent=`The player chose not to send ${gone.length>1?gone.slice(0,-1).join(', ')+' and '+gone[gone.length-1]:gone[0]}. Don't guess at what isn't here; ask if you need it.`;
+  return {c,G,off,screen:!off.screen};
+}
+const TU_PIN_SVG=on=>`<svg width="12" height="12" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>`;
+function tuPillHTML(p,off,group,top,upOff){
+  const P=st.tu.pins||{}, pinned=!!(group&&P[group]), out=off[p.id], mine=out&&!upOff;
+  const bt=(v,lab,icon,cls)=>`<button class="ib${cls?' '+cls:''}" data-tu="cx" data-id="${p.id}" data-sig="${esc(p.sig)}" data-g="${group||''}" data-v="${v}" aria-label="${lab}: ${esc(p.k)} ${esc(p.label)}" data-tip="${lab}.">${icon}</button>`;
+  const pinB=group&&!out&&(top||p.id==='track'&&!pinned)?bt(pinned?'unpin':'pin',pinned?'Unpin it: follow the page again':'Pin it: keep it as it is now while you look around',TU_PIN_SVG(pinned),pinned?'on':''):'';
+  const xB=mine?bt('on','Send it again','↺'):out||pinned&&!top?'':bt('off',`Don’t send it${p.kids&&p.kids.length?' (or what’s under it)':''}`,'✕');
+  return `<span class="tu-seg${top?' top':''}${out?' off':''}${pinned?' pin':''}" data-p="${p.id}"${p.tip?` data-tip="${esc(p.tip)}"`:''}><span class="k">${esc(p.k)}</span>${esc(p.label)}${pinB}${xB}</span>`;
+}
+function tuPillsHTML(G,off){
+  const P=st.tu.pins||{};
+  return G.map(p=>{
+    if(!p.kids) return null;
+    const g=p.pin, kids=p.kids.map(k=>`<div class="tu-row kid">${tuPillHTML(k,off,g,false,off[p.id])}${(k.kids||[]).map(x=>`<span class="sep">›</span>${tuPillHTML(x,off,g,false,off[k.id])}`).join('')}</div>`).join('');
+    const pin=g&&P[g]&&!off[p.id]?`<span class="tu-pnote">Pinned on ${esc(P[g].tab)} at ${esc(P[g].at)}. Kept as it was while you look around.</span>`:'';
+    return `<div class="tu-grp${g&&P[g]&&!off[p.id]?' pin':''}"><div class="tu-row">${tuPillHTML(p,off,g,true,false)}</div>${kids}${pin}</div>`;
+  }).filter(Boolean).join('')+`<div class="tu-row">${G.filter(p=>!p.kids).map(p=>tuPillHTML(p,off,null,false,false)).join('')}</div>`;
+}
+function tuPillAct(b){ // ✕, ↺, pin and unpin
+  const T=st.tu, v=b.dataset.v, key=`${b.dataset.id}:${b.dataset.sig}`, g=b.dataset.g; T.off=T.off||new Set(); T.pins=T.pins||{};
+  if(v==='off'){T.off.add(key); if(g&&T.pins[g]&&(b.dataset.id===g)) delete T.pins[g];}
+  else if(v==='on') T.off.delete(key);
+  else if(v==='pin'&&g){ const c=tuContext(), part=g==='song'?c.song:c.focus; // the group as the page shows it now
+    if(part) T.pins[g]={v:JSON.parse(JSON.stringify(part)),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),tab:TU_TABS[st.mode]||st.mode}; }
+  else if(v==='unpin') delete T.pins[g];
+  tuLog({kind:'player',action:`context ${v}`,part:b.dataset.id});
+}
 function tuCtxHTML(){
-  const c=tuContext(), s=c.song, tags=s?[s.file,s.track,`Bars ${s.bars}`,`${s.yourSpeed} speed`]:['Drill’s setup'];
-  const txt=JSON.stringify(c,null,1), scr=tuScreenText().text;
-  return `<div class="tu-ctx" id="tuCtx"><div class="tu-tags">${tags.map((t,i)=>`<span class="chip sm${i?'':' on'}">${esc(t)}</span>`).join('')}<span class="chip sm">${esc(c.focus.key)} ${esc(modeName())}</span></div>
-    ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${Math.round(txt.length/3.2/100)*100||100} tokens, with your message</span>`,`<p class="hint">With every message, the screen as it is then (about ${Math.round(scr.length/3.2/10)*10} tokens):</p><pre class="tu-pre">${esc(scr)}</pre><p class="hint">And when it changes, the song and your practice:</p><pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
+  const k=tuCtxSend(), txt=JSON.stringify(k.c,null,1), scr=k.screen?tuScreenText().text:'', tok=Math.round((txt.length+scr.length)/3.2/100)*100||100;
+  return `<div class="tu-ctx" id="tuCtx"><div class="tu-tags">${tuPillsHTML(k.G,k.off)}</div>
+    ${fold('tuctx',`What the tutor is sent <span class="hint">· about ${tuNum(tok)} tokens, with your message</span>`,`${k.screen?`<p class="hint">With every message, the screen as it is then (about ${Math.round(scr.length/3.2/10)*10} tokens):</p><pre class="tu-pre">${esc(scr)}</pre>`:'<p class="hint">The screen isn’t sent: you took it out.</p>'}<p class="hint">And when it changes, the song and your practice:</p><pre class="tu-pre">${esc(txt)}</pre>`)}</div>`;
 }
 function tuFileHTML(){
   const f=tuF, err=f.err?`<p class="tu-err" role="alert">${esc(f.err)}</p>`:'';
@@ -9144,7 +9230,7 @@ tuEl.addEventListener('click',e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',scrWas:null,scrLog:null,draft:null}); break;
+    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',scrWas:null,scrLog:null,draft:null,off:new Set(),pins:{}}); break; // a new conversation sends everything again
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -9153,6 +9239,7 @@ tuEl.addEventListener('click',e=>{
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
     case 'view': tuPgGo(b.dataset.j); return;
+    case 'cx': tuPillAct(b); break;
     case 'vback': tuPgBack(); return;
     case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
@@ -9325,7 +9412,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
