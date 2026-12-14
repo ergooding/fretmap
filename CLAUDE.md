@@ -217,6 +217,15 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   drawn paths (`GP_GL`, `gpAcc`, `gpRest`), no music font. Counts from `tuCount`. Click = `gpSheetQAt` → `gpSeek`. The tutor's
   screen gets `highway.notation` (`gpSheetText`) instead of the neck. smoke.js checks the model on highway-demo and an E minor tab
   (beams, triplet, dotted 8th, 16ths, ties, 6/8, accidentals, whole-bar rest); tuning.js checks drop D and whole step down.
+- Select (Evan, 2026-12-14: click and drag on the highway to isolate smaller loops and to tell the tutor which part he means; block
+  `// ---- Select`). The **Select** switch in `#hwh` (`gpSelHTML`, action `gpselon`, `st.gpSelOn`, this visit only; canvases get class
+  `sel`). While on, a drag on `#hw` or either notation line (`gpSheetQx`: x → place, unsnapped) picks whole beats (`gpCell`, beats of
+  `gpBeatQ`) into `st.gp.sel {a,b}` (quarters, unrolled); a click is one beat. Drawn blue on the highway, the notation (`gpSheetEdge`)
+  and the strip. Off, the scrub, the notation's click-to-jump and the band click work as before (they check `st.gpSelOn`). The chip
+  (`#gpSelChip`, named by `gpSelText`): Loop this (`gpSelLoop`), Ask the tutor (`gpSelAsk`), ✕ (`gpselx`). Beat loops: `g.loopQ
+  {a,b,of}` beside `g.loop`, valid only while `g.loop` is the same array (`gpLoopBeats`); `gpLQ()` gives the loop's quarters and
+  `gpStart`/`gpEnd`, the highway, the strip, the notation's fade and edges, the loop chip, `tuScreen` and `gpLoopKey` use it; the place
+  keeps it as `lq`; `gpPlay` starts a beat loop on its first beat. Anything that sets `g.loop` must assign a new array.
 - Timer on the highway (Evan, 2026-12-14): Drill's `timerHTML()` sits in `gpPanelHTML`'s play bar and uses Drill's `met.tlen`,
   `met.endAt`, `met.ending`, `st.tLeft`, `st.timeUp`. `gpPlay` starts it at Go; `gpFrame` at time up sets `g.stopAt` (the loop's
   pass end, else the bar's end), `gpSchedule` queues nothing past it; `gpPause` keeps what's left. A tab or song loop item keeps
@@ -458,6 +467,10 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   that part as it was. `tuCtxSend()` is the one place that applies them: what `tuSend` sends (the context, and the screen
   only if kept), the "What the tutor is sent" text, the token count and the log; `notSent` tells the tutor what was left out.
   New conversation (clear) resets both. smoke.js "the pills".
+- Selection pill (Evan, 2026-12-14): Ask the tutor on the highway's selection sets `st.tu.sel {name, ti, a, b, label}` (a new one
+  replaces it). `tuContext` adds `selection` (`tuSelCtx`: `where`, `about`, `notes` per bar with `tuBarGrid(beats,h,tuFx,[from,to])`
+  for part of a bar, `chordsOverIt` from the chord lane) while that file is on the highway; `tuPills` shows it as a loose
+  **Selection** pill (sig = file, track, where), ✕/↺ as the others, `tuCtxSend` drops it when off. smoke.js "Select on the highway".
 - Theory questions (Evan, 2026-12-14: "what's the theory behind why this song works" should build understanding from first
   principles, not hand back exercises). Cause of the old behavior: the prompt let the tutor state theory facts only inside
   propose_session's claims, so any theory answer came with a session. Now: the prompt's "Questions about why and how" section

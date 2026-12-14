@@ -1186,6 +1186,13 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .neck-box.gp .hw{height:clamp(170px,27vh,320px)}.neck-box.gp .neck-wrap{height:clamp(170px,25vh,280px)}
 /* desktop: a tighter top (strip, bar line, highway) so two lines of notation fit above the play bar on a ~1300px tall window (Evan, 2026-12-14) */
 .app.wide .neck-box.gp .hw{height:clamp(170px,21vh,260px)}.app.wide .gpov{padding:5px 10px 4px;margin-bottom:6px}.app.wide .gpov .ovh{margin-bottom:2px}.app.wide #ov{height:50px}.app.wide .hwh{padding:3px 10px}
+.gpsel{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gpsel .seg{background:#00000040;border-color:#ffffff30}.gpsel .seg button{color:#EFE7D6}.gpsel .seg button[aria-pressed=true]{background:#7FB8FF;color:#13243A}
+.gpsel .hint{color:#e9dfccbb;font-size:.8rem;margin:0}
+.selchip{display:inline-flex;align-items:center;gap:4px;border:2px solid #7FB8FF;border-radius:999px;padding:1px 3px 1px 10px;background:#7FB8FF22;font-size:.82rem;white-space:nowrap}
+.selchip button{border:0;background:#00000045;color:#EFE7D6;border-radius:999px;padding:3px 10px;cursor:pointer;font:inherit;font-size:.8rem}.selchip button:hover{background:#7FB8FF55}
+.selchip button.x{background:none;width:24px;padding:0}
+#hw.sel,#gpsheet.sel,#gpsheet2.sel{cursor:crosshair;touch-action:none}
 .loopchip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--gold);border-radius:999px;padding:2px 4px 2px 12px;background:color-mix(in srgb,var(--gold) 14%,var(--surface));font-size:.85rem;white-space:nowrap}
 .loopchip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:var(--ink);font:inherit}
 .gpkeys{font-size:.75rem;color:var(--muted);white-space:nowrap}
@@ -7355,12 +7362,16 @@ function gpSyncHTML(){
         <p class="hint">Less than 0 plays earlier, more than 0 later. The whole song’s nudge is where Start lands after Go; a nudge from a section on fixes drift from there. [ and ] nudge the whole song while it plays. Saved for this file.</p></div>
     </div></div>`;
 }
-const gpEnd=()=>{const g=st.gp; return g.loop?g.bars[g.loop[1]].q1:g.total;};
-const gpStart=()=>{const g=st.gp; return g.loop?g.bars[g.loop[0]].q0:0;};
+// A loop can also be part of a bar (Select's Loop this, Evan 2026-12-14): g.loopQ = {a, b, of} in quarters, good only while g.loop
+// is still the array it was made with. Everything else that sets the loop makes a new array, so a beat range never outlives it.
+const gpLoopBeats=()=>{const g=st.gp, L=g&&g.loopQ; return !!(g&&g.loop&&L&&L.of===g.loop);};
+const gpLQ=()=>{const g=st.gp; if(!g||!g.loop) return null; return gpLoopBeats()?[g.loopQ.a,g.loopQ.b]:[g.bars[g.loop[0]].q0,g.bars[g.loop[1]].q1];};
+const gpEnd=()=>{const g=st.gp; return g.loop?gpLQ()[1]:g.total;};
+const gpStart=()=>{const g=st.gp; return g.loop?gpLQ()[0]:0;};
 function gpPlay(){
   const g=st.gp; if(!g) return; ensureAC();
   let q=g.cur; if(q>=gpEnd()-1e-6||q<gpStart()-1e-6) q=gpStart();
-  q=g.bars[gpBarAt(q)].q0; // like Drill, play counts in and starts from the top of the bar
+  q=Math.max(gpLoopBeats()?gpStart():0,g.bars[gpBarAt(q)].q0); // like Drill, play counts in and starts from the top of the bar (a beat loop: from its first beat)
   const b=g.bars[gpBarAt(q)], beat=gpBeatQ(b), n=Math.round((b.q1-b.q0)/beat)||4, spb=beat/gpRate(q), t0=ac.currentTime+0.15+n*spb;
   g.cur=q; g.count={t0,n,spb}; g.lap={t0,q0:q,sq:q}; g.next=null; g.playing=true;
   met.tlen=st.tLeft!=null?st.tLeft:(saved.timer||0); met.endAt=met.tlen?t0+met.tlen:0; met.ending=false; g.stopAt=0; st.tLeft=null; st.timeUp=0; // the timer, as Drill's: it runs from Go
@@ -7377,7 +7388,7 @@ const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
 // same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
 // a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
 const GP_RESUME=2*60e3;
-const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-'):'all';};
+const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-')+(gpLoopBeats()?'@'+gpLQ().map(q=>Math.round(q*1000)/1000).join('-'):''):'all';};
 const gpAtStart=q=>Math.abs(q-gpStart())<1e-6;
 const gpPct=()=>gpSyncOn()?100:Math.round(saved.gpSpeed*100);
 const gpBpmNow=()=>Math.round(gpBpm(gpStart())*gpPct()/100);
@@ -7620,7 +7631,8 @@ function gpHighway(){
       x.fillStyle='rgba(239,231,214,.35)'; x.fillRect(cx,6,1.5,CL-2);
       x.fillStyle=c.src==='file'?'#EFE7D6':'#E6DCC6'; x.fillText(t,cx+5,19); }
     x.fillStyle='rgba(0,0,0,.22)'; x.fillRect(0,CL+2,W,1); }
-  if(g.loop){const a=X(g.bars[g.loop[0]].q0), b=X(g.bars[g.loop[1]].q1); x.fillStyle='rgba(0,0,0,.35)'; if(a>0) x.fillRect(0,top-8,a,H); if(b<W) x.fillRect(b,top-8,W-b,H); x.fillStyle='#E9A93A'; x.fillRect(a-2,top-8,4,H); x.fillRect(b-2,top-8,4,H);}
+  if(g.loop){const [a,b]=gpLQ().map(X); x.fillStyle='rgba(0,0,0,.35)'; if(a>0) x.fillRect(0,top-8,a,H); if(b<W) x.fillRect(b,top-8,W-b,H); x.fillStyle='#E9A93A'; x.fillRect(a-2,top-8,4,H); x.fillRect(b-2,top-8,4,H);}
+  if(g.sel){const a=X(g.sel.a), b=X(g.sel.b); x.fillStyle='rgba(127,184,255,.2)'; x.fillRect(a,top-8,b-a,H); x.strokeStyle='#7FB8FF'; x.lineWidth=2; x.strokeRect(a+1,top-7,b-a-2,H-top+5);} // Select's beats
   for(let s=1;s<=S;s++){const w=.6+s*.25; x.fillStyle='rgba(228,221,204,.75)'; x.fillRect(0,y(s)-w/2,W,w);}
   const RB=Math.max(3.5,Math.min(14,lh*.42,PX*.26+2)); // the note heads' radius, below
   g.arpHits=[];
@@ -7829,7 +7841,10 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
     x.save(); x.translate(X,Yh); x.rotate(-.35); x.beginPath(); x.ellipse(0,0,rx,ry,0,0,7);
     if(open){x.strokeStyle=col; x.lineWidth=1.7; x.stroke();} else {x.fillStyle=col; x.fill();} x.restore(); };
   // the loop's bars: the rest of the page fades
-  if(g.loop){ const A=Y.bars.find(B=>B.u===g.loop[0]), Z=Y.bars.find(B=>B.u===g.loop[1]); x.fillStyle='rgba(0,0,0,.3)';
+  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle='rgba(0,0,0,.3)';
+    if(qb<=Y.q0+1e-9||qa>=Y.q1-1e-9) x.fillRect(0,0,W,H);
+    else{ if(qa>Y.q0+1e-9) x.fillRect(0,0,gpSheetEdge(Y,qa),H); if(qb<Y.q1-1e-9){const e=gpSheetEdge(Y,qb,true); x.fillRect(e,0,W-e,H);} } }
+  else if(g.loop){ const A=Y.bars.find(B=>B.u===g.loop[0]), Z=Y.bars.find(B=>B.u===g.loop[1]); x.fillStyle='rgba(0,0,0,.3)';
     if(A&&A!==Y.bars[0]) x.fillRect(0,0,A.x0,H); if(Z) x.fillRect(Z.x1,0,W-Z.x1,H);
     if(!A&&!Z&&(Y.bars[0].u>g.loop[1]||Y.bars[Y.bars.length-1].u<g.loop[0])) x.fillRect(0,0,W,H); }
   // arpeggio bands, behind the notes, in their chord root's color
@@ -7952,10 +7967,27 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       x.fillStyle=isNow(B,it)?'#E9A93A':it.rest||held?'rgba(239,231,214,.4)':on?ink:'rgba(239,231,214,.75)';
       x.fillText(it.rest||held?`(${t})`:t,Xi,cy); } }
   // the loop's edges in gold, the now line in white
-  if(g.loop){ x.fillStyle='#E9A93A'; for(const B of Y.bars){ if(B.u===g.loop[0]) x.fillRect(B.x0+.6*L-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(B.u===g.loop[1]) x.fillRect(B.x1-1.5,yS-2.6*L,3,cy-yS+2.8*L);} }
+  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle='#E9A93A';
+    if(qa>=Y.q0-1e-9&&qa<Y.q1-1e-9) x.fillRect(gpSheetEdge(Y,qa)-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(qb>Y.q0+1e-9&&qb<=Y.q1+1e-9) x.fillRect(gpSheetEdge(Y,qb,true)-1.5,yS-2.6*L,3,cy-yS+2.8*L); }
+  else if(g.loop){ x.fillStyle='#E9A93A'; for(const B of Y.bars){ if(B.u===g.loop[0]) x.fillRect(B.x0+.6*L-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(B.u===g.loop[1]) x.fillRect(B.x1-1.5,yS-2.6*L,3,cy-yS+2.8*L);} }
+  if(g.sel&&g.sel.b>Y.q0+1e-9&&g.sel.a<Y.q1-1e-9&&Y.bars.length){ // Select's beats
+    const a=g.sel.a>Y.q0+1e-9?gpSheetEdge(Y,g.sel.a):Y.bars[0].x0, b=g.sel.b<Y.q1-1e-9?gpSheetEdge(Y,g.sel.b,true):Y.bars[Y.bars.length-1].x1;
+    x.fillStyle='rgba(127,184,255,.16)'; x.fillRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); x.strokeStyle='#7FB8FF'; x.lineWidth=2; x.strokeRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); }
   if(nowQ>=Y.q0-1e-9&&nowQ<Y.q1){ const nx=Y.xq(nowQ); x.fillStyle='rgba(255,255,255,.85)'; x.fillRect(nx-1,yS-2.6*L,2,cy-yS+3*L);
     x.beginPath(); x.moveTo(nx-5,yS-3.3*L); x.lineTo(nx+5,yS-3.3*L); x.lineTo(nx,yS-2.6*L); x.closePath(); x.fill(); }
   return Y;
+}
+function gpSheetEdge(Y,q,end){ // x of a place on a line of the notation: its bar line at a bar's edge, else just before that beat's notes
+  const e=1e-6;
+  for(const B of Y.bars){ const b1=B.q0+B.len/GP_TPQ;
+    if(!end&&Math.abs(q-B.q0)<e) return B.x0+.6*Y.L; if(end&&Math.abs(q-b1)<e) return B.x1;
+    if(q>B.q0+e&&q<b1-e) return Y.xt(B,(q-B.q0)*GP_TPQ)-.9*Y.L; }
+  return q<=Y.q0?Y.hx:Y.bars.length?Y.bars[Y.bars.length-1].x1:0;
+}
+function gpSheetQx(clientX,c){ // the place in the song under x on a line of the notation (not snapped to a note)
+  const g=st.gp, Y=c&&(c._Y||c.id==='gpsheet'&&g&&g.sheet&&g.sheet.Y); if(!Y||!Y.bars.length) return null;
+  const X=clientX-c.getBoundingClientRect().left, B=Y.bars.find(b=>X<b.x1)||Y.bars[Y.bars.length-1];
+  return B.q0+Math.max(0,Math.min(B.len-1,(X-B.x0-B.pad)/B.iw*B.len))/GP_TPQ;
 }
 function gpSheetQAt(clientX,c){ // the beat nearest a click on a line of the notation, as a place in the song
   c=c||document.getElementById('gpsheet'); const g=st.gp, Y=c&&(c._Y||c.id==='gpsheet'&&g&&g.sheet&&g.sheet.Y); if(!c||!Y) return null;
@@ -8047,8 +8079,9 @@ function gpOv(){
     gpOvHits.push({x0,x1,i});});
   const dmax=Math.max(1,...g.dens);
   g.bars.forEach((b,i)=>{const h=gh*g.dens[i]/dmax, P=gpPartAt(i), x0=X(b.q0), x1=X(b.q1); x.fillStyle=(P?col(P.name):'#8d877a')+'aa'; x.fillRect(x0+.5,gy+gh-h,Math.max(1,x1-x0-1),h);});
-  if(g.loop){const a=X(g.bars[g.loop[0]].q0), b=X(g.bars[g.loop[1]].q1); x.fillStyle='rgba(233,169,58,.22)'; x.fillRect(a,0,b-a,H); x.fillStyle='#E9A93A'; x.fillRect(a-1.5,0,3,H); x.fillRect(b-1.5,0,3,H);
+  if(g.loop){const [a,b]=gpLQ().map(X); x.fillStyle='rgba(233,169,58,.22)'; x.fillRect(a,0,b-a,H); x.fillStyle='#E9A93A'; x.fillRect(a-1.5,0,3,H); x.fillRect(b-1.5,0,3,H);
     [a,b].forEach(q=>{x.beginPath(); x.moveTo(q-6,H); x.lineTo(q+6,H); x.lineTo(q,H-9); x.fill();});}
+  if(g.sel){const a=X(g.sel.a); x.fillStyle='rgba(127,184,255,.45)'; x.fillRect(a,0,Math.max(3,X(g.sel.b)-a),H);}
   const v=gpGeom(gpHwW()), v0=X(Math.max(0,v.q0)), v1=X(Math.min(T,v.q1));
   x.lineWidth=2.5; x.strokeStyle=ink; x.strokeRect(v0,gy-3,Math.max(4,v1-v0),gh+6); x.lineWidth=1.5; x.strokeStyle='#fff'; x.strokeRect(v0+1.5,gy-1.5,Math.max(1,v1-v0-3),gh+3);
   x.fillStyle='#E9A93A'; x.fillRect(X(Math.max(0,g.cur))-1.5,0,3,H);
@@ -8069,7 +8102,7 @@ function gpHeadHTML(){ // the top bar while the highway shows: the song, the key
 }
 function gpHwhHTML(){
   const z=gpZoom(), i=GP_ZS.indexOf(z);
-  return `<span class="gpwhere" id="gpWhere" aria-live="off"></span><span class="sp"></span>
+  return `<span class="gpwhere" id="gpWhere" aria-live="off"></span>${gpSelHTML()}<span class="sp"></span>
     <span class="gpzoom"><span class="lab">Show</span><button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.min(4,i+1)]}" aria-label="Show more bars" data-tip="Zoom out: more bars on the highway. Shortcut: −, or Ctrl and the wheel.">−</button>
     <div class="seg" role="group" aria-label="Bars shown">${GP_ZS.map(n=>`<button data-act="gpzoom" data-z="${n}" aria-pressed="${n===z}">${n} bar${n>1?'s':''}</button>`).join('')}</div>
     <button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.max(0,i-1)]}" aria-label="Show fewer bars" data-tip="Zoom in: fewer bars, more room for each note. Shortcut: +, or Ctrl and the wheel.">+</button></span>`;
@@ -8079,6 +8112,7 @@ function gpHead(){
   goal.classList.toggle('gpg',on); el.hidden=!on;
   if(!on){if(el.innerHTML) el.innerHTML=''; return;}
   el.innerHTML=gpHeadHTML(); if(hh) hh.innerHTML=gpHwhHTML();
+  ['hw','gpsheet','gpsheet2'].forEach(id=>{const c=document.getElementById(id); if(c) c.classList.toggle('sel',!!st.gpSelOn);});
 }
 
 // ---------- the builder rows and the panel ----------
@@ -8122,7 +8156,7 @@ function gpBuilderHTML(){
 const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}</span></div>`;
 function gpPanelHTML(){
   const g=st.gp, spd=Math.round(saved.gpSpeed*100), P=g.loop&&g.parts.find(p=>p.a===g.loop[0]&&p.b===g.loop[1]);
-  const chip=g.loop?`<span class="loopchip" id="gpLoopChip"><span>Looping ${P?esc(P.name)+', ':''}bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}</span><button data-act="gpwhole" aria-label="Stop looping: play the whole song" data-tip="Stop looping: play the whole song.">✕</button></span>`:'';
+  const chip=g.loop?`<span class="loopchip" id="gpLoopChip"><span>Looping ${gpLoopBeats()?esc(gpSelText({a:g.loopQ.a,b:g.loopQ.b})):`${P?esc(P.name)+', ':''}bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}`}</span><button data-act="gpwhole" aria-label="Stop looping: play the whole song" data-tip="Stop looping: play the whole song.">✕</button></span>`:'';
   return `<div class="pbar gp${wide?' pin':''}" id="pbar">
       <button class="icon" data-act="gpslow" aria-label="Slower" data-tip="Slower: 5% less of the file’s tempo.">−</button>
       <span class="bpm gpspd"><span id="bpmVal">${Math.round(gpBpm(Math.max(0,g.cur))*(gpSyncOn()?1:saved.gpSpeed))}</span><small>bpm, ${gpSyncOn()?100:spd}%</small></span>
@@ -8185,6 +8219,10 @@ function gpAct(act,b){
     case 'gpnud':{ const w=b.dataset.w, S=gpSyncData(), v=w==='off'?S.off||0:S.from[gpFromBar()]||0; gpSyncSet(w,v+(+b.dataset.d)); return true;}
     case 'gpnudx': gpSyncSet(b.dataset.u,0); return true;
     case 'gpzoom': gpZoomTo(+b.dataset.z); return true;
+    case 'gpselon': st.gpSelOn=!st.gpSelOn; render(); return true;
+    case 'gpselloop': gpSelLoop(); return true;
+    case 'gpselask': gpSelAsk(); return true;
+    case 'gpselx': g.sel=null; render(); return true;
   }
   return false;
 }
@@ -8193,7 +8231,7 @@ let gpDrag=null;
 ['gphead','hwh'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('[data-act]'); if(b&&gpOn()&&b.dataset.act.startsWith('gp')) gpAct(b.dataset.act,b);}));
 document.addEventListener('pointerdown',e=>{
   if(!gpOn()) return;
-  if(e.target.id==='hw'&&!st.gp.playing){gpDrag={x:e.clientX,q:st.gp.cur,scrub:true}; try{e.target.setPointerCapture(e.pointerId);}catch(_){}}
+  if(e.target.id==='hw'&&!st.gp.playing&&!st.gpSelOn){gpDrag={x:e.clientX,q:st.gp.cur,scrub:true}; try{e.target.setPointerCapture(e.pointerId);}catch(_){}}
 });
 document.addEventListener('pointermove',e=>{
   if(!gpDrag||!gpOn()) return;
@@ -8234,7 +8272,7 @@ document.addEventListener('keydown',e=>{
   else {const i=GP_ZS.indexOf(gpZoom()); gpZoomTo(GP_ZS[Math.max(0,Math.min(4,i+(k==='-'?1:-1)))]);}
 },true);
 if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill'){gpHighway(); gpOv();} }).observe(document.getElementById('hw'));
-['gpsheet','gpsheet2'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill') return;
+['gpsheet','gpsheet2'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill'||st.gpSelOn) return;
   const c=e.currentTarget, r=c.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, h=gpArpHit(c._ch,x,y)||gpArpHit(c._arp||(id==='gpsheet'?st.gp.shArpHits:null),x,y); if(h){gpArpOpen(h.A,c,h); return;}
   const q=gpSheetQAt(e.clientX,c); if(q!=null){gpSeek(q); render();} }));
 ['gpsheet','gpsheet2'].forEach(id=>{const c=document.getElementById(id); // hover a chord name over the notation: its diagram
@@ -8243,11 +8281,59 @@ if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill')
 // a click (not a drag) on a band on the highway opens its shape
 {const hw=document.getElementById('hw'); let down=null;
   hw.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});
-  hw.addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill'||down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>4) return;
+  hw.addEventListener('click',e=>{ if(!gpOn()||st.mode!=='drill'||st.gpSelOn||down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>4) return;
     const r=hw.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, h=gpArpHit(st.gp.chHits,x,y)||gpArpHit(st.gp.arpHits,x,y); if(h) gpArpOpen(h.A,hw,h); });
   hw.addEventListener('pointermove',e=>{ if(!gpOn()||e.buttons||e.pointerType==='touch') return; const r=hw.getBoundingClientRect(); hw.style.cursor=gpChordHover(hw,st.gp.chHits,e)||gpArpHit(st.gp.arpHits,e.clientX-r.left,e.clientY-r.top)?'pointer':''; });
   hw.addEventListener('pointerleave',()=>{ const o=st.gp&&st.gp.arpPop; if(o&&o.hover) gpArpClose(); });}
 document.getElementById('gparp').addEventListener('click',e=>{ if(e.target.closest('[data-act=gparpx]')) gpArpClose(); });
+// ---- Select (Evan, 2026-12-14: click and drag on the highway to isolate smaller loops, and to show the tutor which part to talk
+// about). The Select switch over the highway (st.gpSelOn, this visit only): while on, a drag across the highway or either line of
+// the notation picks whole beats (gpBeatQ: quarters, dotted quarters in 6/8), drawn blue there and on the strip, kept in
+// st.gp.sel {a, b} in quarters. A click picks one beat. Its chip: Loop this (whole bars = a bar loop; else a beat range, g.loopQ)
+// and Ask the tutor (st.tu.sel: a Selection pill whose context has exactly those beats' notes and the chords over them). Off, a drag
+// scrubs and a click jumps or opens a shape, as before; the selection stays until ✕.
+function gpCell(q){ // the beat a place falls in: [start, end] in quarters
+  const g=st.gp; q=Math.max(0,Math.min(g.total-1e-6,q)); const B=g.bars[gpBarAt(q)], bq=gpBeatQ(B), s=B.q0+Math.floor((q-B.q0)/bq+1e-9)*bq;
+  return [s,Math.min(B.q1,s+bq)];
+}
+function gpBeatAt(q,end){ // {u, bi, beat, edge}: the bar and beat a place starts (or, with end, the last beat before it ends)
+  const g=st.gp, p=end?q-1e-6:q, u=gpBarAt(Math.max(0,p)), B=g.bars[u];
+  return {u,bi:B.bi+1,beat:Math.floor((p-B.q0)/gpBeatQ(B)+1e-9)+1,edge:Math.abs(q-(end?B.q1:B.q0))<1e-6};
+}
+function gpSelText(S){ // "bar 5", "bars 5–8", "bar 5, beats 2–3", "bar 5 beat 3 to bar 6 beat 2"
+  const a=gpBeatAt(S.a), b=gpBeatAt(S.b,true);
+  if(a.edge&&b.edge) return a.u===b.u?`bar ${a.bi}`:`bars ${a.bi}–${b.bi}`;
+  if(a.u===b.u) return a.beat===b.beat?`bar ${a.bi}, beat ${a.beat}`:`bar ${a.bi}, beats ${a.beat}–${b.beat}`;
+  return `bar ${a.bi} beat ${a.beat} to bar ${b.bi} beat ${b.beat}`;
+}
+function gpSelHTML(){
+  const g=st.gp, on=!!st.gpSelOn, S=g&&g.sel;
+  return `<span class="gpsel"><span class="seg" role="group" aria-label="Select"><button data-act="gpselon" aria-pressed="${on}" data-tip="Select: drag across the highway or the notation to pick beats, then loop them or ask the tutor about them. Off: a drag scrubs and a click jumps.">Select</button></span>${S?`<span class="selchip" id="gpSelChip"><span>${esc(gpSelText(S))}</span><button data-act="gpselloop" data-tip="Loop these beats: Play repeats just them.">Loop this</button><button data-act="gpselask" data-tip="Open the tutor with these beats as context: their notes, tab and chords.">Ask the tutor</button><button class="x" data-act="gpselx" aria-label="Clear the selection" data-tip="Clear the selection.">✕</button></span>`:on?'<span class="hint">Drag across the beats you want</span>':''}</span>`;
+}
+let gpSelD=null; // the drag that's selecting: its first beat
+function gpSelFrom(q){ const c=gpCell(q); gpSelD={a:c[0],b:c[1]}; st.gp.sel={a:c[0],b:c[1]}; gpHighway(); gpOv(); }
+function gpSelTo(q){ if(!gpSelD||!gpOn()) return; const c=gpCell(q), S={a:Math.min(gpSelD.a,c[0]),b:Math.max(gpSelD.b,c[1])}, o=st.gp.sel;
+  if(o&&o.a===S.a&&o.b===S.b) return; st.gp.sel=S; gpHighway(); gpOv(); }
+function gpSelEnd(){ if(!gpSelD) return; gpSelD=null; render(); }
+function gpSelLoop(){ // whole bars loop as bars; part of a bar as a beat range
+  const g=st.gp, S=g.sel; if(!S) return; const a=gpBarAt(S.a), b=gpBarAt(S.b-1e-6), L=[a,b];
+  g.loop=L; g.loopQ=Math.abs(S.a-g.bars[a].q0)<1e-6&&Math.abs(S.b-g.bars[b].q1)<1e-6?null:{a:S.a,b:S.b,of:L};
+  gpSeek(gpStart()); render();
+}
+function gpSelAsk(){ // the selection goes to the tutor as a pill (a new one replaces it); the tutor opens with the box ready
+  const g=st.gp, S=g.sel; if(!S) return;
+  st.tu.sel={name:g.name,ti:g.ti,a:S.a,b:S.b,label:gpSelText(S)};
+  if(st.tu.off) [...st.tu.off].forEach(k=>{if(k.startsWith('sel:')) st.tu.off.delete(k);});
+  tuShow(true); tuRender(); setTimeout(()=>{const i=document.getElementById('tuIn'); if(i) i.focus();},0);
+}
+['hw','gpsheet','gpsheet2'].forEach(id=>{ const c=document.getElementById(id);
+  const qOf=e=>{ if(id!=='hw') return gpSheetQx(e.clientX,c); const r=c.getBoundingClientRect(), v=gpGeom(r.width||gpHwW()); return st.gp.cur+(e.clientX-r.left-v.NOW)/v.PX; };
+  c.addEventListener('pointerdown',e=>{ if(!gpOn()||!st.gpSelOn||st.mode!=='drill'||e.button>0) return; const q=qOf(e); if(q==null) return;
+    e.preventDefault(); e.stopPropagation(); try{c.setPointerCapture(e.pointerId);}catch(_){} gpSelD=null; gpSelFrom(q); gpSelD.el=c; });
+  c.addEventListener('pointermove',e=>{ if(!gpSelD||gpSelD.el!==c) return; const q=qOf(e); if(q!=null) gpSelTo(q); });
+  c.addEventListener('pointerup',()=>{ if(gpSelD&&gpSelD.el===c) gpSelEnd(); });
+  c.addEventListener('pointercancel',()=>{ if(gpSelD&&gpSelD.el===c) gpSelEnd(); });
+});
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.gp&&st.gp.arpPop){gpArpClose();} });
 
 // The open file stays in this browser between visits (Evan, 2026-12-13): its bytes and where you were, under their own
@@ -8261,7 +8347,7 @@ let gpKept=null;
 function gpKeepPlace(){
   const g=st.gp; if(!g) return;
   if(!g.fid) return;
-  const v=JSON.stringify({fid:g.fid,name:g.name,ti:g.ti,acc:g.acc||'',loop:g.loop,cur:Math.round(g.cur*1000)/1000,off:!!g.off,prev:g.prev||null});
+  const v=JSON.stringify({fid:g.fid,name:g.name,ti:g.ti,acc:g.acc||'',loop:g.loop,lq:gpLoopBeats()?gpLQ():null,cur:Math.round(g.cur*1000)/1000,off:!!g.off,prev:g.prev||null});
   if(v===gpKept) return; gpKept=v;
   try{localStorage.setItem(GP_PLACE_KEY,v);}catch(e){}
 }
@@ -8286,7 +8372,8 @@ async function gpRestore(){
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
   gpBuild(); st.gp.guess=gpKeyGuess(song); // the key at the top was saved with the rest of the page
   const g=st.gp;
-  if(Array.isArray(pl.loop)&&pl.loop.length===2&&pl.loop[0]>=0&&pl.loop[1]<g.bars.length&&pl.loop[0]<=pl.loop[1]) g.loop=pl.loop;
+  if(Array.isArray(pl.loop)&&pl.loop.length===2&&pl.loop[0]>=0&&pl.loop[1]<g.bars.length&&pl.loop[0]<=pl.loop[1]){ g.loop=pl.loop;
+    const q=pl.lq; if(Array.isArray(q)&&q[0]>=g.bars[g.loop[0]].q0-1e-6&&q[1]<=g.bars[g.loop[1]].q1+1e-6&&q[0]<q[1]) g.loopQ={a:q[0],b:q[1],of:g.loop}; }
   if(typeof pl.cur==='number'&&pl.cur>=0&&pl.cur<g.total) g.cur=pl.cur;
   g.win=gpWinFor(g.cur,0);
   gpKept=null; return true;
@@ -8810,19 +8897,19 @@ function tuCount(pos,unit){ // ticks into the bar, counted in beats of `unit` ti
   for(const k of [6,8,12,16,24,32,48,64,96]){const a=Math.round(f*k); if(Math.abs(r-a*unit/k)<=tol){const c=gcd(a,k); return `${n} + ${a/c}/${k/c} beat`;}}
   return `${n} + ${f.toFixed(2)} beat`;
 }
-function tuBarGrid(beats,h,fx){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 8th | …"
+function tuBarGrid(beats,h,fx,w){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 8th | …"; w = [from, to] ticks for part of the bar
   const unit=GP_TPQ*4/h.den, out=[];
   const comp=h.den===8&&h.num%3===0&&h.num>3;
   const head=`${h.num}/${h.den}${comp?' (counted in 8ths)':''}${h.feel===8?', swung 8ths':h.feel===16?', swung 16ths':''}`;
   const voice=vb=>{
-    vb=vb.slice().sort((a,b)=>a.t-b.t); let end=h.start; const ev=[];
+    vb=vb.slice().sort((a,b)=>a.t-b.t); let end=w?w[0]:h.start; const ev=[];
     for(const b of vb){
       if(b.t-end>3) ev.push(`${tuCount(end-h.start,unit)} = nothing written until ${tuCount(b.t-h.start,unit)}`);
       const what=!b.notes.length||b.rest?'rest':b.notes.every(n=>n.tie)?`held ${b.notes.map(n=>`{${n.s},${n.f}}`).join(' + ')} (tied, not picked again)`
         :b.notes.map(n=>`{${n.s},${n.f}}${fx(n).length?' '+fx(n).join(' '):''}`).join(' + ');
       ev.push(`${tuCount(b.t-h.start,unit)} = ${what}, ${tuDur(b)}`); end=Math.max(end,b.t+b.d);
     }
-    if(h.start+h.len-end>3) ev.push(`${tuCount(end-h.start,unit)} = nothing written to the end of the bar`);
+    if((w?w[1]:h.start+h.len)-end>3) ev.push(`${tuCount(end-h.start,unit)} = nothing written to the end of ${w?'the selection':'the bar'}`);
     return ev.join(' | ');
   };
   const v0=beats.filter(b=>!b.voice), v1=beats.filter(b=>b.voice&&b.notes.length&&!b.rest);
@@ -8987,7 +9074,8 @@ function tuScreen(lean){
         ...(g.arps&&g.arps.length?{arpeggiosInView:g.arps.filter(A=>A.b>=v.q0-1e-6&&A.a<v.q1).map(A=>`${A.name}, bar ${g.bars[gpBarAt(A.a)].bi+1}${gpBarAt(A.b)!==gpBarAt(A.a)?`–${g.bars[gpBarAt(A.b)].bi+1}`:''} (${A.n} notes, banded)`).join('; ')||'none in view'}:{}),
         chordNamesFrom:g.chordSrc.from==='tab'?'the tab\'s own chord_names':g.chordSrc.from==='file'?`the file, on ${g.chordSrc.track}`:g.chordSrc.from==='both'?`the file where it has them, else worked out from ${g.chordSrc.track}'s notes`:`worked out from ${g.chordSrc.track}'s notes`}:{}),barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
       ...(gpFingOn()?{fingerColors:'on: each dot is colored by the finger fretmap works out for it (one finger a fret, the index at the lowest fret of the hand, fewest shifts; chords as their chord diagram), not by degree. '+GP_FN.map((t,i)=>`${t} ${['pearl','blue','green','purple','coral'][i]}`).join(', ')+(()=>{const ns=g.ev.filter(e=>g.cur>=e.q0&&g.cur<e.q1).flatMap(e=>e.notes.filter(n=>!n.tie&&!n.dead)); return ns.length?`. At the now line: ${ns.map(n=>`string ${n.s} fret ${n.f}: ${n.fg?'finger '+GP_FN[n.fg]:'open'}`).join('; ')}`:'';})()}:{}),
-      loop:g.loop?`${LP?LP.name+', ':''}bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
+      loop:g.loop?gpLoopBeats()?`${gpSelText({a:g.loopQ.a,b:g.loopQ.b})} (part of a bar: it starts and ends on those beats)`:`${LP?LP.name+', ':''}bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
+      ...(st.gpSelOn||g.sel?{select:`${st.gpSelOn?'Select is on (a drag on the highway or notation picks beats)':'Select is off'}${g.sel?`; selected: ${gpSelText(g.sel)}`:''}`}:{}),
       ...(()=>{const t=safe(()=>gpSheetText()); return t?{notation:t}:{};})(),timer:timerText()||(saved.timer?`${timeLabel(saved.timer)}, starts at Play`:'none'),speed:gpSyncOn()?`100% of ${g.song.tempo} bpm, playing along with a recording (start together, tap to align, nudges)`:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
   else if(st.mode==='drill') o.drill=safe(()=>{
     const d={state:st.playing?(st.count?`count-in, ${st.count}`:'playing'):st.paused?'paused':'stopped',tempo:`${saved.bpm} bpm`};
@@ -9034,7 +9122,23 @@ function tuScreenText(){ // the block sent with a message: the screen, capped, a
   return {text:`fretmap screen at ${hh(tm.getHours())}:${hh(tm.getMinutes())}:${hh(tm.getSeconds())} (what the player's screen shows right now, read from fretmap itself):\n${j}${ch}`,flat:now};
 }
 function tuContext(){ // the song's facts come from the song file, even while a tab plays on the highway (the screen shows the tab)
-  const g0=st.gp; if(g0&&g0.tab) st.gp=g0.keep||null; try{return tuContext0();}finally{st.gp=g0;}
+  const g0=st.gp, sel=tuSelCtx(); if(g0&&g0.tab) st.gp=g0.keep||null; let c; try{c=tuContext0();}finally{st.gp=g0;}
+  if(sel) c.selection=sel; return c;
+}
+const tuFx=n=>[n.hammer&&'slur to next',n.bend&&`bend +${Math.max(...n.bend.map(x=>x.val))} semitones`,n.slide&&'slide',n.vib&&'vibrato',n.pm&&'palm mute',n.tie&&'tied',n.dead&&'dead',n.ghost&&'ghost'].filter(Boolean);
+function tuSelCtx(){ // the beats picked with Select and sent with Ask the tutor: every note in them with its count, and the chords over them
+  const T=st.tu&&st.tu.sel, g=st.gp; if(!T||!gpOn()||g.off||g.name!==T.name) return null;
+  const tr=g.ti===T.ti?gpTr():g.song.tracks[T.ti]; if(!tr) return null;
+  const ua=gpBarAt(T.a), ub=gpBarAt(T.b-1e-6), notes={}, at=q=>{const B=g.bars[gpBarAt(q)], h=g.song.bars[B.bi]; return `bar ${B.bi+1}, ${tuCount((q-B.q0)*GP_TPQ,GP_TPQ*4/h.den)}`;};
+  for(let u=ua;u<=ub;u++){ const B=g.bars[u], h=g.song.bars[B.bi], qa=Math.max(T.a,B.q0), qb=Math.min(T.b,B.q1), ta=h.start+(qa-B.q0)*GP_TPQ, tb=h.start+(qb-B.q0)*GP_TPQ;
+    const whole=Math.abs(qa-B.q0)<1e-6&&Math.abs(qb-B.q1)<1e-6, beats=tr.beats.filter(b=>b.bar===B.bi&&b.t>=ta-1e-6&&b.t<tb-1e-6);
+    notes[`bar ${B.bi+1}${B.pass>1?` (played again, time ${B.pass})`:''}${whole?'':`, ${gpSelText({a:qa,b:qb}).replace(/^bars? \d+(–\d+)?, /,'')}`}`]=tuBarGrid(beats,h,tuFx,whole?null:[ta,tb]); }
+  const ch=(g.chords||[]).filter(c=>!c.none), start=ch.filter(c=>c.q<=T.a+1e-6).pop(), inside=ch.filter(c=>c.q>T.a+1e-6&&c.q<T.b-1e-6);
+  const chords=[start&&`${start.name}${start.arp?' (arpeggiated)':''} sounding as it starts`,...inside.map(c=>`${c.name}${c.arp?' (arpeggiated)':''} from ${at(c.q)}`)].filter(Boolean);
+  return {where:T.label,file:g.name,track:tr.name||`Track ${T.ti+1}`,
+    about:'The player picked exactly these beats on the highway (Select, then Ask the tutor) to ask about them. When they say "this", "these notes" or "here", they mean this. Answer about these beats.',
+    noteFormat:'Per bar: the time signature, then each note and rest as "count = what, written length" (counts inside the bar, worked out by fretmap); {string,fret} with string 1 the highest; + joins notes struck together.',
+    notes,chordsOverIt:chords.join(', ')||'no chord named here'};
 }
 function tuContext0(){
   const c={focus:{key:keyName(),scale:modeName(),tuning:`${tunLabel()}: every {string,fret}, fret set and Shape in this context, on the screen and in your tools is as played in this tuning${tunKind()==='other'?'; CAGED shapes don\'t apply in it, so positions are five-fret windows named by their frets':tunKind()==='drop'?'; the positions are the CAGED shapes on the top five strings, the lowest string tuned a whole step down':''}`,positions:positions(cur.key).map(p=>({pos:p.lo,name:posLabel(p)})),
@@ -9915,6 +10019,7 @@ function tuPills(c){
       ...(ck||s.chordsToLearn?[{id:'chords',k:'Chords',label:cf?`from ${cf}`:'to learn',sig:ck||'learn',tip:'The chords per bar, the hardest changes and the strum feel.'}]:[])]}); }
   if(c.focus){ const f=c.focus, tn=String(f.tuning||'').split(':')[0];
     G.push({id:'focus',k:'Key',label:`${f.key} ${f.scale}${tn&&!/^standard/i.test(tn)?` · ${tn}`:''}`,sig:`${f.key} ${f.scale}`,pin:'focus',kids:f.positionAtTop?[{id:'pos',k:'Position',label:f.positionAtTop,sig:f.positionAtTop}]:[]}); }
+  if(c.selection) G.push({id:'sel',k:'Selection',label:c.selection.where,sig:`${c.selection.file}|${c.selection.track}|${c.selection.where}`,tip:'The beats you picked on the highway: their notes, tab and the chords over them.'});
   G.push({id:'screen',k:'Screen',label:`${TU_TABS[st.mode]||st.mode}, as it is now`,sig:'screen',tip:'What your screen shows when you send: the tab, what’s playing, the dots on the neck, and what changed.'});
   const pr=[c.history&&'history',c.notesAboutWhatIsOpen&&'notes',c.progress&&'progress'].filter(Boolean);
   if(pr.length) G.push({id:'practice',k:'Your practice',label:pr.join(', '),sig:'practice',tip:'What you said before, earlier notes about what’s open, and your clean counts.'});
@@ -9944,6 +10049,7 @@ function tuCtxSend(){ // what this message would send: the context with the pill
     else{ if(off.pos){delete c.focus.positions; delete c.focus.positionAtTop; gone.push('the position');}
       if(P.focus) c.focus.pinned=`kept as it was at ${P.focus.at} on ${P.focus.tab}; the page may show another key now`; } }
   if(off.practice){delete c.history; delete c.notesAboutWhatIsOpen; delete c.progress; gone.push('their practice and history');}
+  if(c.selection&&off.sel){delete c.selection; gone.push('the selection');}
   if(off.screen) gone.push('the screen');
   if(gone.length) c.notSent=`The player chose not to send ${gone.length>1?gone.slice(0,-1).join(', ')+' and '+gone[gone.length-1]:gone[0]}. Don't guess at what isn't here; ask if you need it.`;
   return {c,G,off,screen:!off.screen};
@@ -10226,7 +10332,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

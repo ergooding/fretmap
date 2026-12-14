@@ -790,5 +790,52 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     }
     ok(!errs.length,`${L} delete errors`,errs.join(' | ')); w.close();
   }
+  // Select on the highway (Evan, 2026-12-14): drag to pick beats, loop them (whole bars or part of a bar), ask the tutor about them
+  for(const wide of [true,false]){
+    const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    const calls=[]; w.fetch=async(url,o)=>{calls.push(JSON.parse(o.body)); return {ok:true,status:200,json:async()=>({usage:{input_tokens:1,output_tokens:1},content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'})};};
+    const click=el=>el&&el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+    d.querySelector('[data-mode=drill]').click(); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp, hw=d.getElementById('hw');
+    const v=X.gpGeom(900), xOf=q=>v.NOW+(q-g.cur)*v.PX, ptr=(type,q)=>hw.dispatchEvent(new w.MouseEvent(type,{bubbles:true,clientX:xOf(q),clientY:80,button:0}));
+    const drag=(q0,q1)=>{ptr('pointerdown',q0); ptr('pointermove',(q0+q1)/2); ptr('pointermove',q1); ptr('pointerup',q1);};
+    const sb=()=>d.querySelector('#hwh [data-act=gpselon]');
+    ok(sb()&&sb().getAttribute('aria-pressed')==='false'&&!d.getElementById('gpSelChip'),`${L} select: the switch is over the highway, off`);
+    // off: a drag scrubs as before
+    {const c0=g.cur=0; drag(2,1); ok(!g.sel&&g.cur>c0,`${L} select off: a drag scrubs`,g.cur); g.cur=0; X.render();}
+    click(sb()); ok(X.st.gpSelOn&&sb().getAttribute('aria-pressed')==='true'&&hw.classList.contains('sel')&&/Drag across the beats/.test(d.getElementById('hwh').textContent),`${L} select on`);
+    const B=g.bars; drag(B[1].q0+2.3,B[2].q0+1.4); // from inside beat 3 of bar 2 to inside beat 2 of bar 3
+    ok(g.sel&&Math.abs(g.sel.a-(B[1].q0+2))<1e-9&&Math.abs(g.sel.b-(B[2].q0+2))<1e-9&&g.cur===0,`${L} select: a drag picks whole beats and doesn't move the song`,JSON.stringify(g.sel));
+    ok(/bar 2 beat 3 to bar 3 beat 2/.test(d.getElementById('gpSelChip')?.textContent||''),`${L} select: the chip names the beats`,d.getElementById('gpSelChip')?.textContent);
+    drag(B[2].q0+1.4,B[1].q0+2.3); ok(Math.abs(g.sel.a-(B[1].q0+2))<1e-9&&Math.abs(g.sel.b-(B[2].q0+2))<1e-9,`${L} select: dragging backwards picks the same beats`);
+    click(d.querySelector('#gpSelChip [data-act=gpselloop]'));
+    ok(g.loop&&g.loop.join()==='1,2'&&Math.abs(X.gpStart()-(B[1].q0+2))<1e-9&&Math.abs(X.gpEnd()-(B[2].q0+2))<1e-9&&Math.abs(g.cur-X.gpStart())<1e-9&&/Looping bar 2 beat 3 to bar 3 beat 2/.test(d.getElementById('gpLoopChip')?.textContent||''),`${L} loop this: part of a bar loops on its beats`,JSON.stringify([g.loop,X.gpLQ(),d.getElementById('gpLoopChip')?.textContent]));
+    ok(/bar 2 beat 3 to bar 3 beat 2 \(part of a bar/.test(X.tuScreen().highway.loop)&&/selected: bar 2 beat 3/.test(X.tuScreen().highway.select),`${L} loop this: the tutor's screen says so`,X.tuScreen().highway.loop);
+    if(wide){ // it plays: the lap wraps at the selection's end back to its start
+      click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); let lo=1e9, hi=-1;
+      const stop=w.__now+14; while(w.__now<stop){w.__now+=0.02; X.gpSchedule(); X.gpFrame(); if(w.__now>X.gp.lap.t0){lo=Math.min(lo,g.cur); hi=Math.max(hi,g.cur);}}
+      ok(lo>=B[1].q0+2-1e-6&&hi<=B[2].q0+2+1e-6&&hi-lo>1.5,`${L} loop this: playback stays inside the beats`,JSON.stringify([lo,hi])); click(d.querySelector('[data-act=play]'));
+      X.gpKeepPlace(); const pl=JSON.parse(w.localStorage.getItem('fret-gp-place-v1')||'{}'); ok(pl.lq&&Math.abs(pl.lq[0]-(B[1].q0+2))<1e-6,`${L} loop this: the place keeps the beats`,JSON.stringify(pl.lq)); }
+    // a click picks one beat; whole bars loop as bars
+    ptr('pointerdown',B[3].q0+3.5); ptr('pointerup',B[3].q0+3.5);
+    ok(g.sel&&Math.abs(g.sel.b-g.sel.a-1)<1e-9&&/bar 4, beat 4/.test(d.getElementById('gpSelChip').textContent),`${L} select: a click picks one beat`,d.getElementById('gpSelChip')?.textContent);
+    drag(B[8].q0+0.2,B[9].q0+3.9); ok(/bars 5–6/.test(d.getElementById('gpSelChip').textContent),`${L} select: whole bars`,d.getElementById('gpSelChip')?.textContent);
+    click(d.querySelector('#gpSelChip [data-act=gpselloop]')); ok(g.loop.join()==='8,9'&&!X.gpLQ().some((q,i)=>Math.abs(q-[B[8].q0,B[9].q1][i])>1e-9)&&/Looping bars 5–6/.test(d.getElementById('gpLoopChip').textContent),`${L} loop this: whole bars are a bar loop`,d.getElementById('gpLoopChip')?.textContent);
+    X.gpLoopPart(1); ok(g.loop.join()==='8,11'&&Math.abs(X.gpStart()-B[8].q0)<1e-9,`${L} another loop drops the beat range`);
+    // ask the tutor: a Selection pill with those beats' notes
+    drag(B[8].q0+2.5,B[9].q0+0.5); click(d.querySelector('#gpSelChip [data-act=gpselask]'));
+    const T=d.getElementById('tutor'), seg=T.querySelector('.tu-seg[data-p=sel]');
+    ok(!T.hidden&&seg&&/Selection/.test(seg.textContent)&&/bar 5 beat 3 to bar 6 beat 1/.test(seg.textContent),`${L} ask the tutor: a Selection pill`,T.querySelector('.tu-tags')?.textContent);
+    let k=X.tuCtxSend(); const S=k.c.selection, nk=S&&Object.keys(S.notes);
+    ok(S&&nk.length===2&&nk[0]==='bar 5, beats 3–4'&&nk[1]==='bar 6, beat 1'&&/^4\/4: 3 = /.test(S.notes[nk[0]])&&!/(^|\| )1 = /.test(S.notes[nk[0]])&&/^4\/4: 1 = /.test(S.notes[nk[1]])&&!/ 2 = /.test(S.notes[nk[1]])&&/\{\d,\d+\}/.test(S.notes[nk[0]])&&S.chordsOverIt&&S.chordsOverIt!=='no chord named here',`${L} ask the tutor: exactly those beats, with counts, frets and chords`,JSON.stringify(S));
+    d.getElementById('tuIn').value='what scale is this?'; click(T.querySelector('[data-tu=send]')); await wait(40);
+    const sent=(calls.at(-1)?.messages.at(-1).content||[]).map(x=>x.text||'').join('\n');
+    ok(/"selection":/.test(sent)&&/bar 5, beats 3–4/.test(sent)&&/picked exactly these beats/.test(sent),`${L} ask the tutor: the selection is sent`,sent.slice(0,300));
+    click(T.querySelector('[data-tu=cx][data-id=sel][data-v=off]')); k=X.tuCtxSend(); ok(!k.c.selection&&/the selection/.test(k.c.notSent),`${L} ask the tutor: ✕ takes the selection out`,k.c.notSent);
+    click(d.querySelector('#gpSelChip [data-act=gpselx]')); ok(!g.sel&&!d.getElementById('gpSelChip'),`${L} select: ✕ clears it`);
+    click(sb()); ok(!X.st.gpSelOn&&!hw.classList.contains('sel'),`${L} select off again`);
+    {g.cur=B[2].q0; X.render(); const c0=g.cur; drag(B[2].q0+2,B[2].q0+1); ok(!g.sel&&g.cur!==c0,`${L} select off: dragging scrubs again`);}
+    ok(!errs.length,`${L} select errors`,errs.join(' | ')); w.close();
+  }
   console.log('smoke checks done, bad',bad); process.exit(bad?1:0);
 })();
