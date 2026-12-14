@@ -48,7 +48,8 @@ The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhy
 - `tests/log.js`: practice log, sessions, clean marks, merge and import, and gist sync against a fake GitHub API.
 - `tests/audit.js`: exhaustive settings audit (every scale, mode, key, position, chord, pattern, subdivision),
   voicings, quiz questions, Explore dots, text in both layouts, a timed playback run.
-- `tests/fixtures/`: tiny self-made Guitar Pro files (`test-riff*.gp3/.gp4/.gp5`, `highway-demo.gp5`) for the reader
+- `tests/fixtures/`: tiny self-made Guitar Pro files (`test-riff*.gp3/.gp4/.gp5`, `highway-demo.gp5`; `test-riff.gpx`,
+  `test-riff.gp` and `gpif-extras.gp` made by `make-gpif.js`) for the reader
   checks. See its `README.md`. No one else's music goes here.
 
 A new function a test needs must be added to the `window.__fretDebug={...}` object near the end of the script.
@@ -141,13 +142,23 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 ## Guitar Pro note highway
 
 - Local only. In Drill, the **Play** dropdown ends with a **From a file** group holding **Guitar Pro file…**
-  (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5">`).
+  (action `gpopen` runs `gpPickFile`, which clicks the hidden `<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5,.gpx,.gp">`).
   The highway's rows keep the Play row: another Play choice swaps back to Drill (`gpSwap(false)`, `st.gp.off`), and
   Guitar Pro file swaps back to the open file (`gpSwap(true)`). The file stays open until ✕ (`gpClose`).
 - The Songs tab adds files with **+ Add Guitar Pro files…** (see Songs tab UI below); a song's Play along opens its file here.
 - The file is read in the browser with `FileReader` and parsed by the app's own built-in reader, `gpRead`
-  (the `gpread` block: Guitar Pro 3, 4 and 5 only, no dependencies; a `.gp` Guitar Pro 7 file is rejected with a
-  message).
+  (the `gpread` block, no dependencies). Guitar Pro 3, 4 and 5 are binary; Guitar Pro 6 (`.gpx`) and 7/8 (`.gp`) are one XML
+  score (GPIF, `score.gpif`) in two containers (Evan, 2026-12-14): `gpRead` sees the header and hands them to `gpReadContainer`.
+  A `.gpx` is BCFZ (`gpBcfz`, Guitar Pro's own LZ compression) around BCFS (`gpBcfs`, a file table of 4 KB sectors); a `.gp`
+  is a zip (`gpUnzip`, with the app's own synchronous raw-deflate `gpInflate`, so reading stays one call; no
+  `DecompressionStream`). `gpXml` is a small XML reader and `gpReadGpif` makes the same song object a .gp5 gives: strings
+  renumbered (GPIF counts from the lowest), tuning high first, repeats (`count` = times played, so `close` = count − 1),
+  endings as a mask, tempo automations (the value's unit 1-5 = 8th, quarter, dotted quarter, half, dotted half, kept in
+  quarters), grace beats taking no time (their fret goes on the next note as `grace`), beats and notes shared by id
+  cloned per use, a track's bars found by staff (a Guitar Pro 7 piano lists two). Directions (segno, coda, D.S.) are
+  ignored, as for .gp5. `gpOrder` plays an ending that comes after a repeat has played out (as Guitar Pro does).
+  `tests/fixtures/make-gpif.js` writes the GPIF fixtures; the sample they were checked against (alphaTab, beat for beat) is
+  Evan's own and stays out of the repo.
 - Nothing is uploaded. Files are kept in this browser only, in IndexedDB `fretmap-gp` (store `files`:
   `{id, name, size, added, bytes}`, id = `gpHash` of the bytes, so a file is stored once): `gpDb*` helpers. Never in
   the practice log, Gist sync, a backup or the repo. The open file's place (file id, track, loop, spot, swapped out,

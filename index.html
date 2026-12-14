@@ -1339,7 +1339,7 @@ html:not(.wide) .tu-grip{display:none}
   <div class="panel" id="panel"></div>
 </div>
 
-<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gp,.gpx" multiple hidden>
+<input type="file" id="gpFile" accept=".gp3,.gp4,.gp5,.gpx,.gp" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gpx,.gp" multiple hidden>
 <aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
@@ -4520,7 +4520,7 @@ function rowOptions(c,r,now,list){
       ...boxesOf(V,live).map(p=>o(String(p.lo),p.label,on(String(p.lo)),`<b>${esc(p.label)}</b>: always start ${esc(E?E.name:'it')} in this box.`,act,'wpos'))]],['Somewhere else',mine]];}
   if(r.k==='plan'&&live){ // a Guitar Pro file plays from here too: open one, or swap back to the one that's open
     const F_=st.gp&&st.gp.song, on=gpView(); if(on) groups.forEach(g=>g[1].forEach(x=>x.on=false));
-    groups.push(['From a file',[o('',F_?`Guitar Pro file: ${F_.title||st.gp.name}`:'Guitar Pro file…',on,F_?`<b>Guitar Pro file</b>: back to ${esc(st.gp.name)} on the note highway, where you left it.`:'<b>Guitar Pro file</b>: open a .gp3, .gp4 or .gp5 file from this computer and play along with its notes on a scrolling highway. It’s read here and never uploaded; this browser keeps it until you close it.','gpopen',r.k,'','add')]]);}
+    groups.push(['From a file',[o('',F_?`Guitar Pro file: ${F_.title||st.gp.name}`:'Guitar Pro file…',on,F_?`<b>Guitar Pro file</b>: back to ${esc(st.gp.name)} on the note highway, where you left it.`:'<b>Guitar Pro file</b>: open a Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp) from this computer and play along with its notes on a scrolling highway. It’s read here and never uploaded; this browser keeps it until you close it.','gpopen',r.k,'','add')]]);}
   const every=groups.flatMap(g=>g[1]);
   return {groups,pick:every.find(x=>x.on)||every[0]};
 }
@@ -5129,7 +5129,7 @@ function songsPage(){
   return `<div class="songs${st.gpDrop?' drop-on':''}"><nav class="songlist sl2" aria-label="Your songs">
     <input type="search" class="sl-find" id="slFind" placeholder="Find a song (${list.length})" value="${esc(st.songQ||'')}" aria-label="Find a song" autocomplete="off">
     <div class="sl-wrap"><table class="sl-t"><thead><tr><th>Song</th><th class="c-a">Artist</th><th>Key</th><th class="c-b n">bpm</th><th>File</th></tr></thead><tbody id="slRows">${songRows(list)}</tbody></table></div>
-    <div class="sl-acts"><button class="chip" data-act="songform" aria-pressed="${!!(st.newSong&&!st.songPane||!list.length)}">+ Add a song</button><button class="chip" data-act="gpadd" data-tip="Pick one or many .gp3, .gp4 or .gp5 files. Each becomes a song, filled in from the file; the files are kept in this browser, never uploaded."><b>+ Add Guitar Pro files…</b></button>${nf?`<button class="chip" data-act="gpfiles" aria-pressed="${st.songPane==='files'}">Files (${nf})</button>`:''}</div>
+    <div class="sl-acts"><button class="chip" data-act="songform" aria-pressed="${!!(st.newSong&&!st.songPane||!list.length)}">+ Add a song</button><button class="chip" data-act="gpadd" data-tip="Pick one or many Guitar Pro files (.gp3, .gp4, .gp5, .gpx or .gp). Each becomes a song, filled in from the file; the files are kept in this browser, never uploaded."><b>+ Add Guitar Pro files…</b></button>${nf?`<button class="chip" data-act="gpfiles" aria-pressed="${st.songPane==='files'}">Files (${nf})</button>`:''}</div>
     <p class="hint">or drop Guitar Pro files on this tab</p></nav>
     <div class="song-ed">${pane}</div></div>`;
 }
@@ -6580,10 +6580,229 @@ cpEl.addEventListener('drop',e=>{const b=e.target.closest('.cpm-bar'); if(!CP||C
   CP.bars=order.flat(); CP.sel=Math.max(0,CP.bars.indexOf(sel)); cpPart();});
 cpEl.addEventListener('dragend',()=>{if(CP) CP.drag=null;});
 
-// gpread: a small Guitar Pro 3/4/5 reader for the note highway. No dependencies, runs in the browser or Node.
-// Reads only what the highway needs: tracks and tunings, bars and time signatures, repeats, tempo changes,
-// and each beat's notes with their techniques. Format details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
+// gpread: a small Guitar Pro reader for the note highway (3, 4 and 5; 6 and 7/8 through gpReadContainer below). No dependencies,
+// runs in the browser or Node. Reads only what the highway needs: tracks and tunings, bars and time signatures, repeats, tempo
+// changes, and each beat's notes with their techniques. GP3-5 details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
 (function(root){
+// ---- Guitar Pro 6 (.gpx) and 7/8 (.gp): one XML score (GPIF) in two containers. A .gpx is BCFZ, Guitar Pro's own
+// compression, around BCFS, a small file system of 4 KB sectors; a .gp is a zip. gpReadGpif reads the XML into the same
+// song gpRead makes from a .gp5, so everything after it works unchanged. Format details follow alphaTab's readers (MPL).
+function gpBcfz(u8){ // BCFZ: after "BCFZ" and the unpacked length, bit flags: 0 = up to 3 bytes as they are, 1 = copy from earlier
+  const want=new DataView(u8.buffer,u8.byteOffset,u8.byteLength).getInt32(4,true);
+  if(!(want>0&&want<256e6)) throw new Error('the Guitar Pro 6 file is damaged');
+  const out=new Uint8Array(want), end=u8.length*8; let o=0, p=64;
+  const EOF={}, bit=()=>{if(p>=end) throw EOF; const b=(u8[p>>3]>>(7-(p&7)))&1; p++; return b;};
+  const bits=n=>{let v=0; for(let i=0;i<n;i++) v=(v<<1)|bit(); return v;};   // high bit first
+  const rbits=n=>{let v=0; for(let i=0;i<n;i++) v|=bit()<<i; return v;};      // low bit first
+  try{ while(o<want){
+    if(bit()){const w=bits(4), off=rbits(w), n=Math.min(off,rbits(w)), src=o-off; if(src<0) throw new Error('the Guitar Pro 6 file is damaged'); for(let i=0;i<n&&o<want;i++) out[o++]=out[src+i];}
+    else for(let n=rbits(2),i=0;i<n&&o<want;i++) out[o++]=bits(8);
+  } }catch(e){ if(e!==EOF) throw e; } // Guitar Pro's own files may stop a little short of the length they give
+  return out.subarray(0,o);
+}
+function gpBcfs(u8){ // BCFS: sector 1 on holds the file entries (type 2: a name, a size, then the numbers of its sectors)
+  const d=u8.subarray(4), dv=new DataView(d.buffer,d.byteOffset,d.byteLength), SS=0x1000, files={};
+  for(let off=SS;off+SS<=d.length;off+=SS){
+    if(dv.getInt32(off,true)!==2) continue;
+    let name=''; for(let i=0;i<127&&d[off+4+i];i++) name+=String.fromCharCode(d[off+4+i]);
+    const size=dv.getInt32(off+0x8c,true), f=new Uint8Array(Math.max(0,size)); let o=0;
+    for(let k=0,sec;o<size&&off+0x94+4*k+4<=d.length&&(sec=dv.getInt32(off+0x94+4*k,true))>0;k++){const part=d.subarray(sec*SS,Math.min(d.length,sec*SS+SS)), n=Math.min(part.length,size-o); f.set(part.subarray(0,n),o); o+=n;}
+    files[name]=f;
+  }
+  return files;
+}
+// Raw deflate (RFC 1951), for the zip around a .gp; a small synchronous inflater, so reading a file stays one call.
+function gpInflate(src,size){
+  let out=new Uint8Array(size||Math.max(1024,src.length*4)), o=0, p=0, bb=0, bn=0;
+  const grow=n=>{if(o+n<=out.length) return; const x=new Uint8Array(Math.max(out.length*2,o+n)); x.set(out); out=x;};
+  const bits=n=>{while(bn<n){if(p>=src.length) throw new Error('the Guitar Pro file ends early, so it may be damaged'); bb|=src[p++]<<bn; bn+=8;} const v=bb&((1<<n)-1); bb>>>=n; bn-=n; return v;};
+  const table=lens=>{const cnt=new Uint16Array(16), offs=new Uint16Array(16), sym=new Uint16Array(lens.length); for(const l of lens) cnt[l]++; cnt[0]=0; for(let i=1;i<16;i++) offs[i]=offs[i-1]+cnt[i-1]; lens.forEach((l,i)=>{if(l) sym[offs[l]++]=i;}); return {cnt,sym};};
+  const decode=t=>{let code=0, first=0, idx=0; for(let l=1;l<16;l++){code|=bits(1); const c=t.cnt[l]; if(code-first<c) return t.sym[idx+code-first]; idx+=c; first=(first+c)<<1; code<<=1;} throw new Error('the Guitar Pro file is damaged');};
+  const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  let fixed=null, last=0;
+  while(!last){
+    last=bits(1); const type=bits(2);
+    if(type===0){bb=0; bn=0; if(p+4>src.length) throw new Error('the Guitar Pro file is damaged'); const len=src[p]|src[p+1]<<8; p+=4; grow(len); out.set(src.subarray(p,p+len),o); o+=len; p+=len; continue;}
+    let lt, dt;
+    if(type===1){ if(!fixed){const l=new Array(288).fill(8,0,144).fill(9,144,256).fill(7,256,280).fill(8,280,288); fixed=[table(l),table(new Array(30).fill(5))];} [lt,dt]=fixed; }
+    else if(type===2){
+      const hl=bits(5)+257, hd=bits(5)+1, hc=bits(4)+4, ORD=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15], cl=new Array(19).fill(0);
+      for(let i=0;i<hc;i++) cl[ORD[i]]=bits(3);
+      const ct=table(cl), L=[];
+      while(L.length<hl+hd){const s=decode(ct); if(s<16) L.push(s); else if(s===16){const r=L[L.length-1], n=3+bits(2); for(let i=0;i<n;i++) L.push(r);} else {const n=s===17?3+bits(3):11+bits(7); for(let i=0;i<n;i++) L.push(0);}}
+      lt=table(L.slice(0,hl)); dt=table(L.slice(hl,hl+hd));
+    } else throw new Error('the Guitar Pro file is damaged');
+    for(;;){
+      const s=decode(lt);
+      if(s<256){grow(1); out[o++]=s; continue;}
+      if(s===256) break;
+      const len=LB[s-257]+bits(LE[s-257]), ds=decode(dt), dist=DB[ds]+bits(DE[ds]);
+      if(dist>o) throw new Error('the Guitar Pro file is damaged');
+      grow(len); for(let i=0;i<len;i++,o++) out[o]=out[o-dist];
+    }
+  }
+  return out.subarray(0,o);
+}
+const gpUtf8=u8=>{ if(typeof TextDecoder!=='undefined') return new TextDecoder('utf-8').decode(u8);
+  let s='', i=0; while(i<u8.length){const c=u8[i++]; s+=String.fromCodePoint(c<0x80?c:c<0xe0?(c&31)<<6|u8[i++]&63:c<0xf0?(c&15)<<12|(u8[i++]&63)<<6|u8[i++]&63:(c&7)<<18|(u8[i++]&63)<<12|(u8[i++]&63)<<6|u8[i++]&63);} return s; };
+function gpUnzip(u8){ // the zip's central directory, then each entry: stored or deflated
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength), files={}; let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--) if(dv.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0) throw new Error('the Guitar Pro 7 file is damaged (its zip directory is missing)');
+  let p=dv.getUint32(e+16,true);
+  for(let n=dv.getUint16(e+10,true),k=0;k<n&&p+46<=u8.length;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const meth=dv.getUint16(p+10,true), csz=dv.getUint32(p+20,true), usz=dv.getUint32(p+24,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), lo=dv.getUint32(p+42,true);
+    const name=gpUtf8(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    const at=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true), raw=u8.subarray(at,at+csz);
+    files[name]=()=>meth===0?raw:meth===8?gpInflate(raw,usz):(()=>{throw new Error('the Guitar Pro file uses a zip method fretmap can’t read');})();
+  }
+  return files;
+}
+// A small XML reader: elements {n, a (attributes), c (child elements), t (text)}. GPIF has no mixed content worth keeping.
+function gpXml(s){
+  const ent=x=>x.indexOf('&')<0?x:x.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi,(m,e)=>e[0]==='#'?String.fromCodePoint(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):+e.slice(1)):{lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"}[e.toLowerCase()]);
+  const root={n:'#',a:{},c:[],t:''}, stack=[root];
+  const re=/<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<\/([^\s>]+)\s*>|<([^\s/>!?]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let m;
+  while((m=re.exec(s))){
+    const top=stack[stack.length-1];
+    if(m[1]!=null) top.t+=m[1];
+    else if(m[2]){ if(stack.length>1) stack.pop(); }
+    else if(m[3]){
+      const el={n:m[3],a:{},c:[],t:''}; let am; const ar=/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+      while((am=ar.exec(m[4]))) el.a[am[1]]=ent(am[3]??am[4]);
+      top.c.push(el); if(!m[5]) stack.push(el);
+    }
+    else if(m[6]) top.t+=ent(m[6]);
+  }
+  return root;
+}
+function gpReadGpif(xml,format){
+  const X=gpXml(xml), G=X.c.find(e=>e.n==='GPIF');
+  if(!G) throw new Error('it isn’t a Guitar Pro file (no score inside)');
+  const kid=(e,n)=>e&&e.c.find(x=>x.n===n), kids=(e,n)=>e?e.c.filter(x=>x.n===n):[], txt=e=>e?e.t.trim():'';
+  const at=(e,...path)=>{for(const n of path) e=kid(e,n); return e;}, T=(e,...path)=>txt(at(e,...path));
+  const ids=s=>s?s.split(/\s+/).filter(Boolean).map(Number):[];
+  const byId=(name,item)=>{const o={}; for(const e of kids(kid(G,name),item)) o[e.a.id]=e; return o;};
+  const props=e=>{const o={}; for(const p of kids(kid(e,'Properties'),'Property')) o[p.a.name]=p; return o;};
+  const on=p=>!!p&&(!!kid(p,'Enable')||/^true$/i.test(T(p,'Enable')));
+  const S=kid(G,'Score'), MT=kid(G,'MasterTrack');
+  const song={format,version:format==='gpx'?'Guitar Pro 6':'Guitar Pro 7',tracks:[],bars:[],tempos:[],
+    title:T(S,'Title'),subtitle:T(S,'SubTitle'),artist:T(S,'Artist'),album:T(S,'Album'),words:T(S,'Words'),music:T(S,'Music'),
+    copyright:T(S,'Copyright'),tab:T(S,'Tabber'),instructions:T(S,'Instructions')};
+  const TR=byId('Tracks','Track'), BARS=byId('Bars','Bar'), VOI=byId('Voices','Voice'), BEATS=byId('Beats','Beat'), NOTES=byId('Notes','Note'), RHY=byId('Rhythms','Rhythm');
+  const tOrder=ids(T(MT,'Tracks')); const tIds=tOrder.length?tOrder:Object.keys(TR).map(Number);
+  // tracks: tuning (GPIF lists it low to high; the song keeps string 1, the highest, first), capo, drums
+  const diag=[], barAt=[]; let nStaves=0; // MasterBar's Bars list one bar per staff (a Guitar Pro 7 piano has two); a track reads its first
+  for(const id of tIds){
+    const t=TR[id], ns=Math.max(1,kids(kid(t,'Staves'),'Staff').length); nStaves+=ns; if(!t) continue; barAt.push(nStaves-ns);
+    const staff=at(t,'Staves','Staff'), P={...props(t),...props(staff)};
+    const pit=ids(T(P.Tuning,'Pitches')), gm=kid(t,'GeneralMidi')||at(t,'MidiConnection');
+    const perc=/drm|drum|perc/i.test((kid(t,'Instrument')||{a:{}}).a.ref||'')||/drumkit/i.test(T(t,'InstrumentSet','Type'))||(gm&&gm.a.table==='Percussion')||T(gm,'PrimaryChannel')==='9';
+    const tr={name:T(t,'Name'),perc:!!perc,beats:[],tuning:perc?[]:pit.slice().reverse(),frets:24,capo:+T(P.CapoFret,'Fret')||0};
+    song.tracks.push(tr);
+    const names={}; for(const it of kids(at(P.DiagramCollection,'Items'),'Item')) names[it.a.id]=(it.a.name||'').trim(); diag.push(names);
+  }
+  // bars: time signature, repeats (count = times played, so close = count - 1), alternate endings as a mask, sections
+  const MB=kids(kid(G,'MasterBars'),'MasterBar'), TPQ=960; let tick=0, prev=null;
+  const k0=at(MB[0],'Key'); song.keySig=+T(k0,'AccidentalCount')||0;
+  MB.forEach((mb,b)=>{
+    const tm=/^(\d+)\/(\d+)$/.exec(T(mb,'Time')), rp=kid(mb,'Repeat'), sec=kid(mb,'Section');
+    const h={num:tm?+tm[1]:prev?prev.num:4,den:tm?+tm[2]:prev?prev.den:4,open:!!rp&&rp.a.start==='true',close:rp&&rp.a.end==='true'?Math.max(1,(+rp.a.count||2)-1):0,alt:0,
+      marker:sec?(T(sec,'Text')||T(sec,'Letter')):'',feel:{Triplet8th:8,Triplet16th:16}[T(mb,'TripletFeel')]||0};
+    for(const n of ids(T(mb,'AlternateEndings'))) if(n>=1&&n<=8) h.alt|=1<<(n-1);
+    h.start=tick; h.len=Math.round(h.num*TPQ*4/h.den); song.bars.push(h); prev=h; tick+=h.len;
+  });
+  // tempo: "bpm unit", the unit 1 = eighth, 2 = quarter, 3 = dotted quarter, 4 = half, 5 = dotted half; kept in quarters
+  for(const a of kids(at(MT,'Automations'),'Automation')){
+    if(T(a,'Type')!=='Tempo') continue;
+    const v=T(a,'Value').split(/\s+/), bpm=+v[0]*({1:.5,2:1,3:1.5,4:2,5:3}[v[1]]||1), h=song.bars[+T(a,'Bar')||0];
+    if(bpm>0&&h) song.tempos.push({t:h.start+Math.round(Math.max(0,Math.min(1,+T(a,'Position')||0))*h.len),bpm:Math.round(bpm*100)/100});
+  }
+  song.tempos.sort((a,b)=>a.t-b.t);
+  song.tempo=song.tempos.length&&song.tempos[0].t===0?song.tempos[0].bpm:120;
+  if(song.tempos.length&&song.tempos[0].t===0) song.tempos.shift(); // gpRead keeps the opening tempo in song.tempo, changes in tempos
+  // the notes
+  const VAL={Whole:1,Half:2,Quarter:4,Eighth:8,'16th':16,'32nd':32,'64th':64,'128th':128};
+  const rhythm={}; for(const id in RHY){
+    const r=RHY[id], v=VAL[T(r,'NoteValue')]||4, dots=+((kid(r,'AugmentationDot')||{a:{}}).a.count||0);
+    let d=TPQ*4/v*(dots===1?1.5:dots===2?1.75:dots===3?1.875:1), tup=0;
+    for(const tn of ['PrimaryTuplet','SecondaryTuplet']){const e=kid(r,tn); if(e&&+e.a.num>0&&+e.a.den>0&&+e.a.num!==+e.a.den){d=d*+e.a.den/+e.a.num; if(!tup) tup=+e.a.num;}}
+    rhythm[id]={d,v,dots,tup};
+  }
+  const SLIDE=f=>f&2?'legato':f&1?'shift':f&4?'outDown':f&8?'outUp':f&0x10?'inBelow':f&0x20?'inAbove':null;
+  const HARM={Natural:'N',Artificial:'A',Pinch:'P',Tap:'T',Semi:'S',Feedback:'A'}, LH={P:0,I:1,M:2,A:3,C:4};
+  const TREM={'1/2':1,'1/4':2,'1/8':3};
+  const fl=(P,n)=>+T(P[n],'Float');
+  song.tracks.forEach((tr,ti)=>{
+    const last={}, nStr=tr.tuning.length;
+    MB.forEach((mb,b)=>{
+      const h=song.bars[b], bar=BARS[ids(T(mb,'Bars'))[barAt[ti]]]; if(!bar) return;
+      ids(T(bar,'Voices')).forEach((vid,voice)=>{
+        const V=VOI[vid]; if(vid<0||!V) return;
+        let t=h.start, grace=[];
+        for(const bid of ids(T(V,'Beats'))){
+          const B=BEATS[bid]; if(!B) continue;
+          const R=rhythm[(kid(B,'Rhythm')||{a:{}}).a.ref]||{d:TPQ,v:4,dots:0,tup:0}, BP=props(B);
+          const notes=[];
+          for(const nid of ids(T(B,'Notes'))){
+            const N=NOTES[nid]; if(!N) continue;
+            const P=props(N), sx=T(P.String,'String'), tie=kid(N,'Tie');
+            let n;
+            if(tr.perc) n={s:1,f:+T(P.Midi,'Number')||0};
+            else{ if(sx===''||!nStr) continue; const si=+sx; if(si<0||si>=nStr) continue; n={s:nStr-si,f:+T(P.Fret,'Fret')||0}; }
+            if(tie&&tie.a.destination==='true'){n.tie=true; if(T(P.Fret,'Fret')===''&&last[n.s]!=null) n.f=last[n.s];}
+            if(on(P.Muted)) n.dead=true;
+            if(kid(N,'AntiAccent')) n.ghost=true;
+            const ac=+T(N,'Accent')||0; if(ac&1) n.stacc=true; if(ac&4) n.accent=2; else if(ac&8) n.accent=1;
+            if(on(P.PalmMuted)) n.pm=true;
+            if(kid(N,'LetRing')) n.ring=true;
+            if(kid(N,'Vibrato')) n.vib=true;
+            if(on(P.HopoOrigin)) n.hammer=true;
+            if(P.Slide){const s_=SLIDE(+T(P.Slide,'Flags')||0); if(s_) n.slide=s_;}
+            if(on(P.Bended)){
+              const pts=[{pos:0,val:fl(P,'BendOriginValue')/50}];
+              if(P.BendMiddleValue){const mv=fl(P,'BendMiddleValue')/50; pts.push({pos:(P.BendMiddleOffset1?fl(P,'BendMiddleOffset1'):50)/100,val:mv}); if(P.BendMiddleOffset2&&fl(P,'BendMiddleOffset2')!==fl(P,'BendMiddleOffset1')) pts.push({pos:fl(P,'BendMiddleOffset2')/100,val:mv});}
+              pts.push({pos:(P.BendDestinationOffset?fl(P,'BendDestinationOffset'):100)/100,val:(P.BendDestinationValue?fl(P,'BendDestinationValue'):pts[pts.length-1].val*50)/50});
+              n.bend=pts.map(q=>({pos:Math.max(0,Math.min(1,q.pos||0)),val:q.val||0}));
+            }
+            const ht=T(P.HarmonicType,'HType'); if(ht&&ht!=='NoHarmonic') n.harm=HARM[ht]||'H';
+            const lf=T(N,'LeftFingering'); if(lf in LH) n.lh=LH[lf];
+            const tl=T(N,'Trill'); if(tl!=='') n.trill=+tl;
+            const tm=TREM[T(B,'Tremolo')]; if(tm) n.trem=tm;
+            if(!n.dead) last[n.s]=n.f;
+            notes.push(n);
+          }
+          if(kid(B,'GraceNotes')){ grace=notes; continue; } // a grace note takes no time in the bar: it goes on the next beat's note
+          const beat={bar:b,t:Math.round(t),d:Math.round(R.d),notes,voice,v:R.v};
+          if(R.dots) beat.dot=true; if(R.tup) beat.tup=R.tup;
+          if(!notes.length) beat.rest=true;
+          for(const gn of grace){const m=notes.find(n=>n.s===gn.s)||notes[0]; if(m&&!gn.dead) m.grace={f:gn.f};} grace=[];
+          const ch=T(B,'Chord'); if(ch!==''&&diag[ti][ch]) beat.chordName=diag[ti][ch];
+          const ft=T(B,'FreeText'); if(ft) beat.text=ft;
+          const pk=T(BP.PickStroke,'Direction'); if(pk) beat.pick=/up/i.test(pk)?'up':'down';
+          const br=T(BP.Brush,'Direction'); if(br) beat.stroke=/up/i.test(br)?'up':'down';
+          if(on(BP.Slapped)) beat.slap=1; else if(on(BP.Popped)) beat.slap=2;
+          if(on(BP.WhammyBar)) beat.whammy=true;
+          tr.beats.push(beat); t+=R.d;
+        }
+      });
+    });
+    tr.beats.sort((a,b)=>a.t-b.t||a.voice-b.voice);
+  });
+  return song;
+}
+function gpReadContainer(u8){
+  const head=String.fromCharCode(...u8.subarray(0,4));
+  let files, fmt;
+  if(head==='BCFZ'){files=gpBcfs(gpBcfz(u8)); fmt='gpx';}
+  else if(head==='BCFS'){files=gpBcfs(u8); fmt='gpx';}
+  else{ const z=gpUnzip(u8), k=Object.keys(z).find(n=>/(^|\/)score\.gpif$/i.test(n)); if(!k) throw new Error('it isn’t a Guitar Pro 7 or 8 file (no score inside the zip)'); files={'score.gpif':z[k]()}; fmt='gp'; }
+  const x=files['score.gpif']; if(!x) throw new Error('it isn’t a Guitar Pro 6 file (no score inside)');
+  return gpReadGpif(gpUtf8(x),fmt);
+}
 function gpRead(buf){
   const u8=buf instanceof Uint8Array?buf:new Uint8Array(buf), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
   let p=0;
@@ -6598,11 +6817,10 @@ function gpRead(buf){
   const ISTR=()=>{const n=I32();return STR(n,n);};
 
   const head=String.fromCharCode(...u8.subarray(0,4));
-  if(head.startsWith('PK')) throw new Error('this looks like a Guitar Pro 7 or 8 file (.gp); only .gp3, .gp4 and .gp5 files can be read');
-  if(head.startsWith('BCF')) throw new Error('this looks like a Guitar Pro 6 file (.gpx); only .gp3, .gp4 and .gp5 files can be read');
-  if(u8.length<31) throw new Error('it isn’t a Guitar Pro 3, 4 or 5 file');
+  if(head==='BCFZ'||head==='BCFS'||head==='PK\x03\x04') return gpReadContainer(u8); // Guitar Pro 6 (.gpx) or 7/8 (.gp)
+  if(u8.length<31) throw new Error('it isn’t a Guitar Pro file');
   const ver=BSTR(30), m=/^(FICHIER GUITAR PRO|CLIPBOARD) [vL]?(\d)\.(\d+)/.exec(ver);
-  if(!m||+m[2]<3||+m[2]>5) throw new Error('it isn’t a Guitar Pro 3, 4 or 5 file');
+  if(!m||+m[2]<3||+m[2]>5) throw new Error('it isn’t a Guitar Pro file');
   const V=+m[2], sub=+m[3], v500=V===5&&sub===0, clip=m[1]==='CLIPBOARD';
   if(clip) throw new Error('it’s a Guitar Pro clipboard file, not a song');
   const song={format:'gp'+V,version:ver,tracks:[],bars:[],tempos:[]};
@@ -6749,20 +6967,20 @@ function gpRead(buf){
 
 // The playing order with repeats and alternate endings unrolled: a list of bar indexes.
 function gpOrder(song){
-  const out=[], B=song.bars; let b=0, start=0, pass={}, guard=0;
+  const out=[], B=song.bars; let b=0, start=0, pass={}, guard=0, done=false;
   while(b<B.length&&guard++<10000){
     const h=B[b];
-    if(h.open) start=b;
+    if(h.open){start=b; done=false;}
     const n=(pass[start]||0)+1; // which time through this repeat
-    if(h.alt&&!(h.alt&(1<<(n-1)))){b++; continue;} // an ending for another pass
+    if(h.alt&&!done&&!(h.alt&(1<<(n-1)))){b++; continue;} // an ending for another pass
     out.push(b);
-    if(h.close>0){ if((pass[start]||0)<h.close){pass[start]=(pass[start]||0)+1; b=start; continue;} pass[start]=0; }
+    if(h.close>0){ if((pass[start]||0)<h.close){pass[start]=(pass[start]||0)+1; b=start; continue;} pass[start]=0; done=true; } // once a repeat is played out, an ending after it plays (as Guitar Pro does)
     b++;
   }
   return out;
 }
-root.gpRead=gpRead; root.gpOrder=gpOrder;
-if(typeof module!=='undefined') module.exports={gpRead,gpOrder};
+root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate;
+if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate};
 })(typeof window!=='undefined'?window:globalThis);
 
 function gpOn(){return !!(st.gp&&st.gp.song);}
@@ -6780,7 +6998,7 @@ function gpShapeTune(song){
   return song;
 }
 const gpShiftWords=d=>{const a=Math.abs(d), w=a===1?'a half step':a===2?'a whole step':a===3?'a step and a half':`${a} half steps`; return `${w} ${d<0?'lower':'higher'}`;};
-// Drill's Play dropdown (From a file) opens a .gp3, .gp4 or .gp5 file from this computer. The browser reads it here: it is never
+// Drill's Play dropdown (From a file) opens a Guitar Pro file (.gp3, .gp4, .gp5, .gpx, .gp) from this computer. The browser reads it here: it is never
 // uploaded; a copy stays in this browser's localStorage (its own key, never synced) until ✕ closes it. Its notes scroll along six string lanes toward a gold now
 // line, above the neck, which lights what to play now and shows the next notes as dark dots. Colors are degrees in the
 // focus key, which opening a file sets from the file (closing it puts your key back).
@@ -7805,7 +8023,7 @@ function gpBuilderHTML(){
     ${gpKeyRow('<span class="gpk">∿ PM</span>','Vibrato; PM, a palm mute; ( ) a ghost note; × a dead note.')}
     ${gpKeyRow('<b>1 e &amp; a</b>','Under the highway, the bars around now as notation with tab, each beat the same width and the count under every note. Guitar is written an octave above how it sounds (the small 8 under the clef). The page turns as you play; click a note to jump there.')}</div>`);
   const play=rowsHTML({V:liveV(),live:true,act:'bchip',fold:true,rows:[bRows(liveV(),true).find(r=>r.k==='plan')]});
-  return `${play}<div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><span class="gpfile"><button class="chip" data-act="gpopen" data-tip="Open another .gp3, .gp4 or .gp5 file from this computer.">Open…</button><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></span></div>
+  return `${play}<div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><span class="gpfile"><button class="chip" data-act="gpopen" data-tip="Open another Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp) from this computer.">Open…</button><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></span></div>
     <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
     ${gpAccHTML()}${gpSyncHTML()}${about}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
@@ -8047,7 +8265,7 @@ async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one resul
   const out=[];
   for(const f of files){ const r={file:f.name}; out.push(r);
     try{
-      if(!/\.gp[345]$/i.test(f.name)) throw new Error(/\.gpx$/i.test(f.name)?'Guitar Pro 6 files (.gpx) can’t be read yet':/\.gp$/i.test(f.name)?'Guitar Pro 7 and 8 files (.gp) can’t be read yet':'it isn’t a .gp3, .gp4 or .gp5 file');
+      if(!/\.(gp[345]|gpx|gp)$/i.test(f.name)) throw new Error('it isn’t a Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp)');
       const u=new Uint8Array(f.buf), id=gpHash(u), had=gpSongOf(id);
       if(had&&!(opt.into&&had===opt.into)){r.status='dup'; r.song=had; r.msg=`already in your songs as ${LOG.skills[had].name}`; continue;}
       let song; try{song=gpShapeTune(gpRead(u.buffer.slice(u.byteOffset,u.byteOffset+u.length)));}catch(e){throw new Error(e.message);}
@@ -8100,7 +8318,7 @@ function gpImpHTML(){
   const ic={added:'✓',linked:'✓',dup:'!',clash:'!',fail:'✕'};
   const rows=I.res.map((r,i)=>{const sk=r.song&&LOG.skills[r.song], nm=sk?esc(sk.name):'';
     const t=r.status==='added'?`Added · ${nm}${sk&&sk.artist?' — '+esc(sk.artist):''}`:r.status==='linked'?`Linked · ${esc(r.msg)}`:r.status==='dup'?`Already in your songs as ${nm}`:r.status==='clash'?esc(r.msg[0].toUpperCase()+r.msg.slice(1)):`Couldn’t read it: ${esc(r.msg.replace(/^couldn’t read it: /,''))}`;
-    const small=esc(r.file)+(r.status==='added'||r.status==='linked'?' · '+esc(det(r))+(r.note?' · '+esc(r.note):''):r.status==='fail'&&/\.gp\b|Guitar Pro 7/.test(r.msg)?' · save it as .gp5 from Guitar Pro, then add it again':'');
+    const small=esc(r.file)+(r.status==='added'||r.status==='linked'?' · '+esc(det(r))+(r.note?' · '+esc(r.note):''):'');
     const acts=r.status==='added'||r.status==='linked'||r.status==='dup'?`<button class="chip" data-act="gpshow" data-id="${esc(r.song)}">${r.status==='dup'?'Show song':'Open'}</button>`:r.status==='clash'?`<button class="chip" data-act="gpimpnew" data-i="${i}">Add as its own song</button><button class="chip" data-act="gpshow" data-id="${esc(r.song)}">Show song</button>`:'';
     return `<div class="gp-r ${r.status}"><span class="ic">${ic[r.status]}</span><span><b>${t}</b><small>${small}</small></span><span class="acts">${acts}</span></div>`;}).join('')
     +I.names.slice(n).map((f,k)=>`<div class="gp-r"><span class="ic">…</span><span><b>${k?'Waiting':'Reading…'}</b><small>${esc(f)}</small></span><span></span></div>`).join('');
@@ -9833,7 +10051,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
 window.__fretDebug={gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();

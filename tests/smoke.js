@@ -58,7 +58,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(sig(R.gp3).replace(/s/g,'')===sig(R.gp5).replace(/s/g,'')&&sig(R.gp4)===sig(R.gp5),'gp formats agree',sig(R.gp3)+' | '+sig(R.gp5));
       ok(/1\/5760\/960:2\.8b2/.test(sig(R.gp5))&&/0\/1920\/480:5\.5h/.test(sig(R.gp5))&&/1\/3840\/960:3\.7s/.test(sig(R.gp5))&&/3\/11520\/3840:1\.5t/.test(sig(R.gp5)),'gp techniques',sig(R.gp5));
       const RR=X.gpRead(fx('test-riff-repeat.gp4')); ok(X.gpOrder(RR).join()==='0,1,0,1,2,3'&&RR.tempos.length===1&&RR.tempos[0].bpm===120,'gp repeats and tempo',X.gpOrder(RR).join()+JSON.stringify(RR.tempos));
-      let thrown=''; try{X.gpRead(new Uint8Array([80,75,3,4,0,0]).buffer);}catch(e){thrown=e.message;} ok(/Guitar Pro 7/.test(thrown),'gp rejects .gp',thrown);
+      let thrown=''; try{X.gpRead(new Uint8Array([80,75,3,4,0,0]).buffer);}catch(e){thrown=e.message;} ok(/Guitar Pro 7 file is damaged/.test(thrown),'gp damaged .gp',thrown);
+      { // Guitar Pro 6 (.gpx: BCFZ around BCFS) and 7 (.gp: a zip) hold one XML score; the test riff reads as its .gp5 does
+        const R5=X.gpRead(fx('test-riff-repeat.gp5'));
+        for(const f of ['test-riff.gpx','test-riff.gp']){const R6=X.gpRead(fx(f)); ok(R6.format===f.split('.')[1]&&R6.title===R5.title&&R6.tempo===90&&JSON.stringify(R6.tempos)===JSON.stringify(R5.tempos)&&X.gpOrder(R6).join()==='0,1,0,1,2,3'&&R6.tracks.map(t=>t.name+t.tuning.join()).join()===R5.tracks.map(t=>t.name+t.tuning.join()).join()&&sig(R6)===sig(R5)&&R6.tracks[0].beats.find(b=>b.tup===3),`gp read ${f}`,sig(R6)+' | '+X.gpOrder(R6).join()+JSON.stringify(R6.tempos));}
+        // by hand: drop D with a capo, triplets, dots, a 6/8 bar at a tempo given in dotted quarters, endings 1 and 2, a grace note, a tie,
+        // two voices, a chord name, a bass (a second staff) and drums
+        const E=X.gpRead(fx('gpif-extras.gp')), L=E.tracks[0], lb=L.beats.map(b=>`${b.bar}/${b.t}/${b.d}/${b.voice}/${b.v}${b.dot?'.':''}${b.tup?'t'+b.tup:''}${b.rest?'r':''}:`+b.notes.map(n=>`${n.s}.${n.f}${n.tie?'t':''}${n.grace?'g'+n.grace.f:''}${n.stacc?'st':''}${n.pm?'pm':''}${n.dead?'x':''}`).join(',')).join(' ');
+        ok(L.tuning.join()==='64,59,55,50,45,38'&&L.capo===2&&E.keySig===1&&E.tempo===100&&JSON.stringify(E.tempos)==='[{"t":11520,"bpm":90}]'&&X.gpOrder(E).join()==='0,1,0,2,3'&&E.bars[3].len===2880&&E.bars[0].marker==='Verse','gp extras: bars, tempo, tuning',JSON.stringify(E.bars)+JSON.stringify(E.tempos));
+        ok(lb==='0/0/320/0/8t3:3.2 0/320/320/0/8t3:3.4 0/640/320/0/8t3:3.5 0/960/1440/0/4.:2.3 0/2400/480/0/8:2.5 0/2880/960/0/4r: 1/3840/3360/0/2.:1.7 1/3840/3840/1/1:6.0 1/7200/480/0/8:1.7g5st 2/7680/1920/0/2:6.0,5.0,4.0 2/9600/1920/0/2:6.0t,5.0t,4.0t 3/11520/1440/0/4.:4.4 3/12960/480/0/8:5.2pm 3/13440/480/0/8:5.0x 3/13920/480/0/8:6.0','gp extras: rhythm and notes',lb);
+        ok(L.beats.find(b=>b.bar===2).chordName==='D5'&&E.tracks[1].tuning.join()==='43,38,33,28'&&E.tracks[1].beats.length===4&&E.tracks[1].beats[3].d===2880&&E.tracks[2].perc&&E.tracks[2].beats.length===4,'gp extras: chord name, bass, drums',JSON.stringify(E.tracks.map(t=>[t.name,t.perc,t.tuning.length,t.beats.length])));
+        // the inflater, on deflate data of each block kind: stored, fixed and dynamic Huffman codes
+        const zl=require('zlib'), txt=Buffer.from('fretmap '.repeat(300)+[...Array(3000)].map((_,i)=>String.fromCharCode(32+(i*i*7)%90)).join('')), dec=b=>Buffer.from(X.gpInflate(new Uint8Array(b))).equals(txt);
+        ok(dec(zl.deflateRawSync(txt,{level:0}))&&dec(zl.deflateRawSync(txt,{level:9}))&&dec(zl.deflateRawSync(txt,{strategy:zl.constants.Z_FIXED}))&&Buffer.from(X.gpInflate(new Uint8Array(zl.deflateRawSync(Buffer.from('ab'))))).toString()==='ab','gp inflate');
+      }
       const key0=X.F.key;
       mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp;
       ok(g&&!d.getElementById('hw').hidden&&!d.getElementById('gpov').hidden&&g.bars.length===12&&g.barQ===4&&g.dens.length===12,'gp opens',g&&g.bars.length);
@@ -237,7 +250,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         mode('songs'); await wait(30); click(d.querySelector(`.sl-b[data-id="${R[0].song}"]`)); await wait(20); click(d.querySelector('.gp-file [data-act=gpplayacc]')); await wait(30); ok(X.gp&&X.gp.acc==='strum'&&X.gp.accTr&&X.st.mode==='drill','Simplified accompaniment opens the highway with the last kind',X.gp&&X.gp.acc); click(d.querySelector('[data-act=gpclose]')); await wait(20);
         mode('songs'); const F2=(f,n)=>new w.File([require('fs').readFileSync(require('path').join(__dirname,'fixtures',f))],n||f);
         await X.gpRunImport([F2('test-riff-repeat.gp3','another.gp3'),new w.File([new Uint8Array([80,75,3,4])],'later.gp')]); await wait(30);
-        const imp=d.querySelector('.gp-imp')?.textContent||''; ok(/Done/.test(imp)&&/already has a different file/.test(imp)&&/Guitar Pro 7 and 8/.test(imp),'import panel',imp.slice(0,300)); text('import panel');
+        const imp=d.querySelector('.gp-imp')?.textContent||''; ok(/Done/.test(imp)&&/already has a different file/.test(imp)&&/Guitar Pro 7 file is damaged/.test(imp),'import panel',imp.slice(0,300)); text('import panel');
         click(d.querySelector('[data-act=gpimpnew]')); await wait(40); ok(Object.values(X.LOG.skills).some(sk=>sk.name==='Fretmap test riff (2)'&&sk.gp),'clash added as its own song');
         click(d.querySelector('.songlist [data-act=gpfiles]')); await wait(20); ok(/Guitar Pro files kept in this browser/.test(d.querySelector('.song-ed').textContent)&&d.querySelectorAll('.gp-ft tbody tr').length===3,'files view',d.querySelectorAll('.gp-ft tbody tr').length); text('files view');
         click(d.querySelector('[data-act=gpfclear]')); click(d.querySelector('[data-act=gpfclear]')); await wait(40); ok((await X.gpDbList()).length===0&&!d.querySelector('.songlist [data-act=gpfiles]'),'remove all files');
