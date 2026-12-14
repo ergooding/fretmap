@@ -659,6 +659,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(/Guitar Pro file/.test(d.querySelector('.song-ed [role=alertdialog]')?.textContent||''),`${L} song delete names its file`);
     click(d.querySelector('[data-act=songdelyes]')); await wait(40);
     ok(X.LOG.skills[gid].gone&&!(await X.gpDbList()).some(f=>f.id===fid),`${L} song's file removed`);
+    { // Drill this part: a song part's own chords, order, repeats, shapes and strum pattern in Drill; Practice is the whole song
+      const sid=X.addSong('Parts song','Band','',9,0,'pop','',{});
+      X.saveParts(sid,[{name:'Pre-chorus',text:'(C/E, C5) x2, (E7sus4) x2, (A) x2',strum:{pat:'tresillo',swing:false}},{name:'Chorus',text:'(A7sus4, A7sus4/E, A, A) x2, (A5) x4'},{name:'Verses',text:'([G5 . D5 G5], A) x4'},{name:'Bridge',text:''}]);
+      X.LOG.skills[sid].voicings={'C/E':'032010','C5':'x3x013'};
+      click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${sid}"]`));
+      const btns=[...d.querySelectorAll(`[data-act=songplay][data-part]`)];
+      ok(btns.length===3&&btns.every(x=>x.dataset.tip),`${L} a Drill this part button on each part with chords`,btns.length);
+      const names=()=>X.cur.prog.map(p=>p.ch.name).join(), drill=k=>{click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${sid}"]`)); click(d.querySelector(`[data-act=songplay][data-part="${k}"]`));};
+      drill(0);
+      ok(X.st.mode==='drill'&&X.D.prog===sid&&X.D.line==='prog'&&names()==='C/E,C5,C/E,C5,E7sus4,E7sus4,A,A',`${L} Drill this part plays the part's chords in order`,[X.st.mode,X.D.prog,names()]);
+      ok(X.cur.prog[0].voicing.frets.join()===[0,3,2,0,1,0].join()&&X.cur.prog[1].voicing.frets.join()===[null,3,null,0,1,3].join(),`${L} the part keeps the song's shapes`,X.cur.prog.slice(0,2).map(p=>p.voicing.frets));
+      ok(X.R.pat==='tresillo',`${L} the part's own strum pattern`,X.R.pat);
+      ok(/Pre-chorus/.test(d.querySelector('#panel')?.textContent+d.body.textContent),`${L} Drill names the part`);
+      drill(1); ok(names()==='A7sus4,A7sus4/E,A,A,A7sus4,A7sus4/E,A,A,A5,A5,A5,A5',`${L} the chorus with its repeats`,names());
+      ok(X.R.pat==='faithful',`${L} the song's strum pattern for a part without its own`,X.R.pat);
+      drill(2); ok(X.cur.nbars===8&&names()==='G5,D5,G5,A,G5,D5,G5,A,G5,D5,G5,A,G5,D5,G5,A',`${L} a part with shared bars`,[X.cur.nbars,names()]);
+      click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${sid}"]`)); click(d.querySelector(`[data-act=songplay][data-id="${sid}"]:not([data-part])`));
+      ok(X.cur.nbars===28&&names().startsWith('C/E,C5'),`${L} Practice plays the whole song`,[X.cur.nbars,names()]);
+      const G=(await X.gpImport([fb('highway-demo.gp5')]))[0].song, gp=G&&X.LOG.skills[G];
+      if(gp&&gp.parts&&gp.parts.some(p=>X.parseChords(p.text).chords.length)){
+        const k=gp.parts.findIndex(p=>X.parseChords(p.text).chords.length), want=X.parseChords(gp.parts[k].text).bars.flatMap(b=>b.map(x=>x.name)).join();
+        click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${G}"]`)); await wait(20); click(d.querySelector(`[data-act=songplay][data-part="${k}"]`));
+        ok(X.D.prog===G&&names()===want,`${L} Drill this part on a Guitar Pro song`,[names(),want]);
+      }else fail(`${L} the Guitar Pro fixture has a part with chords`,JSON.stringify(gp&&gp.parts));
+      ok(!errs.length,`${L} Drill this part errors`,errs.join(' | '));
+    }
     // a session step: removed in Edit, then Undo puts it back in its place
     click(d.querySelector('[data-mode=practice]')); X.LOG.routines={}; click(d.querySelector('[data-act=exnew]'));
     click(d.querySelector('[data-act=exdone]')); for(let k=0;k<3;k++) click(d.querySelectorAll('[data-act=exadd]')[k]);

@@ -677,6 +677,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .sb-top{display:flex;align-items:baseline;gap:10px}
 .sb-top small{color:var(--muted);font-size:.78rem}
 .sb-top .chip{margin-left:auto;padding:4px 10px}
+.sb-top .chip+.chip{margin-left:0}
 .pname{font:inherit;font-weight:700;font-size:1rem;color:var(--ink);background:none;border:0;border-bottom:1px dashed var(--muted);padding:1px 0;width:8em;min-width:0}
 .sbox textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;resize:vertical}
 .hint.bad{color:var(--bad)}
@@ -5067,7 +5068,7 @@ function songEditor(id){
     <p class="hint">${[`Tuning ${esc(G.tuning||'standard')}`,G.meters&&G.meters.length?`Time ${esc(G.meters.join(', '))}`:'',G.tempos&&G.tempos.length>1?`Tempo changes ${esc(G.tempos.join(', '))} bpm`:'',G.tracks?`Tracks ${G.tracks.map(t=>esc(t[0]||'Untitled')).join(', ')}`:'',G.album?`Album ${esc(G.album)}`:''].filter(Boolean).join(' · ')}${G.chordsFrom==='notes'&&G.tracks&&G.tracks[G.chordTrack]?`. The chords were worked out from the notes on the ${esc(G.tracks[G.chordTrack][0]||'guitar')} track, so check them against the recording.`:G.chordsFrom==='file'?'. The chords are the file’s own chord names.':G.chordsFrom==='none'?'. The file has no chords fretmap could find: practice it with Play along.':''}</p>`;
   const partsHTML=parts.map((p,k)=>{
     const pc=parseChords(p.text), n=pc.bars.length;
-    return `<section class="sbox"><div class="sb-top"><input class="pname" data-part-name="${k}" value="${esc(p.name)}" aria-label="Part name" autocomplete="off"><small id="pbars${k}">${n?`${n} bar${n>1?'s':''}`:'type its chords'}</small>${parts.length>1?`<button class="chip" data-act="partdel" data-part="${k}">Remove</button>`:''}</div>
+    return `<section class="sbox"><div class="sb-top"><input class="pname" data-part-name="${k}" value="${esc(p.name)}" aria-label="Part name" autocomplete="off"><small id="pbars${k}">${n?`${n} bar${n>1?'s':''}`:'type its chords'}</small>${n?`<button class="chip sb-drill" data-act="songplay" data-id="${esc(id)}" data-part="${k}" data-tip="Open Drill on ${esc(p.name)} only: its chords in this order, with its repeats, the shapes shown here and ${p.strum?'its own':'the song’s'} strum pattern.">▶ Drill this part</button>`:''}${parts.length>1?`<button class="chip" data-act="partdel" data-part="${k}">Remove</button>`:''}</div>
       <textarea data-part="${k}" rows="2" placeholder="(A, E6, Dmaj7) x2, A, E6, D, A" aria-label="${esc(p.name)} chords, a bar each" spellcheck="false">${esc(p.text)}</textarea>
       <p class="hint bad" id="pbad${k}">${pc.bad.length?`Fretmap can't read ${pc.bad.slice(0,4).map(x=>`“${esc(x)}”`).join(', ')}. Write chords like A, E6, Dmaj7, F#m, Bb7 or C/G.`:''}</p>
       <div class="cchips" id="cchips${k}" role="group" aria-label="Chords in ${esc(p.name)}, tap one to pick its voicing">${chordChips(sk,k,p.text)}</div>
@@ -5544,6 +5545,7 @@ const onClick=e=>{
     case 'songplay':{const id=b.dataset.id; if(!LOG.skills[id]) return;
       if(saved.fmode!=='song') saved.fkey={key:F.key,fam:F.fam,mode:F.mode,pos:F.pos,line:D.line,prog:songProg(D.prog)?'pop':D.prog}; // Practice puts the focus on the song
       saved.fmode='song'; saved.fsong=id;
+      saved.spart={...(saved.spart||{}),[id]:b.dataset.part!==undefined?+b.dataset.part:-1}; // Practice plays the whole song, Drill this part only that part
       applySetup(songSetup(LOG.skills[id],id)); return;}
     case 'partadd':{const sk=LOG.skills[st.song]; if(!sk) return; const parts=songParts(sk).map(p=>({...p})), used=new Set(parts.map(p=>p.name));
       parts.push({name:['Chorus','Bridge','Intro','Outro','Solo'].find(x=>!used.has(x))||`Part ${parts.length+1}`,text:''}); saveParts(st.song,parts); render();
