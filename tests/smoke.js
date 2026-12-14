@@ -76,6 +76,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const A=X.gpArpFind(ev,[{q:0,name:'Am'},{q:4,name:'Am'},{q:8,name:'C'},{q:12,name:'Am'},{q:16,name:'E'}],20,M);
         ok(A.map(x=>`${x.name}:${x.a}-${x.b}:${x.n}:${x.s0}${x.s1}`).join()==='Am:0-3.5:8:15,E:16-19.333333333333332:6:16','gp arpeggio bands',JSON.stringify(A));
         ok(Array.isArray(g.arps)&&/A band behind notes marks an arpeggio/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp arpeggio rule explained');}
+      { // click a band: its own notes as an upright chord diagram, fingers on the dots, degrees in its chord under the strings
+        const A=g.arps[0], k=X.gpArpShape(A); ok(A.name==='F'&&k.fr.join()===',,,5,6,5'&&k.degs.join(' ')==='× × × 5 R 3'&&!k.more.length,'gp arpeggio shape',JSON.stringify([A,k.fr,k.degs]));
+        X.gpArpOpen(A,d.getElementById('hw'),{x0:10,x1:60,y0:10,y1:40}); const el=d.getElementById('gparp');
+        ok(!el.hidden&&/^F arpeggio/.test(el.textContent)&&el.querySelector('svg.updiag')&&/5fr/.test(el.textContent)&&/degree in F/.test(el.textContent),'gp arpeggio diagram opens',el.textContent);
+        click(el.querySelector('[data-act=gparpx]')); ok(el.hidden&&!g.arpPop,'gp arpeggio diagram closes');}
       ok(/Chord names above the highway:.*worked out from the notes Rhythm plays/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp chord names explained');
       {const H=X.tuScreen().highway; ok(/^Am at bar 1, F at bar 3, G at bar 4/.test(H.chordsAboveHighway)&&/Rhythm's notes/.test(H.chordNamesFrom),'gp tutor sees the chord names',JSON.stringify(H));}
       {const tr=X.gp.song.tracks[1], pw=X.gpBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7}]},{t:960,notes:[{s:6,f:5},{s:5,f:5}]}]); ok(pw.map(c=>c.name).join()==='A5'&&!pw[0].arp,'gp power chord, and a 4th is not one',JSON.stringify(pw));

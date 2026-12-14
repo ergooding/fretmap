@@ -197,8 +197,12 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   on the neck's current strings by `gpChordFr`, so tuning and capo name right; power chords; a bar of single notes = arp).
   Drawn in a 22px lane at the top of `#hw` (derived names slanted), explained in About this file, sent in `tuScreen`.
 - Arpeggio bands (Evan picked the Band look, 2026-12-13; mockup https://claude.ai/artifact/Qp854JdJfPD81q5nuzDRib):
-  `gpArpFind(ev, chords, end, midiOf)` → `g.arps` `{name, root, a, b, s0, s1, n}`; conservative rule in its comment and in
-  About this file. Drawn behind the notes in the chord root's color; `tuScreen` lists `arpeggiosInView`.
+  `gpArpFind(ev, chords, end, midiOf)` → `g.arps` `{name, root, a, b, s0, s1, n, notes}`; conservative rule in its comment and in
+  About this file. Drawn behind the notes in the chord root's color; `tuScreen` lists `arpeggiosInView`. Clicking a band on the
+  highway (`g.arpHits`, a click not a drag) or its name over the notation (`g.shArpHits`) opens `#gparp` (Evan, 2026-12-14):
+  `gpArpShape(A)` = the band's own notes as frets on the open track (from the capo; shapes for tuned-down tracks) in `uprightSVG`
+  with fingers and each note's degree in the band's chord (`chordIv`); a second note on a string is an extra dot (`o.more`).
+  `gpArpOpen`/`gpArpShow`/`gpArpClose` (✕ or Esc); `gpBuild` and leaving the highway close it.
 - Simplified accompaniment (Evan, 2026-12-13: a part to play along with the song on Spotify). The **Simplify** row under
   Track (`gpAccHTML`, action `gpacc`; `GP_ACC`: As written, Roots, Power chords, Strummed chords) sets `st.gp.acc`;
   `gpBuild` makes `g.accTr` with `gpAccTrack(kind)` and `gpTr()` returns it in the track's place, so the highway, playback,
