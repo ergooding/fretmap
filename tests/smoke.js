@@ -653,6 +653,43 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(calls.length===k0+2&&back&&back.is_error&&/how_to_use is missing/.test(back.content)&&/Item 1: give focus and move_on/.test(back.content)&&X.tu.prop&&!X.tu.prop.P.how_to_use,`${L} the session's words asked for once`,back&&back.content); }
     ok(!errs.length,`${L} tab errors`,errs.join(' | ')); w.close();
   }
+  // a question about why a song works gets an explanation built from fretmap's theory facts, not a session (Evan, 2026-12-14)
+  { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const calls=[], replies=[]; w.fetch=async(url,o)=>{calls.push(JSON.parse(o.body)); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'}; return {ok:true,status:200,json:async()=>({usage:{input_tokens:1,output_tokens:1},...r})};};
+    const sq=L=>L.map((n,i)=>({name:n,bar:i+1})), Th=X.tuTheoryOf({key:9,minor:false},sq(['A6','A','Aadd9','E','G♯m7','A','D','B7','E','C','G','A']),1,12), ch=n=>Th.chords.find(c=>c.chord===n);
+    ok(Th.scale==='A B C♯ D E F♯ G♯'&&/^I: A .*home/.test(Th.keyChords[0])&&/^vii°: G♯dim/.test(Th.keyChords[6])&&ch('E').numeral==='V'&&ch('E').inKey&&/dominant/.test(ch('E').role),`theory: a major key's chords and numerals`,JSON.stringify(Th.keyChords));
+    ok(!ch('G♯m7').inKey&&/^D♯ \(♯4/.test(ch('G♯m7').outsideTheKey)&&/^V of E \(V\), a secondary dominant: its 3rd, D♯, is a half step below E/.test(ch('B7').reading)&&/^borrowed from A minor/.test(ch('C').reading)&&ch('C').numeral==='♭III'&&/^borrowed from A minor/.test(ch('G').reading),`theory: chords from outside the key, each with its reading`,JSON.stringify([ch('G♯m7'),ch('B7').reading,ch('C')]));
+    ok(/^A6, A, Aadd9: all built on A \(I\); A6 adds F♯ \(its 6\); A is the plain chord; Aadd9 adds B \(its 9\)$/.test((Th.oneChordWithColors||[])[0]||'')&&Th.changes.includes('Aadd9 → E (Iadd9 → V): the root moves down a 4th (or up a 5th); 2 notes shared (B, E)')&&/^I6 → I → Iadd9 → V → vii7/.test(Th.songOrderInNumerals),`theory: one chord with colors, root motion and shared notes`,JSON.stringify([Th.oneChordWithColors,Th.changes.slice(0,3)]));
+    const Tm=X.tuTheoryOf({key:9,minor:true},sq(['Am','E','Am','D']),1,4), e=Tm.chords.find(c=>c.chord==='E');
+    ok(/^V with the raised 7th \(G♯\), from harmonic minor/.test(e.reading)&&/the note that makes Dorian/.test(Tm.chords.find(c=>c.chord==='D').outsideTheKey)&&Tm.scale==='A B C D E F G',`theory: a minor key's V and Dorian IV`,JSON.stringify(Tm.chords));
+    const J=X.tuJustAsking; ok(J("what's the theory behind why this song works")&&J('how does this progression work')&&J('explain the key')&&!J('why did you put these exercises together')&&!J('Yes, set that up as a session.')&&!J("I can't get the F chord, why?")&&!J('how do I play bar 5'),`a theory question is told from a request for practice`);
+    const sys=X.tuSystem(); ok(/Questions about why and how/.test(sys)&&/practice_history "known"/.test(sys)&&!/If you don't call the tool, don't state such facts/.test(sys),`the prompt asks for an explanation first`);
+    d.querySelector('[data-mode=drill]').click(); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.tuShow(true);
+    const n0=Object.keys(X.LOG.routines||{}).length;
+    const prop=id=>({type:'tool_use',id,name:'propose_session',input:{name:'Hear the harmony',how_to_use:'Play each step in order, a few minutes each, then go back to the song.',items:[{ex:'box',pattern:'updown',pos:-1,goal:70,why:'The scale under the chords.',focus:'Land on the root.',move_on:'a clean run at the goal'}],claims:[]}});
+    replies.push({content:[{type:'tool_use',id:'th1',name:'song_info',input:{what:'theory'}},{type:'tool_use',id:'th2',name:'practice_history',input:{what:'known'}},{type:'tool_use',id:'th3',name:'check_theory',input:{claims:[{kind:'chord',name:'F',frets:'133211'},{kind:'chord',name:'G',frets:'133211'}]}}],stop_reason:'tool_use'},
+      {content:[{type:'text',text:'Saved you a session.'},prop('th4')],stop_reason:'tool_use'},
+      {content:[{type:'text',text:'The song lives in A minor.\n1. Its scale is A B C D E F G.\n2. Am is i, F is ♭VI, G is ♭VII.\nWhich chord shares two notes with Am?\nOffer: a slow tour of Am, F and G.'}],stop_reason:'end_turn'});
+    d.getElementById('tuIn').value="what's the theory behind why this song works"; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    const res=calls[1]&&calls[1].messages.at(-1).content, r=id=>res&&res.find(x=>x.tool_use_id===id), j=id=>{try{return JSON.parse(r(id).content);}catch(e){return {};}};
+    ok(calls[0]&&calls[0].tools.some(t=>t.name==='check_theory')&&/'theory'|"theory"|theory/.test(JSON.stringify(calls[0].tools.find(t=>t.name==='song_info').input_schema.properties.what.enum)),`the tutor has the theory tools`);
+    ok(/^A minor/.test(j('th1').key)&&j('th1').songOrderInNumerals&&/^i/.test(j('th1').songOrderInNumerals)&&j('th1').chords.some(c=>c.chord==='F'&&c.numeral==='♭VI'),`song_info theory from the open file`,r('th1')&&r('th1').content.slice(0,300));
+    ok(j('th2').drills&&j('th3').holds&&j('th3').holds.join()==='133211 spells F.'&&/isn't in G/.test(j('th3').wrong.join()),`practice_history known and check_theory answer`,[r('th2')&&r('th2').content,r('th3')&&r('th3').content].join(' | '));
+    const gate=calls[2]&&calls[2].messages.at(-1).content[0];
+    ok(calls.length===3&&gate&&gate.type==='tool_result'&&gate.is_error&&gate.tool_use_id==='th4'&&/asked to understand something, not for practice/.test(gate.content),`a session proposed for a theory question goes back unshown`,gate&&JSON.stringify(gate));
+    ok(!d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines||{}).length===n0&&!X.tu.prop&&!X.st.ex&&!/Saved to Exercises|Saved you a session/.test(d.getElementById('tutor').textContent),`a theory question saves and starts no session`,d.getElementById('tutor').textContent.slice(-400));
+    ok(/Which chord shares two notes with Am\?/.test(d.getElementById('tutor').textContent)&&d.querySelector('#tutor [data-tu=offer]'),`the explanation shows, with the session only offered`);
+    // twice in a row: still nothing shown or saved
+    replies.push({content:[{type:'text',text:'Again.'},prop('th5')],stop_reason:'tool_use'},{content:[prop('th6')],stop_reason:'tool_use'});
+    d.getElementById('tutor').querySelector('#tuIn').value='why does F go to G?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    ok(!X.tu.prop&&Object.keys(X.LOG.routines||{}).length===n0&&X.tu.pending&&X.tu.pending.id==='th6'&&/not for practice/.test(X.tu.pending.out),`a second try is refused too`,JSON.stringify(X.tu.pending));
+    // taking the offer: now a session may be proposed, and still waits for Accept
+    replies.push({content:[{type:'text',text:'Here it is.'},prop('th7')],stop_reason:'tool_use'});
+    X.st.tu.msgs.push({who:'ai',t:'Offer: a slow tour.'}); X.tuRender(); click(d.querySelector('#tutor [data-tu=offer]')); await wait(40);
+    ok(X.tu.prop&&d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines||{}).length===n0,`Set it up proposes a session, shown for Accept and not saved yet`,d.getElementById('tutor').textContent.slice(-300));
+    ok(!errs.length,'theory errors',errs.join(' | ')); w.close(); }
   // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

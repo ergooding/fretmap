@@ -9074,7 +9074,13 @@ function tuPractice(x){
     const rows=[...pairs.values()].sort((p,q)=>(p.best||0)-(q.best||0)||q.times-p.times).slice(0,10).map(p=>({change:p.k,practiced:p.times,bestClean:p.best?`${p.best} bpm`:'never clean',last:dayText(p.last),...(said(p.a,p.b).length?{notes:said(p.a,p.b)}:{})}));
     return {fromPractice:rows.length?rows:'No chord progressions practiced in that time.',...(song&&song.hardestFirst?{openSongByFingerMovement:song.hardestFirst}:{}),
       notesAboutChanges:notes.filter(h=>/→|↔|\bto\b|change/i.test(h.note)).slice(-6).map(tuNoteLine)}; }
-  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes.'};
+  if(what==='known'){ // everything ever practiced, for building an explanation on what the player already knows
+    const by={}; E.forEach(e=>{const o=by[e.skill]||(by[e.skill]={n:0,secs:0,best:0,last:0}); o.n++; o.secs+=e.secs||0; o.best=Math.max(o.best,e.clean||0); o.last=Math.max(o.last,e.t);});
+    const drills=Object.entries(by).sort((p,q)=>q[1].n-p[1].n).slice(0,25).map(([id,o])=>`${nm(id)}: ${o.n} time${o.n>1?'s':''}, ${Math.round(o.secs/60)} min, last ${dayText(o.last)}, ${o.best?`best clean ${o.best} bpm`:'never marked clean'}`);
+    const pids=[...new Set(E.map(e=>e.prog).filter(Boolean))], progs=pids.map(id=>(LOG.progs||{})[id]).filter(p=>p&&p.bars).slice(0,12).map(p=>`${p.name}: ${p.bars.map(b=>b.name).join(' → ')}`);
+    const notes=tuHist().filter(h=>h.k==='said'&&h.note).slice(-12).map(tuNoteLine);
+    return {drills:drills.length?drills:'Nothing practiced yet.',...(progs.length?{progressionsPlayed:progs}:{}),...(notes.length?{yourNotes:notes}:{}),also:'About the player (in the instructions) is in their own words.'}; }
+  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes, known.'};
 }
 function tuNotesHere(){ // takeaways from earlier conversations about what's open now, for the context
   const a=tuAbout(); if(!a.song&&!a.file&&!a.skill) return null;
@@ -9156,13 +9162,13 @@ function tuSystem(){
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
     'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a stretch of it clean, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
     'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. chord_names (optional): one string per bar naming the chords under it, like "Am" or "Am F@3" (F from beat 3). fretmap checks it and draws it on the card.'];
-  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
+  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When the player asks for practice, or says something is hard to play, propose a session with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply. A question about why or how something works (the theory behind a song, why a chord fits) asks for understanding, not practice: explain it (see "Questions about why and how" below) and at most offer a session.
 
 How to write:
-- Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it, and never name notes any other way.
-- Any fact about notes, scales, positions, intervals or chords that you state must also go in the tool call's claims, so fretmap can check it. If you don't call the tool, don't state such facts, except in a View line's caption, which fretmap checks against the page it opens.
+- Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it. Pitches in theory talk (a key's notes, a chord's notes) may be named by letter, spelled exactly as song_info "theory" spells them.
+- Every fact about notes, scales, positions, intervals, chords, numerals or keys that you state must come from fretmap: as song_info "theory" (or another tool) gave it, or confirmed by check_theory, or in propose_session's claims, or in a View or Staff line, which fretmap checks. Don't state one that none of these confirmed; if a fact you need isn't there, leave it out or say plainly it's your reading.
 - Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way; how to work through it goes in the session's own words (below).
-- Make replies easy to scan, under about 120 words unless the player asks for more depth:
+- Make replies easy to scan, under about 120 words unless the player asks for more depth or asks why or how something works (then see below):
   - Start with a one-sentence direct answer.
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
@@ -9173,6 +9179,15 @@ How to write:
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
+
+Questions about why and how (the theory behind a song, why a chord works, how a progression holds together):
+- These ask for understanding, not practice. Answer the question; don't build or propose a session (fretmap won't show one for a question like that). If practice would help afterwards, end with an Offer line, which the player can take or leave.
+- First look at what the player already knows, so you build on it and don't re-teach it: About the player, notesAboutWhatIsOpen, recall with the ideas involved (for example "key chords numerals", "CAGED", "pentatonic", the song's name), and practice_history "known" (every drill they've played, how often and how fast, the progressions they've played, your Notes). Start from the nearest thing they know and say how the new idea connects to it, in a few words. Say "you've practiced" or "last time" only about what these show.
+- Get the facts from fretmap: song_info what "theory" over the bars in question gives the song's key and scale, the key's own chords with their numerals and textbook roles, each of the song's chords with its numeral, notes, the notes outside the key (with their degree and a reading), chords that are one root with added notes, each change's root motion and shared notes, and the song order in numerals. Use those exactly; where it says a chord is outside the key, say so rather than forcing it in. Why the writer chose something, its style or its history is your reading: say so.
+- Build the understanding from first principles, in small steps, each resting on the one before: 1. the key and its scale; 2. the chords that scale makes (numerals); 3. which of them the song uses, and any from outside the key; 4. how they move (shared notes, root motion, home, away and tension); 5. what the song does with that (where it rests, where it leans, what gives it its sound). Give the steps the question needs, and stop at the one the player hasn't got yet rather than all five at once.
+- These replies may run to about 250 words, as numbered steps, each a sentence or two. Add a View line to let them see it (the key's chord tones in Explore, or one chord) and a Shape or Staff line where a picture helps.
+- End with a check or a next step: one short question that tries the idea on the song (for example "Which chord shares two notes with the one before it?"), or the next idea you'd explain. A Note line records what was new to them or what they now have.
+- A follow-up about an earlier answer, or about why a session you built is shaped as it is, is a question too: answer it about the music.
 
 How fretmap works:
 - Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
@@ -9194,7 +9209,7 @@ How fretmap works:
   - Build a lead up in steps: the chord tones under it (tones over the song's changes, or a tab of only the line's chord tones on the beat, with chord_names), then the line simplified, then the real line, then the song loop. A later session on the same line takes the next step (more notes, the effects back, faster) rather than repeating one.
 - A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Offer a simpler shape only if the player agrees.
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
-- Memory: notesAboutWhatIsOpen in the context gives your earlier Notes about the song or drill open now. For more, use the tools: recall searches your earlier conversations (what they said, your answer and Note, the song, bars and chords, and the results played since); practice_history works out their record from the practice log (recent, tempo_trend, stale, hardest_changes). Look before you assume what's hard or how fast they are, when it matters to the answer; don't call them for small talk. Say "last time" only about what these show.
+- Memory: notesAboutWhatIsOpen in the context gives your earlier Notes about the song or drill open now. For more, use the tools: recall searches your earlier conversations (what they said, your answer and Note, the song, bars and chords, and the results played since); practice_history works out their record from the practice log (recent, tempo_trend, stale, hardest_changes, known). Look before you assume what's hard or how fast they are, when it matters to the answer; don't call them for small talk. Say "last time" only about what these show.
 
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
 - Each of the player's messages comes with a "fretmap screen" block: what their screen shows at that moment (the tab, what's playing and where, the tempo, the chords and which one is lit, every dot on the neck, an open proposal, any notices) and what changed since their last message. fretmap reads it from itself, so it is the truth: trust it over anything earlier in the conversation, and when the player says "this", "here" or "now", they mean what it shows.
@@ -9327,9 +9342,15 @@ function tuCheck(P){
   // the tutor's notes in its words
   const texts=[P.reply||'',P.how_to_use||'',...items.flatMap(it=>it?[it.why,it.focus,it.move_on]:[]).filter(x=>typeof x==='string')].join(' ');
   for(const m of texts.matchAll(/\{\s*(\d+)\s*,\s*(\d+)\s*\}/g)) if(!tuNoteOk([+m[1],+m[2]])) errs.push(`{${m[1]},${m[2]}} isn't a string and fret on a 6-string neck.`);
-  // its claims, recomputed
+  tuClaims(P.claims,errs,checks,pos);
+  if(!errs.length) checks.push('Every choice is one the builder offers, in positions of the key at the top.');
+  return {errs,checks};
+}
+
+// claims of theory facts, each recomputed from the neck in the key at the top (propose_session's claims, and check_theory)
+function tuClaims(claims,errs,checks,pos){
   const nn=n=>{const iv=tuIv(n[0],n[1]); return `${noteName(tuMidi(n[0],n[1])%12)} (${lab(iv)[0]})`;};
-  (Array.isArray(P.claims)?P.claims:[]).forEach((c,i)=>{
+  (Array.isArray(claims)?claims:[]).forEach((c,i)=>{
     const n=`Claim ${i+1}`, notes=Array.isArray(c&&c.notes)?c.notes:[];
     if(c.kind==='inScale'||c.kind==='inPosition'){
       if(!notes.length||!notes.every(tuNoteOk)){errs.push(`${n}: notes must be [string, fret] pairs.`); return;}
@@ -9347,10 +9368,7 @@ function tuCheck(P){
     if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets); if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
     errs.push(`${n}: kind must be inScale, inPosition, interval or chord.`);
   });
-  if(!errs.length) checks.push('Every choice is one the builder offers, in positions of the key at the top.');
-  return {errs,checks};
 }
-
 // ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
 const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
 function tuKind(it){
@@ -9407,8 +9425,8 @@ function tuStrumText(s){ // what a strummed item's hand does, from the pattern f
 // edits one change at a time. Each change is checked as it's made and answered with what fretmap will really build.
 const TU_RANGE={type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT}};
 const TU_TOOLS_MORE=[
-  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones).',
-    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab','lead_over_chords']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
+  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones), theory (the song\'s key and scale, the key\'s own chords with numerals and textbook roles, each chord of those bars with its numeral, notes, notes outside the key and a reading of them, chords that are one root with added notes, each change\'s root motion and shared notes, and the song order in numerals: the facts for explaining why the song works).',
+    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab','lead_over_chords','theory']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
   {name:'exercise_options',description:'Every field of one exercise type with each value fretmap accepts and its label (strum patterns with their steps), and the positions of the key at the top.',
     input_schema:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']}},required:['ex']}},
   {name:'edit_draft',description:'Build the session to propose, step by step. Each op is checked straight away: one that would make an item invalid is not applied and its error is returned. Every answer shows the whole draft exactly as fretmap will build it (the same text the player\'s card will show), and what still stops it from being proposed. When it\'s ready, call propose_session with use_draft true.',
@@ -9416,10 +9434,12 @@ const TU_TOOLS_MORE=[
       op:{type:'string',enum:['name','progression_from_song','progression','add','set','unset','remove','move','clear'],description:'name: value is the session name. progression_from_song: from_bar, to_bar: the new progression becomes each distinct chord of those bars once, in song order, with fretmap\'s names and frets; the answer gives the song order as bar numbers of it, for an item\'s chords. progression: bars [{name,frets}], name. add: ex and fields (all of the item\'s fields, with why). set: item (1-based), field, value. unset: item, field. remove: item. move: item, to. clear: start again.'},
       value:{},ex:TU_STR,fields:{type:'object'},item:TU_INT,field:TU_STR,to:TU_INT,from_bar:TU_INT,to_bar:TU_INT,name:TU_STR,
       bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['op']}}},required:['ops']}},
-  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement). about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
-    input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes']},about:TU_STR,days:TU_INT},required:['what']}},
+  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know). about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
+    input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes','known']},about:TU_STR,days:TU_INT},required:['what']}},
   {name:'recall',description:'Search your earlier conversations with the player (not this one), by matching words and, when the player has turned it on, by meaning: what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
-    input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}}];
+    input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}},
+  {name:'check_theory',description:'Check theory facts before you state them, without proposing a session: the same claims as propose_session (inScale, inPosition, interval, chord). fretmap answers which hold, worked out from the neck in the key at the top; state only those.',
+    input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}}];
 function tuBarSpan(L){ const out=[]; for(const n of L){const r=out[out.length-1]; if(r&&n===r[1]+1) r[1]=n; else out.push([n,n]);} return out.map(([x,y])=>x===y?`${x}`:`${x}–${y}`).join(', '); } // [3,4,5,9] → 3–5, 9
 function tuChordTrack(other){ const g=st.gp, tr=gpTr(), c=gpChordTrack(other?{tracks:g.song.tracks.filter((t,i)=>i!==g.ti)}:g.song); return c?c.t:tr; } // the guitar that plays the chords (gpChordTrack, as the chord lane), other: never the open track
 function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name,fr,as,bar}]
@@ -9434,6 +9454,7 @@ function tuSongInfo(x){
   if(!gpOn()||st.gp.off) return {error:'No Guitar Pro file is open on the highway, so there is no song to read.'};
   if(x.what==='tab') return tabFromSong(x.from_bar,x.to_bar,x.simplify);
   if(x.what==='lead_over_chords') return tuLeadOver(x.from_bar,x.to_bar);
+  if(x.what==='theory') return tuTheory(x.from_bar,x.to_bar);
   const {a,b,ct,own,seq,fell}=tuSongSeq(x.from_bar,x.to_bar), bis=[]; for(let i=a-1;i<b;i++) bis.push(i);
   const nm=t=>t.name||`track ${st.gp.song.tracks.indexOf(t)+1}`;
   const head={bars:`${a}–${b}`,track:nm(ct),about:'Named by fretmap from the notes in the file (the chord written in the file when it has one).',...(fell.length?{fromYourTrack:`${nm(ct)} plays no chords in bar${fell.length>1?'s':''} ${tuBarSpan(fell)}, so those are named from the notes of ${nm(own)}, the track on the highway.`}:{})};
@@ -9445,6 +9466,54 @@ function tuSongInfo(x){
   const ids=[]; runs.forEach(r=>{if(!ids.includes(r.c.name)) ids.push(r.c.name);});
   return {...head,byBar:Object.fromEntries(Object.entries(seq.reduce((m,c)=>{(m[c.bar]=m[c.bar]||[]).push(lab(c)); return m;},{})).slice(0,32).map(([k,v])=>[`bar ${k}`,v.join(', then ')])),
     eachOnce:ids.map((n,i)=>`${i+1}: ${lab(runs.find(r=>r.c.name===n).c)}`),songOrder:runs.map(r=>`${r.c.name}${r.n>1?` ×${r.n}`:''} (bar${r.from===r.to?` ${r.from}`:`s ${r.from}–${r.to}`})`).join(' → ')};
+}
+// ---- the theory behind a song's chords, worked out here (Evan, 2026-12-14: a "why does this song work" question gets an
+// explanation from first principles, so the tutor needs the facts: the key, its chords, what the song takes from it and how it moves)
+const TU_NATMIN=[0,2,3,5,7,8,10], TU_TRI={'4,7':'','3,7':'m','3,6':'dim','4,8':'aug'}, TU_SEV={'4,7,11':'maj7','4,7,10':'7','3,7,10':'m7','3,6,10':'m7♭5','3,6,9':'dim7'};
+const TU_ROLE={maj:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with I)','away (predominant)','tension (dominant: pulls to I)','close to home (tonic family: two notes shared with I)','tension (dominant: pulls to I)'],
+  min:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with i)','away (predominant)','tension (dominant; the minor v pulls less than a major V)','away (predominant)','tension (subtonic: leads back to i in rock and folk)']};
+const TU_COLOR={maj:{1:'♭2, the note of Phrygian',3:'♭3, borrowed from the parallel minor',6:'♯4, the note that makes Lydian',8:'♭6, borrowed from the parallel minor',10:'♭7, the note that makes Mixolydian'},
+  min:{1:'♭2, the note that makes Phrygian',4:'3, borrowed from the parallel major',6:'♯4 (or ♭5)',9:'6, the note that makes Dorian',11:'7, the raised 7th of harmonic minor'}};
+const TU_MOVE=['stays put','moves up a half step','moves up a whole step','moves up a minor 3rd','moves up a major 3rd','moves up a 4th (or down a 5th)','moves a tritone','moves down a 4th (or up a 5th)','moves down a major 3rd','moves down a minor 3rd','moves down a whole step','moves down a half step'];
+function tuTheory(a0,b0){ const g=st.gp, q=tuSongSeq(a0,b0); return tuTheoryOf(g.guess||gpKeyGuess(g.song),q.seq,q.a,q.b); }
+function tuTheoryOf(K,seq,a,b){ // K: {key, minor}; seq: [{name, bar}] in song order
+  const key=K.key, minor=!!K.minor, A=minor?TU_NATMIN:MAJ, tl=tonicLetter(key,A), sp=spellIn(key,A);
+  const inKey=new Set(A.map(i=>(key+i)%12)), par=new Set((minor?MAJ:TU_NATMIN).map(i=>(key+i)%12)), kn=`${sp(key)} ${minor?'minor':'major'}`, R=TU_ROLE[minor?'min':'maj'];
+  const chordAt=(i,n)=>{const r=(key+A[i])%12, iv=[2,4,6].slice(0,n).map(k=>(A[(i+k)%7]-A[i]+12)%12).join(','); return sp(r)+((n===2?TU_TRI:TU_SEV)[iv]??'');};
+  const keyChords=A.map((x,i)=>{const t=chordAt(i,2), s7=chordAt(i,3); return `${chordIn(t,key,tl).roman}: ${t} (with its 7th: ${s7}, ${chordIn(s7,key,tl).roman}), ${R[i]}`;});
+  if(!seq.length) return {bars:`${a}–${b}`,key:kn,error:`fretmap finds no chords in bars ${a}–${b}. Try another range, or the whole song.`};
+  const runs=[]; for(const c of seq){const L=runs[runs.length-1]; if(L&&L.c.name===c.name){L.n++;} else runs.push({c,n:1});}
+  const P=n=>{const c=parseChord(n); return c?{c,pcs:[...new Set([...c.rel.map(r=>(c.root+r)%12),...(c.bass!=null?[c.bass]:[])])]}:null;};
+  const spC=(c,p)=>spellIn(c.root,c.rel.includes(3)&&!c.rel.includes(4)?TU_NATMIN:MAJ)(p); // a note as its chord spells it
+  const bars={}; seq.forEach(c=>{(bars[c.name]=bars[c.name]||new Set()).add(c.bar);});
+  const names=[...new Set(runs.map(r=>r.c.name))].filter(n=>P(n)), rn=n=>{try{return chordIn(n,key,tl).roman;}catch(e){return '?';}};
+  const chords=names.map(n=>{ const {c,pcs}=P(n), out=pcs.filter(p=>!inKey.has(p)), di=A.indexOf((c.root-key+12)%12), o={chord:n,numeral:rn(n),notes:pcs.map(p=>spC(c,p)).join(' '),bars:`${bars[n].size} of the ${b-a+1} bars`};
+    if(!out.length){ o.inKey=true; if(di>=0) o.role=R[di]; return o; }
+    o.inKey=false; o.outsideTheKey=out.map(p=>`${spC(c,p)} (${TU_COLOR[minor?'min':'maj'][(p-key+12)%12]||DEG12[(p-key+12)%12]+' of '+kn})`).join(', ');
+    const dom=c.rel.includes(4)&&c.rel.includes(7)&&!c.rel.includes(3)&&c.rel.every(r=>[0,4,7,10].includes(r)), t=(c.root+5)%12, ti=A.indexOf((t-key+12)%12);
+    if(dom&&minor&&t===key) o.reading=`V with the raised 7th (${spC(c,(c.root+4)%12)}), from harmonic minor: its 3rd is a half step below ${sp(key)}, so it pulls hard to i`;
+    else if(dom&&ti>0&&ti!==6){const tn=chordAt(ti,2); o.reading=`V of ${tn} (${rn(tn)}), a secondary dominant: its 3rd, ${spC(c,(c.root+4)%12)}, is a half step below ${sp(t)}, so it leans toward ${tn}`;}
+    else if(pcs.every(p=>par.has(p))) o.reading=`borrowed from ${sp(key)} ${minor?'major':'minor'}, the parallel key (same root, other mode)`;
+    else o.reading='outside the key; fretmap has no textbook name for it here';
+    if(di>=0) o.rootIsDegree=`${DEG12[A[di]]} of ${kn}`;
+    return o; });
+  const byRoot={}; names.forEach(n=>{const {c}=P(n); (byRoot[c.root]=byRoot[c.root]||[]).push(n);});
+  const sameRoot=Object.values(byRoot).filter(L=>L.length>1).map(L=>{ const base=P(L[0]).c, tri=new Set([0,base.rel.includes(3)&&!base.rel.includes(4)?3:4,7].map(r=>(base.root+r)%12));
+    return `${L.join(', ')}: all built on ${spC(base,base.root)} (${rn(L[0]).replace(/[^IViv♭♯]+$/,'')}); `+L.map(n=>{const {c,pcs}=P(n), add=pcs.filter(p=>!tri.has(p)); return add.length?`${n} adds ${add.map(p=>`${spC(c,p)} (its ${chordIv(c,(p-c.root+12)%12)[0]})`).join(' and ')}`:`${n} is the plain chord`;}).join('; '); });
+  const pairs=[], seen=new Set(); for(let i=1;i<runs.length&&pairs.length<12;i++){ const x=runs[i-1].c.name, y=runs[i].c.name, k=x+'>'+y; if(seen.has(k)) continue; seen.add(k);
+    const X=P(x), Y=P(y); if(!X||!Y) continue; const sh=X.pcs.filter(p=>Y.pcs.includes(p));
+    pairs.push(`${x} → ${y} (${rn(x)} → ${rn(y)}): the root ${TU_MOVE[(Y.c.root-X.c.root+12)%12]}; ${sh.length?`${sh.length} note${sh.length>1?'s':''} shared (${sh.map(p=>spC(Y.c,p)).join(', ')})`:'no notes shared'}`); }
+  const top=Object.entries(bars).sort((p,q)=>q[1].size-p[1].size)[0];
+  const atTop=`${keyName()} ${modeName()}`;
+  return {bars:`${a}–${b}`,key:`${kn}: fretmap's reading of the key signature and the note the song centers on (a guess; check it against how the song sounds)`,
+    ...(atTop.replace(/ \(.*\)$/,'')!==kn&&!new RegExp(`^${sp(key)} (${minor?'Aeolian|minor|natural minor':'Ionian|major'})`).test(atTop)?{keyAtTheTop:`The key at the top of fretmap is ${atTop}, not ${kn}: the neck marks the song's notes against that one.`}:{}),
+    scale:A.map(i=>sp((key+i)%12)).join(' '),
+    keyChords,
+    numerals:'Counted from the key\'s root against its major scale, as fretmap\'s chord tiles do: lower case is a minor chord, ° diminished, ø half-diminished, and ♭ or ♯ marks a root moved from the major scale (so in a minor key the 3rd chord is ♭III).',
+    chords, ...(sameRoot.length?{oneChordWithColors:sameRoot}:{}), changes:pairs,
+    songOrderInNumerals:runs.slice(0,40).map(r=>`${rn(r.c.name)}${r.n>1?` ×${r.n}`:''}`).join(' → '),
+    starts:`${runs[0].c.name} (${rn(runs[0].c.name)})`, ends:`${runs[runs.length-1].c.name} (${rn(runs[runs.length-1].c.name)})`, mostTime:`${top[0]} (${rn(top[0])}), in ${top[1].size} of the ${b-a+1} bars`,
+    note:'Worked out from the notes in the file. Roles are the textbook ones; what the writer meant, and style, are your reading.'};
 }
 // the chord the other guitar plays under each bar of the open track, from bar bi: [{t, name}] in order, carrying the last chord in
 function tuChordsUnder(ct,bi0,bi1){ const s=st.gp.song, out={}; let last=null;
@@ -9573,6 +9642,7 @@ function tuRunTool(b){
     if(b.name==='edit_draft') return tuDraftOps(x.ops);
     if(b.name==='practice_history') return tuPractice(x);
     if(b.name==='recall') return tuRecallRun(x);
+    if(b.name==='check_theory'){ const errs=[], checks=[]; tuClaims(x.claims,errs,checks,positions(cur.key)); return {holds:checks.map(c=>String(c).replace(/<[^>]+>/g,'')),wrong:errs,...(!(x.claims||[]).length?{error:'Give at least one claim.'}:{})}; }
     return {error:`fretmap has no tool ${b.name}.`};
   }catch(e){return {error:`fretmap failed running ${b.name}: ${e.message}`};}
   finally{st.gp=g0;}
@@ -9598,7 +9668,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=19, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=20, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -9673,6 +9743,11 @@ async function tuCall(tries,shapeTry=0,rounds=0){
       st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) ${say.join('\n')}\nReply with only the corrected lines.`}]});
       return tuCall(tries,1); }
     return; }
+  if(tuJustAsking(st.tu.ask)){ // a question about why or how: the answer is an explanation, a session at most an Offer
+    const msg='Not shown: the player asked to understand something, not for practice. Answer the question itself (see "Questions about why and how"). If a session would help afterwards, end with an Offer line; fretmap shows it as a Set it up button.';
+    tuLog({...lg,proposal:{id:tool.id,shown:false,next:st.tu.gated?'not shown':'asked to explain'}});
+    if(!st.tu.gated){st.tu.gated=true; st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:msg}]}); return tuCall(tries,shapeTry,rounds+1);}
+    if(text) st.tu.msgs.push({who:'ai',t:text}); st.tu.pending={id:tool.id,out:msg}; return; }
   const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
@@ -9687,6 +9762,11 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   tuHAdd({id:'p'+tool.id,k:'prop',c:st.tu.cid,name:String(P.name||'').slice(0,60),items:P.items.map(tuHItem),out:'not answered'});
   st.tu.msgs.push({who:'prop'});
 }
+// a question about why or how something works, with no word of practice in it: the tutor explains, and a session waits for an Offer
+function tuJustAsking(t){ const s=String(t||'').toLowerCase();
+  const ask=/\bwhy\b|\btheory\b|\bexplain|\bunderstand|\bhow (does|do|did|is|are|come)\b(?! i\b)|\bwhat makes\b|\bmake[s]? sense\b|\bfirst principles\b|\bwhat('s| is) (going on|happening|the idea|the logic)\b|\bwhat (key|chords?|scale|mode)\b/;
+  const prac=/session|practi[cs]|drill|exercis|\bwork on\b|\bset (it|that|this|one|something) up\b|\broutine\b|warm[- ]?up|\bhelp me (play|get|nail|learn to play)\b|\bi (can't|cannot|can’t|struggle|keep)\b|\bhard to play\b|\bsloppy\b/;
+  return ask.test(s)&&!prac.test(s); }
 async function tuSend(text){
   text=String(text||'').trim(); const T=st.tu; if(!text||T.busy) return;
   if(!tuKey()){T.view='set'; tuRender(); return;}
@@ -9697,7 +9777,7 @@ async function tuSend(text){
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
-  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0;
+  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
   try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
@@ -10071,7 +10151,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 window.__fretDebug={gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

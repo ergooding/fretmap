@@ -449,6 +449,19 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   that part as it was. `tuCtxSend()` is the one place that applies them: what `tuSend` sends (the context, and the screen
   only if kept), the "What the tutor is sent" text, the token count and the log; `notSent` tells the tutor what was left out.
   New conversation (clear) resets both. smoke.js "the pills".
+- Theory questions (Evan, 2026-12-14: "what's the theory behind why this song works" should build understanding from first
+  principles, not hand back exercises). Cause of the old behavior: the prompt let the tutor state theory facts only inside
+  propose_session's claims, so any theory answer came with a session. Now: the prompt's "Questions about why and how" section
+  (look up what the player knows first, then key → its chords → what the song uses → how they move → what the song does,
+  stopping where the player is; up to ~250 words; end with a check question or next step; a session only as an Offer line).
+  Facts come from `song_info` what `theory` (`tuTheory` → `tuTheoryOf(K,seq,a,b)`: key from `gpKeyGuess`, scale, the key's
+  triads and 7ths with `chordIn` numerals and textbook roles `TU_ROLE`, each song chord's numeral/notes/outside notes with
+  `TU_COLOR` and a reading: secondary dominant, harmonic-minor V, borrowed from the parallel key; one root with added notes;
+  changes with `TU_MOVE` root motion and shared notes; song order in numerals) and `check_theory` (the claims checker, now
+  `tuClaims`, shared with propose_session). `practice_history` what `known` lists everything ever practiced, progressions
+  played and the Notes. In code, `tuJustAsking(text)` (why/theory/explain/how does…, with no practice word) makes `tuCall`
+  send a proposal back unshown once (`st.tu.gated`), then refuse it; "Set it up" sends a message with "session", so an
+  offer still works. smoke.js "a question about why a song works".
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 
