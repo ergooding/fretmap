@@ -1171,6 +1171,10 @@ html.wide.tu-on .app.wide{padding-right:calc(var(--tuw,min(440px,34vw)) + 40px)}
 .tu-seg .ib:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .tu-seg .ib.on{color:#B97A12}
 @media (hover:hover){.tu-seg .ib{opacity:0}.tu-seg:hover .ib,.tu-seg:focus-within .ib,.tu-seg .ib.on,.tu-seg.off .ib{opacity:1}}
+.tu-staff{margin:4px 0 10px}
+.tu-staff img{display:block;width:100%;height:auto;border-radius:8px}
+.tu-staff img+img{margin-top:4px}
+.tu-staff figcaption{display:flex;flex-direction:column;gap:2px;font-size:.86em;margin-top:5px}
 .tu-pnote{font-size:.68rem;color:var(--muted);padding-left:2px}
 .tu-ctx summary{font-size:.76rem;color:var(--muted);cursor:pointer}
 .tu-pre{font-size:.64rem;line-height:1.4;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
@@ -7133,8 +7137,8 @@ function gpSheetItems(B,h,beats,voice){ // one voice of a bar: what is written, 
   }
   return out;
 }
-function gpSheetModel(u0,N){
-  const g=st.gp, tr=gpTr(), S=gpSig(), out={u0,bars:[],sig:S.n,sigAcc:S.acc,keyName:S.name,shift:tr.shift||0,capo:tr.capo||0,strings:tr.tuning.length,
+function gpSheetModel(u0,N,S0){ // S0: a key signature and speller in place of the page's (the tutor's staff)
+  const g=st.gp, tr=gpTr(), S=S0||gpSig(), out={u0,bars:[],sig:S.n,sigAcc:S.acc,keyName:S.name,shift:tr.shift||0,capo:tr.capo||0,strings:tr.tuning.length,
     tuning:tr.tuning.join()===GP_STD.join()?null:tr.tuning.map(m=>noteName(m%12))};
   if(!g.shBy||g.shBy.tr!==tr){const by={}; for(const b of tr.beats) (by[b.bar]=by[b.bar]||[]).push(b); g.shBy={tr,by};}
   for(let u=u0;u<Math.min(g.bars.length,u0+N);u++){
@@ -7226,11 +7230,14 @@ function gpSheetGet(W){ // the page around the now line, worked out again only w
 function gpSheet(){
   const c=document.getElementById('gpsheet'); if(!c||c.hidden||!gpOn()) return;
   const r=c.getBoundingClientRect(); if(!r.width) return;
-  const g=st.gp, W=r.width, L=W<640?7:9, M=gpSheetGet(W), Y=gpSheetLay(M,W,L), H=Math.ceil(Y.H); g.sheet.Y=Y;
-  if(Math.abs(r.height-H)>1) c.style.height=H+'px';
+  const g=st.gp, W=r.width, M=gpSheetGet(W), Y=gpSheetDraw(c,g,M,W,r.height); if(Y) g.sheet.Y=Y;
+}
+function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W px wide; its height follows. → the layout (null with no canvas)
+  const L=W<640?7:9, Y=gpSheetLay(M,W,L), H=Math.ceil(Y.H);
+  if(h0==null||Math.abs(h0-H)>1) c.style.height=H+'px';
   const dpr=window.devicePixelRatio||1;
   if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);}
-  const x=c.getContext('2d'); if(!x) return; x.setTransform(dpr,0,0,dpr,0,0);
+  const x=c.getContext&&c.getContext('2d'); if(!x) return null; x.setTransform(dpr,0,0,dpr,0,0);
   const ink='#EFE7D6', dim='rgba(239,231,214,.55)', font=(w,px,it)=>`${it?'italic ':''}${w} ${px}px Sora,system-ui,sans-serif`, {y,yS,tabY,tabTop,tabBot,cy}=Y;
   const wood=x.createLinearGradient(0,0,0,H); wood.addColorStop(0,'#3A2116'); wood.addColorStop(.5,'#45291B'); wood.addColorStop(1,'#3A2116');
   x.fillStyle=wood; x.fillRect(0,0,W,H);
@@ -7262,7 +7269,7 @@ function gpSheet(){
   x.font=font(700,Math.round(L*1.05)); x.textAlign='center'; x.textBaseline='middle'; x.fillText('8',.9*L+1.45*L,y(8)+6.1*L);
   {const SH=[8,5,9,6,3,7,4], FL=[4,7,3,6,2,5,1]; for(let k=0;k<Math.abs(M.sig);k++) gpAcc(x,M.sig>0?1:-1,.8*L+3.4*L+k*1.05*L,y(M.sig>0?SH[k]:FL[k]),L);}
   const timeAt=(X,b)=>{x.fillStyle=ink; x.font=font(800,Math.round(L*2.25)); x.textAlign='center'; x.textBaseline='middle'; x.fillText(String(b.num),X,y(6)+1); x.fillText(String(b.den),X,y(2)+1);};
-  if(Y.bars[0]) timeAt(Y.hx-1.6*L,Y.bars[0]);
+  if(Y.bars[0]&&!M.noTime0) timeAt(Y.hx-1.6*L,Y.bars[0]);
   Y.bars.forEach((B,k)=>{ if(k>0&&B.time) timeAt(B.x0+1.5*L,B); });
   x.font=font(700,Math.round(L*1.2)); x.textAlign='center'; x.textBaseline='middle'; x.fillStyle=ink;
   if(M.tuning) M.tuning.forEach((n,i)=>x.fillText(n,1.8*L,tabY(i+1)));
@@ -7365,6 +7372,7 @@ function gpSheet(){
   if(g.loop){ x.fillStyle='#E9A93A'; for(const B of Y.bars){ if(B.u===g.loop[0]) x.fillRect(B.x0+.6*L-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(B.u===g.loop[1]) x.fillRect(B.x1-1.5,yS-2.6*L,3,cy-yS+2.8*L);} }
   if(nowQ>=Y.q0-1e-9&&nowQ<Y.q1){ const nx=Y.xq(nowQ); x.fillStyle='rgba(255,255,255,.85)'; x.fillRect(nx-1,yS-2.6*L,2,cy-yS+3*L);
     x.beginPath(); x.moveTo(nx-5,yS-3.3*L); x.lineTo(nx+5,yS-3.3*L); x.lineTo(nx,yS-2.6*L); x.closePath(); x.fill(); }
+  return Y;
 }
 function gpSheetQAt(clientX){ // the beat nearest a click on the notation, as a place in the song
   const c=document.getElementById('gpsheet'), g=st.gp, Y=g&&g.sheet&&g.sheet.Y; if(!c||!Y) return null;
@@ -7902,6 +7910,7 @@ function tuParas(t,live){
     if((m=/^note:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(`<p class="hint tu-note" data-tip="Kept in your tutor history on this computer, so later conversations can find it.">Remembered: ${tuInl(m[1])}</p>`); continue;}
     if((m=/^shape:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuShapeHTML(m[1])); continue;}
     if((m=/^view:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuPgHTML(m[1])); continue;}
+    if((m=/^staff:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuStaffHTML(m[1])); continue;}
     if((m=/^(?:[-•*])\s+(.+)$/.exec(l))||(m=/^\d+[.)]\s+(.+)$/.exec(l))){ const tag=/^\d/.test(l)?'ol':'ul'; endP(); if(list&&list.tag!==tag) endL(); if(!list) list={tag,items:[]}; list.items.push(m[1]); continue;}
     endL(); para.push(l);
   }
@@ -7909,6 +7918,77 @@ function tuParas(t,live){
   if(offer) out.push(`<div class="tu-offer"><span class="lab">Suggested session</span><p>${tuInl(offer)}</p>${live?'<button class="btn primary" data-tu="offer" data-tip="Ask the tutor to put this session together. You still see it before anything is saved.">Set it up</button>':''}</div>`);
   return out.join('');
 }
+
+// ---- notation and tab in a reply (Evan, 2026-12-14: the tutor can write out the staff and tab in chat). A reply line
+// "Staff: {json} | caption" is drawn with the highway's own notation and tab (gpSheetModel, gpSheetDraw: note values, beams,
+// ties, the count under every note, tuning letters, chord names) as pictures in the reply. The bars use the tab exercise's beat
+// text (tabParse checks it: playable frets, one note a string, a hold-able span, every bar adding up to its time signature).
+// fretmap spells the notes itself in the line's key (or the page's), and refuses a line whose "notes" or "degrees" claim
+// doesn't match what is written. The neck's tuning; an optional capo. Up to 8 bars.
+const TU_ST_F=['time','tempo','bars','chord_names','key','notes','degrees','capo'];
+function tuStaffSig(key){ // a key like "A minor", "D Dorian" or "F♯" → the key signature, speller and name, as gpSig gives them
+  if(key==null) return {S:gpSig()};
+  const m=/^\s*([A-G])([♯#♭b]?)\s*(.*?)\s*$/.exec(String(key)); if(!m) return {err:`key "${key}" isn’t a key like A minor, D Dorian or G`};
+  const pc=tuPgPc(m[1]+m[2]), w=m[3].toLowerCase(), mds=FAMS.major.modes;
+  const mi=!w||w==='major'?0:w==='minor'?5:mds.findIndex(x=>x[0].toLowerCase().split(' ')[0]===w); if(mi<0) return {err:`key "${key}": the mode must be major, minor or one of ${mds.map(x=>x[0].split(' ')[0]).join(', ')}`};
+  const A=steps7('major',mi), tl=LET.indexOf(m[1]), sp=speller(pc,A,tl), acc=[0,0,0,0,0,0,0];
+  A.forEach((x,i)=>{acc[(tl+i)%7]=accOf(tl+i,(pc+x)%12);});
+  const ok=acc.every(a=>Math.abs(a)<=1)&&!(acc.some(a=>a>0)&&acc.some(a=>a<0)); if(!ok) return {err:`key "${key}" needs double sharps or flats; spell it the usual way (like G♭ or F♯)`};
+  return {S:{acc,n:acc.reduce((a,b)=>a+b,0),sp,name:`${sp(pc)} ${mi===0&&(!w||w==='major')?'major':mi===5&&w==='minor'?'minor':mds[mi][0].split(' ')[0]}`,pc,tl}};
+}
+function tuStaffDeg(name,S){ // a written note's degree in the key, from its letter: "♭3", "5"
+  const pc=S.pc!=null?S.pc:cur.key, tl=S.tl!=null?S.tl:LET.indexOf(S.sp(cur.key)[0]), L=LET.indexOf(name[0]), d=((L-tl)%7+7)%7;
+  const p=tuPgPc(name.replace(/\d+$/,'').replace(/♯♯|♭♭/,'')), a=(((p-pc-MAJ[d])%12)+18)%12-6; return (a<0?'♭'.repeat(-a):'♯'.repeat(a))+(d+1);
+}
+function tuStaff(spec){ // → {T (the tab), S, M (the notation, one model a row of bars), names, degs, label, cap} or {errs, cap}
+  const P=tuPgParse(spec); if(P.errs) return {errs:P.errs.map(e=>e.replace(/controls, like .*/,'the staff, like {"time":"4/4","bars":["8:3/2 8:3/4 4:2/5 2:2/3"]}')),cap:P.cap};
+  const o=P.o, cap=P.cap, errs=[];
+  if(!o||typeof o!=='object'||Array.isArray(o)) return {errs:['it must be a JSON object'],cap};
+  Object.keys(o).filter(k=>!TU_ST_F.includes(k)).forEach(k=>errs.push(`${k} isn’t a staff field (${TU_ST_F.join(', ')})`));
+  if(!Array.isArray(o.bars)||!o.bars.length||o.bars.length>8) errs.push('bars: 1 to 8 bars of beats');
+  if(o.capo!=null&&!(Number.isInteger(o.capo)&&o.capo>=0&&o.capo<=12)) errs.push('capo is 0 to 12');
+  if(o.tempo!=null&&!(Number.isInteger(o.tempo)&&o.tempo>=30&&o.tempo<=260)) errs.push('tempo is 30 to 260 bpm');
+  const K=tuStaffSig(o.key); if(K.err) errs.push(K.err);
+  if(errs.length) return {errs,cap};
+  const T={name:'Staff',time:o.time||'4/4',tempo:o.tempo||90,tuning:MIDI.slice(),capo:o.capo||0,bars:o.bars.map(String),...(o.chord_names!=null?{chords:o.chord_names}:{})};
+  const PT=tabParse(T); if(PT.errs.length) return {errs:PT.errs.map(e=>e.replace(/^chord_names/,'chord_names')),cap};
+  // the notation, as the highway works it out, from a song of its own (the page's open file is put back after)
+  const was=st.gp, S=K.S; let M;
+  try{ st.gp={song:tabSong(T),name:'',ti:0,cur:-1,playing:false,loop:null,win:0,lap:null,tab:true}; gpBuild(); st.gp.arps=[];
+    M=gpSheetModel(0,st.gp.bars.length,S); M.g=st.gp; }
+  finally{ st.gp=was; }
+  const heads=M.bars.flatMap(b=>b.voices.flatMap(v=>v.items.flatMap(it=>it.rest?[]:it.heads.filter(h=>!h.dead&&!h.tie))));
+  const pn=h=>h.name.replace(/-?\d+$/,''), names=[...new Set(heads.map(pn))], degs=[...new Set(heads.map(h=>tuStaffDeg(pn(h),S)))];
+  const ord=(a,b)=>+a.replace(/\D/g,'')-+b.replace(/\D/g,'')||a.length-b.length;
+  if(o.notes!=null){ const c=(Array.isArray(o.notes)?o.notes:String(o.notes).split(/[\s,]+/)).filter(Boolean).map(x=>tuPgAcc(String(x).trim()));
+    const miss=c.filter(x=>!names.includes(x)), extra=names.filter(x=>!c.includes(x));
+    if(miss.length||extra.length) errs.push(`notes says ${c.join(' ')}, but the staff, spelled in ${S.name}, has ${names.join(' ')}`); }
+  if(o.degrees!=null){ const c=(Array.isArray(o.degrees)?o.degrees:String(o.degrees).split(/[\s,]+/)).filter(Boolean).map(x=>tuPgDeg(x)||`"${x}"`);
+    const miss=c.filter(x=>!degs.includes(x)), extra=degs.filter(x=>!c.includes(x));
+    if(miss.length||extra.length) errs.push(`degrees says ${c.join(' ')}, but the staff has ${degs.slice().sort(ord).join(' ')} in ${S.name}`); }
+  if(/\{\s*\d\s*,\s*\d{1,2}\s*\}/.test(cap)) errs.push('the caption names notes as {string,fret}; the staff shows them');
+  if(errs.length) return {errs,cap};
+  const n=PT.bars.length, b0=PT.bars[0], tn=tunLabel();
+  const label=`${n} bar${n>1?'s':''} of ${b0.num}/${b0.den}${o.tempo?` · ${o.tempo} bpm`:''} · ${S.name}${/^standard/i.test(tn)?'':` · ${tn}`}${T.capo?` · capo ${T.capo}`:''}`;
+  return {T,S,M,PT,names,degs:degs.sort(ord),label,cap};
+}
+const tuStCache=new Map();
+function tuStaffImgs(k,W){ // the notation as pictures, a row of bars each, W px wide (null where the browser can't draw)
+  const key=JSON.stringify([k.T,k.S.name,W,MIDI.join()]); if(tuStCache.has(key)) return tuStCache.get(key);
+  const g=k.M.g, need=b=>Math.max(130,b.voices.reduce((a,v)=>Math.max(a,v.items.length),0)*22+40), L=W<640?7:9, hx=8*L+Math.abs(k.S.n)*1.05*L;
+  const per=Math.max(1,Math.min(4,Math.floor((W-hx)/Math.max(...k.M.bars.map(need))))), out=[];
+  const was=st.gp;
+  try{ st.gp=g; for(let u0=0;u0<g.bars.length;u0+=per){ const M=gpSheetModel(u0,per,k.S); if(u0) M.noTime0=!M.bars[0].time||g.bars[u0-1].num===M.bars[0].num&&g.bars[u0-1].den===M.bars[0].den;
+      const c=document.createElement('canvas'); let url=null; try{ if(document.body.getBoundingClientRect().width&&gpSheetDraw(c,g,M,W)) url=c.toDataURL('image/png'); }catch(e){} out.push({url,h:parseFloat(c.style.height)||0,a:u0+1,b:Math.min(g.bars.length,u0+per)}); } }
+  finally{ st.gp=was; }
+  tuStCache.set(key,out); if(tuStCache.size>60) tuStCache.delete(tuStCache.keys().next().value); return out;
+}
+const tuStaffW=()=>{const el=document.getElementById('tuLog'), w=el&&el.clientWidth||(saved.tuW||440)-24; return Math.max(260,Math.min(900,Math.round((w-34)/20)*20));};
+function tuStaffHTML(spec){ const k=tuStaff(spec);
+  if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Staff not drawn: ${esc(k.errs.join('; '))}.</p>`;
+  const W=tuStaffW(), im=tuStaffImgs(k,W), alt=`Notation and tab: ${k.label}. Notes ${k.names.join(' ')}.`;
+  const pics=im.some(x=>x.url)?im.map(x=>`<img src="${x.url}" width="${W}" height="${Math.round(x.h)}" alt="${esc(alt)} Bars ${x.a}–${x.b}.">`).join(''):`<pre class="tu-tab">${esc(tabAscii(k.T))}</pre>`;
+  return `<figure class="tu-staff">${pics}<figcaption>${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${esc(k.label)} · degrees ${esc(k.degs.join(' '))}</span></figcaption></figure>`; }
 
 // ---- page links (Evan, 2026-12-14): a reply line "View: {json} | caption" becomes a button that sets fretmap's controls in
 // bulk to show what the tutor means: the tab, key, scale and mode, position, dot labels, Explore's degrees, clicked note and
@@ -8360,7 +8440,7 @@ function tuAbout(){ // what the player has open as they write: the tags a later 
 const tuAboutText=a=>!a?'':[a.songName&&`${a.songName}${a.bars?` bars ${a.bars[0]}–${a.bars[1]}`:''}`,a.chords&&a.chords.join(' '),a.skillName,a.session&&a.session.name].filter(Boolean).join(' · ');
 function tuHReply(hid,texts){ // the tutor's answer to one message: its gist and its takeaway go on that exchange
   const full=texts.join('\n'), notes=[...full.matchAll(/^\s*note:\s*(.+)$/gim)].map(m=>m[1].trim()).filter(Boolean);
-  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|shape|view):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
+  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|shape|view|staff):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
   const p={a:gist.slice(0,400)}; if(notes.length) p.note=notes.join('; ').slice(0,240);
   tuHSet(hid,p); tuEmbedSoon(hid);
 }
@@ -8524,6 +8604,7 @@ How to write:
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
   - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
+  - To write music out, add a line on its own: Staff: {"key":"A minor","time":"4/4","tempo":80,"bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"chord_names":["Am"],"notes":"A C D E G","degrees":["1","♭3","4","5","♭7"]} | <a few words>. fretmap draws it as standard notation with the tab under it (note values, beams, ties, the count under every note, chord names over the bars) in the neck's tuning. bars: 1 to 8, written as for a tab exercise ("<length>:<notes>", string 1 the highest; h, s, b1, ~, pm, =, x; a bar may start with its own time like "3/4 |"); every bar must add up to its time signature. key: a key like A minor, D Dorian or G; leave it out for the context's key. fretmap spells the notes in that key. notes (the note names written, each once) and degrees (in that key) are optional claims; give them when your text names notes or degrees, since fretmap refuses a line whose claim doesn't match what it writes. capo: 0 to 12. Use it to show a lick, a rhythm or how a line is counted; at most two a reply, and don't also write the tab as text.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
@@ -8946,7 +9027,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=16, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=17, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -8993,6 +9074,8 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   if(shapes.length) lg.shapes=shapes;
   const views=lg.reply.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuPg(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,label:k.label};});
   if(views.length) lg.views=views;
+  const staffs=lg.reply.split('\n').map(l=>/^\s*staff:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuStaff(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,label:k.label};});
+  if(staffs.length) lg.staffs=staffs;
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
   const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
@@ -9010,10 +9093,12 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
     const badV=text.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuPg(m[1])]).filter(([,k])=>k.errs);
-    if((bad.length||badV.length)&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
+    const badS=text.split('\n').map(l=>/^\s*staff:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuStaff(m[1])]).filter(([,k])=>k.errs);
+    if((bad.length||badV.length||badS.length)&&!shapeTry&&j.stop_reason==='end_turn'){ // once: tell the tutor exactly why, and ask for the corrected lines only
       const say=[];
       if(bad.length) say.push(`These Shape lines weren't drawn:\n${bad.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "Shape: <six frets string 6 to string 1 as played in the context's tuning, like x-0-2-2-1-0> | bar <n> | <caption>", or say in one short line that you'll leave the shape out.`);
       if(badV.length) say.push(`These View lines weren't shown as links:\n${badV.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "View: {controls} | <caption>", or say in one short line that you'll leave the link out.`);
+      if(badS.length) say.push(`These Staff lines weren't drawn:\n${badS.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "Staff: {fields} | <caption>", or say in one short line that you'll leave it out.`);
       st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) ${say.join('\n')}\nReply with only the corrected lines.`}]});
       return tuCall(tries,1); }
     return; }
@@ -9412,7 +9497,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

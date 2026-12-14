@@ -366,6 +366,12 @@ future feature that listens to the guitar.
   names another key or mode, a degree the scale lacks, or {string,fret} notes. Bad lines get one retry in `tuCall` (with Shape
   lines). `tuPgGo` applies it (keeping `st.tu.back`, the player's setup before the first link) and `tuPgBack` restores it ("Back
   to where you were", `.tu-back`). Never the tuning. The screen sends `linksInYourLastReply` and `linkOpened`. smoke.js "page links".
+- Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
+  (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
+  `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written
+  (`tuStaffDeg` spells degrees by letter). It builds a song with `tabSong` in a swapped-in `st.gp` (put back after), runs `gpBuild`
+  and `gpSheetModel(u0,N,S)`, and `tuStaffImgs` draws rows with `gpSheetDraw` (split out of `gpSheet`) to cached PNGs at the
+  column's width; no layout (jsdom) falls back to `tabAscii`. Bad lines join the one retry in `tuCall`. smoke.js "staff".
 - Context pills (Evan approved the mockup https://claude.ai/artifact/L5EwxuhW7B98siTRV4eyNU, 2026-12-14; block
   `// ---- what goes to the tutor: pills`). `tuPills(c)` makes groups from the context: File (song) › Track › Bars, Chords;
   Key (focus) › Position; loose Screen and Your practice. ✕/↺ keep `id:sig` in `st.tu.off` (a pill is known by what it shows,

@@ -526,6 +526,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const n=calls.length; d.getElementById('tuIn').value='modes?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
       const rq=calls[n+1]&&calls[n+1].messages.at(-1).content[0].text||'';
       ok(/These View lines weren't shown as links/.test(rq)&&/position "99"/.test(rq),`${L} link: the tutor is asked once to correct a bad View line`,rq.slice(0,300)); }
+    { // notation and tab in a reply: checked in code, spelled in its key, claims checked, drawn with the highway's notation
+      const S=X.tuStaff, ok1=S('{"key":"A minor","time":"4/4","tempo":80,"bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"chord_names":["Am"],"notes":"A C D E G","degrees":["1","♭3","4","5","♭7"]} | A minor pentatonic lick');
+      const its1=ok1.M&&ok1.M.bars[0].voices[0].items.map(i=>i.rest?'r':i.heads.map(h=>h.name).join('+')+'/'+i.count).join(' ');
+      ok(!ok1.errs&&ok1.label==='1 bar of 4/4 · 80 bpm · A minor'&&ok1.M.bars[0].voices[0].items.map(i=>i.rest?'r':i.heads.map(h=>h.name).join('+')+'/'+i.count).join(' ')==='C5/1 D5/1 & E5/2 G5/2 & A5/3 r',`${L} staff: a lick written as notes with its count`,JSON.stringify(ok1.errs||its1));
+      let k=S('{"key":"A minor","bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"notes":"A C D E"}'); ok(k.errs&&/notes says A C D E, but the staff, spelled in A minor, has C D E G A/.test(k.errs[0]),`${L} staff: a notes claim that leaves one out is refused`,JSON.stringify(k.errs));
+      k=S('{"key":"E♭ major","bars":["4:2/4 4:2/6 4:1/3 4:1/5"],"degrees":"1 2 3 4"}'); ok(k.errs&&/has 1 2 3 ♯4 in E♭ major/.test(k.errs[0]),`${L} staff: degrees are worked out in the key (A in E♭ is ♯4)`,JSON.stringify(k.errs));
+      k=S('{"key":"F# minor","bars":["4:6/2 4:6/4 4:5/0 4:5/2"]}'); ok(!k.errs&&k.names.join(' ')==='F♯ G♯ A B'&&k.S.n===3,`${L} staff: spelled with F♯ minor's three sharps`,JSON.stringify(k.names||k.errs));
+      k=S('{"bars":["8:3/5 4:3/7"]}'); ok(k.errs&&/adds up to 1.5 beats/.test(k.errs[0]),`${L} staff: a bar that doesn't add up is refused`,JSON.stringify(k.errs));
+      k=S('{"bars":["4:6/1+1/9 2.:r"]}'); ok(k.errs&&/too wide to hold/.test(k.errs[0]),`${L} staff: an unplayable stretch is refused`,JSON.stringify(k.errs));
+      k=S('{"key":"H minor","bars":["1:r"]}'); ok(k.errs&&/isn’t a key/.test(k.errs[0]),`${L} staff: an unknown key`);
+      k=S('{"bars":["2:6/3 2:r","3/4 | 4:5/2 2:r","4:r 4:r 4:r 4:r"],"tune":1}'); ok(k.errs&&/tune isn’t a staff field/.test(k.errs[0]),`${L} staff: an unknown field`);
+      k=S('{"bars":["2:6/3 2:r","3/4 | 4:5/2 2:r"]}'); ok(!k.errs&&k.M.bars[1].num===3,`${L} staff: a bar in its own time`,JSON.stringify(k.errs));
+      X.st.tu.msgs.push({who:'me',t:'show me'},{who:'ai',t:'Here it is.\n\nStaff: {"key":"A minor","bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"]} | The lick\nStaff: {"bars":["8:3/5 4:3/7"]} | Broken'}); X.tuShow(true); X.tuRender();
+      const T=d.getElementById('tutor'), fig=T.querySelector('.tu-msg.ai:last-child .tu-staff');
+      ok(fig&&/1 bar of 4\/4 · A minor · degrees 1 ♭3 4 5 ♭7/.test(fig.textContent)&&/The lick/.test(fig.textContent)&&/Staff not drawn: Bar 1 adds up/.test(T.textContent)&&!/Staff:/.test(T.textContent),`${L} staff: drawn in the reply, a quiet note for the bad one`,T.querySelector('.tu-msg.ai:last-child')&&T.querySelector('.tu-msg.ai:last-child').textContent.slice(0,300));
+      replies.push({content:[{type:'text',text:'Like this.\n\nStaff: {"bars":["8:3/5 4:3/7"]} | Broken'}],stop_reason:'end_turn'});
+      const n=calls.length; d.getElementById('tuIn').value='write it out'; click(T.querySelector('[data-tu=send]')); await wait(40);
+      const rq=calls[n+1]&&calls[n+1].messages.at(-1).content[0].text||'';
+      ok(/These Staff lines weren't drawn/.test(rq)&&/adds up to 1.5 beats/.test(rq),`${L} staff: the tutor is asked once to correct a bad Staff line`,rq.slice(0,300)); }
     { // the pills: what goes to the tutor, nested; take parts out, put them back, pin the song while the file is closed
       const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
       click(d.querySelector('[data-mode=drill]')); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.tuShow(true); X.tuRender();
