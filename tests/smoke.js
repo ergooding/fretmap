@@ -156,7 +156,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(M.bars[3].time&&sig(3)==='1=D♯5[1]:4d 2=D5[0]:4d 3=D♯5[1]:4d 4=F5[0]:4d','gp notation accidentals',sig(3));
         ok(I(4).length===1&&I(4)[0].full,'gp notation whole bar rest');
         ok(JSON.stringify(X.gpPieces(1200))==='[{"v":4,"d":960},{"v":16,"d":240}]'&&JSON.stringify(X.gpVal(320))==='{"v":8,"tup":3}'&&JSON.stringify(X.gpVal(1440))==='{"v":4,"dot":true}','gp notation lengths',JSON.stringify(X.gpPieces(1200)));
-        X.tabPutBack(); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.F.key===9,'gp notation tab put back',X.gp&&X.gp.name);}
+        X.tabPutBack(); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.F.key===9,'gp notation tab put back',X.gp&&X.gp.name);
+        // finger colors: one finger a fret in a position, chords as their chord diagram, open strings no finger
+        X.tabOpen({tab:{name:'Fingers',tempo:84,time:'4/4',tuning:[40,45,50,55,59,64],capo:0,bars:['4:2/7 4:2/7 4:6/8 4:6/6+5/6','4:5/3+4/2+3/0+2/1+1/0 4:6/3+5/2+4/0+3/0+2/0+1/3 4:6/5+5/7+4/7+3/6+2/5+1/5 4:6/0']}});
+        const fgs=X.gp.ev.map(e=>e.notes.map(n=>n.fg).join('')).join(' ');
+        ok(fgs==='2 2 3 11 32010 210003 134211 0','gp finger colors',fgs);
+        X.tabPutBack();}
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
       // Play swaps: another Play choice goes back to Drill with your key, Guitar Pro file comes back to the highway

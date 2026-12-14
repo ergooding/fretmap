@@ -191,6 +191,12 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   drawn paths (`GP_GL`, `gpAcc`, `gpRest`), no music font. Counts from `tuCount`. Click = `gpSheetQAt` → `gpSeek`. The tutor's
   screen gets `highway.notation` (`gpSheetText`) instead of the neck. smoke.js checks the model on highway-demo and an E minor tab
   (beams, triplet, dotted 8th, 16ths, ties, 6/8, accidentals, whole-bar rest); tuning.js checks drop D and whole step down.
+- Finger colors (Evan, 2026-12-14): **Finger colors** Off/On in the song header (`saved.gpFing`, action `gpfing`, legend
+  `gpFingLegend` beside it while on). `gpFingers(g,srcOf)` (run by `gpBuild`) sets `n.fg` (0 open, 1-4, null dead) on every
+  `g.ev` note: a shortest path over hand positions (index at fret p, one finger a fret, a stretch one past either end costs 2, a
+  shift 1 + 0.08 a fret, a small pull toward the index on the lowest note); a beat of 3+ fretted notes takes `fingering()`'s
+  chord-diagram fingers; ties keep their finger. `g.fgOf` maps the track's own notes (by pass `u`) for the notation's tab
+  (`gpFgOf`). While on, heads and ring bars use `GP_FC` in place of degree colors, and the root and out-of-key rings are off.
 - Chord lane (Evan, 2026-12-13): `gpChords` (run by `gpBuild`) fills `g.chords` `{q, name, src: 'file'|'notes', arp}` (and
   `{q, none}` where a bar has no chord) from `gpChordTrack`'s beats, falling back to the track on the highway in bars where
   the chord guitar is silent; `gpBarChordList` names a bar (file chord names, else `tuChordName` of the sounding pitches put
