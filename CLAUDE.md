@@ -385,6 +385,7 @@ list every input, generic text, plain label/control rows with help in tooltips).
   - Display: layout (`saved.layout`, `applyLayout`), highway dots (`saved.gplab`), finger colors (`saved.gpFing`).
 - Tests: `tests/listen.js` "settings:" checks (Listen's Settings › opens Audio input, channel per input, mono, latency by hand
   and back, peaks and clip latch, every section on its own, sync moved, Back); smoke.js reaches the tutor form through it.
+- The worklet loads from a blob: URL, falling back to a data: URL: opened as a file (origin null) a blob: worklet fails. Before the microphone is allowed the browser lists one unnamed input (shown as Default); the list is read again when access is granted (getUserMedia, permissions onchange, devicechange).
 
 ## Exercise results (one place for every exercise type)
 

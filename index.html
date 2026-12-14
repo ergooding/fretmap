@@ -8634,6 +8634,9 @@ const LS_CHS=[['L','Left'],['R','Right'],['B','Both, mixed']];
 const lsCh=()=>{ if(lsMono()) return 'L'; const v=saved.lsChs&&saved.lsChs[lsInKey()]||saved.lsCh; return LS_CHS.some(c=>c[0]===v)?v:'L'; }; // remembered per input (Settings › Audio input)
 const lsCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.AudioWorkletNode);
 const lsInKey=()=>(saved.lsIn&&(saved.lsIn.label||saved.lsIn.id))||'default';
+async function lsAddWorklet(){ // a blob: URL fails where the page has no origin (opened as a file), so fall back to a data: URL
+  try{ await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([LS_WORKLET],{type:'text/javascript'}))); }
+  catch(e){ await ac.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(LS_WORKLET)); } }
 async function lsDevices(){ try{ LS.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'); }catch(e){ LS.devs=[]; } return LS.devs; }
 async function lsOpen(){ // open the input (asks for the microphone the first time); kept open while Record takes is on
   if(LS.rec) return LS.rec; if(LS.opening) return LS.opening;
@@ -8644,7 +8647,8 @@ async function lsOpen(){ // open the input (asks for the microphone the first ti
     let stream; try{ stream=await navigator.mediaDevices.getUserMedia(cons(id)); }catch(e){ if(!id||e.name==='NotAllowedError') throw e; stream=await navigator.mediaDevices.getUserMedia(cons(null)); LS.inErr=`${want.label||'The input you picked'} wasn’t found, so the default input is used.`; }
     await lsDevices(); const tr=stream.getAudioTracks()[0], s=tr&&tr.getSettings?tr.getSettings():{}, dev=LS.devs.find(d=>d.deviceId===s.deviceId);
     if(dev&&(!saved.lsIn||saved.lsIn.id!==dev.deviceId)){saved.lsIn={id:dev.deviceId,label:dev.label}; save();}
-    if(!LS.wl){ await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([LS_WORKLET],{type:'text/javascript'}))); LS.wl=true; }
+    lsShow(); // the names are listed now the browser may use the input
+    try{ if(!LS.wl){ await lsAddWorklet(); LS.wl=true; } }catch(e){ stream.getTracks().forEach(t=>t.stop()); throw e; }
     const src=ac.createMediaStreamSource(stream), node=new AudioWorkletNode(ac,'fretmap-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete'});
     const mute=ac.createGain(); mute.gain.value=0; src.connect(node); node.connect(mute); mute.connect(ac.destination); // pulled by the graph, never heard
     node.port.onmessage=e=>lsTap(e.data); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())});
@@ -11024,7 +11028,7 @@ function setInHTML(){
   const devs=LS.devs||[], pick=saved.lsIn||{}, named=devs.some(d=>d.label);
   const cur=LS.rec&&devs.find(d=>d.label===LS.rec.label);
   const sel=d=>cur?d===cur:(d.deviceId===pick.id||!pick.id&&d.deviceId==='default'||pick.label&&d.label===pick.label);
-  const opts=devs.length?devs.map((d,i)=>`<option value="${esc(d.deviceId)}"${sel(d)?' selected':''}>${esc(d.label||(d.deviceId==='default'?'Default':`Input ${i+1}`))}</option>`).join(''):`<option value="">${esc(pick.label||'Default')}</option>`;
+  const opts=devs.length?devs.map((d,i)=>`<option value="${esc(d.deviceId)}"${sel(d)?' selected':''}>${esc(d.label||(d.deviceId==='default'||!d.deviceId?'Default':`Input ${i+1}`))}</option>`).join(''):`<option value="">${esc(pick.label||'Default')}</option>`;
   const ch=lsCh(), lv=LS.lvl||[0,0], mini=i=>`<span class="chmini"><i id="setChLv${i}" style="--v:${lsLvV(lv[i]).toFixed(3)}"></i></span>`;
   return `<h3>Input</h3>
     ${setRow('Device',`<select id="setIn" aria-label="Input device" data-tip="Every audio input this computer reports.">${opts}</select><button class="icon sm" data-sa="devs" aria-label="Look for inputs again" data-tip="Look for inputs again, after plugging one in.">↻</button>`)}
@@ -11193,6 +11197,7 @@ setEl.addEventListener('input',e=>{ const t=e.target;
 setBtn.innerHTML=ICONS.gear;
 setBtn.addEventListener('click',()=>st.setOn?setClose():setOpen());
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document.getElementById('gloss').hidden&&!setTyping(e.target)){ e.preventDefault(); setClose(); } });
+try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); }).catch(()=>{}); }catch(e){} // allowed or blocked: list the inputs again
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
 window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
