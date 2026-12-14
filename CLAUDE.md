@@ -274,10 +274,12 @@ Evan, 2026-12-14: one result UI and one progress text for every exercise, so a f
 
 Exercises tab layout (Evan approved layout A, 2026-12-14; mockup https://claude.ai/artifact/8LT9VpMCuauqQ8Ha6ok7vj), block
 `// ---- the Exercises tab`: left = `.expick` (the started, unfinished session last played; action `expick`), `#exFind` (`st.exQ`, redraws
-`#exGroups` only), `exGroupsHTML` (sessions by `routineSong(r)`, `foldAt('exg:<song|none|done>')`, which start shut unless they hold
-the open session); middle = the session (`exStepsHTML`: a `.exkind` header when `tip.kind` changes, Focus / Move on when in
-`exItemHTML`, How to use in fold `exhow`, Open the song = `exsong`); right = `sessRuns(r)` (entries tagged `rid`/`uid` by `exTag()` in
-`logStop`, `gpLogBegin`, quiz entries; older ones matched by `stepRun`) and the library in `foldAt('exlib')`. `routineSong`: `r.song` if
+`#exGroups` only), `exGroupsHTML` (sessions by `routineSong(r)`, `foldAt('exg:<song|none|done>')`, which start shut unless they are
+the open session's song); `.exmain` = the session (steps in a grid of cards that fills the width, each with its `.exkind` from
+`tip.kind`, Focus / Move on when in `exItemHTML`, How to use in fold `exhow`, Open the song = `exsong`), then `.exlib`: `sessRuns(r)`
+(entries tagged `rid`/`uid` by `exTag()` in `logStop`, `gpLogBegin`, quiz entries; older ones matched by `stepRun`), the library in
+`foldAt('exlib')`, and Sync and backup. On a desktop the panel doesn't scroll (Evan, 2026-12-14: the page scrolling with a long
+list hid the session): the list and `.exmain` each scroll on their own; check with 24+ sessions at 1440 and 2560 wide. `routineSong`: `r.song` if
 set (`''` = none, from Edit's `#exSong`; `tuAccept` saves `tuAbout().song`), else a song loop's file, a song's chords, or a song named in
 the session or its progression. `itemLabel` names a step by its own progression, `Song loop, bars a–b` or `Tab: name`.
 

@@ -851,20 +851,27 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .chip.add{border-style:dashed}
 .app.wide.m-practice:not(.m-songs){grid-template-areas:"head head" "goal goal" "panel panel" "panel panel"}
 .app.wide.m-practice .side{display:none}
-.app.wide.m-practice .panel>.expage{max-width:1500px;display:grid;grid-template-columns:280px minmax(0,1fr) 340px;gap:22px;align-items:start}
+.app.wide.m-practice:not(.m-songs) .panel{overflow:hidden}
+.app.wide.m-practice .panel>.expage{max-width:none;flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:22px;align-items:stretch}
+.exmain{display:flex;flex-direction:column;gap:16px;min-width:0}
+.app.wide .expage>.exsess,.app.wide .exmain{overflow:auto;min-height:0;padding:2px 6px 12px 2px;scrollbar-gutter:stable}
+.app.wide .exopen .exlist:not(#exList){display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));align-items:start}
+.app.wide .exopen .exlist:not(#exList)>:not(.exi){grid-column:1/-1}
+.app.wide .exlib{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start;gap:16px}
 .expick{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:2px solid var(--gold);background:var(--surface);border-radius:12px;padding:10px 12px;line-height:1.35}
 .expick small{color:var(--muted);font-size:.78rem}
 .expick .btn{margin-top:4px}
 .exgroups{display:flex;flex-direction:column;gap:6px}
 .exgroups>.fold{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:7px 10px}
-.exgroups>.fold>summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:.9rem}
-.exgroups>.fold>summary small{color:var(--muted);font-size:.74rem;margin-left:auto}
+.exgroups>.fold>summary{display:flex;align-items:baseline;gap:8px;font-size:.9rem;white-space:nowrap}
+.exgroups>.fold>summary b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.exgroups>.fold>summary small{color:var(--muted);font-size:.74rem;margin-left:auto;flex:none}
 .exgroups>.fold .exsess-list{flex-direction:column;margin-top:6px}
 .exgroups>.fold .exsess-item{align-self:stretch;border-color:transparent;background:none}
 .exgroups>.fold .exsess-item[aria-pressed="true"]{border-color:var(--gold);background:var(--bg)}
 .exgroups>.exsess-item{align-self:stretch}
 .exi .tx small.extalk{color:var(--ink)}
-.exkind{margin:6px 0 -2px}
+.exkind{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .exruns{display:flex;flex-direction:column;gap:6px}
 .exrun{list-style:none;margin:0;padding:8px 12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:.8rem}
 .exrun li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -4669,15 +4676,14 @@ function exItemHTML(r,it,k,next){
     <span class="tx"><b>${name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small></span>
     <span class="row exi-acts"><button class="icon sm" data-act="exup" data-i="${k}" aria-label="Move up" data-tip="Move ${name} up."${k?'':' disabled'}>↑</button><button class="icon sm" data-act="exdown" data-i="${k}" aria-label="Move down" data-tip="Move ${name} down."${k<r.items.length-1?'':' disabled'}>↓</button>
     ${E.loop?'':`<button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${name} starts here and its goal. It opens right in the list.">Customize</button>`}<button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
-  return `<div class="exi${next?' next':''}">${mk}<span class="tx"><b>${name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
+  const kd=kindLabel(t.kind);
+  return `<div class="exi${next?' next':''}">${mk}<span class="tx">${kd?`<span class="exkind">${kd}</span>`:''}<b>${name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
     ${t.focus?`<small class="extalk"><b>Focus:</b> ${talkText(t.focus)}</small>`:''}${t.moveOn?`<small class="extalk"><b>Move on when:</b> ${talkText(t.moveOn)}</small>`:''}
     <span class="exprog"><span class="bar"><i style="width:${Math.round(pr.frac*100)}%"></i></span><small>${pr.text}</small></span></span>
     <button class="btn" data-act="exitem" data-i="${k}" data-tip="Open ${name} in ${isQuiz(E)?'Quiz':'Drill'}, set up as this session has it.">Start</button></div>`;
 }
-function exStepsHTML(r,at){ // the steps, under a header each time the tutor's kind changes (Chords, Lead, Lead over the chords, The song)
-  let was=null;
-  return r.items.map((it,k)=>{const kd=kindLabel((it.tip||{}).kind), h=kd&&kd!==was?`<p class="st-lab exkind">${kd}</p>`:''; if(kd) was=kd;
-    return h+exItemHTML(r,it,k,at===k);}).join('');
+function exStepsHTML(r,at){ // the steps, each with the tutor's kind (Chords, Lead, Lead over the chords, The song) on it
+  return r.items.map((it,k)=>exItemHTML(r,it,k,at===k)).join('');
 }
 const foldAt=(k,sum,body,open)=>`<details class="fold" data-fold="${k}"${(saved.fold[k]===undefined?open:!saved.fold[k])?' open':''}><summary>${sum}</summary>${body}</details>`; // like fold, but starts shut unless open
 function exSessBtn(x,r,sid){
@@ -4692,14 +4698,14 @@ function exGroupsHTML(r){ // your sessions by song, the ones with no song, then 
   const last=x=>runOf(x).t||x.created||0, groups=new Map(), done=[];
   list.forEach(x=>{if(runDone(x)&&!(r&&x.id===r.id)) {done.push(x); return;} const g=song.get(x.id)||''; if(!groups.has(g)) groups.set(g,[]); groups.get(g).push(x);});
   const order=[...groups.keys()].sort((a,b)=>(!a)-(!b)||Math.max(...groups.get(b).map(last))-Math.max(...groups.get(a).map(last)));
-  const grp=(k,label,xs,sid)=>{const t=Math.max(...xs.map(x=>runOf(x).t||0)), has=!!r&&xs.some(x=>x.id===r.id);
-    return foldAt(k,`<b>${esc(label)}</b><small>${xs.length} session${xs.length===1?'':'s'}${t?` · ${dayText(t)}`:''}</small>`,`<div class="exsess-list">${xs.sort((a,b)=>last(b)-last(a)).map(x=>exSessBtn(x,r,sid)).join('')}</div>`,has);};
+  const grp=(k,label,xs,sid)=>{const t=Math.max(...xs.map(x=>runOf(x).t||0)), has=!!sid&&!!r&&xs.some(x=>x.id===r.id); // only the open session's song starts open
+    return foldAt(k,`<b title="${esc(label)}">${esc(label)}</b><small>${xs.length}${t?` · ${dayText(t)}`:''}</small>`,`<div class="exsess-list">${xs.sort((a,b)=>last(b)-last(a)).map(x=>exSessBtn(x,r,sid)).join('')}</div>`,has);};
   return order.map(g=>grp(`exg:${g||'none'}`,g?LOG.skills[g].name:'Not tied to a song',groups.get(g),g||null)).join('')
     +(done.length?grp('exg:done','Finished',done,null):'');
 }
 function exPageHTML(){
   const list=routines(), r=openRoutine(), today=mins(entriesSince(startOfDay(now())));
-  const pick=list.filter(x=>runOf(x).t&&!runDone(x)&&x.items.length).sort((a,b)=>runOf(b).t-runOf(a).t)[0];
+  const pick=list.filter(x=>runOf(x).t&&!runDone(x)&&x.items.length&&!(r&&x.id===r.id)).sort((a,b)=>runOf(b).t-runOf(a).t)[0]; // the open session has its own Resume
   const pat=pick?Math.min(runOf(pick).at||0,pick.items.length-1):0;
   const sess=`<section class="exsess">${pick?`<div class="expick"><p class="st-lab">Pick up where you stopped</p><b>${esc(pick.name)}</b>
       <small>${dayText(runOf(pick).t)} · stopped at ${pat+1} of ${pick.items.length}, ${esc(itemLabel(pick,pick.items[pat]))}</small>
@@ -4743,9 +4749,9 @@ function exPageHTML(){
     <div class="exgrp">Starting points</div>${EXS.filter(E=>E.grp==='Starting points').map(tile).join('')}
     <div class="exgrp">Yours</div>${mine.length?mine.map(tile).join(''):'<p class="hint">Set Drill up the way you like, then Save as a new exercise, and it shows up here.</p>'}
     <div class="exgrp">Ear</div>${EXS.filter(E=>E.grp==='Ear').map(tile).join('')}
-    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}</section>`;
-  return `<div class="expage">${sess}${open}${lib}</div>
-    <details class="psync"${st.syncOpen?' open':''}><summary>Sync and backup</summary>${syncHTML()}</details>`;
+    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}
+    <details class="psync"${st.syncOpen?' open':''}><summary>Sync and backup</summary>${syncHTML()}</details></section>`;
+  return `<div class="expage">${sess}<div class="exmain">${open}${lib}</div></div>`;
 }
 function exNewRoutine(name,items){
   const id=rid('r'), t=now(), r={id,name,created:t,updated:t,items:items||[]};

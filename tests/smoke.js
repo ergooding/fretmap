@@ -676,8 +676,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       redraw(); const txt=d.querySelector('.expage').textContent;
       const grp=[...d.querySelectorAll('.exgroups>.fold')].find(f=>/Keep me/.test(f.querySelector('summary').textContent));
       ok(grp&&grp.open&&/The chords/.test(grp.textContent),`${L} page: session filed under its song`,grp&&grp.textContent);
-      ok(/Resume at 2/.test(d.querySelector('.expick')?.textContent||''),`${L} page: pick up where you stopped`);
-      ok(/Keep me changes/.test(txt)&&!/mine-test/.test(txt)&&/Focus: Keep the strum going/.test(txt)&&d.querySelector('.exkind')?.textContent==='Chords',`${L} page: step named by its progression, with its kind and focus`,txt.slice(0,400));
+      ok(!d.querySelector('.expick')&&/Resume at 2/.test(d.querySelector('.exs-head')?.textContent||''),`${L} page: the open session resumes from its header`);
+      { const o=X.LOG.routines.zz={id:'zz',name:'Other',created:1,updated:1,items:[{uid:'q1',ex:'box',set:{}}]}; X.saved.rid='zz'; redraw();
+        ok(/Resume at 2/.test(d.querySelector('.expick')?.textContent||'')&&/Keep me: the chords/.test(d.querySelector('.expick').textContent),`${L} page: pick up where you stopped`,d.querySelector('.expick')?.textContent);
+        click(d.querySelector('[data-act=expick]')); ok(X.st.ex&&X.st.ex.rid===r.id&&X.st.ex.uid===r.items[1].uid,`${L} page: pick up opens the step`); delete X.LOG.routines.zz; X.saved.rid=r.id; redraw(); }
+      ok(/Keep me changes/.test(txt)&&!/mine-test/.test(txt)&&/Focus: Keep the strum going/.test(txt)&&d.querySelector('.exi .exkind')?.textContent==='Chords',`${L} page: step named by its progression, with its kind and focus`,txt.slice(0,400));
       ok(/Keep me changes/.test(d.querySelector('.exrun')?.textContent||'')&&/5 min · 60→64 bpm · Mostly/.test(d.querySelector('.exrun').textContent),`${L} page: this session's practice`,d.querySelector('.exrun')?.textContent);
       ok(d.querySelector('.exlib>.fold')&&!d.querySelector('.exlib>.fold').open,`${L} page: library folded as Add an exercise`);
       click(d.querySelector('[data-act=exedit]')); const sg=d.querySelector('#exSong'); sg.value=''; fire(sg,'change'); click(d.querySelector('[data-act=exdone]'));
