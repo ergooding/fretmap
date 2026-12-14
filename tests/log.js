@@ -57,8 +57,9 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   const e0=E[0]||{}; ok(e0.secs===60&&e0.passes>=1&&e0.skill.startsWith('box:')&&e0.bpm[0]===120,'drill-fields',JSON.stringify(e0));
   ok(X.LOG.skills[e0.skill]&&/frets 5–9/.test(X.LOG.skills[e0.skill].name),'drill-skill',JSON.stringify(X.LOG.skills[e0.skill]));
   // clean chip appears after the run and sets the best tempo
-  const chip=d.querySelector('[data-act=clean]'); ok(chip,'clean-chip');
-  if(chip){click(chip); ok(e0.clean===120&&X.bestOf(e0.skill).bpm===120,'clean-mark'); click(d.querySelector('[data-act=clean]')); ok(!e0.clean&&!X.bestOf(e0.skill),'clean-unmark'); click(d.querySelector('[data-act=clean]'));}
+  const CL='[data-act=grade][data-v=clean]', chip=d.querySelector(CL); ok(chip&&/1 pass|\d+ passes/.test(d.querySelector('#pbar .result').textContent),'clean-chip');
+  if(chip){click(chip); ok(e0.clean===120&&e0.grade==='clean'&&X.bestOf(e0.skill).bpm===120,'clean-mark'); click(d.querySelector(CL)); ok(!e0.clean&&!e0.grade&&!X.bestOf(e0.skill),'clean-unmark');
+    click(d.querySelector('[data-act=grade][data-v=mostly]')); ok(e0.grade==='mostly'&&!e0.clean,'mostly-mark'); click(d.querySelector(CL)); ok(e0.grade==='clean'&&e0.clean===120,'clean-over-mostly');}
   // a 10 s run is dropped
   click(d.querySelector('[data-act=play]')); w.clearInterval(X.met.timer); advance(10); click(d.querySelector('[data-act=play]'));
   ok(entries(X).length===1,'short-dropped',entries(X).length);
@@ -136,16 +137,16 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   ok(/Weeknight/.test(d.getElementById('exstrip').textContent)&&d.querySelector('#exstrip [aria-current=step]').dataset.i==='0','ex-strip');
   ok(/Skip a note/.test(d.getElementById('exhead').textContent),'ex-pent-skip-label');
   bc('lpat','g3'); ok(X.D.pattern==='g3'&&X.st.ex,'ex-chip-switch');
-  const runClean=(bpm,secs)=>{X.saved.bpm=bpm; click(d.querySelector('[data-act=play]')); w.clearInterval(X.met.timer); advance(secs); click(d.querySelector('[data-act=play]')); const c=d.querySelector('[data-act=clean]'); ok(c,'clean-chip-'+bpm); if(c) click(c);};
-  runClean(70,20); ok(!d.querySelector('#exhead [data-v=g3]').classList.contains('done'),'ex-not-done-below-goal');
-  runClean(80,20); ok(/ ✓$/.test(d.querySelector('#exhead [data-v=g3]').textContent)&&/2 of 5 clean/.test(d.getElementById('exhead').textContent),'ex-done-at-goal',d.getElementById('exhead').textContent.replace(/\s+/g,' ').slice(0,300)+JSON.stringify(entries(X).slice(-1)));
+  const runClean=(bpm,secs)=>{X.saved.bpm=bpm; click(d.querySelector('[data-act=play]')); w.clearInterval(X.met.timer); advance(secs); click(d.querySelector('[data-act=play]')); const c=d.querySelector('[data-act=grade][data-v=clean]'); ok(c,'clean-chip-'+bpm); if(c) click(c);};
+  runClean(70,20); ok(!d.querySelector('#exhead [data-v=g3]').classList.contains('done')&&/best clean 70 of 80 bpm/.test(d.getElementById('exhead').textContent),'ex-not-done-below-goal');
+  runClean(80,20); ok(/ ✓$/.test(d.querySelector('#exhead [data-v=g3]').textContent)&&/✓ clean at 80 bpm/.test(d.getElementById('exhead').textContent),'ex-done-at-goal',d.getElementById('exhead').textContent.replace(/\s+/g,' ').slice(0,300)+JSON.stringify(entries(X).slice(-1)));
   ok(X.runOf(X.openRoutine()).done.includes('w1'),'ex-run-mark');
   ok(/You changed the line from Skip a note/.test(d.getElementById('exhead').textContent),'ex-change-shown',d.getElementById('exhead').textContent.slice(-120));
   click(d.querySelector('[data-act=exsave]')); ok(X.openRoutine().items[0].set.pattern==='g3'&&!d.querySelector('[data-act=exsave]'),'ex-save',JSON.stringify(X.openRoutine().items[0].set));
   click(d.querySelector('[data-act=exnext]')); ok(X.st.ex.ex==='tech'&&X.D.tech==='altpick'&&X.D.plan==='line'&&X.D.prog==='one'&&d.querySelector('#exstrip .exstep.done[data-i="0"]'),'ex-next');
   click(d.querySelector('[data-act=exnext]'));
   ok(X.st.ex.ex==='prog'&&X.D.line==='prog'&&X.D.prog==='pop'&&X.D.plan==='both'&&X.R.pat==='backbeat'&&X.F.pos===5&&!X.D.sev,'ex-prog-setup',[X.D.line,X.D.prog,X.D.plan,X.R.pat,X.F.pos].join(' '));
-  ok(d.querySelectorAll('#exhead [data-act=bchip][data-row=prog]').length===10&&d.querySelectorAll('#exhead [data-row=plan]').length===7&&d.querySelectorAll('#exhead [data-row=rpat]').length===22&&d.querySelectorAll('#exhead [data-row=pick]').length===3&&/0 of 27 clean/.test(d.getElementById('exhead').textContent),'ex-prog-rows',d.getElementById('exhead').textContent.match(/\d+ of \d+ clean/)[0]);
+  ok(d.querySelectorAll('#exhead [data-act=bchip][data-row=prog]').length===10&&d.querySelectorAll('#exhead [data-row=plan]').length===7&&d.querySelectorAll('#exhead [data-row=rpat]').length===22&&d.querySelectorAll('#exhead [data-row=pick]').length===3&&/Not played yet/.test(d.getElementById('exhead').textContent),'ex-prog-rows',['prog','plan','rpat','pick'].map(k=>d.querySelectorAll('#exhead [data-row='+k+']').length).join(' '));
   {const labs=[...d.querySelectorAll('#exhead .brow .blab')].map(e=>e.textContent).join(', '); ok(X.cur.prog.map(p=>p.ch.name).join(' ')==='Am Em F Dm'&&labs==='Play, Strum, Pick, Over, Where','ex-prog-chords',X.cur.prog.map(p=>p.ch.name).join(' ')+' / '+labs);}
   click(d.querySelector('#exhead [data-row=prog][data-v="50s"]')); ok(X.D.prog==='50s'&&X.R.pat==='backbeat'&&X.cur.prog.map(p=>p.ch.name).join(' ')==='Am F Dm Em','ex-doowop',X.cur.prog.map(p=>p.ch.name).join(' '));
   // boom-chuck is a strum and moves Where to the open position; a strum pattern again goes back to the box
@@ -575,7 +576,7 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
     bc('prog','two'); bc('plan','strum');
     mode('practice'); ok(/Yours/.test(d.querySelector('.exlib').textContent)&&d.querySelector(`.exlib [data-act=extry][data-ex="u:${ux.id}"]`),'yours-listed');
     click(d.querySelector(`.exlib [data-act=extry][data-ex="u:${ux.id}"]`));
-    ok(X.st.ex&&X.st.ex.ex==='u:'+ux.id&&X.D.prog==='pop'&&X.D.plan==='line'&&X.D.pattern==='g4'&&/My 4s/.test(d.getElementById('exhead').textContent)&&/0 of 1 clean/.test(d.getElementById('exhead').textContent),'yours-start',d.getElementById('exhead').textContent.slice(0,80));
+    ok(X.st.ex&&X.st.ex.ex==='u:'+ux.id&&X.D.prog==='pop'&&X.D.plan==='line'&&X.D.pattern==='g4'&&/My 4s/.test(d.getElementById('exhead').textContent)&&/Not played yet/.test(d.getElementById('exhead').textContent),'yours-start',d.getElementById('exhead').textContent.slice(0,80));
     mode('practice'); click(d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`)); ok(!ux.gone&&d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`),'yours-del-asks');
     click(d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`)); ok(ux.gone&&!d.querySelector(`[data-ex="u:${ux.id}"]`),'yours-deleted');
     mode('drill'); bc('prog','pop'); bc('plan','both'); mode('explore'); }

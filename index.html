@@ -584,16 +584,16 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .tleft:empty{display:none}
 .pcount{flex:1;min-width:0;align-self:center;font-size:.9rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .pcount:empty{display:none}
-.gppass{display:inline-flex;align-items:center;gap:8px;align-self:center;flex-wrap:wrap}
-.gptally{font-size:.82rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.gptally b{color:var(--ink);font-weight:600}
-.gpgrade{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
-.gpg{border:0;background:none;padding:6px 11px;font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink)}
-.gpg+.gpg{border-left:1px solid var(--line)}
-.gpg.ok{color:var(--good);font-weight:600}
-.gpg[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-.gpg.ok[aria-pressed="true"]{background:var(--good);color:#fff}
-.gpg:disabled{opacity:.55;cursor:default}
+.result{display:inline-flex;align-items:center;gap:8px;align-self:center;flex-wrap:wrap}
+.rtally{font-size:.82rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rtally b{color:var(--ink);font-weight:600}
+.rgroup{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.rg{border:0;background:none;padding:6px 11px;font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink)}
+.rg+.rg{border-left:1px solid var(--line)}
+.rg.ok{color:var(--good);font-weight:600}
+.rg[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.rg.ok[aria-pressed="true"]{background:var(--good);color:#fff}
+.rg:disabled{opacity:.55;cursor:default}
 .pcount b{color:var(--ink)}
 .pcount b.on{color:var(--bg);background:var(--ink);border-radius:5px;padding:0 4px}
 .pcount .gh{opacity:.6}
@@ -1146,7 +1146,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .loopchip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:var(--ink);font:inherit}
 .gpkeys{font-size:.75rem;color:var(--muted);white-space:nowrap}
 .app.wide .pbar.pin .gpkeys{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.app.wide .pbar.pin.gp{flex-wrap:wrap} /* the highway's bar has more in it: a second row rather than spilling out */
+.app.wide .pbar.pin.gp,.app.wide .pbar.pin:has(.result){flex-wrap:wrap} /* a fuller bar (the highway's keys, the result buttons) takes a second row rather than spilling out */
 .gpfile{display:flex;gap:6px;align-items:center;min-width:0}
 .gpk{font-weight:700;color:var(--ink);font-size:.8rem;white-space:nowrap}
 .gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
@@ -2950,9 +2950,11 @@ function gradeEntry(e,v,bpm,pct){ // v '' takes the result back
   if(!e) return; if(v) e.grade=v; else delete e.grade;
   if(v==='clean'){e.clean=bpm; if(pct!=null) e.cleanPct=pct;} else {delete e.clean; delete e.cleanPct;}
 }
-function resultHTML(cur,o){ // the three buttons; o: act, id, off (why they're off, or ''), tip(v)
-  return `<span class="result" role="group" aria-label="How did it go?"${o.id?` id="${o.id}"`:''}>${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${cur===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(cur===v?'Click again to take it back.':o.tip(v)))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span>`;
+function resultHTML(o){ // the tally (passes · time) and the three buttons. o: grade, passes, secs, act, id, off (why they're off, or ''), tip(v)
+  const n=o.passes||0, tally=o.secs==null?'':`<span class="rtally"><b>${n} pass${n===1?'':'es'}</b> · <span class="rtime">${minSec(o.secs)}</span></span>`;
+  return `<span class="result"${o.id?` id="${o.id}"`:''}>${tally}<span class="rgroup" role="group" aria-label="How did it go?">${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${o.grade===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(o.grade===v?'Click again to take it back.':o.tip(v)))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
 }
+const minSec=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 function gradeRun(v){ const e=lg.last; if(!e) return; gradeEntry(e,gradeOf(e)===v?'':v,e.bpm[1]); saveLog(); render(); } // Drill: the run just played
 const canClean=()=>!st.playing&&lg.last&&lg.last.bpm&&now()-(lg.last.t+lg.last.secs*1000)<10*60e3&&lg.last.skill===skillNow().id;
 function addSong(name,artist,link,key,minor,prog,chordText,voicings){
@@ -4079,7 +4081,8 @@ function fillSet(ex,set){ // an exercise's settings: the builder's, the exercise
 }
 const rowAll=r=>r.all().map(([v,l])=>[String(v),l]);
 const rowChips=r=>rowAll(r);
-const rowLabel=(r,v)=>(rowAll(r).find(x=>x[0]===String(v))||[v,String(v)])[1];
+const rowLabel=(r,v)=>(rowAll(r).find(x=>x[0]===String(v))||[v,r.k==='prog'?choiceProg(v):String(v)])[1];
+const choiceProg=v=>{const M=mineProg(v), S=/^song:/.test(v||'')&&LOG.skills[v]; return M?M.name:S?S.name:String(v);}; // your own progression or a song's chords, by name, never its id
 const listLabel=(list,v)=>(list.find(x=>String(x[0])===String(v))||[v,String(v)])[1];
 // the choice that's playing now, read from Drill itself, so the ⚙ settings and the focus bar change it too
 function exNow(E,k){
@@ -4104,16 +4107,27 @@ function chipDone(E,k,v,goal,s){
   return cl.some(e=>{const p=P(e); if(p[0]!=='prog'||!PROG_BY[p[5]]) return false; const x=skillPlay(p);
     return k==='prog'?p[5]===v:k==='plan'?x.plan===v:k==='rpat'?x.strum===v:k==='pick'?x.pick===v:false;});
 }
-function setupDone(s){ // a saved setup is clean when a run of it is, in any key and box
-  return LOG.sessions.flatMap(x=>x.entries).some(e=>{ if(!(e.clean>=s.goal)) return false; const p=e.skill.split(':');
+function setupRun(s,e){ // is this logged run a run of setup s, in any key and box
+    const p=e.skill.split(':');
     if(isLinePlan(s.plan)&&s.prog==='one') return p[0]==='box'&&entryPat(e)===s.pattern&&entryTech(e)===(s.tech||'any')&&(e.sub||1)>=(s.sub||2);
     const pid=s.prog==='one'&&+s.chord?'one-'+s.chord:s.prog;
     if(p[0]!=='prog'||p[5]!==pid) return false; if(isLinePlan(s.plan)) return p[6]===s.plan&&p[7]===lineId(s);
-    const x=skillPlay(p); return x.plan===s.plan&&(!strums(s)||x.strum===(s.sbg==='boom'?'boom':s.rpat))&&(!picks(s)||x.pick===s.pick);});
+    const x=skillPlay(p); return x.plan===s.plan&&(!strums(s)||x.strum===(s.sbg==='boom'?'boom':s.rpat))&&(!picks(s)||x.pick===s.pick);
 }
-function exProgress(E,s){
-  if(E.loop) return {n:(s.now||s.from)>=s.to?1:0,m:1};
-  if(!E.rows.length) return {n:setupDone(s)?1:0,m:1};
+const setupDone=s=>LOG.sessions.some(x=>x.entries.some(e=>e.clean>=s.goal&&setupRun(s,e))); // a setup is clean when a run of it is, at the goal
+function stepProgress(E,s){ // where one exercise step stands, for its header and the session list: {done, frac (0-1), text}
+  // a Drill step is the setup it plays (any key and box): best clean tempo against the goal, else the last result.
+  // A song loop or tab: its speed against the top. The interval quiz: its best score. Your songs: how many are clean.
+  if(E.loop) return {done:(s.now||s.from)>=s.to,frac:Math.min(1,(s.now||s.from)/s.to),text:(s.now||s.from)>=s.to?`✓ at ${s.to}%, the top speed`:`at ${s.now||s.from}% of ${s.to}%`};
+  if(E.id==='songs'){const p=exProgress(E,s); return {done:p.m>0&&p.n===p.m,frac:p.m?p.n/p.m:0,text:p.m?`${p.n} of ${p.m} songs clean`:'No songs yet'};}
+  const es=LOG.sessions.flatMap(x=>x.entries);
+  if(isQuiz(E)){const q=es.filter(e=>e.skill==='iv'&&e.q===s.quiz&&e.asked>=20), b=Math.max(0,...q.map(e=>Math.round(e.right*100/e.asked)));
+    return {done:b>=s.goal,frac:Math.min(1,b/s.goal),text:!q.length?'Not played yet':b>=s.goal?`✓ ${b}% right`:`best ${b}% of ${s.goal}%`};}
+  const mine=es.filter(e=>e.bpm&&setupRun(s,e)).sort((a,b)=>a.t-b.t), best=Math.max(0,...mine.map(e=>e.clean||0)), last=mine[mine.length-1];
+  const lastTx=last?`last ${RESULT_WORD[gradeOf(last)]||'run'} at ${last.bpm[1]} bpm`:'';
+  return {done:best>=s.goal,frac:Math.min(1,best/s.goal),text:!last?'Not played yet':best>=s.goal?`✓ clean at ${best} bpm`:best?`best clean ${best} of ${s.goal} bpm`:lastTx};
+}
+function exProgress(E,s){ // how much of a library exercise's chips are ✓ (for Your songs and the tutor's overview); one step's own progress is stepProgress
   let n=0,m=0; E.rows.forEach(r=>rowAll(r).forEach(([v])=>{m++; if(chipDone(E,r.k,v,s.goal,s)) n++;}));
   return {n,m};
 }
@@ -4524,13 +4538,13 @@ function builderHTML(){
   const msg=st.bmsg?`<span class="bmsg">${st.bmsg}</span>`:'';
   if(!E) return wide?`${rows}${steps}<div class="bfoot">${nw}${msg}${gear}</div>` // on a phone the whole builder folds away above the neck
     :`<details class="bwrap" data-fold="bshut"${saved.fold.bshut?'':' open'}><summary>What to play <span class="hint">· ${buildText(captureBuild())}</span></summary>${rows}<div class="bfoot">${nw}${msg}</div></details>`;
-  const pr=exProgress(E,s), ch=exChange(), r=st.ex.rid&&LOG.routines[st.ex.rid];
+  const pr=stepProgress(E,E.id==='songs'?s:{...captureBuild(),goal:s.goal}), ch=exChange(), r=st.ex.rid&&LOG.routines[st.ex.rid];
   const goal=E.id==='songs'?`<span class="hint">Goal: each song’s own tempo</span>`
     :`<span class="gstep"><button data-act="exgoal" data-v="-5" aria-label="Lower the goal" data-tip="Lower the goal by 5 bpm.">−</button><b>goal ${s.goal}</b><button data-act="exgoal" data-v="5" aria-label="Raise the goal" data-tip="Raise the goal by 5 bpm.">+</button></span>`;
   const saveRow=ch&&r?`<div class="exsave"><button class="chip" data-act="exsave" data-tip="${esc(`Keep these choices for this exercise in ${r.name}, so it starts this way next time.`)}">Save to session</button><span>${ch} Save keeps it for next time.</span></div>`:'';
   const close=st.ex.rid?'':`<button class="icon sm" data-act="exclose" aria-label="Close the exercise" data-tip="Close the exercise. Drill keeps these settings.">✕</button>`;
   return `<div class="exh-top"><span class="lab">Exercise</span><span class="sp"></span><button class="chip" data-act="excust" data-tip="${esc(custTip(E,r))}">Customize</button>${close}</div>
-    <div class="exh-title"><b>${esc(E.name)}</b><small>${pr.n} of ${pr.m} clean</small></div>${exTipHTML()}${rows}${steps}
+    <div class="exh-title"><b>${esc(E.name)}</b><small>${pr.text}</small></div>${exTipHTML()}${rows}${steps}
     <div class="exh-goal">${goal}</div>${saveRow}<div class="bfoot">${nw}${msg}${gear}</div>`;
 }
 function exTipHTML(){ // a tutor session's words for this step: what kind of work, what to focus on, when to move on, and how to use the session
@@ -4541,7 +4555,7 @@ function exTipHTML(){ // a tutor session's words for this step: what kind of wor
 const custTip=(E,r)=>E.user?`Rename ${E.name}, or change where it starts and its goal. The rows switch to editing in place.`
   :`Change where ${E.name} starts and its goal${r?`, for this exercise in ${r.name}`:', as your default'}. The rows switch to editing in place.`;
 function exHeadHTML(){ // the interval quiz's panel
-  const E=exOf(st.ex.ex), s={...st.ex.base,goal:st.ex.goal}, pr=exProgress(E,s);
+  const E=exOf(st.ex.ex), s={...st.ex.base,goal:st.ex.goal}, pr=stepProgress(E,{...s,quiz:st.mode});
   const rows=E.rows.map(r=>{
     const now=String(exNow(E,r.k)), chips=rowAll(r);
     const html=chips.map(([v,l])=>{const done=chipDone(E,r.k,v,s.goal,s);
@@ -4554,7 +4568,7 @@ function exHeadHTML(){ // the interval quiz's panel
     return `<div class="exh-top"><span class="lab">Customize</span></div><div class="exh-title"><b>${E.name}</b><small>${w.lab}</small></div><p class="hint">${tapWord()} a quiz to start ${E.name} there.</p>${rows}${goalLine(E,st.ex.goal,'exgoal','edsave','edcancel',w.save,w.tip)}`;}
   const close=st.ex.rid?'':`<button class="icon sm" data-act="exclose" aria-label="Close the exercise" data-tip="Close the exercise and go back to the Quiz’s own controls.">✕</button>`;
   return `<div class="exh-top"><span class="lab">Exercise</span><span class="sp"></span><button class="chip" data-act="excust" data-tip="${esc(custTip(E,r))}">Customize</button>${close}</div>
-    <div class="exh-title"><b>${E.name}</b><small>${pr.n} of ${pr.m} clean</small></div>${rows}
+    <div class="exh-title"><b>${E.name}</b><small>${pr.text}</small></div>${rows}
     <div class="exh-goal"><span class="gstep"><button data-act="exgoal" data-v="-5" aria-label="Lower the goal" data-tip="Lower the goal by 5 percent.">−</button><b>goal ${s.goal}%</b><button data-act="exgoal" data-v="5" aria-label="Raise the goal" data-tip="Raise the goal by 5 percent.">+</button></span></div>${saveRow}`;
 }
 function exStripHTML(){
@@ -4583,7 +4597,7 @@ function renderEx(){
 // ---- the Exercises tab: your sessions, the open session, and the library
 function exItemHTML(r,it,k,next){
   const E=exOf(it.ex); if(!E) return ''; // a saved setup you deleted
-  const s=fillSet(it.ex,it.set), pr=exProgress(E,s), all=pr.m>0&&pr.n===pr.m;
+  const s=fillSet(it.ex,it.set), pr=stepProgress(E,s), all=pr.done;
   const mk=all?'<span class="mk ok">✓</span>':next?'<span class="mk">▶</span>':`<span class="mk">${k+1}</span>`;
   if(st.exEdit&&st.cedit&&st.cedit.uid===it.uid) return ceditHTML(r,it,k);
   if(st.exEdit) return `<div class="exi edit" draggable="true" data-i="${k}"><span class="grip" aria-hidden="true">⋮⋮</span>
@@ -4591,7 +4605,7 @@ function exItemHTML(r,it,k,next){
     <span class="row exi-acts"><button class="icon sm" data-act="exup" data-i="${k}" aria-label="Move up" data-tip="Move ${E.name} up."${k?'':' disabled'}>↑</button><button class="icon sm" data-act="exdown" data-i="${k}" aria-label="Move down" data-tip="Move ${E.name} down."${k<r.items.length-1?'':' disabled'}>↓</button>
     ${E.loop?'':`<button class="chip" data-act="excusti" data-i="${k}" data-tip="Change where ${E.name} starts here and its goal. It opens right in the list.">Customize</button>`}<button class="icon sm" data-act="exdel" data-i="${k}" aria-label="Remove" data-tip="Remove ${E.name} from ${esc(r.name)}. Your progress stays.">✕</button></span></div>`;
   return `<div class="exi${next?' next':''}">${mk}<span class="tx"><b>${E.name}</b>${sumChips(E,s)}<small>${goalText(E,s)}</small>
-    <span class="exprog"><span class="bar"><i style="width:${pr.m?Math.round(pr.n/pr.m*100):0}%"></i></span><small>${pr.m?`${pr.n} of ${pr.m} ${E.unit} clean`:'Nothing to play yet'}</small></span></span>
+    <span class="exprog"><span class="bar"><i style="width:${Math.round(pr.frac*100)}%"></i></span><small>${pr.text}</small></span></span>
     <button class="btn" data-act="exitem" data-i="${k}" data-tip="Open ${E.name} in ${isQuiz(E)?'Quiz':'Drill'}, set up as this session has it.">Start</button></div>`;
 }
 function exPageHTML(){
@@ -5016,7 +5030,7 @@ function syncHTML(){
     <p class="hint">Fretmap syncs when it opens, a few seconds after each run, and when you switch away from it.</p>
     <div class="actions"><button class="btn primary" data-act="lgsync"${sync.busy?' disabled':''}>Sync now</button><button class="btn" data-act="lgforget">Forget token</button></div>${backup}`;
 }
-const cleanChip=()=>canClean()?resultHTML(gradeOf(lg.last),{act:'grade',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
+const cleanChip=()=>canClean()?resultHTML({grade:gradeOf(lg.last),passes:lg.last.passes,secs:lg.last.secs,act:'grade',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
 const RAMPS=[[0,'Off'],[2,'+2 bpm a pass'],[4,'+4 bpm a pass'],[8,'+8 bpm a pass']];
 function renderSheet(){
   // what you play: the chord chips for scale lines, or one tile per bar for a progression or song
@@ -7046,12 +7060,10 @@ function gpRunNow(){ // the stretch on this loop: the running entry plus the one
   return {secs,passes,grade:(e&&e.graded?e.grade:cont?prev.grade:e&&e.grade)||'',prev:cont?prev:null,e};
 }
 const gpCanMark=()=>{const g=st.gp; return !!g&&!!(g.loop||gpLoopS());};
-const GP_GRADES=[['clean','Clean'],['mostly','Mostly'],['notyet','Not yet']];
 function gpGrade(v){ // how the whole stretch on this loop went (Evan picked three answers, 2026-12-14); the same answer again takes it back
   const g=st.gp, r=gpRunNow(); if(!g||!r) return;
   const pct=r.e?gpPct():(r.prev.pct||[0,gpPct()])[1], bpm=r.e?gpBpmNow():r.prev.bpm[1], s=gpLoopS(), was=r.grade, to=was===v?'':v;
-  [r.e,r.prev].forEach(x=>{ if(!x) return; if(to) x.grade=to; else delete x.grade; if(x===r.e) x.graded=true;
-    if(to==='clean'){x.clean=bpm; x.cleanPct=pct;} else {delete x.clean; delete x.cleanPct;} });
+  [r.e,r.prev].forEach(x=>{ if(!x) return; gradeEntry(x,to,bpm,pct); if(x===r.e) x.graded=true; });
   if(r.prev) saveLog();
   if(s&&(was==='clean')!==(to==='clean')){ // a session's song loop or tab: Clean makes the next stretch faster, up to the top speed; taking it back puts the speed back
     const on=to==='clean', cur=s.now||s.from, sp=on?(pct>=s.to?s.to:Math.min(s.to,Math.max(pct,cur)+s.step)):(g.cleanWas!=null?g.cleanWas:cur);
@@ -7064,13 +7076,11 @@ function gpGrade(v){ // how the whole stretch on this loop went (Evan picked thr
   }
   render();
 }
-function gpPassHTML(){ // the play bar's tally for this stretch, and how it went: Clean, Mostly, Not yet
-  if(!gpCanMark()) return ''; const r=gpRunNow(), n=r?r.passes:0, sp=gpLoopS()?', and the next stretch is faster':'';
+function gpPassHTML(){ // the play bar's tally for this stretch, and how it went (the shared resultHTML)
+  if(!gpCanMark()) return ''; const r=gpRunNow(), sp=gpLoopS()?', and the next stretch is faster':'';
   const tip={clean:`This stretch on the loop was clean: logged clean at ${gpPct()}%${sp}. Shortcut: C.`,mostly:'Nearly clean: a slip or two. Logged, no speed-up.',notyet:'Not clean yet. Logged, no speed-up.'};
-  return `<span class="gppass" id="gppass"><span class="gptally"><b>${n} pass${n===1?'':'es'}</b> · <span id="gptime">${gpMinSec(r?r.secs:0)}</span></span>
-    <span class="gpgrade" role="group" aria-label="How did this stretch go?">${GP_GRADES.map(([v,l])=>`<button class="gpg${v==='clean'?' ok':''}" data-act="gpgrade" data-v="${v}" aria-pressed="${!!r&&r.grade===v}"${r?'':' disabled'} data-tip="${!r?'Play the loop: its time and passes are counted for you. Then say how the stretch went.':r.grade===v?'Click again to take it back.':tip[v]}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
+  return resultHTML({grade:r?r.grade:'',passes:r?r.passes:0,secs:r?r.secs:0,act:'gpgrade',id:'gppass',off:r?'':'Play the loop: its time and passes are counted for you. Then say how the stretch went.',tip:v=>tip[v]});
 }
-const gpMinSec=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 function renderGpPass(){const el=document.getElementById('gppass'); if(el) el.outerHTML=gpPassHTML();}
 function gpSchedule(){
   // queue the clicks and notes of the next 0.15 seconds; at the loop's end, the next lap starts at the loop's start
@@ -7570,7 +7580,7 @@ function gpMarkBars(){
   if(pc){ const C=g.playing&&g.count&&ac&&ac.currentTime<g.count.t0?g.count:null;
     if(C){const k=Math.min(C.n,Math.max(1,C.n-Math.ceil((C.t0-ac.currentTime)/C.spb)+1)); pc.innerHTML=`Count-in <b class="on">${k}</b>`;} else if(pc.textContent) pc.innerHTML=''; }
   const bv=document.getElementById('bpmVal'); if(bv) bv.textContent=Math.round(gpBpm(Math.max(0,g.cur))*(gpSyncOn()?1:saved.gpSpeed));
-  const tm=document.getElementById('gptime'); if(tm&&g.lg){const x=gpMinSec((gpRunNow()||{secs:0}).secs); if(tm.textContent!==x) tm.textContent=x;}
+  const tm=document.querySelector('#gppass .rtime'); if(tm&&g.lg){const x=minSec((gpRunNow()||{secs:0}).secs); if(tm.textContent!==x) tm.textContent=x;}
   gpOv();
 }
 // the whole song in one strip: sections from the file's markers, how many notes each bar has, the loop in gold,
@@ -8455,8 +8465,8 @@ function tuHLine(h){
   if(h.k==='res') return `${d}, ${h.songName} ${h.what}: reached ${h.pct}% of ${h.to}%`;
   let s=`${d}, you proposed “${h.name}” (${(h.items||[]).join('; ')}): ${h.out}`;
   const r=h.rid&&LOG.routines[h.rid];
-  if(r&&!r.gone){const run=runOf(r); s+='. Since then: '+r.items.filter(it=>exOf(it.ex)).map(it=>{const E=exOf(it.ex), set=fillSet(it.ex,it.set), p=exProgress(E,set);
-    return `${itemLabel(r,it)} ${E.loop?`at ${set.now||set.from}% of ${set.to}%`:`goal ${set.goal} bpm, ${p.n} of ${p.m} clean`}${(run.done||[]).includes(it.uid)?', played this time through':''}`;}).join('; ');}
+  if(r&&!r.gone){const run=runOf(r); s+='. Since then: '+r.items.filter(it=>exOf(it.ex)).map(it=>{const E=exOf(it.ex), set=fillSet(it.ex,it.set), p=stepProgress(E,set);
+    return `${itemLabel(r,it)} ${E.loop?p.text:`goal ${set.goal}${pct(E)||' bpm'}, ${p.text}`}${(run.done||[]).includes(it.uid)?', played this time through':''}`;}).join('; ');}
   else if(h.rid) s+='. The player has deleted that session since.';
   return s;
 }
@@ -9662,7 +9672,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

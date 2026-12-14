@@ -256,6 +256,26 @@ Boss GT-1000 into a Focusrite Scarlett 8i6 on Windows. The guitar is on Analog 1
 left channel. The app does not take audio input today (no `getUserMedia` in `index.html`); this matters for any
 future feature that listens to the guitar.
 
+## Exercise results (one place for every exercise type)
+
+Evan, 2026-12-14: one result UI and one progress text for every exercise, so a fix lands everywhere. In the practice log section,
+`// ---- how a run went`:
+
+- `RESULTS` (Clean, Mostly, Not yet), `gradeOf(e)` (old entries have only `clean`), `gradeEntry(e, v, bpm, pct)` (sets or takes back
+  `e.grade`, and `e.clean` = the bpm it was clean at, which every ✓, `bestOf` and goal check read).
+- `resultHTML({grade, passes, secs, act, id, off, tip})`: the tally (passes · m:ss, class `.rtime`) and the three `.rg` buttons.
+  Drill's play bar uses it after a run (`cleanChip`, action `grade` → `gradeRun`, on `lg.last`); the highway uses it for a stretch
+  (`gpPassHTML`, action `gpgrade` → `gpGrade`, which adds the session loop's speed-up). Never build another Clean button.
+- `stepProgress(E, s)` → `{done, frac, text}`: one step's own progress, used by the exercise header (`builderHTML` passes the live
+  setup, `{...captureBuild(), goal}`), the quiz header, the session list (`exItemHTML`) and the tutor's session history. A Drill
+  step = runs of its setup in any key and box (`setupRun`): best clean bpm against the goal, else the last result. A loop = its
+  speed against the top. `exProgress` (n of m chips ✓) is only the library's breadth (Your songs, the tutor's overview).
+- Choice names: `rowLabel` names your own progression or a song's chords by name (`choiceProg`), never `mine-…`.
+
+To add an exercise type: give it an entry in `EXS` (or an `exOf` case like `GPLOOP_EX`/`TAB_EX`), log its runs as `LOG` entries with
+`bpm` (or `pct`), `secs` and `passes`, show `resultHTML` in its play bar with its own action calling `gradeEntry`, and add a
+branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit it.
+
 ## Commits
 
 - Run `npm test` first. Stage only the files you changed.
