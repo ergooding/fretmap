@@ -8867,11 +8867,11 @@ function tuRender(){
   const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
-  const ask=gpOn()&&!st.gp.off?'Tell me what’s hard in these bars, and I’ll suggest a practice session made of fretmap’s drills.':'Tell me what you’re struggling with, and I’ll suggest a practice session made of fretmap’s drills. Open a Guitar Pro file in Drill and I’ll see its notes too.';
+  const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
-    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="What’s giving you trouble?" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
+    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
