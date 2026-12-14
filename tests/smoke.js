@@ -65,7 +65,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       // the song header takes the focus bar's place: the song, its key, Dots show (Frets at first); no scale or position
       ok(d.getElementById('goal').classList.contains('gpg')&&!d.getElementById('gphead').hidden&&/Highway demo/.test(d.getElementById('gphead').textContent)&&d.getElementById('gpKey').value==='9:1'&&/A minor \(from the file\)/.test(d.getElementById('gpKey').selectedOptions[0].textContent)&&X.gpLab()==='fret'&&d.querySelector('#gphead [data-act=gplab][data-v=fret][aria-pressed=true]'),'gp song header',d.getElementById('gphead').textContent);
       ok(!d.getElementById('gpPart')&&!d.querySelector('.gpbar')&&!d.querySelector('#panel [data-act=gplab]')&&d.querySelector('#exhead .fold[data-fold=gpkey] summary')?.textContent==='About this file','gp removals');
-      ok(d.querySelector('.neck .cell[data-s="0"][data-f="5"] .dot')?.textContent==='5','gp frets by default');
+      ok(X.gpLabel(g.ev[0].notes[0])==='5'&&!d.getElementById('gpsheet').hidden,'gp frets by default, notation shown');
       // chord names above the highway: worked out from the Rhythm guitar, named once where each starts, spelled in the key
       ok(g.chords.map(c=>c.name+(c.src==='notes'?'':'!')).join()==='Am,F,G,Am,F,G,Am,F,G'&&Math.abs(g.chords[1].q-g.bars[2].q0)<1e-6&&g.chordSrc.track==='Rhythm'&&g.chordSrc.from==='notes','gp chord lane',JSON.stringify(g.chords));
       { // arpeggio bands: only the notes of one chord played one at a time; a scale run, a melody and a strummed chord aren't grouped
@@ -110,13 +110,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         click(d.querySelector('#exhead .gpsync [data-act=gpsync]')); ok(!g.sync&&!d.querySelector('#exhead .gpsync')&&!g.playing,'gp back to practice speed'); X.saved.gpSync={}; g.cur=0; g.win=0;}
       click(d.querySelector('[data-act=gplab][data-v=key]'));
       ok(X.F.key===9&&X.F.fam==='major'&&X.F.mode===5,'gp key A minor',[X.F.key,X.F.fam,X.F.mode]);
-      const cell=(s,f)=>d.querySelector(`.neck .cell[data-s="${s}"][data-f="${f}"] .dot`);
-      const first=cell(0,5); ok(first&&first.textContent==='R'&&/now/.test(first.className),'gp neck now',first&&first.className); // A on the low E, 5th fret
-      const nx=cell(0,8); ok(nx&&nx.textContent==='♭3'&&/nextv/.test(nx.className),'gp neck next',nx&&nx.className); // then C: the ♭3
+      { // the notation and tab under the highway: the song's first bars, spelled in A minor, written an octave above how they sound
+        const M=X.gpSheetModel(0,2), b1=M.bars[0].voices[0].items, b2=M.bars[1].voices[0].items, nm=it=>it.heads.map(h=>h.name).join('+');
+        ok(M.sig===0&&M.bars[0].time&&!M.bars[1].time&&b1.map(nm).join()==='A3,C4,D4,E4,G4,A4'&&b1.map(it=>it.v).join()==='4,4,8,8,8,8'&&b1.map(it=>it.count).join()==='1,2,3,3 &,4,4 &'&&b1[0].up&&b1[2].gr===b1[3].gr&&b1[3].gr!==b1[4].gr,'gp notation bar 1',JSON.stringify(b1.map(it=>[nm(it),it.v,it.count])));
+        ok(b2.slice(3).every(it=>it.tup===3&&it.v===8&&it.gr===b2[3].gr&&!it.up)&&b2.slice(3).map(it=>it.count).join()==='4,4 trip,4 let'&&M.bars[1].voices.length===1,'gp notation triplets',JSON.stringify(b2.map(it=>[nm(it),it.v,it.tup,it.count])));
+        ok(!d.getElementById('gpsheet').hidden&&!X.tuScreen().neck&&/bars 1.*standard notation.*key signature no sharps or flats.*time 4\/4/.test(X.tuScreen().highway.notation||''),'gp tutor sees the notation',JSON.stringify(X.tuScreen().highway.notation));}
       const bends=g.ev.flatMap(e=>e.notes).filter(n=>n.bend).map(n=>`${n.s}.${n.f}:`+(B=>B.word+'>'+B.to)(X.gpBendTo(n)));
       ok(bends.includes('2.8:full>R')&&bends.includes('3.7:full>5'),'gp bend targets',bends.join()); // G bent a whole step is A, D bent a whole step is E
       const fnote=g.ev.flatMap(e=>e.notes).find(n=>n.s===2&&n.f===6); ok(X.gpLabel(fnote)==='♭6','gp degree',X.gpLabel(fnote)); // F in A minor
-      click(d.querySelector('[data-act=gplab][data-v=notes]')); ok(X.gpLabel(fnote)==='F'&&cell(0,5).textContent==='A','gp note names');
+      click(d.querySelector('[data-act=gplab][data-v=notes]')); ok(X.gpLabel(fnote)==='F','gp note names');
       click(d.querySelector('[data-act=gplab][data-v=key]'));
       // play: a bar's count-in, then the song moves with the audio clock at 70% of 84 bpm
       click(d.querySelector('[data-act=play]')); ok(g.playing,'gp plays'); w.clearInterval(g.timer);
@@ -137,6 +139,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true})); ok(Math.abs(g.cur-g.bars[8].q0)<1e-6,'gp arrow back',g.cur);}
       {const k=d.getElementById('gpKey'); k.value='0:0'; k.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.F.key===0&&X.F.mode===0&&/C major/.test(d.getElementById('gpKey').selectedOptions[0].textContent),'gp key picker');
         const k2=d.getElementById('gpKey'); k2.value='9:1'; k2.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.F.key===9&&X.F.mode===5,'gp key back');}
+      { // notation rules on a tab in E minor: beams by the beat, a triplet, a dotted 8th and 16th, 16ths, a rest, a tie, 6/8 in 3s,
+        // accidentals that last the bar (D♯, D♮, D♯ again, F♮ against the key's F♯), a whole bar's rest, and lengths no one value writes
+        const T={name:'Notation check',tempo:80,time:'4/4',bars:['8:4/2 8:3/0 8:2/0 8:1/0 8t:2/0 8t:3/0 8t:4/2 8.:3/0 16:2/0','4:2/1 16:4/2 16:3/0 16:2/1 16:1/0 8:r 8:1/0 4:1/0=','6/8 | 8:4/2 8:3/0 8:2/0 8:1/0 8:2/0 8:3/0','4/4 | 4:2/4 4:2/3 4:2/4 4:1/1','1:r']};
+        ok(X.tabOpen({tab:T,key:4,fam:'major',mode:5}),'gp notation tab opens');
+        const M=X.gpSheetModel(0,5), I=k=>M.bars[k].voices[0].items, f=it=>it.rest?'r':it.heads.map(h=>h.name+(h.show!=null?`[${h.show}]`:'')+(h.tie?'~':'')).join('+'), sig=k=>I(k).map(it=>`${it.count}=${f(it)}:${it.v}${it.dot?'.':''}${it.tup?'t':''}${it.rest?'':it.up?'u':'d'}`).join(' ');
+        ok(M.sig===1&&M.sigAcc[3]===1,'gp notation key signature: one sharp, F♯',JSON.stringify(M.sigAcc));
+        ok(sig(0)==='1=E4:8u 1 &=G4:8u 2=B4:8d 2 &=E5:8d 3=B4:8tu 3 trip=G4:8tu 3 let=E4:8tu 4=G4:8.u 4 a=B4:16u'&&I(0)[7].gr===I(0)[8].gr&&I(0)[4].gr===I(0)[6].gr,'gp notation bar of 8ths, triplet, dotted 8th',sig(0));
+        ok(sig(1)==='1=C5:4d 2=E4:16u 2 e=G4:16u 2 &=C5:16u 2 a=E5:16u 3=r:8 3 &=E5:8d 4=E5~:4d'&&I(1)[1].gr===I(1)[4].gr,'gp notation 16ths, rest, tie',sig(1));
+        ok(M.bars[2].time&&M.bars[2].num===6&&sig(2)==='1=E4:8u 2=G4:8u 3=B4:8u 4=E5:8d 5=B4:8d 6=G4:8d'&&I(2)[0].gr===I(2)[2].gr&&I(2)[2].gr!==I(2)[3].gr,'gp notation 6/8 beamed in 3s',sig(2));
+        ok(M.bars[3].time&&sig(3)==='1=D♯5[1]:4d 2=D5[0]:4d 3=D♯5[1]:4d 4=F5[0]:4d','gp notation accidentals',sig(3));
+        ok(I(4).length===1&&I(4)[0].full,'gp notation whole bar rest');
+        ok(JSON.stringify(X.gpPieces(1200))==='[{"v":4,"d":960},{"v":16,"d":240}]'&&JSON.stringify(X.gpVal(320))==='{"v":8,"tup":3}'&&JSON.stringify(X.gpVal(1440))==='{"v":4,"dot":true}','gp notation lengths',JSON.stringify(X.gpPieces(1200)));
+        X.tabPutBack(); ok(X.gp&&X.gp.name==='highway-demo.gp5'&&X.F.key===9,'gp notation tab put back',X.gp&&X.gp.name);}
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
       // Play swaps: another Play choice goes back to Drill with your key, Guitar Pro file comes back to the highway

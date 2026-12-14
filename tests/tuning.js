@@ -79,6 +79,12 @@ const fr=t=>t.split('').map(c=>c==='x'?null:+c);
     ok(X.MIDI.join()===T.std.join(),'a standard file leaves standard');
     X.st.gp.song.tracks[X.st.gp.ti].tuning=[64,59,55,50,45,38]; X.gpSetTune(); X.refresh();
     ok(X.MIDI.join()===T.dropD.join()&&X.saved.tune.join()===T.dropD.join(),'a drop D track sets drop D',X.MIDI.join());
+    {const M=X.gpSheetModel(0,1), h=M.bars[0].voices[0].items[0].heads[0]; // the low string's 5th fret sounds G in drop D: written G3, the strings named beside the tab
+      ok(h.name==='G3'&&M.tuning&&M.tuning.join()==='E,B,G,D,A,D'&&!M.shift,'notation in drop D is written as it sounds',JSON.stringify([h.name,M.tuning]));
+      const tr=X.st.gp.song.tracks[X.st.gp.ti]; tr.tuning=[64,59,55,50,45,40]; tr.shift=-2; X.st.gp.sheet=null;
+      const M2=X.gpSheetModel(0,1), h2=M2.bars[0].voices[0].items[0].heads[0]; // tuned a whole step down: written as the shape, how it sounds noted
+      ok(h2.name==='A3'&&!M2.tuning&&M2.shift===-2&&/which sound a whole step lower/.test(X.gpSheetText()),'notation tuned down is written as the shapes',JSON.stringify([h2.name,M2.shift,X.gpSheetText()]));
+      tr.tuning=[64,59,55,50,45,38]; delete tr.shift; X.st.gp.sheet=null;}
     X.render&&X.render(); const sel=d.getElementById('gpTune');
     ok(sel&&sel.value==='dropD'&&/Drop D \(from the file\)/.test(sel.textContent),'highway tuning picker shows the file',sel&&sel.value);
     sel.value='std'; sel.dispatchEvent(new dom.window.Event('change',{bubbles:true}));

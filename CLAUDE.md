@@ -168,7 +168,7 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   `gpImpHTML`) or the stored files (`'files'`, `gpFilesHTML`, `st.gpFiles` from `gpFilesLoad`). `#gpFiles` takes many
   files; dropping files on the Songs tab imports them. A file opened from Drill's Play dropdown is added as a song too.
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
-- The highway is the `<canvas id="hw">` above the neck. Opening a file sets the focus key from the file
+- The highway is the `<canvas id="hw">`, with the notation and tab under it in the neck's place. Opening a file sets the focus key from the file
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
 - Layout while the highway shows (Evan approved the redesign mockup, 2026-12-13): `gpHead` swaps the focus bar for a
   song header (`#gphead`: title, artist, a Key picker `#gpKey`, Dots show = `saved.gplab`, Frets by default; no scale
@@ -180,6 +180,17 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   line, px per quarter and the quarters in view, and the highway, scrubbing, the strip's frame and `tuScreen` all use
   it. Wheel scrolls, Ctrl+wheel zooms, ← → move a bar (`gpBarStep`), + − zoom. The panel is the play bar with the
   loop chip (✕ = `gpwhole`). The Part picker, bar strip and loop caption are gone.
+- Notation and tab under the highway (Evan, 2026-12-14; mockup https://claude.ai/artifact/JLxvSh15piTxu8Xp4u5Y74; he dropped the
+  neck view here, no switch back): `<canvas id="gpsheet">` replaces the neck while the highway shows (`.neck-box.gp .neck-wrap`
+  hidden; `gpNeck` is gone). Block `// ---- notation and tab under the highway`. `gpSheetModel(u0,N)` works out a page of N bars
+  (`gpSheetN`: width/480, 1 to 4; pages from the loop's first bar, `gpSheetU0`), cached in `st.gp.sheet` by `gpSheetGet`;
+  `gpSheet()` draws it on canvas each frame (called at the end of `gpHighway`). Written pitch = the track's sounding MIDI with capo
+  + 12, spelled by `gpSig()` (the header key's speller and key signature) through `gpWritten` (pos: staff steps, E4 = 0). Values
+  come from gpRead's `v`/`dot`/`tup`; tracks without them (accompaniment, tab exercises) use `gpVal`/`gpPieces` (tied pieces).
+  Accidentals last the bar; beams per `gpBeatQ` beat or tuplet; two voices = stems up/down; 8va above 4 ledger lines; glyphs are
+  drawn paths (`GP_GL`, `gpAcc`, `gpRest`), no music font. Counts from `tuCount`. Click = `gpSheetQAt` → `gpSeek`. The tutor's
+  screen gets `highway.notation` (`gpSheetText`) instead of the neck. smoke.js checks the model on highway-demo and an E minor tab
+  (beams, triplet, dotted 8th, 16ths, ties, 6/8, accidentals, whole-bar rest); tuning.js checks drop D and whole step down.
 - Chord lane (Evan, 2026-12-13): `gpChords` (run by `gpBuild`) fills `g.chords` `{q, name, src: 'file'|'notes', arp}` (and
   `{q, none}` where a bar has no chord) from `gpChordTrack`'s beats, falling back to the track on the highway in bars where
   the chord guitar is silent; `gpBarChordList` names a bar (file chord names, else `tuChordName` of the sounding pitches put
