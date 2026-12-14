@@ -11,8 +11,8 @@ function mk(wide,store,raw){
   const errs=[];
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://fretmap.test/',beforeParse(w){
     w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}}); w.__now=0;
-    const node=()=>({type:'',connect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
-    w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
+    const node=()=>({type:'',connect(){},disconnect(){},start(){w.__starts=(w.__starts||0)+1;},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
+    w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,createBufferSource:node,sampleRate:100,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),createDynamicsCompressor:()=>({...node(),threshold:{value:0},ratio:{value:0}}),resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
     w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}}; // only the Guitar Pro store: the tutor's handle store can't hold the tests' fake file handle, so it stays off as before
     if(store) w.localStorage.setItem('fret-iv-v1',JSON.stringify(store));
@@ -225,6 +225,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         await wait(40); w2.close();}
       click(d.querySelector('#exhead [data-row=plan][data-act=gpopen]'));
       click(d.querySelector('[data-act=gpclose]')); ok(!X.gp&&d.getElementById('hw').hidden&&X.F.key===key0,'gp closes',X.F.key);
+      // the other tracks, heard and not shown (Others): every track but the highway's plays on the same clock, drums on a small kit
+      {X.saved.gpBack=false; X.gpOpenFile(fx('gpif-extras.gp'),'gpif-extras.gp'); await wait(30); const g=X.gp, row=()=>d.querySelector('#exhead .gpbackr');
+        ok(g&&g.ti===0&&row()&&/Muted/.test(row().textContent)&&!d.getElementById('gpBackVol')&&!d.querySelector('#exhead .gpbackh'),'gp others row, off by default',row()&&row().textContent);
+        click(row().querySelector('[data-act=gpback]'));
+        ok(X.saved.gpBack===true&&/Playing/.test(row().textContent)&&d.getElementById('gpBackVol')&&/Heard, not shown: Bass, Drums \(drums, on a simple kit\)/.test(d.querySelector('#exhead .gpbackh')?.textContent||''),'gp others on',d.querySelector('#exhead .gpbackh')?.textContent);
+        const E=X.gpBackBuild(), by=k=>E.filter(e=>e.k===k);
+        ok(g.backTr.map(t=>t.name).join()==='Bass,Drums'&&by('g').length===0&&by('b').length===5&&by('b').every((e,u)=>e.m===30&&Math.abs(e.q0-g.bars[u].q0)<1e-9)&&by('d').map(e=>e.m).join()==='36,36,36,36,38'&&Math.abs(by('d')[4].q1-by('d')[4].q0-1.5)<1e-9,'gp others: bass and drums in playing order',JSON.stringify(E));
+        g.backN=0; w.__starts=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(g.backN===10&&w.__starts>=10,'gp others are scheduled',[g.backN,w.__starts]);
+        g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},g.bars[1].q0,g.bars[2].q0); ok(g.backN===2,'gp others in a loop\'s stretch only',g.backN);
+        const vi=d.getElementById('gpBackVol'); vi.value='30'; vi.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.gpBackVol===30&&d.getElementById('gpBackVol').value==='30','gp others volume',X.saved.gpBackVol);
+        g.ti=1; const T=X.gpBackBuild(); ok(T.filter(e=>e.k==='g'&&e.q0===g.bars[3].q0&&Math.abs(e.q1-e.q0-4)<1e-9).map(e=>e.m).join()==='40,47,52'&&g.backTr.map(t=>t.name).join()==='Lead,Drums','gp others: a tie rings on',JSON.stringify(T.filter(e=>e.k==='g'))); g.ti=0; X.gpBackBuild();
+        click(row().querySelector('[data-act=gpback]')); g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(!X.saved.gpBack&&g.backN===0&&!d.getElementById('gpBackVol'),'gp others off');
+        text('gp others'); click(d.querySelector('[data-act=gpclose]')); await wait(30);}
       // Guitar Pro files become songs: several at once, each stored once, one failing never stops the rest
       {const fz=f=>({name:f,buf:fx(f)}), R=await X.gpImport([fz('highway-demo.gp5'),fz('test-riff.gp4'),fz('test-riff-repeat.gp5'),fz('highway-demo.gp5'),{name:'new.gp',buf:new Uint8Array([80,75,3,4]).buffer},{name:'junk.gp5',buf:new Uint8Array(40).buffer}]);
         ok(R.map(r=>r.status).join()==='added,added,clash,dup,fail,fail','gp import statuses',R.map(r=>r.status+':'+(r.msg||'')).join(' | '));

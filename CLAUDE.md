@@ -252,6 +252,14 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   (`g.shChHits`, per canvas `c._ch`) shows it in `#gparp` (`arpPop.C`, `hover` closes on leaving). `gpChordShape(C)`: the frets of
   the beat the name was read from (`C.fr`, kept by `gpBarChordList` as `pl`, on track `C.tri`), else the notes under the name
   (tab names); degrees in the named chord, so a slash bass shows as its degree.
+- Other tracks, heard not shown (Evan, 2026-12-14; block `// ---- the other tracks`). The **Others** row under Track
+  (`gpBackHTML`, action `gpback`, slider `#gpBackVol`): `saved.gpBack` (off by default) and `saved.gpBackVol` (0-100, default 60).
+  `gpBackBuild` makes `g.bev` (every track but `g.ti`, in `g.bars` playing order, ties merged, kind `d` drum / `b` bass (lowest
+  string below MIDI 36) / `g` other; drum notes are GM numbers: GPIF keeps them as `f` with no tuning) and rebuilds itself when
+  `g.bars` or `g.ti` changes. `gpQueue` calls `gpBackQueue` (binary search for the stretch), so it uses `gpTimeOf` like the
+  track: speed, loops, tempo changes and Play along's nudges hold. Sound: `gpBackTone` (pluck, round bass), `gpDrum` (a noise and
+  sine kit). One bus per run (`g.bus`: gain then a compressor); `gpBackHush` fades it on pause, stop, seek and Others off. With
+  Simplify on, the others are still every track but `g.ti`. Not with a tab exercise. File instruments, volumes and mutes aren't read.
 - Simplified accompaniment (Evan, 2026-12-13: a part to play along with the song on Spotify). The **Simplify** row under
   Track (`gpAccHTML`, action `gpacc`; `GP_ACC`: As written, Roots, Power chords, Strummed chords) sets `st.gp.acc`;
   `gpBuild` makes `g.accTr` with `gpAccTrack(kind)` and `gpTr()` returns it in the track's place, so the highway, playback,
