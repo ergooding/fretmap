@@ -253,7 +253,8 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   the beat the name was read from (`C.fr`, kept by `gpBarChordList` as `pl`, on track `C.tri`), else the notes under the name
   (tab names); degrees in the named chord, so a slash bass shows as its degree.
 - Other tracks, heard not shown (Evan, 2026-12-14; block `// ---- the other tracks`). The **Others** row under Track
-  (`gpBackHTML`, action `gpback`, slider `#gpBackVol`): `saved.gpBack` (off by default) and `saved.gpBackVol` (0-100, default 60).
+  (`gpBackHTML`, action `gpback`, slider `#gpBackVol`): `saved.gpBack` (off by default) and `saved.gpBackVol` (0-100, default 60). Spotlight row (`#gpSpot`, `saved.gpSpot` 0-100, default 35;
+  Evan 2026-12-14): `gpSpotGain` = volume × (1 − 0.65·spot), `gpSpotHz` = low-pass 18 kHz to 700 Hz (exponential); `gpBackApply` updates a playing bus.
   `gpBackBuild` makes `g.bev` (every track but `g.ti`, in `g.bars` playing order, ties merged, kind `d` drum / `b` bass (lowest
   string below MIDI 36) / `g` other; drum notes are GM numbers: GPIF keeps them as `f` with no tuning) and rebuilds itself when
   `g.bars` or `g.ti` changes. `gpQueue` calls `gpBackQueue` (binary search for the stretch), so it uses `gpTimeOf` like the

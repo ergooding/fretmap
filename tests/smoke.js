@@ -235,8 +235,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         g.backN=0; w.__starts=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(g.backN===10&&w.__starts>=10,'gp others are scheduled',[g.backN,w.__starts]);
         g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},g.bars[1].q0,g.bars[2].q0); ok(g.backN===2,'gp others in a loop\'s stretch only',g.backN);
         const vi=d.getElementById('gpBackVol'); vi.value='30'; vi.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.gpBackVol===30&&d.getElementById('gpBackVol').value==='30','gp others volume',X.saved.gpBackVol);
+        {const sp=d.getElementById('gpSpot'); ok(sp&&sp.value==='35'&&Math.abs(X.gpSpotGain()-0.3*(1-0.65*0.35))<1e-9&&X.gpSpotHz()<18000&&X.gpSpotHz()>700,'gp spotlight default mild',[sp&&sp.value,X.gpSpotGain(),X.gpSpotHz()]);
+          sp.value='100'; sp.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.gpSpot===100&&X.gpSpotHz()===700&&Math.abs(X.gpSpotGain()-0.3*0.35)<1e-9,'gp spotlight full',[X.gpSpotHz(),X.gpSpotGain()]);
+          const s0=d.getElementById('gpSpot'); s0.value='0'; s0.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.gpSpot===0&&X.gpSpotHz()===18000&&Math.abs(X.gpSpotGain()-0.3)<1e-9,'gp spotlight off',[X.gpSpotHz(),X.gpSpotGain()]); delete X.saved.gpSpot;}
         g.ti=1; const T=X.gpBackBuild(); ok(T.filter(e=>e.k==='g'&&e.q0===g.bars[3].q0&&Math.abs(e.q1-e.q0-4)<1e-9).map(e=>e.m).join()==='40,47,52'&&g.backTr.map(t=>t.name).join()==='Lead,Drums','gp others: a tie rings on',JSON.stringify(T.filter(e=>e.k==='g'))); g.ti=0; X.gpBackBuild();
-        click(row().querySelector('[data-act=gpback]')); g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(!X.saved.gpBack&&g.backN===0&&!d.getElementById('gpBackVol'),'gp others off');
+        click(row().querySelector('[data-act=gpback]')); g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(!X.saved.gpBack&&g.backN===0&&!d.getElementById('gpBackVol')&&!d.getElementById('gpSpot'),'gp others off');
         text('gp others'); click(d.querySelector('[data-act=gpclose]')); await wait(30);}
       // Guitar Pro files become songs: several at once, each stored once, one failing never stops the rest
       {const fz=f=>({name:f,buf:fx(f)}), R=await X.gpImport([fz('highway-demo.gp5'),fz('test-riff.gp4'),fz('test-riff-repeat.gp5'),fz('highway-demo.gp5'),{name:'new.gp',buf:new Uint8Array([80,75,3,4]).buffer},{name:'junk.gp5',buf:new Uint8Array(40).buffer}]);

@@ -1144,7 +1144,7 @@ html.land,html.land body{height:auto}
 .app:not(.wide) .hw{height:190px}
 .gpacc{flex-wrap:wrap;border-radius:14px;justify-self:start;max-width:100%}
 .gprow.gpaccr{grid-template-columns:4.2em minmax(0,1fr)}
-.gprow.gpbackr{grid-template-columns:4.2em auto minmax(0,1fr)}.gpbackr input[type=range]{width:100%;max-width:180px;accent-color:var(--gold)}
+.gprow.gpbackr{grid-template-columns:4.2em auto minmax(0,1fr)}.gprow.gpspotr{grid-template-columns:4.2em minmax(0,1fr)}.gpspotr input[type=range]{width:100%;max-width:260px;accent-color:var(--gold)}.gpbackr input[type=range]{width:100%;max-width:180px;accent-color:var(--gold)}
 .gpsound{font-size:.8rem;color:var(--muted);white-space:nowrap}
 .gpsync{margin:10px 0;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;background:var(--surface)}
 .gpsync-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -7482,6 +7482,10 @@ function gpQueue(L,a,b){
 // many tracks don't clip); pause, stop and seek fade it, so nothing rings on. saved.gpBack (on/off) and saved.gpBackVol (0-100).
 const gpBackOn=()=>!!(saved.gpBack&&st.gp&&!st.gp.tab);
 const gpBackVol=()=>saved.gpBackVol==null?60:saved.gpBackVol;
+// Spotlight (Evan, 2026-12-14): 0 = the others as loud and bright as your track; 100 = much softer (a third) and dull (a low-pass at 700 Hz)
+const gpSpot=()=>saved.gpSpot==null?35:saved.gpSpot;
+const gpSpotGain=()=>gpBackVol()/100*(1-0.65*gpSpot()/100);
+const gpSpotHz=()=>Math.round(18000*Math.pow(700/18000,gpSpot()/100));
 function gpBackTracks(){ const g=st.gp; if(!g||g.tab) return []; return g.song.tracks.map((t,i)=>({t,i})).filter(x=>x.i!==g.ti&&x.t.beats.some(b=>!b.rest&&b.notes.length)); }
 function gpBackBuild(){ // every other track's notes in playing order, in quarter notes like g.ev: {q0,q1,m (MIDI, or the drum's number),k ('d' drum, 'b' bass, 'g' other),v,pm}
   const g=st.gp, s=g.song, ev=[], used=[];
@@ -7498,12 +7502,14 @@ function gpBackBuild(){ // every other track's notes in playing order, in quarte
   ev.sort((a,b)=>a.q0-b.q0); g.bev=ev; g.bevOf=g.bars; g.bevTi=g.ti; g.backTr=used; return ev;
 }
 function gpBackBus(){ const g=st.gp; if(g.bus) return g.bus;
-  const v=ac.createGain(); v.gain.value=gpBackVol()/100; let out=v;
-  try{ if(ac.createDynamicsCompressor){ const c=ac.createDynamicsCompressor(); c.threshold.value=-18; c.ratio.value=4; v.connect(c); out=c; } }catch(e){}
-  out.connect(ac.destination); return g.bus={v,out}; }
+  const v=ac.createGain(), lp=ac.createBiquadFilter(); v.gain.value=gpSpotGain(); lp.type='lowpass'; if(lp.Q) lp.Q.value=0.5; lp.frequency.value=gpSpotHz(); v.connect(lp); let out=lp;
+  try{ if(ac.createDynamicsCompressor){ const c=ac.createDynamicsCompressor(); c.threshold.value=-18; c.ratio.value=4; lp.connect(c); out=c; } }catch(e){}
+  out.connect(ac.destination); return g.bus={v,lp,out}; }
 function gpBackHush(){ const g=st.gp, B=g&&g.bus; if(!B) return; g.bus=null;
-  try{ const t=ac.currentTime; B.v.gain.cancelScheduledValues&&B.v.gain.cancelScheduledValues(t); B.v.gain.setValueAtTime(B.v.gain.value,t); B.v.gain.exponentialRampToValueAtTime(0.0001,t+0.08); setTimeout(()=>{try{B.out.disconnect(); B.v.disconnect();}catch(e){}},250); }catch(e){} }
-function gpBackSetVol(x){ saved.gpBackVol=Math.max(0,Math.min(100,Math.round(+x||0))); const B=st.gp&&st.gp.bus; if(B) try{B.v.gain.setTargetAtTime(Math.max(0.0001,saved.gpBackVol/100),ac.currentTime,0.03);}catch(e){} }
+  try{ const t=ac.currentTime; B.v.gain.cancelScheduledValues&&B.v.gain.cancelScheduledValues(t); B.v.gain.setValueAtTime(B.v.gain.value,t); B.v.gain.exponentialRampToValueAtTime(0.0001,t+0.08); setTimeout(()=>{try{B.out.disconnect(); B.v.disconnect(); B.lp.disconnect();}catch(e){}},250); }catch(e){} }
+function gpBackSetVol(x){ saved.gpBackVol=Math.max(0,Math.min(100,Math.round(+x||0))); gpBackApply(); }
+function gpBackApply(){ const B=st.gp&&st.gp.bus; if(!B) return; try{ const t=ac.currentTime; B.v.gain.setTargetAtTime(Math.max(0.0001,gpSpotGain()),t,0.03); B.lp.frequency.setTargetAtTime(gpSpotHz(),t,0.03); }catch(e){} }
+function gpSpotSet(x){ saved.gpSpot=Math.max(0,Math.min(100,Math.round(+x||0))); gpBackApply(); }
 function gpBackQueue(L,a,b){ // the other tracks' notes from a to b of this lap
   const g=st.gp; if(!gpBackOn()) return;
   if(!g.bev||g.bevOf!==g.bars||g.bevTi!==g.ti) gpBackBuild();
@@ -7539,6 +7545,7 @@ function gpBackHTML(){ // the Others row under Track: play the other tracks, how
   const g=st.gp; if(g.tab) return ''; const T=gpBackTracks(); if(!T.length) return '';
   const on=!!saved.gpBack, names=T.map(({t,i})=>esc(t.name||`Track ${i+1}`)+(t.perc?' (drums, on a simple kit)':''));
   return `<div class="gprow gpbackr"><span class="blab">Others</span><button class="chip" data-act="gpback" aria-pressed="${on}" data-tip="Hear the file’s other tracks while you play this one. They aren’t shown; they follow the speed, the loop and Play along.">${on?'Playing':'Muted'}</button>${on?`<input type="range" id="gpBackVol" min="0" max="100" step="5" value="${gpBackVol()}" aria-label="Other tracks’ volume" data-tip="How loud the other tracks are: ${gpBackVol()}%.">`:''}</div>`
+    +(on?`<label class="gprow gpspotr"><span class="blab">Spotlight</span><input type="range" id="gpSpot" min="0" max="100" step="5" value="${gpSpot()}" aria-label="Spotlight on your track" data-tip="Make your track stand out: to the right the others get softer and duller (${gpSpot()}%). All the way left, they sound as your track does."></label>`:'')
     +(on?`<p class="hint gpbackh">Heard, not shown: ${names.join(', ')}. Every instrument plays on fretmap’s own simple sounds, not the file’s.${D.notes?'':' Your track’s notes are off (⚙), so you hear only the others.'}</p>`:'');
 }
 function gpTone(n,t,dur){
@@ -8133,7 +8140,7 @@ function gpSwap(on){ // Play swaps between the highway and Drill's own setup; th
   if(p){Object.assign(F,{key:p.key,fam:p.fam,mode:p.mode}); if(p.fmode==='song'&&focusSong()===null) saved.fmode='song';}
   refresh(); st.visible=new Set(cur.allowed); save(); fillSelects();
 }
-document.addEventListener('input',e=>{ if(e.target.id==='gpBackVol'&&gpOn()) gpBackSetVol(e.target.value); }); // the other tracks' volume moves as you drag
+document.addEventListener('input',e=>{ if(!gpOn()) return; if(e.target.id==='gpBackVol') gpBackSetVol(e.target.value); if(e.target.id==='gpSpot') gpSpotSet(e.target.value); }); // the other tracks' volume moves as you drag
 function gpPickFile(){const i=document.getElementById('gpFile'); if(i){i.value=''; i.click();}}
 document.getElementById('gpFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0]; if(!f) return;
   const rd=new FileReader(); rd.onload=()=>{const buf=rd.result.slice(0); if(gpOpenFile(rd.result,f.name)) gpImport([{name:f.name,buf}]).then(gpFilesLoad);}; rd.onerror=()=>{if(gpView()) st.gpErr=`Couldn’t read ${f.name}.`; else st.bmsg=esc(`Couldn’t read ${f.name}.`); render();}; rd.readAsArrayBuffer(f);});
@@ -8141,6 +8148,7 @@ document.addEventListener('change',e=>{
   if(!gpOn()) return;
   if(e.target.classList.contains('gpms')){gpSyncSet(e.target.dataset.w,e.target.value); return;}
   if(e.target.id==='gpBackVol'){gpBackSetVol(e.target.value); save(); render(); return;}
+  if(e.target.id==='gpSpot'){gpSpotSet(e.target.value); save(); render(); return;}
   if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); if(gpSetTune()) fillSelects(); render();} // the key stays: it's the song's
   if(e.target.id==='gpTune'){const v=e.target.value, t=TUNINGS.find(x=>x[0]===v), m=t?t[2]:v==='file'?gpTr().tuning.slice().reverse():null; if(m&&tuneTo(m)){fillSelects(); render();}}
   if(e.target.id==='gpKey'&&e.target.value!=='cur'){const [k,m]=e.target.value.split(':').map(Number); Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();}
@@ -10218,7 +10226,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
