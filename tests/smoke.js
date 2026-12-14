@@ -164,6 +164,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         X.tabPutBack();}
       click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30); ok(g.playing&&g.cur>=g.bars[8].q0-1e-6&&g.cur<=g.bars[11].q1,'gp loop wraps',g.cur);
       click(d.querySelector('[data-act=play]')); text('gp');
+      { // the timer on the highway: it runs from Go, pause keeps what's left, and when time's up the loop finishes its pass
+        const tm=()=>d.querySelector('#panel select[data-tm]'), set=v=>{tm().value=String(v); tm().dispatchEvent(new w.Event('change',{bubbles:true}));};
+        ok(tm(),'gp timer in the play bar'); set(30); X.gpSeek(g.bars[8].q0);
+        click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(12); click(d.querySelector('[data-act=play]'));
+        const left=X.st.tLeft; ok(!g.playing&&left>20&&left<30&&/^0:2\d left$/.test(d.getElementById('tleft').textContent),'gp timer pause keeps the time left',[left,d.getElementById('tleft').textContent]);
+        click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer); run(30);
+        ok(g.playing&&/finishing the loop/.test(d.getElementById('tleft').textContent),'gp timer finishes the loop',d.getElementById('tleft').textContent);
+        run(25); ok(!g.playing&&X.st.timeUp===30&&Math.abs(g.cur-g.bars[8].q0)<1e-6&&/Done/.test(d.getElementById('tleft').textContent),'gp timer ends at the loop’s end',[g.playing,X.st.timeUp,g.cur]);
+        set(0);}
       // Play swaps: another Play choice goes back to Drill with your key, Guitar Pro file comes back to the highway
       ok(d.querySelector('#exhead [data-row=plan][data-act=gpopen]')&&!d.querySelector('#exhead [data-row=prog][data-act=gpopen]'),'gp under Play');
       bc('plan','line'); ok(X.gp&&X.gp.off&&d.getElementById('hw').hidden&&X.F.key===key0&&X.D.plan==='line','gp swaps out',[X.F.key,X.D.plan]); text('gp swapped out');

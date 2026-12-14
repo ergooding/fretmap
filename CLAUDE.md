@@ -191,6 +191,10 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   drawn paths (`GP_GL`, `gpAcc`, `gpRest`), no music font. Counts from `tuCount`. Click = `gpSheetQAt` → `gpSeek`. The tutor's
   screen gets `highway.notation` (`gpSheetText`) instead of the neck. smoke.js checks the model on highway-demo and an E minor tab
   (beams, triplet, dotted 8th, 16ths, ties, 6/8, accidentals, whole-bar rest); tuning.js checks drop D and whole step down.
+- Timer on the highway (Evan, 2026-12-14): Drill's `timerHTML()` sits in `gpPanelHTML`'s play bar and uses Drill's `met.tlen`,
+  `met.endAt`, `met.ending`, `st.tLeft`, `st.timeUp`. `gpPlay` starts it at Go; `gpFrame` at time up sets `g.stopAt` (the loop's
+  pass end, else the bar's end), `gpSchedule` queues nothing past it; `gpPause` keeps what's left. A tab or song loop item keeps
+  its own `timer` in its set (written on change, read by `exStartNow`).
 - Finger colors (Evan, 2026-12-14): **Finger colors** Off/On in the song header (`saved.gpFing`, action `gpfing`, legend
   `gpFingLegend` beside it while on). `gpFingers(g,srcOf)` (run by `gpBuild`) sets `n.fg` (0 open, 1-4, null dead) on every
   `g.ev` note: a shortest path over hand positions (index at fret p, one finger a fret, a stretch one past either end costs 2, a

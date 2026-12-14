@@ -2611,10 +2611,11 @@ const TIMES=[[0,'No timer'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[180,'3 min']
 const mmss=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 function timerText(){
   if(!saved.timer&&!met.tlen) return '';
-  if(met.ending) return D.line==='prog'?'Time’s up: finishing the changes':'Time’s up: finishing the run';
-  if(st.playing&&met.endAt) return `${mmss(Math.min(Math.ceil(met.tlen),Math.ceil(Math.max(0,met.endAt-ac.currentTime))))} left`;
-  if(st.playing&&met.tlen) return `${mmss(met.tlen)} left`;
-  if(st.paused&&st.tLeft!=null) return `${mmss(Math.ceil(st.tLeft))} left`;
+  const hw=st.gp&&st.gp.playing, playing=st.playing||hw;
+  if(met.ending) return hw?(st.gp.loop?'Time’s up: finishing the loop':'Time’s up: finishing the bar'):D.line==='prog'?'Time’s up: finishing the changes':'Time’s up: finishing the run';
+  if(playing&&met.endAt) return `${mmss(Math.min(Math.ceil(met.tlen),Math.ceil(Math.max(0,met.endAt-ac.currentTime))))} left`;
+  if(playing&&met.tlen) return `${mmss(met.tlen)} left`;
+  if((st.paused||hw===false)&&st.tLeft!=null) return `${mmss(Math.ceil(st.tLeft))} left`; // paused, in Drill or on the highway
   if(st.timeUp) return `Done: ${mmss(st.timeUp)}`;
   return '';
 }
@@ -4154,8 +4155,9 @@ function exStartNow(o){
   stopMet(); st.paused=false; st.sheet=false; st.picking=false; st.bnew=null; st.edit=null; st.pmenu=null;
   if(st.gp&&st.gp.tab&&!(E.tab&&st.gp.name===tabName(s))) tabPutBack(); // a tab gives the highway back to the song file
   st.ex={rid:o.rid||null,uid:o.uid||null,ex:o.ex,base:s,goal:s.goal};
-  if(E.tab){saved.timer=0; st.gpErr=''; if(tabOpen(s)) gpLoopApply(); else toDrill(); return;}
-  if(E.loop){saved.timer=0; st.gpErr=''; if(gpLoopReady(s)) gpLoopApply(); else toDrill(); return;}
+  if(E.tab||E.loop){saved.timer=+s.timer||0; st.tLeft=null; st.timeUp=0;} // a tab or song loop runs on its own timer too
+  if(E.tab){st.gpErr=''; if(tabOpen(s)) gpLoopApply(); else toDrill(); return;}
+  if(E.loop){st.gpErr=''; if(gpLoopReady(s)) gpLoopApply(); else toDrill(); return;}
   if(isQuiz(E)){ if(st.mode!==s.quiz) setMode(s.quiz); else render(); return; }
   saved.timer=+s.timer||0; st.tLeft=null; st.timeUp=0; // each exercise runs on its own timer, or none
   if(E.id==='songs'){
@@ -4697,7 +4699,7 @@ function sumList(E,s){
   return out;
 }
 const sumChips=(E,s)=>`<span class="sumc">${sumList(E,s).map(x=>`<span class="chip sm">${esc(x)}</span>`).join('')}</span>`;
-const goalText=(E,s)=>E.loop?`speed ${s.now||s.from}% now, up to ${s.to}%`:(E.id==='songs'?'each song’s own tempo':`goal ${s.goal}${isQuiz(E)?'% right':' bpm'}`)+(!isQuiz(E)&&+s.timer?` · ⏱ ${timeLabel(s.timer)}`:'');
+const goalText=(E,s)=>(E.loop?`speed ${s.now||s.from}% now, up to ${s.to}%`:E.id==='songs'?'each song’s own tempo':`goal ${s.goal}${isQuiz(E)?'% right':' bpm'}`)+(!isQuiz(E)&&+s.timer?` · ⏱ ${timeLabel(s.timer)}`:'');
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.pmenu){const m=st.pmenu; st.pmenu=null; if(st.mode==='practice') render(); else renderEx();
   const n=document.querySelector(`[data-act="pmenu"][data-m="${m}"]`); if(n) n.focus(); e.stopPropagation();} },true);
 document.addEventListener('click',e=>{ if(st.pmenu&&!e.target.closest('.smenu,[data-act="pmenu"]')&&!e.target.closest('button')){st.pmenu=null; if(st.mode==='practice') render(); else renderEx();} });
@@ -5239,8 +5241,9 @@ const onChange=e=>{
   if(e.target.id==='exName'){const r=openRoutine(), v=e.target.value.trim(); if(r&&v&&v!==r.name){r.name=v.slice(0,60); touch(r);} render(); return;}
   if(e.target.dataset.ectm){if(st.cedit){st.cedit.d.timer=+e.target.value||0; render();} return;}
   if(e.target.dataset.tm){saved.timer=+e.target.value||0; save(); // a new time starts now
-    if(st.playing){met.tlen=saved.timer; met.endAt=saved.timer?ac.currentTime+saved.timer:0; met.ending=false;}
-    else{st.tLeft=st.paused&&saved.timer?saved.timer:null; st.timeUp=0;}
+    if(st.playing||st.gp&&st.gp.playing){met.tlen=saved.timer; met.endAt=saved.timer?ac.currentTime+saved.timer:0; met.ending=false; if(st.gp) st.gp.stopAt=0;}
+    else{st.tLeft=(st.paused||st.gp&&st.tLeft!=null)&&saved.timer?saved.timer:null; st.timeUp=0;}
+    {const L=gpLoopS(); if(L){L.timer=saved.timer; const it=gpLoopItem(); if(it){it.set={...it.set,timer:saved.timer}; touch(LOG.routines[st.ex.rid]); saveLog();}}} // a session's tab or song loop keeps its own time
     document.querySelectorAll('select[data-tm]').forEach(x=>{if(x!==e.target) x.value=String(saved.timer);}); // the play bar and Customize show the same time
     if(st.ex&&!st.edit) renderEx(); // a session's exercise offers to keep the new time
     updTimer(); return;}
@@ -5781,7 +5784,7 @@ const TIPS=[
  ['[data-set="guide"]',()=>GUIDE_TIP[D.guide]],
  ['[data-act="slower"]',()=>'4 bpm slower.'],
  ['[data-act="faster"]',()=>'4 bpm faster.'],
- ['.tsel',()=>`<b>Timer</b>: play for this long, then end cleanly. A scale line finishes its run up and down and ends on the root; chords finish the current time through the changes. Pause keeps the time that's left.${saved.timer?` Set to ${mmss(saved.timer)}.`:''}`],
+ ['.tsel',()=>`<b>Timer</b>: play for this long, then end cleanly. A scale line finishes its run up and down and ends on the root; chords finish the current time through the changes; on the note highway a loop finishes its pass and a song the bar it's in. Pause keeps the time that's left.${saved.timer?` Set to ${mmss(saved.timer)}.`:''}`],
  ['[data-act="tap"]',()=>`${tapWord()} this a few times in rhythm to set the tempo.`],
  ['[data-set="sub"]',()=>D.line==='prog'?'How many arpeggio notes to play per beat.':'How many drill notes to play per beat.'],
  ['[data-act="play"]',()=>st.playing?'Pause. Shortcut: space':st.paused?'Resume with a one-bar count-in, repeating the bar you paused in. Shortcut: space':'Start, with a one-bar count-in. Shortcut: space'],
@@ -6928,18 +6931,19 @@ function gpPlay(){
   q=g.bars[gpBarAt(q)].q0; // like Drill, play counts in and starts from the top of the bar
   const b=g.bars[gpBarAt(q)], beat=gpBeatQ(b), n=Math.round((b.q1-b.q0)/beat)||4, spb=beat/gpRate(q), t0=ac.currentTime+0.15+n*spb;
   g.cur=q; g.count={t0,n,spb}; g.lap={t0,q0:q,sq:q}; g.next=null; g.playing=true;
+  met.tlen=st.tLeft!=null?st.tLeft:(saved.timer||0); met.endAt=met.tlen?t0+met.tlen:0; met.ending=false; g.stopAt=0; st.tLeft=null; st.timeUp=0; // the timer, as Drill's: it runs from Go
   if(saved.sound) for(let k=n;k>=1;k--) click(t0-k*spb,k===n?1760:1175,k===n?0.4:0.25); // a bar's count-in, always heard
   g.timer=setInterval(gpSchedule,25); gpSchedule();
   cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame);
   render();
 }
-function gpPause(){const g=st.gp; if(!g||!g.playing) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null; g.next=null; render();}
-function gpStop(){const g=st.gp; if(!g) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null;}
+function gpPause(){const g=st.gp; if(!g||!g.playing) return; st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null; g.next=null; render();}
+function gpStop(){const g=st.gp; if(!g) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
 const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
 function gpSchedule(){
   // queue the clicks and notes of the next 0.15 seconds; at the loop's end, the next lap starts at the loop's start
   const g=st.gp; if(!g||!g.playing) return;
-  const until=ac.currentTime+0.15;
+  const until=g.stopAt?Math.min(ac.currentTime+0.15,g.stopAt-1e-3):ac.currentTime+0.15; // time's up: nothing past where it stops
   for(let guard=0;guard<4;guard++){
     const L=g.next||g.lap, end=gpEnd(), tEnd=gpTimeOf(L,end), qTo=Math.min(end,gpQAt(L,until));
     if(qTo>L.sq) gpQueue(L,L.sq,qTo), L.sq=qTo;
@@ -6976,13 +6980,16 @@ function gpFrame(){
   const g=st.gp; if(!g||!g.playing) return;
   const now=ac.currentTime;
   if(g.next&&now>=g.next.t0){g.lap=g.next; g.next=null;}
+  if(g.stopAt&&now>=g.stopAt){const len=saved.timer||1; g.cur=g.loop?gpStart():Math.min(g.total,gpQAt(g.lap,g.stopAt-1e-3)); gpStop(); st.timeUp=len; render(); return;}
   if(g.endAt&&now>=g.endAt&&!g.loop){g.cur=g.total; g.endAt=0; gpStop(); render(); return;}
   g.cur=now<g.lap.t0?g.lap.q0:Math.min(gpEnd(),gpQAt(g.lap,now));
-  gpDraw(); g.raf=requestAnimationFrame(gpFrame);
+  if(met.endAt&&now>=met.endAt&&!met.ending){ // time's up: a loop finishes its pass, a song the bar it's in, as Drill finishes its run
+    met.ending=true; g.stopAt=g.loop?(g.next?g.next.t0:gpTimeOf(g.lap,gpEnd())):gpTimeOf(g.lap,Math.min(gpEnd(),g.bars[gpBarAt(g.cur)].q1)); }
+  updTimer(); gpDraw(); g.raf=requestAnimationFrame(gpFrame);
 }
 function gpSeek(q){ // jump while playing or stopped
   const g=st.gp; g.cur=Math.max(0,Math.min(g.total,q)); g.win=gpWinFor(g.cur,g.win);
-  if(g.playing){ g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; }
+  if(g.playing){ g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;} } // time's up already: work out where it stops again
   gpDraw();
 }
 
@@ -7491,7 +7498,7 @@ function gpPanelHTML(){
       <button class="icon" data-act="gpfast" aria-label="Faster" data-tip="Faster: 5% more of the file’s tempo.">+</button>
       <button class="btn primary play" data-act="play">${g.playing?'❚❚ Pause':'▶ Play'}</button>
       ${!g.playing&&g.cur>gpStart()+1e-6?'<button class="icon" data-act="gprestart" aria-label="Restart from the top" data-tip="Back to the start (of the loop, if there is one).">⏮</button>':''}
-      ${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
+      ${timerHTML()}${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
       <button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog" data-tip="The click and the notes you hear.">⚙</button></div>
     ${setsHTML()}`;
 }
@@ -7533,7 +7540,7 @@ function gpAct(act,b){
     case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
     case 'gpfing': saved.gpFing=b.dataset.v==='1'; save(); render(); return true;
     case 'gpslow': case 'gpfast': if(gpSyncOn()) return true; saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
-      if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0;} render(); return true;
+      if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;}} render(); return true;
     case 'gprestart': gpSeek(gpStart()); render(); return true;
     case 'gpwhole': g.loop=null; render(); return true;
     case 'gpsync': gpStop(); g.sync=!gpSyncOn(); g.taps=[]; g.count=null; st.gpErr=''; render(); return true;
@@ -8242,7 +8249,7 @@ function tuScreen(lean){
         chordNamesFrom:g.chordSrc.from==='tab'?'the tab\'s own chord_names':g.chordSrc.from==='file'?`the file, on ${g.chordSrc.track}`:g.chordSrc.from==='both'?`the file where it has them, else worked out from ${g.chordSrc.track}'s notes`:`worked out from ${g.chordSrc.track}'s notes`}:{}),barsOnHighway:vis.length?`${Math.min(...vis)}–${Math.max(...vis)}`:'',
       ...(gpFingOn()?{fingerColors:'on: each dot is colored by the finger fretmap works out for it (one finger a fret, the index at the lowest fret of the hand, fewest shifts; chords as their chord diagram), not by degree. '+GP_FN.map((t,i)=>`${t} ${['pearl','blue','green','purple','coral'][i]}`).join(', ')+(()=>{const ns=g.ev.filter(e=>g.cur>=e.q0&&g.cur<e.q1).flatMap(e=>e.notes.filter(n=>!n.tie&&!n.dead)); return ns.length?`. At the now line: ${ns.map(n=>`string ${n.s} fret ${n.f}: ${n.fg?'finger '+GP_FN[n.fg]:'open'}`).join('; ')}`:'';})()}:{}),
       loop:g.loop?`${LP?LP.name+', ':''}bars ${g.bars[g.loop[0]].bi+1} to ${g.bars[g.loop[1]].bi+1}`:'whole song',
-      ...(()=>{const t=safe(()=>gpSheetText()); return t?{notation:t}:{};})(),speed:gpSyncOn()?`100% of ${g.song.tempo} bpm, playing along with a recording (start together, tap to align, nudges)`:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
+      ...(()=>{const t=safe(()=>gpSheetText()); return t?{notation:t}:{};})(),timer:timerText()||(saved.timer?`${timeLabel(saved.timer)}, starts at Play`:'none'),speed:gpSyncOn()?`100% of ${g.song.tempo} bpm, playing along with a recording (start together, tap to align, nudges)`:`${Math.round(saved.gpSpeed*100)}% of ${g.song.tempo} bpm`,...(st.gpErr?{error:st.gpErr}:{})};});
   else if(st.mode==='drill') o.drill=safe(()=>{
     const d={state:st.playing?(st.count?`count-in, ${st.count}`:'playing'):st.paused?'paused':'stopped',tempo:`${saved.bpm} bpm`};
     if((st.playing||st.paused)&&st.idx>=0&&st.seq[st.idx]) d.at=lpWhere(st.idx);
@@ -9181,7 +9188,7 @@ function gpLoopClean(){
   if(at>=s.to){s.now=s.to; exRunMark(); saveLog(); tuLinkLoop(s,true); render(); return;}
   s.now=Math.min(s.to,Math.max(at,s.now||s.from)+s.step); saved.gpSpeed=s.now/100; save(); tuLinkLoop(s,false);
   const it=gpLoopItem(); if(it){it.set={...it.set,now:s.now}; touch(LOG.routines[st.ex.rid]);}
-  if(st.gp.playing){const q=st.gp.cur; st.gp.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; st.gp.next=null; st.gp.endAt=0;}
+  if(st.gp.playing){const q=st.gp.cur; st.gp.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; st.gp.next=null; st.gp.endAt=0; if(met.ending){met.ending=false; st.gp.stopAt=0; met.endAt=ac.currentTime;}}
   render();
 }
 function gpLoopHeadHTML(){
