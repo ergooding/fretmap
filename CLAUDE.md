@@ -196,6 +196,15 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   `met.endAt`, `met.ending`, `st.tLeft`, `st.timeUp`. `gpPlay` starts it at Go; `gpFrame` at time up sets `g.stopAt` (the loop's
   pass end, else the bar's end), `gpSchedule` queues nothing past it; `gpPause` keeps what's left. A tab or song loop item keeps
   its own `timer` in its set (written on change, read by `exStartNow`).
+- Highway practice log (Evan, 2026-12-14; block `// ---- the highway's practice log`): every run is a `LOG` entry like a Drill
+  run (`gpLogBegin` at Play, Start together and Tap; `gpLogEnd` from `gpPause`/`gpStop`): `skill` `gp:<fid>:<track>:<a-b|all>` or
+  `tab:<slug>:…` (kind `gp`, `gpSkill`), `secs` (paused time not counted), `passes`, `pct`/`bpm` [first, last], `bars`, `song`,
+  `acc`, `grade`, `clean`/`cleanPct`. A pass counts when a lap ran from the loop's start to its end (`g.passOk`; `gpSeek` and a
+  mid-loop Play make it partial, speed changes don't); time-up at a pass end counts it. Same loop again within `GP_RESUME` (2 min)
+  carries on the entry (a stretch). Evan marks a whole stretch, not passes (he picked three answers, 2026-12-14; mockup
+  https://claude.ai/artifact/EpDGKtjNVpjZyQPAQ8VdHG): `gpPassHTML` in the play bar (`.pbar.gp` wraps on a desktop) shows passes and
+  time and Clean / Mostly / Not yet (`gpGrade`, action `gpgrade`, C key = Clean). Clean on a song loop or tab item sets `g.pend`,
+  applied by `gpSchedule` at the next lap; `gpLogPass` then starts a new stretch (`g.noMerge`). `gpRunNow` = the stretch so far.
 - Finger colors (Evan, 2026-12-14): **Finger colors** Off/On in the song header (`saved.gpFing`, action `gpfing`, legend
   `gpFingLegend` beside it while on). `gpFingers(g,srcOf)` (run by `gpBuild`) sets `n.fg` (0 open, 1-4, null dead) on every
   `g.ev` note: a shortest path over hand positions (index at fret p, one finger a fret, a stretch one past either end costs 2, a
@@ -290,7 +299,7 @@ future feature that listens to the guitar.
   bars are text beats `<length>:<notes>` (`8:6/0+5/2`, string 1 the highest; h, s, b1, ~, pm, =, x). `tabParse` checks it
   (bar sums, one note a string, a hold-able span, h/s need a next note); `tabSong` makes a gpRead-shaped song, `tabOpen` puts
   it on the highway as `st.gp` with `tab:true`, keeping the open song file in `st.gp.keep`; `tabPutBack` (from `exEnd`, the
-  next exercise, ✕ or opening a file) restores the file, key and tuning. `gpLoopS`/`gpLoopApply`/`gpLoopClean` serve both
+  next exercise, ✕ or opening a file) restores the file, key and tuning. `gpLoopS`/`gpLoopApply`/`gpGrade` serve both
   song loops and tabs. The tutor: item `ex:'tab'` (title, tempo, time, bars, from, to, step; `tuSetOf` adds the neck's
   tuning and the track's capo), `song_info` what `tab` (`tabFromSong`: the open track's bars as tab, `simplify` beats,
   first_note, top_note, bass_note, no_effects done in code), `tabAscii` draws it on the card and in the builder. Tools and
@@ -339,14 +348,14 @@ future feature that listens to the guitar.
   key they were made in (`applyBuild` reads `fam`/`mode`).
 - Song loop: session item `ex:'gploop'` (`GPLOOP_EX`, not in the library): `set` = file name, track, `a`/`b` (bar
   numbers), `from`/`to`/`step` (% of the file's tempo), `now`. `gpView` shows the highway for it; `gpLoopApply` sets the
-  track, loop and speed; `gpLoopClean` steps the speed and marks the item done at the top; without the file,
+  track, loop and speed; `gpGrade` (Clean) steps the speed and marks the item done at the top; without the file,
   `gpLoopNeedHTML` asks for it and `gpOpenFile` hands back to `gpLoopOpened`.
 - Memory (Evan, 2026-12-13: leverage the conversations, not just the exercise history, with an easy way to correlate the
   two; block `// ---- the tutor's memory`). `tuAbout()` tags each message with what was open (song id and name, file, the loop's
   or view's bars, the chords in them, Drill's skill id, the session item, `after` = a result played in the last 20 minutes).
   `tuSend` passes the reply to `tuHReply`, which keeps its gist (`a`) and the reply's `Note: ` line (`note`); `tuParas` shows
   that line as "Remembered: …". Results link back: `logStop` calls `tuLinkEntry` (the conversation whose proposal the running
-  session came from, otherwise one within `GAP` before it) and `gpLoopClean` calls `tuLinkLoop`. Tools `practice_history`
+  session came from, otherwise one within `GAP` before it) and `gpGrade` calls `tuLinkLoop`. Tools `practice_history`
   (`tuPractice`: recent, tempo_trend, stale, hardest_changes, each worked out from `LOG` plus the notes) and `recall`
   (`tuRecall`: BM25 over said, answer, note and tags, other conversations only, each with `tuConvResults`). The context's
   `notesAboutWhatIsOpen` (`tuNotesHere`) carries earlier notes about the open song or drill. Keep all of it local: never

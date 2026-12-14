@@ -348,7 +348,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       X.tuShow(true); X.tuRender(); ok(/fretmap screen at/.test(T().querySelector('#tuCtx').textContent),`${L} what the tutor is sent shows the screen`); if(!wide) X.tuShow(false); }
     click(d.querySelector('[data-act=exnext]')); const g=X.gp;
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&!d.getElementById('hw').hidden&&g.loop&&g.loop.join()==='8,9'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9,`${L} song loop opens`,JSON.stringify([g&&g.loop,X.saved.gpSpeed]));
-    click(d.querySelector('#exhead [data-tu=gpclean]')); ok(Math.abs(X.saved.gpSpeed-0.65)<1e-9&&r.items[2].set.now===65,`${L} clean pass speeds up`,X.saved.gpSpeed);
+    { // the stretch on the loop is counted as it plays; marking it clean speeds up from the top of the next pass
+      const run=secs=>{const stop=w.__now+secs; while(w.__now<stop){w.__now+=0.02; X.gpSchedule(); X.gpFrame();}};
+      ok(d.querySelector('#pbar [data-act=gpgrade][data-v=clean]')?.disabled,`${L} nothing to mark before playing`);
+      X.gpPlay(); w.clearInterval(g.timer); run(25); const r0=X.gpRunNow();
+      ok(r0&&r0.passes===2&&/2 passes/.test(d.getElementById('gppass')?.textContent||''),`${L} song loop passes counted`,JSON.stringify(r0&&{p:r0.passes,s:r0.secs}));
+      click(d.querySelector('#pbar [data-act=gpgrade][data-v=mostly]')); ok(Math.abs(X.saved.gpSpeed-0.6)<1e-9&&g.pend==null&&g.lg.grade==='mostly'&&!g.lg.clean,`${L} mostly: logged, no speed-up`);
+      click(d.querySelector('#pbar [data-act=gpgrade][data-v=clean]')); ok(Math.abs(X.saved.gpSpeed-0.6)<1e-9&&Math.abs(g.pend-0.65)<1e-9&&r.items[2].set.now===65&&g.lg.clean&&g.lg.grade==='clean'&&d.querySelector('#pbar [data-act=gpgrade][data-v=clean][aria-pressed=true]'),`${L} clean stretch waits for the next pass`,JSON.stringify([X.saved.gpSpeed,g.pend]));
+      run(10); ok(Math.abs(X.saved.gpSpeed-0.65)<1e-9&&g.pend==null&&g.lg&&!g.lg.clean&&X.lg.last.clean&&X.lg.last.grade==='clean'&&X.lg.last.cleanPct===60&&X.lg.last.passes>=2,`${L} clean stretch speeds up`,JSON.stringify([X.saved.gpSpeed,X.lg.last]));
+      X.gpPause(); }
     ok(!BAD_TEXT.test(d.querySelector('.app').textContent),`${L} song loop text`);
     ok(wide?!T().hidden:T().hidden,`${L} tutor after accept`); if(!wide) click(d.getElementById('tutorBtn'));
     // bad proposals: one retry with the errors, then refused

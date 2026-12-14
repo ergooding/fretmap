@@ -584,6 +584,16 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .tleft:empty{display:none}
 .pcount{flex:1;min-width:0;align-self:center;font-size:.9rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .pcount:empty{display:none}
+.gppass{display:inline-flex;align-items:center;gap:8px;align-self:center;flex-wrap:wrap}
+.gptally{font-size:.82rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gptally b{color:var(--ink);font-weight:600}
+.gpgrade{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.gpg{border:0;background:none;padding:6px 11px;font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink)}
+.gpg+.gpg{border-left:1px solid var(--line)}
+.gpg.ok{color:var(--good);font-weight:600}
+.gpg[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.gpg.ok[aria-pressed="true"]{background:var(--good);color:#fff}
+.gpg:disabled{opacity:.55;cursor:default}
 .pcount b{color:var(--ink)}
 .pcount b.on{color:var(--bg);background:var(--ink);border-radius:5px;padding:0 4px}
 .pcount .gh{opacity:.6}
@@ -1135,6 +1145,8 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .loopchip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--gold);border-radius:999px;padding:2px 4px 2px 12px;background:color-mix(in srgb,var(--gold) 14%,var(--surface));font-size:.85rem;white-space:nowrap}
 .loopchip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:var(--ink);font:inherit}
 .gpkeys{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.app.wide .pbar.pin .gpkeys{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.app.wide .pbar.pin.gp{flex-wrap:wrap} /* the highway's bar has more in it: a second row rather than spilling out */
 .gpfile{display:flex;gap:6px;align-items:center;min-width:0}
 .gpk{font-weight:700;color:var(--ink);font-size:.8rem;white-space:nowrap}
 .gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
@@ -4039,7 +4051,7 @@ const EXS=[
   {id:'quiz',name:'Interval quiz',grp:'Ear',unit:'quizzes',
     rows:[{k:'quiz',name:'Quiz',all:()=>[['name','Name it'],['find','Find it']]}],def:{quiz:'name',goal:90}}];
 const EX_BY=Object.fromEntries(EXS.map(E=>[E.id,E]));
-const GPLOOP_EX={id:'gploop',name:'Song loop',grp:'',unit:'loops',rows:[],def:{from:60,to:85,step:5},loop:true}; // bars of a Guitar Pro file, faster after each clean pass (the tutor makes these)
+const GPLOOP_EX={id:'gploop',name:'Song loop',grp:'',unit:'loops',rows:[],def:{from:60,to:85,step:5},loop:true}; // bars of a Guitar Pro file, faster after each clean stretch (the tutor makes these)
 function userEx(id){ // a setup you saved: an exercise of its own, with one ✓ for the whole setup
   const u=/^u:/.test(id||'')&&LOG.exuser&&LOG.exuser[id.slice(2)]; if(!u||u.gone) return null;
   return {id,name:u.name,grp:'Yours',unit:'setups',rows:[],def:{...u.set},user:u};
@@ -6905,7 +6917,7 @@ function gpSyncStart(){ // Start together: a bar's count-in to Go, then the song
   const now=ac.currentTime, off=(gpSyncData().off||0)/1000; let go=now+0.15+n*spb; if(go+off<now+0.15) go+=now+0.15-(go+off);
   g.cur=q; g.count={t0:go,n,spb}; g.lap={t0:go+off,q0:q,sq:q}; g.next=null; g.endAt=0; g.playing=true;
   if(saved.sound) for(let k=n;k>=1;k--) click(go-k*spb,k===n?1760:1175,k===n?0.4:0.25);
-  g.timer=setInterval(gpSchedule,25); gpSchedule(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
+  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
 }
 function gpTap(){ // Tap to align: beat 1 of four bars in a row, from the bar at the now line
   const g=st.gp; if(!g) return; ensureAC(); const t=ac.currentTime;
@@ -6915,7 +6927,7 @@ function gpTap(){ // Tap to align: beat 1 of four bars in a row, from the bar at
   const L0={t0:0,q0:B[u0].q0}, c=g.taps.reduce((a,x,k)=>a+x-gpTimeOf(L0,B[u0+k].q0),0)/4;
   g.taps=[]; st.gpErr=''; const lap={t0:c,q0:B[u0].q0,sq:B[u0+4].q0};
   g.lap=lap; g.next=null; g.endAt=0; g.count=null; g.playing=true; g.cur=gpQAt(lap,t);
-  g.timer=setInterval(gpSchedule,25); gpSchedule(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
+  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
 }
 function gpFromBar(){ // where a nudge from here starts: the section the now line is in, or its bar when there are no sections
   const g=st.gp, B=g.bars; let u=gpBarAt(Math.max(0,Math.min(g.cur,g.total-1e-6)));
@@ -6954,13 +6966,99 @@ function gpPlay(){
   g.cur=q; g.count={t0,n,spb}; g.lap={t0,q0:q,sq:q}; g.next=null; g.playing=true;
   met.tlen=st.tLeft!=null?st.tLeft:(saved.timer||0); met.endAt=met.tlen?t0+met.tlen:0; met.ending=false; g.stopAt=0; st.tLeft=null; st.timeUp=0; // the timer, as Drill's: it runs from Go
   if(saved.sound) for(let k=n;k>=1;k--) click(t0-k*spb,k===n?1760:1175,k===n?0.4:0.25); // a bar's count-in, always heard
-  g.timer=setInterval(gpSchedule,25); gpSchedule();
+  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin();
   cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame);
   render();
 }
-function gpPause(){const g=st.gp; if(!g||!g.playing) return; st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null; g.next=null; render();}
-function gpStop(){const g=st.gp; if(!g) return; clearInterval(g.timer); cancelAnimationFrame(g.raf); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
+function gpPause(){const g=st.gp; if(!g||!g.playing) return; gpLogEnd(g); st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); g.playing=false; g.count=null; g.next=null; render();}
+function gpStop(){const g=st.gp; if(!g) return; gpLogEnd(g); clearInterval(g.timer); cancelAnimationFrame(g.raf); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
 const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
+// ---- the highway's practice log (Evan, 2026-12-14): each run is a practice log entry, like a Drill run: the time played (pauses
+// not counted), whole passes of the loop, the speed and the bars. Playing the same loop again within GP_RESUME carries on the
+// same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
+// a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
+const GP_RESUME=2*60e3;
+const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-'):'all';};
+const gpAtStart=q=>Math.abs(q-gpStart())<1e-6;
+const gpPct=()=>gpSyncOn()?100:Math.round(saved.gpSpeed*100);
+const gpBpmNow=()=>Math.round(gpBpm(gpStart())*gpPct()/100);
+const gpSlug=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'file';
+function gpSkill(){ // what the log calls this: the song (or tab), the track and the bars
+  const g=st.gp, B=g.bars, L=g.loop, a=L?B[L[0]].bi+1:1, b=L?B[L[1]].bi+1:(g.song.bars||[]).length||1, bars=L?`${a}-${b}`:'all';
+  const where=!L?'whole song':a===b?`bar ${a}`:`bars ${a}–${b}`;
+  if(g.tab){ const n=String(g.name||'').replace(/^Tab: /,'')||'tab', whole=!L||L[0]===0&&L[1]===B.length-1;
+    return {id:`tab:${gpSlug(n)}:${whole?'all':bars}`,name:`Tab “${n}”${whole?'':`, ${where}`}`,a,b}; }
+  const sid=g.fid&&gpSongOf(g.fid), tr=g.song.tracks[g.ti], title=sid?LOG.skills[sid].name:(g.song.title||g.name);
+  return {id:`gp:${g.fid||gpSlug(g.name)}:${g.ti}:${bars}`,name:`${title}${tr&&tr.name?` (${tr.name})`:''}, ${where}`,a,b,song:sid||null};
+}
+function gpLogBegin(){
+  const g=st.gp; if(!g||!g.playing) return; if(g.lg) gpLogEnd(g);
+  const sk=gpSkill(), p=gpPct(), b=gpBpmNow();
+  g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b]};
+  if(g.noMerge){g.lg.fresh=true; g.noMerge=false;} // after a clean stretch sped up, the next one is its own
+  g.passOk=!!g.lap&&gpAtStart(g.lap.q0);
+}
+function gpLogPass(){ // the lap that just ended: a whole pass, unless it began part way in
+  const g=st.gp; if(!g||!g.lg) return;
+  const pct=g.passPct||gpPct(), bpm=g.passBpm||gpBpmNow(); g.passPct=g.passBpm=0; // the speed the pass was played at
+  if(g.passOk){ g.lg.passes++; g.lg.pct[1]=pct; g.lg.bpm[1]=bpm; }
+  g.passOk=true;
+  if(g.sped){ g.sped=false; const e=g.lg; e.pct[1]=pct; e.bpm[1]=bpm; g.noMerge=true; gpLogEnd(g); gpLogBegin(); render(); } // a clean stretch sped up: a new stretch at the new speed
+  else renderGpPass();
+}
+function gpLogEnd(g){ // the run stops (pause, stop, time up, another file or tab): into the log
+  const e=g&&g.lg; if(!e) return; g.lg=null;
+  const t=now(), secs=Math.round((t-e.t0)/1000);
+  if(g===st.gp&&!g.noMerge){e.pct[1]=gpPct(); e.bpm[1]=gpBpmNow();}
+  const prev=g.lgLast&&findEntry(g.lgLast);
+  if(!e.fresh&&prev&&prev.skill===e.skill&&e.t0-(g.lgEnd||0)<=GP_RESUME){ // played again soon after: the same sitting
+    prev.secs+=secs; prev.passes=(prev.passes||0)+e.passes; prev.bpm[1]=e.bpm[1]; prev.pct[1]=e.pct[1];
+    if(e.graded) ['grade','clean','cleanPct'].forEach(k=>{if(e[k]!=null) prev[k]=e[k]; else delete prev[k];});
+    const s=LOG.sessions.find(s=>s.entries.includes(prev)); if(s) s.end=Math.max(s.end,t);
+    g.lgEnd=t; lg.last=prev; saveLog(); return;
+  }
+  if(secs<MIN_SECS&&!e.passes&&!e.grade) return;
+  if(!LOG.skills[e.skill]||LOG.skills[e.skill].name!==e.name) LOG.skills[e.skill]={kind:'gp',name:e.name,updated:t};
+  const out={id:rid('e'),skill:e.skill,t:e.t0,secs,bpm:e.bpm,pct:e.pct,passes:e.passes,bars:e.bars};
+  if(e.grade) out.grade=e.grade; if(e.clean) Object.assign(out,{clean:e.clean,cleanPct:e.cleanPct});
+  if(e.song) out.song=e.song; if(g.acc) out.acc=g.acc;
+  const s=sessionFor(e.t0); s.entries.push(out); s.end=Math.max(s.end,t);
+  g.lgLast=out.id; g.lgEnd=t; lg.last=out; saveLog(); tuLinkEntry(out);
+}
+function gpRunNow(){ // the stretch on this loop: the running entry plus the one it carries on, or the last one logged on it
+  const g=st.gp; if(!g) return null; const e=g.lg, prev=g.lgLast&&findEntry(g.lgLast);
+  const cont=!!prev&&(e?!e.fresh&&prev.skill===e.skill&&e.t0-(g.lgEnd||0)<=GP_RESUME:prev.skill===gpSkill().id);
+  if(!e&&!cont) return null;
+  const secs=(cont?prev.secs:0)+(e?Math.round((now()-e.t0)/1000):0), passes=(cont?prev.passes||0:0)+(e?e.passes:0);
+  return {secs,passes,grade:(e&&e.graded?e.grade:cont?prev.grade:e&&e.grade)||'',prev:cont?prev:null,e};
+}
+const gpCanMark=()=>{const g=st.gp; return !!g&&!!(g.loop||gpLoopS());};
+const GP_GRADES=[['clean','Clean'],['mostly','Mostly'],['notyet','Not yet']];
+function gpGrade(v){ // how the whole stretch on this loop went (Evan picked three answers, 2026-12-14); the same answer again takes it back
+  const g=st.gp, r=gpRunNow(); if(!g||!r) return;
+  const pct=r.e?gpPct():(r.prev.pct||[0,gpPct()])[1], bpm=r.e?gpBpmNow():r.prev.bpm[1], s=gpLoopS(), was=r.grade, to=was===v?'':v;
+  [r.e,r.prev].forEach(x=>{ if(!x) return; if(to) x.grade=to; else delete x.grade; if(x===r.e) x.graded=true;
+    if(to==='clean'){x.clean=bpm; x.cleanPct=pct;} else {delete x.clean; delete x.cleanPct;} });
+  if(r.prev) saveLog();
+  if(s&&(was==='clean')!==(to==='clean')){ // a session's song loop or tab: Clean makes the next stretch faster, up to the top speed; taking it back puts the speed back
+    const on=to==='clean', cur=s.now||s.from, sp=on?(pct>=s.to?s.to:Math.min(s.to,Math.max(pct,cur)+s.step)):(g.cleanWas!=null?g.cleanWas:cur);
+    if(on) g.cleanWas=cur; s.now=sp; tuLinkLoop(s,on&&pct>=s.to); if(on&&pct>=s.to){exRunMark(); saveLog();}
+    const it=gpLoopItem(); if(it){it.set={...it.set,now:s.now}; touch(LOG.routines[st.ex.rid]);}
+    if(Math.round(saved.gpSpeed*100)!==sp||g.pend!=null){
+      if(g.playing) g.pend=on?sp/100:null; // playing: from the top of the next pass, as a new stretch
+      else {saved.gpSpeed=sp/100; g.pend=null; g.noMerge=on; save();} // stopped: the next Play is a new stretch at the new speed
+    }
+  }
+  render();
+}
+function gpPassHTML(){ // the play bar's tally for this stretch, and how it went: Clean, Mostly, Not yet
+  if(!gpCanMark()) return ''; const r=gpRunNow(), n=r?r.passes:0, sp=gpLoopS()?', and the next stretch is faster':'';
+  const tip={clean:`This stretch on the loop was clean: logged clean at ${gpPct()}%${sp}. Shortcut: C.`,mostly:'Nearly clean: a slip or two. Logged, no speed-up.',notyet:'Not clean yet. Logged, no speed-up.'};
+  return `<span class="gppass" id="gppass"><span class="gptally"><b>${n} pass${n===1?'':'es'}</b> · <span id="gptime">${gpMinSec(r?r.secs:0)}</span></span>
+    <span class="gpgrade" role="group" aria-label="How did this stretch go?">${GP_GRADES.map(([v,l])=>`<button class="gpg${v==='clean'?' ok':''}" data-act="gpgrade" data-v="${v}" aria-pressed="${!!r&&r.grade===v}"${r?'':' disabled'} data-tip="${!r?'Play the loop: its time and passes are counted for you. Then say how the stretch went.':r.grade===v?'Click again to take it back.':tip[v]}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
+}
+const gpMinSec=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
+function renderGpPass(){const el=document.getElementById('gppass'); if(el) el.outerHTML=gpPassHTML();}
 function gpSchedule(){
   // queue the clicks and notes of the next 0.15 seconds; at the loop's end, the next lap starts at the loop's start
   const g=st.gp; if(!g||!g.playing) return;
@@ -6968,7 +7066,8 @@ function gpSchedule(){
   for(let guard=0;guard<4;guard++){
     const L=g.next||g.lap, end=gpEnd(), tEnd=gpTimeOf(L,end), qTo=Math.min(end,gpQAt(L,until));
     if(qTo>L.sq) gpQueue(L,L.sq,qTo), L.sq=qTo;
-    if(L.sq>=end-1e-9&&tEnd<until){ if(!g.loop){ if(!g.next) g.endAt=tEnd; return; } if(g.next) return; g.next={t0:tEnd,q0:gpStart(),sq:gpStart()}; continue; }
+    if(L.sq>=end-1e-9&&tEnd<until){ if(!g.loop){ if(!g.next) g.endAt=tEnd; return; } if(g.next) return; g.next={t0:tEnd,q0:gpStart(),sq:gpStart()}; g.passPct=gpPct(); g.passBpm=gpBpmNow();
+      if(g.pend!=null){saved.gpSpeed=g.pend; g.pend=null; g.sped=true; save();} continue; } // a clean stretch's speed-up starts with the next pass
     return;
   }
 }
@@ -7000,9 +7099,10 @@ function gpTone(n,t,dur){
 function gpFrame(){
   const g=st.gp; if(!g||!g.playing) return;
   const now=ac.currentTime;
-  if(g.next&&now>=g.next.t0){g.lap=g.next; g.next=null;}
-  if(g.stopAt&&now>=g.stopAt){const len=saved.timer||1; g.cur=g.loop?gpStart():Math.min(g.total,gpQAt(g.lap,g.stopAt-1e-3)); gpStop(); st.timeUp=len; render(); return;}
-  if(g.endAt&&now>=g.endAt&&!g.loop){g.cur=g.total; g.endAt=0; gpStop(); render(); return;}
+  if(g.next&&now>=g.next.t0){g.lap=g.next; g.next=null; gpLogPass();} // a lap of the loop is over
+  if(g.lg&&g.lg.lk!==gpLoopKey()) {gpLogEnd(g); gpLogBegin();} // another loop: its own entry
+  if(g.stopAt&&now>=g.stopAt){const len=saved.timer||1; if(g.loop) gpLogPass(); g.cur=g.loop?gpStart():Math.min(g.total,gpQAt(g.lap,g.stopAt-1e-3)); gpStop(); st.timeUp=len; render(); return;}
+  if(g.endAt&&now>=g.endAt&&!g.loop){gpLogPass(); g.cur=g.total; g.endAt=0; gpStop(); render(); return;}
   g.cur=now<g.lap.t0?g.lap.q0:Math.min(gpEnd(),gpQAt(g.lap,now));
   if(met.endAt&&now>=met.endAt&&!met.ending){ // time's up: a loop finishes its pass, a song the bar it's in, as Drill finishes its run
     met.ending=true; g.stopAt=g.loop?(g.next?g.next.t0:gpTimeOf(g.lap,gpEnd())):gpTimeOf(g.lap,Math.min(gpEnd(),g.bars[gpBarAt(g.cur)].q1)); }
@@ -7010,7 +7110,7 @@ function gpFrame(){
 }
 function gpSeek(q){ // jump while playing or stopped
   const g=st.gp; g.cur=Math.max(0,Math.min(g.total,q)); g.win=gpWinFor(g.cur,g.win);
-  if(g.playing){ g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;} } // time's up already: work out where it stops again
+  if(g.playing){ g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; g.passOk=gpAtStart(g.cur); if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;} } // time's up already: work out where it stops again
   gpDraw();
 }
 
@@ -7435,6 +7535,7 @@ function gpMarkBars(){
   if(pc){ const C=g.playing&&g.count&&ac&&ac.currentTime<g.count.t0?g.count:null;
     if(C){const k=Math.min(C.n,Math.max(1,C.n-Math.ceil((C.t0-ac.currentTime)/C.spb)+1)); pc.innerHTML=`Count-in <b class="on">${k}</b>`;} else if(pc.textContent) pc.innerHTML=''; }
   const bv=document.getElementById('bpmVal'); if(bv) bv.textContent=Math.round(gpBpm(Math.max(0,g.cur))*(gpSyncOn()?1:saved.gpSpeed));
+  const tm=document.getElementById('gptime'); if(tm&&g.lg){const x=gpMinSec((gpRunNow()||{secs:0}).secs); if(tm.textContent!==x) tm.textContent=x;}
   gpOv();
 }
 // the whole song in one strip: sections from the file's markers, how many notes each bar has, the loop in gold,
@@ -7532,13 +7633,13 @@ const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}<
 function gpPanelHTML(){
   const g=st.gp, spd=Math.round(saved.gpSpeed*100), P=g.loop&&g.parts.find(p=>p.a===g.loop[0]&&p.b===g.loop[1]);
   const chip=g.loop?`<span class="loopchip" id="gpLoopChip"><span>Looping ${P?esc(P.name)+', ':''}bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}</span><button data-act="gpwhole" aria-label="Stop looping: play the whole song" data-tip="Stop looping: play the whole song.">✕</button></span>`:'';
-  return `<div class="pbar${wide?' pin':''}" id="pbar">
+  return `<div class="pbar gp${wide?' pin':''}" id="pbar">
       <button class="icon" data-act="gpslow" aria-label="Slower" data-tip="Slower: 5% less of the file’s tempo.">−</button>
       <span class="bpm gpspd"><span id="bpmVal">${Math.round(gpBpm(Math.max(0,g.cur))*(gpSyncOn()?1:saved.gpSpeed))}</span><small>bpm, ${gpSyncOn()?100:spd}%</small></span>
       <button class="icon" data-act="gpfast" aria-label="Faster" data-tip="Faster: 5% more of the file’s tempo.">+</button>
       <button class="btn primary play" data-act="play">${g.playing?'❚❚ Pause':'▶ Play'}</button>
       ${!g.playing&&g.cur>gpStart()+1e-6?'<button class="icon" data-act="gprestart" aria-label="Restart from the top" data-tip="Back to the start (of the loop, if there is one).">⏮</button>':''}
-      ${timerHTML()}${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
+      ${timerHTML()}${gpPassHTML()}${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
       <button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog" data-tip="The click and the notes you hear.">⚙</button></div>
     ${setsHTML()}`;
 }
@@ -7579,13 +7680,14 @@ function gpAct(act,b){
     case 'gpplayacc': gpOpenSong(b.dataset.id,saved.gpAcc||'strum'); return true;
     case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
     case 'gpfing': saved.gpFing=b.dataset.v==='1'; save(); render(); return true;
-    case 'gpslow': case 'gpfast': if(gpSyncOn()) return true; saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
+    case 'gpslow': case 'gpfast': if(gpSyncOn()) return true; g.pend=null; saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
       if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;}} render(); return true;
     case 'gprestart': gpSeek(gpStart()); render(); return true;
     case 'gpwhole': g.loop=null; render(); return true;
     case 'gpsync': gpStop(); g.sync=!gpSyncOn(); g.taps=[]; g.count=null; st.gpErr=''; render(); return true;
     case 'gpsyncgo': gpSyncStart(); return true;
     case 'gptap': gpTap(); return true;
+    case 'gpgrade': gpGrade(b.dataset.v); return true;
     case 'gpnud':{ const w=b.dataset.w, S=gpSyncData(), v=w==='off'?S.off||0:S.from[gpFromBar()]||0; gpSyncSet(w,v+(+b.dataset.d)); return true;}
     case 'gpnudx': gpSyncSet(b.dataset.u,0); return true;
     case 'gpzoom': gpZoomTo(+b.dataset.z); return true;
@@ -7631,6 +7733,7 @@ document.addEventListener('keydown',e=>{
   if(!gpOn()||st.mode!=='drill'||!gpView()||typingIn(e.target)||e.metaKey||e.ctrlKey||e.altKey||cpOpen_()||!document.getElementById('gloss').hidden) return;
   const k=e.key;
   if(gpSyncOn()&&(k==='t'||k==='T'||k==='['||k===']')){ e.preventDefault(); e.stopImmediatePropagation(); if(k==='t'||k==='T') gpTap(); else gpSyncSet('off',(gpSyncData().off||0)+(k===']'?10:-10)); return; }
+  if((k==='c'||k==='C')&&gpCanMark()){ e.preventDefault(); e.stopImmediatePropagation(); gpGrade('clean'); return; }
   if(k!=='ArrowRight'&&k!=='ArrowLeft'&&k!=='+'&&k!=='='&&k!=='-') return;
   e.preventDefault(); e.stopImmediatePropagation();
   if(k==='ArrowRight'||k==='ArrowLeft') gpBarStep(k==='ArrowRight'?1:-1);
@@ -8471,7 +8574,8 @@ function tuLinkLoop(s,done){ try{ // a song loop or tab step is a result too: th
   const g=st.gp&&st.gp.tab?st.gp.keep:st.gp, t=now(), sid=g&&gpSongOf(g.fid);
   TUH.items.push({id:rid('x'),k:'res',t0:t,t,c:tuConvFor(t,st.ex&&st.ex.rid),what:st.ex.ex==='tab'?`tab “${s.title||'tab'}”`:`song loop bars ${s.a}–${s.b}`,
     songName:sid?LOG.skills[sid].name:g?(g.song.title||g.name):'',pct:s.now,to:s.to,done:!!done}); tuHSave(); }catch(err){} }
-const tuEntryText=e=>{const sk=LOG.skills[e.skill]; return `${dayText(e.t)}: ${sk?sk.name:e.skill}, ${Math.round(e.secs/60)||1} min at ${e.bpm[0]===e.bpm[1]?e.bpm[0]:`${e.bpm[0]}–${e.bpm[1]}`} bpm${e.clean?`, clean at ${e.clean}`:', not marked clean'}`;};
+const tuEntryText=e=>{const sk=LOG.skills[e.skill]; if(e.pct) return `${dayText(e.t)}: ${sk?sk.name:e.skill} on the highway, ${Math.round(e.secs/60)||1} min, ${e.passes||0} whole pass${e.passes===1?'':'es'} at ${e.pct[0]===e.pct[1]?e.pct[0]:`${e.pct[0]}–${e.pct[1]}`}% (${e.bpm[0]===e.bpm[1]?e.bpm[0]:`${e.bpm[0]}–${e.bpm[1]}`} bpm)${e.clean?`, marked clean at ${e.cleanPct}%`:e.grade==='mostly'?', marked mostly clean':e.grade==='notyet'?', marked not clean yet':', not marked'}`;
+  return `${dayText(e.t)}: ${sk?sk.name:e.skill}, ${Math.round(e.secs/60)||1} min at ${e.bpm[0]===e.bpm[1]?e.bpm[0]:`${e.bpm[0]}–${e.bpm[1]}`} bpm${e.clean?`, clean at ${e.clean}`:', not marked clean'}`;};
 const tuEntries=()=>LOG.sessions.flatMap(s=>s.entries).filter(e=>e.skill!=='iv'&&Array.isArray(e.bpm));
 function tuConvResults(c){ // conversation → the results linked to it
   const L=TUH.links||{}, ids=new Set(Object.keys(L).filter(k=>L[k]===c));
@@ -8604,7 +8708,7 @@ function tuSystem(){
     `tech (Picking technique): the same, for a technique. tech: ${tuLabs(TECH_CH.slice(1))}. pattern as for box.`,
     `tones (Chord tones): chord tones over a progression. pattern: ${tuLabs(tuPats(TONE_PATS))}. prog as for prog.`,
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
-    'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a clean pass, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
+    'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a stretch of it clean, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
     'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. chord_names (optional): one string per bar naming the chords under it, like "Am" or "Am F@3" (F from beat 3). fretmap checks it and draws it on the card.'];
   return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When a practice session would help, propose one with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply.
 
@@ -8652,8 +8756,8 @@ What the player sees and does (this is how fretmap really behaves; don't guess b
 - Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
 - fretmap can't hear the guitar. A run is the time from Play to stop; runs of 15 seconds or more are logged. After one, the player can press "Mark last run clean", which records it as clean at the tempo it ended at. Clean is the player's own judgment: no missed, buzzed or extra notes, and in time with the click.
 - An exercise's goal is a tempo in bpm (80 if none is given). Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
-- The top bar's "N min today" is the time of today's logged Drill runs. Playing the Guitar Pro highway doesn't add to it.
-- The song loop (gploop) uses the note highway: the open file's notes scroll on six string lanes toward a now line above the neck, and the neck lights them. It plays the file's notes and a click after a one-bar count-in, at a speed in percent of the file's own tempo, and repeats bars a to b until stopped. Its goal is that speed, not a bpm. When a pass was clean, the player presses "Clean pass": the next time round is step percent faster, and the item is done once it reaches to.
+- The top bar's "N min today" is the time of today's logged runs, Drill's and the Guitar Pro highway's. On the highway each stretch on one loop (until the player stops for over 2 minutes or picks other bars) is logged by itself: its time, whole passes (first bar to last with no jump), speed and bars. The player says how a whole stretch went, not each pass, with Clean, Mostly or Not yet in the play bar (C = Clean); only Clean counts as clean.
+- The song loop (gploop) uses the note highway: the open file's notes scroll on six string lanes toward a now line above the neck, and the neck lights them. It plays the file's notes and a click after a one-bar count-in, at a speed in percent of the file's own tempo, and repeats bars a to b until stopped. Its goal is that speed, not a bpm. When a stretch was clean, the player presses "Clean": from the next pass it is step percent faster, and the item is done once a stretch at to is marked clean.
 - Your proposal shows as a card in your column with each item, its goal and the checks fretmap ran. The player can Accept, Edit (goals and speeds up or down by 5, or remove an item) or answer Not now. You get the answer as the tool result: accepted (and whether edited), not now, or not answered.
 - After Accept, fretmap saves the session in the Exercises tab (the player can resume it later, and its place is kept), switches to Drill and opens the first item, in the key and scale at the top when it was accepted and at the item's position and choices. A strip at the top lists the items: one gets a ✓ for this time through once a run of 15 seconds or more is logged for it (the song loop once it reaches to). The player moves on with ‹ and ›; nothing starts or moves on by itself, and every run starts with Play. During drill items the highway is hidden and the file stays open; the song loop brings it back.
 
@@ -8828,8 +8932,8 @@ function tuItems(P){
   });
 }
 function tuChips(it,np0){
-  if(it.ex==='tab') return [...gpLoopChips(it.set),`+${it.set.step}% a clean pass`];
-  if(it.ex==='gploop'){const s=it.set; return [`${s.file}${s.track?', '+s.track:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%, +${s.step}% a clean pass`];}
+  if(it.ex==='tab') return [...gpLoopChips(it.set),`+${it.set.step}% a clean stretch`];
+  if(it.ex==='gploop'){const s=it.set; return [`${s.file}${s.track?', '+s.track:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%, +${s.step}% a clean stretch`];}
   const E=exOf(it.ex), s=fillSet(it.ex,it.set), np=np0!==undefined?np0:st.tu.prop&&st.tu.prop.P.newProgression;
   const L=sumList(E,{...s,prog:s.prog==='new'?'one':s.prog}); if(s.prog==='new'&&np) L[0]=s.chords&&Array.isArray(np.bars)?s.chords.map(x=>(np.bars[x-1]||{}).name).join(' → '):`${np.name||'New progression'}: ${(np.bars||[]).map(b=>b.name).join(' → ')}`;
   return [...L,`goal ${s.goal} bpm`];
@@ -8917,9 +9021,9 @@ function tuOptions(ex){
   if(ex==='tab') return {fields:{title:'a short name, shown on the card',tempo:'the tab\'s full speed in bpm, 30–260 (the song\'s tempo for a copy of it)',time:'time signature, like 4/4 (a bar can start with its own, like "3/4 ")',
     chord_names:'optional, one string per bar: the chords under the notes, like "Am" or "Am F@3" (F from beat 3). fretmap shows them over the tab on the card and over the highway. Keep the ones song_info "tab" gives when you copy a lead from the song.',
     bars:'1–16 bars, each a string of beats "<length>:<notes>" separated by spaces. length 1 2 4 8 16 32, then . for dotted or t for a triplet. notes: r for a rest, or string/fret joined by +, string 1 the high e (6/0+5/2+4/2 is an E5 chord shape); after a fret: h hammer-on or pull-off to the next note on that string, s slide to it, b1 bend a semitone (b2 a whole step, b.5), ~ vibrato, pm palm mute, = tied from before; x for the fret is a dead note. Each bar must add up to its time signature exactly.',
-    from:'start speed, 30–100 (% of tempo)',to:'top speed, up to 150 (%)',step:'% added per clean pass, 1–20'},
+    from:'start speed, 30–100 (% of tempo)',to:'top speed, up to 150 (%)',step:'% added per clean stretch, 1–20'},
     tuning:`frets are in the neck's tuning now: ${tunLabel()}`,example:{title:'Riff, on the beat',tempo:96,time:'4/4',bars:['4:6/0 4:6/3 4:5/0 4:5/2','4:5/3 4:4/0 2:4/2'],from:60,to:100,step:5}};
-  if(ex==='gploop') return {fields:{a:'first bar',b:'last bar',from:'start speed, 30–100 (%)',to:'top speed, up to 150 (%)',step:'% added per clean pass, 1–20'},needs:'a Guitar Pro file open'};
+  if(ex==='gploop') return {fields:{a:'first bar',b:'last bar',from:'start speed, 30–100 (%)',to:'top speed, up to 150 (%)',step:'% added per clean stretch, 1–20'},needs:'a Guitar Pro file open'};
   const f=TU_FIELDS[ex]; if(!f) return {error:'ex must be box, tech, tones, prog or gploop.'};
   const o={};
   for(const k of f){ if(k==='pos'){o.pos=[...positions(cur.key).map(p=>`${p.lo} (${posLabel(p)})`),'-1 (whole neck)']; continue;}
@@ -9042,7 +9146,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=17, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=18, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -9353,10 +9457,10 @@ tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
 ['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));
 
-// ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean pass ----------
+// ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean stretch ----------
 function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.base:null;}
 function gpLoopReady(s){return gpOn()&&(s.tab?st.gp.tab&&st.gp.name===tabName(s):!st.gp.tab&&st.gp.name===s.file);}
-function gpLoopSum(s){if(s.tab) return `${esc(s.tab.name||'Tab')} · ${(s.tab.bars||[]).length} bars at ${s.tab.tempo} bpm · ${s.from}% → ${s.to}%, +${s.step}% a clean pass`; return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean pass`;}
+function gpLoopSum(s){if(s.tab) return `${esc(s.tab.name||'Tab')} · ${(s.tab.bars||[]).length} bars at ${s.tab.tempo} bpm · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`; return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`;}
 function gpLoopChips(s){if(s.tab) return [s.tab.name||'Tab',`${(s.tab.bars||[]).length} bar${(s.tab.bars||[]).length===1?'':'s'} of ${s.tab.time||'4/4'}, ${s.tab.tempo} bpm at 100%`,`${s.from}% → ${s.to}%`]; return [`${s.file}${s.track?`, ${s.track}`:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%`];}
 function gpLoopApply(){ // the file is open: its track, the bars, the speed
   const s=gpLoopS(); if(!s||!gpLoopReady(s)) {render(); return;}
@@ -9370,20 +9474,11 @@ function gpLoopApply(){ // the file is open: its track, the bars, the speed
   if(st.mode!=='drill') setMode('drill'); else render();
 }
 function gpLoopItem(){const r=st.ex&&st.ex.rid&&LOG.routines[st.ex.rid]; return r&&r.items.find(x=>x.uid===st.ex.uid);}
-function gpLoopClean(){
-  const s=gpLoopS(); if(!s) return; const at=Math.round(saved.gpSpeed*100);
-  if(at>=s.to){s.now=s.to; exRunMark(); saveLog(); tuLinkLoop(s,true); render(); return;}
-  s.now=Math.min(s.to,Math.max(at,s.now||s.from)+s.step); saved.gpSpeed=s.now/100; save(); tuLinkLoop(s,false);
-  const it=gpLoopItem(); if(it){it.set={...it.set,now:s.now}; touch(LOG.routines[st.ex.rid]);}
-  if(st.gp.playing){const q=st.gp.cur; st.gp.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; st.gp.next=null; st.gp.endAt=0; if(met.ending){met.ending=false; st.gp.stopAt=0; met.endAt=ac.currentTime;}}
-  render();
-}
 function gpLoopHeadHTML(){
-  const s=gpLoopS(); if(!s) return ''; const at=Math.round(saved.gpSpeed*100), done=(s.now||s.from)>=s.to&&at>=s.to;
+  const s=gpLoopS(); if(!s) return ''; const g=st.gp, at=Math.round(saved.gpSpeed*100), done=(s.now||s.from)>=s.to&&at>=s.to, nx=g&&g.pend!=null?Math.round(g.pend*100):null;
   return `<div class="gploop"><div class="exh-top"><span class="lab">Exercise</span></div>
     <div class="exh-title"><b>${s.tab?esc(tabName(s)):'Song loop'}</b><small>${s.tab?`${s.tab.bars.length} bar${s.tab.bars.length>1?'s':''}`:`bars ${s.a}–${s.b}`} · ${s.from}% → ${s.to}%</small></div>
-    ${exTipHTML()}<p class="hint">${done?`✓ You’ve played it clean at ${s.to}%.`:`Play ${s.tab?'the tab':`bars ${s.a}–${s.b}`} at ${at}%${s.tab?` (${Math.round(s.tab.tempo*at/100)} bpm)`:''}. When it’s clean, mark it and it speeds up ${s.step}%, up to ${s.to}%.`}</p>
-    <button class="btn${done?'':' primary'}" data-tu="gpclean" data-tip="${done?'You reached the top speed. Mark another clean pass to keep it.':`It was clean: next time round at ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%.`}">${done?'Clean again':at>=s.to?'Clean at the top speed':`Clean pass: speed up to ${Math.min(s.to,Math.max(at,s.now||s.from)+s.step)}%`}</button></div>`;
+    ${exTipHTML()}<p class="hint">${done?`✓ You’ve played it clean at ${s.to}%. Mark more clean stretches to keep it there.`:`Play ${s.tab?'the tab':`bars ${s.a}–${s.b}`} at ${at}%${s.tab?` (${Math.round(s.tab.tempo*at/100)} bpm)`:''}. When a stretch of it is clean, press <b>✓ Clean</b> in the play bar (or C): the next stretch is ${s.step}% faster, up to ${s.to}%.`}${nx!=null&&nx!==at?` <b>From the next pass: ${nx}%.</b>`:''}</p></div>`;
 }
 function gpLoopNeedHTML(){
   if(gpLoopS().tab) return `<div class="exh-top"><span class="lab">Exercise</span></div><div class="exh-title"><b>${esc(tabName(gpLoopS()))}</b></div>${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
@@ -9394,12 +9489,12 @@ function gpLoopNeedHTML(){
     ${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#exhead [data-tu]'); if(!b) return;
-  const a=b.dataset.tu; if(a==='gpclean') gpLoopClean(); else if(a==='gpopen') gpPickFile(); else if(a==='gpback') gpLoopApply();});
+  const a=b.dataset.tu; if(a==='gpopen') gpPickFile(); else if(a==='gpback') gpLoopApply();});
 function gpLoopOpened(){ // after a file is picked during a song loop
   const s=gpLoopS(); if(!s) return; if(st.gp.name!==s.file) st.gpErr=`That’s ${st.gp.name}. This step plays ${s.file}.`; else {st.gpErr=''; gpLoopApply();}
   render();
 }
-// ---------- a tab exercise: a short tab of its own (the tutor writes these), played on the note highway, faster after each clean pass ----------
+// ---------- a tab exercise: a short tab of its own (the tutor writes these), played on the note highway, faster after each clean stretch ----------
 // A tab is {name, tempo, time:'4/4', tuning:[MIDI low E..high e], capo, bars:['8:6/0 8:6/3 4:5/2h …', …]}. A beat is <length>:<notes>:
 // length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes are r (a rest) or string/fret joined by +, string 1 the high e;
 // after a fret: h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b.5 (bend, semitones),
@@ -9515,7 +9610,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 window.__fretDebug={gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpLoopClean,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
