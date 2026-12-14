@@ -1167,6 +1167,29 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gplocal{margin:0 0 6px}
 .gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
 .gperr{color:#C2413A;font-size:.85rem;margin:6px 0}
+/* Listen: recording takes and their marks */
+.rg.sug{outline:2px dashed var(--gold);outline-offset:-3px}
+.lslv{grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr)}
+.lsm{display:flex;align-items:center;gap:5px;opacity:.55}.lsm.on{opacity:1}
+.lsm small{font-size:.72rem;color:var(--muted)}
+.lsm i{position:relative;flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:40px}
+.lsm i::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--good) 0 72%,var(--gold) 72% 90%,var(--bad) 90%);clip-path:inset(0 calc((1 - var(--v,0))*100%) 0 0)}
+.lslat{font-size:.82rem}
+.lsrec{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.82rem;color:var(--bad)}
+.lsrec i{width:9px;height:9px;border-radius:50%;background:var(--bad);animation:lsblink 1.2s infinite}
+@keyframes lsblink{50%{opacity:.35}}
+.lstake{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.lstake.on .lstx b{color:var(--gold)}
+.lstx{border:0;background:none;padding:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;min-width:0}
+.lstx b{font-size:.84rem}.lstx small{font-size:.75rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon.star{color:var(--gold)}
+.lspill{font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.lspill.clean{background:color-mix(in srgb,var(--good) 20%,transparent)}
+.lspill.mostly{background:color-mix(in srgb,var(--gold) 24%,transparent)}
+.lspill.notyet{background:color-mix(in srgb,var(--bad) 20%,transparent)}
+.lsbar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.82rem}
+.lshd{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.lsmix{display:inline-flex;align-items:center;gap:4px}.lsmix input{width:70px}.lsmix small{color:var(--muted);font-size:.72rem}
 .gpov{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px 6px;margin:0 0 10px;flex:none}
 .gpov[hidden],.hwh[hidden],.gphead[hidden]{display:none}
 .ovh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;flex-wrap:wrap}.ovh b{font-size:.9rem}.ovh .hint{font-size:.75rem;margin:0}
@@ -3002,9 +3025,9 @@ function gradeEntry(e,v,bpm,pct){ // v '' takes the result back
   if(!e) return; if(v) e.grade=v; else delete e.grade;
   if(v==='clean'){e.clean=bpm; if(pct!=null) e.cleanPct=pct;} else {delete e.clean; delete e.cleanPct;}
 }
-function resultHTML(o){ // the tally (passes · time) and the three buttons. o: grade, passes, secs, act, id, off (why they're off, or ''), tip(v)
+function resultHTML(o){ // the tally (passes · time) and the three buttons. o: grade, passes, secs, act, id, off (why they're off, or ''), tip(v), sug (a result fretmap heard: a dashed outline)
   const n=o.passes||0, tally=o.secs==null?'':`<span class="rtally"><b>${n} pass${n===1?'':'es'}</b> · <span class="rtime">${minSec(o.secs)}</span></span>`;
-  return `<span class="result"${o.id?` id="${o.id}"`:''}>${tally}<span class="rgroup" role="group" aria-label="How did it go?">${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${o.grade===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(o.grade===v?'Click again to take it back.':o.tip(v)))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
+  return `<span class="result"${o.id?` id="${o.id}"`:''}>${tally}<span class="rgroup" role="group" aria-label="How did it go?">${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}${o.sug===v?' sug':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${o.grade===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(o.grade===v?'Click again to take it back.':o.tip(v)+(o.sug===v?' Fretmap’s check of your take suggests this one (dashed outline); it’s still your call.':'')))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
 }
 const minSec=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 function gradeRun(v){ const e=lg.last; if(!e) return; gradeEntry(e,gradeOf(e)===v?'':v,e.bpm[1]); saveLog(); render(); } // Drill: the run just played
@@ -4688,7 +4711,7 @@ function sessRuns(r){ // this session's runs, newest first: tagged with it (from
 function runRowHTML(r,{e,it}){
   const sp=(a,u)=>a&&a.length?`${a[0]===a[1]?a[1]:`${a[0]}→${a[1]}`}${u}`:'', g=gradeOf(e), gl=(RESULTS.find(x=>x[0]===g)||[])[1];
   const how=e.skill==='iv'?`${e.right} of ${e.asked} right`:e.pct?sp(e.pct,'%'):sp(e.bpm,' bpm');
-  return `<li><span><b>${dayText(e.t)}</b> · ${esc(it?itemLabel(r,it):'a step since removed')}</span><span class="exrun-r">${Math.max(1,Math.round((e.secs||0)/60))} min${how?` · ${how}`:''}${gl?` · <b class="${g==='clean'?'ok':''}">${gl}</b>`:''}</span></li>`;
+  return `<li><span><b>${dayText(e.t)}</b> · ${esc(it?itemLabel(r,it):'a step since removed')}</span><span class="exrun-r">${Math.max(1,Math.round((e.secs||0)/60))} min${how?` · ${how}`:''}${gl?` · <b class="${g==='clean'?'ok':''}">${gl}</b>`:''}${LS.byE.has(e.id)?` <button class="icon sm" data-act="gplsopen" data-id="${LS.byE.get(e.id)}" aria-label="Play the take" data-tip="Play the take recorded on this run, on the highway with its marks.">▶</button>`:''}</span></li>`;
 }
 function exItemHTML(r,it,k,next){
   const E=exOf(it.ex); if(!E) return ''; // a saved setup you deleted
@@ -7323,7 +7346,7 @@ function gpSyncStart(){ // Start together: a bar's count-in to Go, then the song
   const now=ac.currentTime, off=(gpSyncData().off||0)/1000; let go=now+0.15+n*spb; if(go+off<now+0.15) go+=now+0.15-(go+off);
   g.cur=q; g.count={t0:go,n,spb}; g.lap={t0:go+off,q0:q,sq:q}; g.next=null; g.endAt=0; g.playing=true;
   if(saved.sound) for(let k=n;k>=1;k--) click(go-k*spb,k===n?1760:1175,k===n?0.4:0.25);
-  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
+  lsPbStop(); lsBegin(); g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
 }
 function gpTap(){ // Tap to align: beat 1 of four bars in a row, from the bar at the now line
   const g=st.gp; if(!g) return; ensureAC(); const t=ac.currentTime;
@@ -7333,7 +7356,7 @@ function gpTap(){ // Tap to align: beat 1 of four bars in a row, from the bar at
   const L0={t0:0,q0:B[u0].q0}, c=g.taps.reduce((a,x,k)=>a+x-gpTimeOf(L0,B[u0+k].q0),0)/4;
   g.taps=[]; st.gpErr=''; const lap={t0:c,q0:B[u0].q0,sq:B[u0+4].q0};
   g.lap=lap; g.next=null; g.endAt=0; g.count=null; g.playing=true; g.cur=gpQAt(lap,t);
-  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
+  lsPbStop(); lsBegin(); g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin(); cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame); render();
 }
 function gpFromBar(){ // where a nudge from here starts: the section the now line is in, or its bar when there are no sections
   const g=st.gp, B=g.bars; let u=gpBarAt(Math.max(0,Math.min(g.cur,g.total-1e-6)));
@@ -7376,12 +7399,12 @@ function gpPlay(){
   g.cur=q; g.count={t0,n,spb}; g.lap={t0,q0:q,sq:q}; g.next=null; g.playing=true;
   met.tlen=st.tLeft!=null?st.tLeft:(saved.timer||0); met.endAt=met.tlen?t0+met.tlen:0; met.ending=false; g.stopAt=0; st.tLeft=null; st.timeUp=0; // the timer, as Drill's: it runs from Go
   if(saved.sound) for(let k=n;k>=1;k--) click(t0-k*spb,k===n?1760:1175,k===n?0.4:0.25); // a bar's count-in, always heard
-  g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin();
+  lsPbStop(); lsBegin(); g.timer=setInterval(gpSchedule,25); gpSchedule(); gpLogBegin();
   cancelAnimationFrame(g.raf); g.raf=requestAnimationFrame(gpFrame);
   render();
 }
-function gpPause(){const g=st.gp; if(!g||!g.playing) return; gpLogEnd(g); st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); g.playing=false; g.count=null; g.next=null; render();}
-function gpStop(){const g=st.gp; if(!g) return; gpLogEnd(g); clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
+function gpPause(){const g=st.gp; if(!g||!g.playing) return; gpLogEnd(g); lsEnd(); st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); g.playing=false; g.count=null; g.next=null; render();}
+function gpStop(){const g=st.gp; if(!g) return; gpLogEnd(g); lsEnd(); clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
 const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
 // ---- the highway's practice log (Evan, 2026-12-14): each run is a practice log entry, like a Drill run: the time played (pauses
 // not counted), whole passes of the loop, the speed and the bars. Playing the same loop again within GP_RESUME carries on the
@@ -7462,7 +7485,7 @@ function gpGrade(v){ // how the whole stretch on this loop went (Evan picked thr
 function gpPassHTML(){ // the play bar's tally for this stretch, and how it went (the shared resultHTML)
   if(!gpCanMark()) return ''; const r=gpRunNow(), sp=gpLoopS()?', and the next stretch is faster':'';
   const tip={clean:`This stretch on the loop was clean: logged clean at ${gpPct()}%${sp}. Shortcut: C.`,mostly:'Nearly clean: a slip or two. Logged, no speed-up.',notyet:'Not clean yet. Logged, no speed-up.'};
-  return resultHTML({grade:r?r.grade:'',passes:r?r.passes:0,secs:r?r.secs:0,act:'gpgrade',id:'gppass',off:r?'':'Play the loop: its time and passes are counted for you. Then say how the stretch went.',tip:v=>tip[v]});
+  return resultHTML({grade:r?r.grade:'',passes:r?r.passes:0,secs:r?r.secs:0,sug:lsSug(r),act:'gpgrade',id:'gppass',off:r?'':'Play the loop: its time and passes are counted for you. Then say how the stretch went.',tip:v=>tip[v]});
 }
 function renderGpPass(){const el=document.getElementById('gppass'); if(el) el.outerHTML=gpPassHTML();}
 function gpSchedule(){
@@ -7478,7 +7501,8 @@ function gpSchedule(){
   }
 }
 function gpQueue(L,a,b){
-  const g=st.gp; if(!saved.sound) return;
+  const g=st.gp; if(LS.take) lsExpect(L,a,b); // a take is checked against what's queued, heard or not
+  if(!saved.sound) return;
   gpBackQueue(L,a,b); // the other tracks, when Others is on
   if(D.click) for(const bar of g.bars){ if(bar.q1<=a||bar.q0>=b) continue; const bq=gpBeatQ(bar);
     for(let q=bar.q0;q<bar.q1-1e-9;q+=bq) if(q>=a-1e-9&&q<b-1e-9) click(gpTimeOf(L,q),q===bar.q0?1760:1175,q===bar.q0?0.4:0.25); }
@@ -7585,11 +7609,11 @@ function gpFrame(){
   g.cur=now<g.lap.t0?g.lap.q0:Math.min(gpEnd(),gpQAt(g.lap,now));
   if(met.endAt&&now>=met.endAt&&!met.ending){ // time's up: a loop finishes its pass, a song the bar it's in, as Drill finishes its run
     met.ending=true; g.stopAt=g.loop?(g.next?g.next.t0:gpTimeOf(g.lap,gpEnd())):gpTimeOf(g.lap,Math.min(gpEnd(),g.bars[gpBarAt(g.cur)].q1)); }
-  updTimer(); gpDraw(); g.raf=requestAnimationFrame(gpFrame);
+  if(LS.take) lsMapTick(); updTimer(); gpDraw(); g.raf=requestAnimationFrame(gpFrame);
 }
 function gpSeek(q){ // jump while playing or stopped
   const g=st.gp; g.cur=Math.max(0,Math.min(g.total,q)); g.win=gpWinFor(g.cur,g.win);
-  if(g.playing){ gpBackHush(); g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; g.passOk=gpAtStart(g.cur); if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;} } // time's up already: work out where it stops again
+  if(g.playing){ gpBackHush(); if(LS.take) lsSeekCut(); g.lap={t0:ac.currentTime+0.05,q0:g.cur,sq:g.cur}; g.next=null; g.endAt=0; g.passOk=gpAtStart(g.cur); if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;} } // time's up already: work out where it stops again
   gpDraw();
 }
 
@@ -7675,6 +7699,7 @@ function gpHighway(){
     x.fillStyle='rgba(20,12,8,.75)'; x.beginPath(); x.arc(16,y(s),10,0,7); x.fill();
     x.fillStyle=pearl; x.font='700 12px Sora,system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle';
     const m=tr.tuning[s-1]; x.fillText(s===1&&m%12===4?'e':noteName(m%12),16,y(s)+1); x.textBaseline='alphabetic';}
+  lsMarks(x,{vis,X,y,R,PX,W,H,q0,q1}); // a take's marks, when one is on show
   gpSheet(); // the notation and tab under it follow the same now line
 }
 // ---- notation and tab under the highway (Evan, 2026-12-14: in place of the neck, to see note lengths and the meter while playing)
@@ -7950,7 +7975,7 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       x.font=font(700,Math.round(L*1.3)); x.textAlign='center'; x.textBaseline='middle'; const w=x.measureText(t).width+4;
       if(now&&!hd.dead&&!hd.tie){x.fillStyle=FG?FGc(n,B.u):COL[gpIv(n)]; x.beginPath(); x.roundRect?x.roundRect(Xi-w/2-1,ty-.75*L,w+2,1.5*L,.7*L):x.rect(Xi-w/2-1,ty-.75*L,w+2,1.5*L); x.fill(); x.fillStyle='#14110d';}
       else {x.fillStyle='#41261A'; x.fillRect(Xi-w/2,ty-.65*L,w,1.3*L); x.fillStyle=hd.tie?dim:FG&&!hd.dead&&gpFgOf(n,B.u)>0?FGc(n,B.u):ink;}
-      x.fillText(t,Xi,ty+.5);
+      x.fillText(t,Xi,ty+.5); if(LS.R) lsTabMark(x,B.q0+it.t/GP_TPQ,n,Xi,ty,L);
       const P=prevTab[n.s]; x.strokeStyle=ink; x.fillStyle=ink; x.lineWidth=1.3;
       if(P&&P.n.hammer&&!hd.tie&&Xi>P.x){x.beginPath(); x.moveTo(P.x+.3*L,ty-.9*L); x.quadraticCurveTo((P.x+Xi)/2,ty-2*L,Xi-.3*L,ty-.9*L); x.stroke(); x.font=font(700,10); x.textBaseline='alphabetic'; x.fillText(n.f>P.n.f?'h':'p',(P.x+Xi)/2,ty-1.75*L);}
       if(P&&(P.n.slide==='shift'||P.n.slide==='legato')&&!hd.tie&&Xi>P.x){const up=n.f>P.n.f; x.beginPath(); x.moveTo(P.x+.9*L,ty+(up?.4:-.4)*L); x.lineTo(Xi-.9*L,ty+(up?-.4:.4)*L); x.stroke();}
@@ -8151,7 +8176,7 @@ function gpBuilderHTML(){
   const play=rowsHTML({V:liveV(),live:true,act:'bchip',fold:true,rows:[bRows(liveV(),true).find(r=>r.k==='plan')]});
   return `${play}<div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><span class="gpfile"><button class="chip" data-act="gpopen" data-tip="Open another Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp) from this computer.">Open…</button><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></span></div>
     <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
-    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${about}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${lsPanelHTML()}${about}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
 const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}</span></div>`;
 function gpPanelHTML(){
@@ -8163,7 +8188,7 @@ function gpPanelHTML(){
       <button class="icon" data-act="gpfast" aria-label="Faster" data-tip="Faster: 5% more of the file’s tempo.">+</button>
       <button class="btn primary play" data-act="play">${g.playing?'❚❚ Pause':'▶ Play'}</button>
       ${!g.playing&&g.cur>gpStart()+1e-6?'<button class="icon" data-act="gprestart" aria-label="Restart from the top" data-tip="Back to the start (of the loop, if there is one).">⏮</button>':''}
-      ${timerHTML()}${gpPassHTML()}${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
+      ${timerHTML()}${gpPassHTML()}${lsBarHTML()}${g.tab?'':`<button class="chip" data-act="gpsync" aria-pressed="${gpSyncOn()}" data-tip="Play along with the song on Spotify or another player: start together, tap to align, nudge. Holds 100% speed.">Play along</button>`}<span class="pcount" id="pcount"></span>${chip}${wide?'<span class="sp"></span><span class="gpkeys">Space plays · ← → move a bar · + − zoom</span>':''}
       <button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog" data-tip="The click and the notes you hear.">⚙</button></div>
     ${setsHTML()}`;
 }
@@ -8188,6 +8213,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='gpKey'&&e.target.value!=='cur'){const [k,m]=e.target.value.split(':').map(Number); Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();}
 });
 function gpAct(act,b){
+  if(act.startsWith('gpls')) return lsAct(act,b);
   const g=st.gp;
   switch(act){
     case 'gpopen': if(gpOn()&&st.gp.off) gpSwap(true); else gpPickFile(); return true;
@@ -8381,6 +8407,519 @@ async function gpRestore(){
 addEventListener('pagehide',()=>{if(st.gp) gpKeepPlace();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.gp) gpKeepPlace();});
 
+
+// ---------- listening to your takes (Evan approved the plan https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB, 2026-12-14) ----------
+// With Record takes on, every Play on the highway records the guitar from the input and channel picked in Listen. The take is
+// kept in this browser only (IndexedDB fretmap-takes) as Opus, encoded by the browser's own AudioEncoder in an Ogg file of our
+// own making. While it records, Spotify's Basic Pitch (Apache-2.0, 0.9 MB) runs in a worker on 2-second windows; when you stop,
+// its onsets are matched to the notes the highway queued (gpQueue → lsExpect, on the audio clock), and each note gets a mark:
+// on time, early, late, missed, a wrong note, or not sure. Bars get Clean / Mostly / Not yet by the plan's rules and the stretch
+// a suggestion (a dashed outline on the play bar's result button; the player still presses it). Audio never leaves the machine.
+// The model and TensorFlow.js come from jsDelivr, pinned, checked by SHA-256 and kept in Cache Storage, only once Record takes
+// is turned on. The answers to the plan's questions used here (Evan answered only the input one) are the plan's recommendations:
+// model from the CDN, the suggestion only as an outline, Opus (no MP3 export yet), Record takes stays on once turned on,
+// 1 GB of takes, take results kept in this browser and out of the practice log and Gist. Each is one constant or setting below.
+// ---- the model's files: pinned versions, checked against these hashes (the npm packages' own bytes, which jsDelivr serves)
+const LS_CDN='https://cdn.jsdelivr.net/npm/', LS_CACHE='fretmap-listen-v1';
+const LS_FILES={
+  core:['@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js','0924438788ff7da57b14d0f7c45a05d81611a5a4b52653da6d065e86d348757c'],
+  conv:['@tensorflow/tfjs-converter@4.22.0/dist/tf-converter.min.js','0cf35a2982b637997e8cae097c991c0123b7d5393b3d45730aa732b907c6cd1b'],
+  wasm:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js','691bbec0ef8b5a7f17f212e9c5d85832030f90d030b46e99acb4dea1fb16f009'],
+  simd:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tfjs-backend-wasm-simd.wasm','77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b'],
+  plain:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tfjs-backend-wasm.wasm','70a5d516060464e5269f01c74bac1772d6b8ab6cb612acf16b5cdaf61f78d892'],
+  mj:['@spotify/basic-pitch@1.0.1/model/model.json','1ed1aaee3409ec1dc098c8b01f430c0911f6fe9412e7af8086750f9e8f302f68'],
+  mw:['@spotify/basic-pitch@1.0.1/model/group1-shard1of1.bin','b142a95737a52e1e412d5f92e73d8bb80dfe8d04941acc0702f11f4524fb377c']};
+const LS_CAP_MB=1024, LS_KEEP=20; // takes: at most this much in all, and the newest 20 of each loop (starred ones are always kept)
+// Matching rules (the plan's first draft): on time within 35 ms; early or late up to 120 ms; a chord's notes may spread 80 ms
+const LS_OK=35, LS_WIN=120, LS_STRUM=80, LS_ON=0.3, LS_WRONG=0.5, LS_XTRA=0.5; // ms; onset strengths 0-1
+// what the model reports where the input is this far under the take's playing level is hiss, not playing (dB)
+const LS_GATE=30;
+// Basic Pitch's onset peaks sit about 5 ms before the real attack on plucked test notes (tests/listen-model.js measures it); put back
+const LS_BP_OFF=-5;
+const LS={rec:null, take:null, w:null, wState:'', wPct:0, wErr:'', view:null, pass:0, pb:null, metas:[], byE:new Map(), used:0, lvl:[0,0], cal:null, devs:null, inErr:''};
+// ---- Basic Pitch on a stream (shared with the worker and the tests through toString, so they run the same code)
+function lsResampler(from,to){ // windowed sinc, a stream in, a stream out
+  const r=from/to, cut=Math.min(1,to/from)*0.94, Z=12; let buf=new Float32Array(0), base=0, pos=0;
+  return {push(x,last){ if(from===to) return Float32Array.from(x);
+    const nb=new Float32Array(buf.length+x.length); nb.set(buf); nb.set(x,buf.length); buf=nb;
+    const end=base+buf.length-(last?0:Z+1), out=[];
+    while(pos<end){ const c=Math.floor(pos), fr=pos-c; let s=0, ws=0;
+      for(let k=-Z;k<=Z;k++){ const i=c+k-base; if(i<0||i>=buf.length) continue; const d=k-fr, xx=d*cut, w=(xx===0?1:Math.sin(Math.PI*xx)/(Math.PI*xx))*(0.5+0.5*Math.cos(Math.PI*d/(Z+1))); s+=buf[i]*w; ws+=w; }
+      out.push(ws?s/ws:0); pos+=r; }
+    const drop=Math.floor(pos)-Z-1-base; if(drop>0){buf=buf.slice(drop); base+=drop;}
+    return Float32Array.from(out); }};
+}
+function lsAnalyzer(tf,model){ // 22,050 Hz in; Basic Pitch's onset peaks and note starts out, as candidates [midi, ms, strength 0-100, kind 0 onset | 1 start, input level dB]
+  // Windows as basic-pitch frames them: 43,844 samples every 36,164, the first after 3,840 samples of silence; each keeps its frames
+  // 15 to 156. Their times are worked out per window (142 frames of 256 samples is a little more than the hop, so a running count drifts).
+  const SR=22050, AN=43844, OVL=7680, HOP=AN-OVL, NP=88;
+  let buf=new Float32Array(OVL/2), n=0, wi=0, pO=null, pO2=null, pT=0, pT2=0, pL=-120, pF=new Float32Array(NP); const cand=[], msA=[], lvs=[];
+  let busy=Promise.resolve();
+  function rows(O,F,t0,L){ // peak picking across window edges: an onset is a local peak at least 0.2 high; a start is a frame rising through 0.3.
+    // L: each frame's input level in dB, so the matcher can drop what the model "hears" in hiss (it is level-blind: quiet noise reads as notes)
+    for(let r=0;r<142;r++){ const o=O.subarray(r*NP,r*NP+NP), f=F.subarray(r*NP,r*NP+NP), t=t0+r*256/SR*1000, lv=Math.max(L[r],L[r+1]||-120,L[r+2]||-120,L[r+3]||-120);
+      lvs.push(L[r]);
+      if(pO&&pO2) for(let p=0;p<NP;p++){ const a=pO2[p], b=pO[p], c=o[p]; if(b>=0.2&&b>=a&&b>c){ const den=a-2*b+c, d=den?0.5*(a-c)/den:0; cand.push([p+21,Math.round(pT+d*(d<0?pT-pT2:t-pT)),Math.round(b*100),0,pL]); } }
+      for(let p=0;p<NP;p++) if(f[p]>=0.3&&pF[p]<0.3) cand.push([p+21,Math.round(t),Math.round(f[p]*100),1,lv]);
+      pO2=pO; pT2=pT; pO=o.slice(); pT=t; pF=f.slice(); pL=lv; }
+  }
+  async function win(seg,i){ const t=Date.now(), inp=tf.tensor(seg,[1,AN,1]); const [F,O]=model.execute(inp,['Identity_1','Identity_2']);
+    const fa=await F.data(), oa=await O.data(); tf.dispose([inp,F,O]);
+    const L=new Float32Array(146); for(let r=0;r<146;r++){ let e=0; const a=(15+r)*256; for(let k=a;k<a+256&&k<AN;k++) e+=seg[k]*seg[k]; L[r]=Math.round(10*Math.log10(e/256+1e-12)); }
+    rows(oa.subarray(15*NP,157*NP),fa.subarray(15*NP,157*NP),i*HOP/SR*1000,L); msA.push(Date.now()-t); }
+  function take(final){ // every full window that's there; at the end, the rest padded with silence
+    while(buf.length>=AN||final&&buf.length>OVL/2){ let seg=buf.slice(0,AN); if(seg.length<AN){const z=new Float32Array(AN); z.set(seg); seg=z;}
+      const i=wi++; busy=busy.then(()=>win(seg,i)); buf=buf.length>HOP?buf.slice(HOP):new Float32Array(0); }
+    return busy; }
+  return {push(x){ const nb=new Float32Array(buf.length+x.length); nb.set(buf); nb.set(x,buf.length); buf=nb; n+=x.length; return take(false); },
+    async end(){ await take(true); const T=n/SR*1000, sl=lvs.slice(0,Math.ceil(T/1000*SR/256)).sort((a,b)=>a-b), lvl=sl.length?sl[Math.floor(sl.length*0.95)]:-120; // the playing level: loud frames, not the peak
+      return {cand:cand.filter(c=>c[1]<=T+30).sort((a,b)=>a[1]-b[1]||a[0]-b[0]),lvl,secs:n/SR,ms:msA.length?Math.round(msA.reduce((a,b)=>a+b,0)/msA.length):0}; }};
+}
+function lsWorkerMain(self){ // the analysis worker: TensorFlow.js from the files the page fetched and checked, then one analyser per take
+  let tf=null, model=null; const J={}; const q=[]; let busy=false;
+  const post=m=>self.postMessage(m);
+  self.onmessage=e=>{q.push(e.data); if(!busy) run();};
+  async function run(){ busy=true; while(q.length){ const m=q.shift(); try{ await handle(m); }catch(err){ post({cmd:'err',id:m.id,msg:String(err&&err.message||err)}); } } busy=false; }
+  async function handle(m){
+    if(m.cmd==='init'){ const url=(b,t)=>URL.createObjectURL(new Blob([b],{type:t}));
+      self.importScripts(url(m.f.core,'text/javascript'),url(m.f.conv,'text/javascript'),url(m.f.wasm,'text/javascript')); tf=self.tf;
+      const s=url(m.f.simd,'application/wasm'), p=url(m.f.plain,'application/wasm');
+      tf.wasm.setWasmPaths({'tfjs-backend-wasm.wasm':p,'tfjs-backend-wasm-simd.wasm':s,'tfjs-backend-wasm-threaded-simd.wasm':s});
+      await tf.setBackend('wasm'); await tf.ready();
+      const mj=JSON.parse(new TextDecoder().decode(m.f.mj));
+      model=await tf.loadGraphModel(tf.io.fromMemory({modelTopology:mj.modelTopology,weightSpecs:mj.weightsManifest[0].weights,weightData:m.f.mw}));
+      post({cmd:'ready',backend:tf.getBackend()}); return; }
+    if(m.cmd==='start'){ J[m.id]={rs:lsResampler(m.rate,22050),an:lsAnalyzer(tf,model)}; return; }
+    const j=J[m.id]; if(!j) return;
+    if(m.cmd==='push'){ await j.an.push(j.rs.push(m.pcm,false)); post({cmd:'prog',id:m.id}); return; }
+    if(m.cmd==='end'){ await j.an.push(j.rs.push(new Float32Array(0),true)); const r=await j.an.end(); delete J[m.id]; post({cmd:'done',id:m.id,...r}); return; }
+    if(m.cmd==='drop'){ delete J[m.id]; }
+  }
+}
+// ---- fetching the model's files once: Cache Storage, checked by SHA-256 before use
+async function lsHex(buf){ const h=await crypto.subtle.digest('SHA-256',buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function lsFetch(k,onBytes){
+  const [path,sha]=LS_FILES[k], url=LS_CDN+path; let cache=null; try{cache=await caches.open(LS_CACHE);}catch(e){}
+  let res=cache&&await cache.match(url), buf=res&&await res.arrayBuffer();
+  if(buf&&await lsHex(buf)===sha){onBytes(buf.byteLength,true); return buf;}
+  res=await fetch(url,{mode:'cors',cache:'no-cache'}); if(!res.ok) throw new Error(`couldn’t fetch ${path.split('/').pop()} (${res.status})`);
+  buf=await res.arrayBuffer(); if(await lsHex(buf)!==sha) throw new Error(`${path.split('/').pop()} isn’t the file fretmap expects, so it wasn’t used`);
+  if(cache) try{await cache.put(url,new Response(buf.slice(0)));}catch(e){}
+  onBytes(buf.byteLength,false); return buf;
+}
+function lsWorker(){ // the worker, started once: resolves when the model is ready
+  if(LS.wP) return LS.wP;
+  LS.wState='loading'; LS.wPct=0; LS.wErr=''; lsShow();
+  LS.wP=(async()=>{
+    const f={}, keys=Object.keys(LS_FILES); let got=0;
+    for(const k of keys){ f[k]=await lsFetch(k,()=>{got++; LS.wPct=Math.round(100*got/keys.length); lsShow();}); }
+    const src=[lsResampler,lsAnalyzer,lsWorkerMain].map(String).join('\n')+'\nlsWorkerMain(self);';
+    const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    await new Promise((res,rej)=>{ w.onmessage=e=>{ const m=e.data; if(m.cmd==='ready'){LS.backend=m.backend; res();} else if(m.cmd==='err') rej(new Error(m.msg)); }; w.onerror=e=>rej(new Error(e.message||'the note reader didn’t start'));
+      w.postMessage({cmd:'init',f},Object.values(f)); });
+    w.onmessage=e=>lsFromWorker(e.data); LS.w=w; LS.wState='ready'; lsShow(); return w;
+  })().catch(e=>{LS.wState='error'; LS.wErr=e.message||String(e); LS.wP=null; lsShow(); throw e;});
+  return LS.wP;
+}
+function lsFromWorker(m){
+  const T=LS.jobs&&LS.jobs[m.id]; if(!T) return;
+  if(m.cmd==='prog'){T.done++; if(LS.take&&LS.take.id===m.id) return; lsShow(); return;}
+  if(m.cmd==='err'){T.reject(new Error(m.msg)); delete LS.jobs[m.id]; return;}
+  if(m.cmd==='done'){T.resolve(m); delete LS.jobs[m.id];}
+}
+// ---- the input: one device, one channel, all of the browser's voice processing off (it would damage the guitar and merge the channels)
+const LS_WORKLET=`class FretmapTap extends AudioWorkletProcessor{
+  constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0;
+    this.port.onmessage=e=>{ const d=e.data; if('ch' in d) this.ch=d.ch; if('on' in d){ if(!d.on&&this.n) this.flush(); this.on=d.on; } }; }
+  flush(){ this.port.postMessage({f0:this.f0,pcm:this.b.slice(0,this.n)}); this.n=0; }
+  process(inputs){ const I=inputs[0]; if(!I||!I.length) return true; const L=I[0], R=I[1]||I[0], N=L.length;
+    for(let i=0;i<N;i++){ const a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>this.pk[0]) this.pk[0]=a; if(b>this.pk[1]) this.pk[1]=b; }
+    if(this.on){ if(!this.n) this.f0=currentFrame; for(let i=0;i<N;i++) this.b[this.n++]=this.ch===0?L[i]:this.ch===1?R[i]:(L[i]+R[i])*.5; if(this.n>this.b.length-N) this.flush(); }
+    if(++this.k>=16){ this.port.postMessage({lvl:this.pk}); this.pk=[0,0]; this.k=0; }
+    return true; } }
+registerProcessor('fretmap-tap',FretmapTap);`;
+const LS_CHS=[['L','Left (input 1)'],['R','Right (input 2)'],['B','Both, mixed']];
+const lsCh=()=>LS_CHS.some(c=>c[0]===saved.lsCh)?saved.lsCh:'L';
+const lsCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.AudioWorkletNode);
+const lsInKey=()=>(saved.lsIn&&(saved.lsIn.label||saved.lsIn.id))||'default';
+async function lsDevices(){ try{ LS.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'); }catch(e){ LS.devs=[]; } return LS.devs; }
+async function lsOpen(){ // open the input (asks for the microphone the first time); kept open while Record takes is on
+  if(LS.rec) return LS.rec; if(LS.opening) return LS.opening;
+  LS.opening=(async()=>{ ensureAC(); const want=saved.lsIn||{};
+    if(want.label&&!want.id) await lsDevices();
+    let id=want.id; if(LS.devs&&want.label){const d=LS.devs.find(d=>d.deviceId===want.id)||LS.devs.find(d=>d.label===want.label); if(d) id=d.deviceId;}
+    const cons=x=>({audio:{...(x?{deviceId:{exact:x}}:{}),channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    let stream; try{ stream=await navigator.mediaDevices.getUserMedia(cons(id)); }catch(e){ if(!id||e.name==='NotAllowedError') throw e; stream=await navigator.mediaDevices.getUserMedia(cons(null)); LS.inErr=`${want.label||'The input you picked'} wasn’t found, so the default input is used.`; }
+    await lsDevices(); const tr=stream.getAudioTracks()[0], s=tr&&tr.getSettings?tr.getSettings():{}, dev=LS.devs.find(d=>d.deviceId===s.deviceId);
+    if(dev&&(!saved.lsIn||saved.lsIn.id!==dev.deviceId)){saved.lsIn={id:dev.deviceId,label:dev.label}; save();}
+    if(!LS.wl){ await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([LS_WORKLET],{type:'text/javascript'}))); LS.wl=true; }
+    const src=ac.createMediaStreamSource(stream), node=new AudioWorkletNode(ac,'fretmap-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete'});
+    const mute=ac.createGain(); mute.gain.value=0; src.connect(node); node.connect(mute); mute.connect(ac.destination); // pulled by the graph, never heard
+    node.port.onmessage=e=>lsTap(e.data); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())});
+    LS.rec={stream,src,node,mute,chs:s.channelCount||tr&&tr.getSettings&&tr.getSettings().channelCount||null,label:dev?dev.label:(tr&&tr.label)||'Default input'};
+    tr.addEventListener('ended',()=>{LS.rec=null; LS.inErr='The input went away (unplugged?).'; lsShow();});
+    LS.inErr=LS.inErr||''; lsShow(); return LS.rec; })();
+  try{ return await LS.opening; }catch(e){ LS.inErr=e.name==='NotAllowedError'?'The browser wasn’t allowed to use the input. Allow the microphone for this page (the icon in the address bar), then turn Record takes on again.':`Couldn’t open the input: ${e.message||e.name}.`; lsShow(); throw e; }
+  finally{ LS.opening=null; }
+}
+function lsClose(){ const r=LS.rec; if(!r) return; try{r.src.disconnect(); r.node.disconnect(); r.mute.disconnect(); r.stream.getTracks().forEach(t=>t.stop());}catch(e){} LS.rec=null; }
+function lsTap(d){ // a block from the input: the level, or recorded samples with the audio-clock frame of the first one
+  if(d.lvl){ LS.lvl=d.lvl; lsMeter(); return; }
+  if(LS.cal&&LS.cal.on) LS.cal.blocks.push(d);
+  const T=LS.take; if(!T||!d.pcm) return;
+  if(T.f0==null){ T.f0=d.f0; T.rate=ac.sampleRate; T.t0=d.f0/ac.sampleRate; }
+  T.n+=d.pcm.length; T.peak=Math.max(T.peak,...d.pcm.slice(0,2048).map(Math.abs)); if(T.enc) T.enc.push(d.pcm);
+  if(T.anOn){ if(LS.w&&T.started) LS.w.postMessage({cmd:'push',id:T.id,pcm:d.pcm},[d.pcm.buffer]); else T.pend.push(d.pcm); }
+}
+// ---- the stored file: Opus packets from the browser's AudioEncoder in an Ogg stream (RFC 7845), or a WAV where there's no AudioEncoder
+function lsCrc(){ if(lsCrc.t) return lsCrc.t; const t=new Uint32Array(256); for(let i=0;i<256;i++){let r=i<<24; for(let k=0;k<8;k++) r=r&0x80000000?(r<<1)^0x04C11DB7:r<<1; t[i]=r>>>0;} return lsCrc.t=t; }
+function lsOgg(packets,preSkip,inRate){ // packets: [{data:Uint8Array, n: samples at 48 kHz}] → Uint8Array
+  const serial=(Math.random()*0xffffffff)>>>0, pages=[], T=lsCrc(); let seq=0;
+  const page=(segs,granule,flags)=>{ const lac=[]; segs.forEach(s=>{let n=s.length; while(n>=255){lac.push(255); n-=255;} lac.push(n);});
+    const len=segs.reduce((a,s)=>a+s.length,0), p=new Uint8Array(27+lac.length+len), v=new DataView(p.buffer);
+    p.set([79,103,103,83],0); p[5]=flags; v.setUint32(6,granule%4294967296,true); v.setUint32(10,Math.floor(granule/4294967296),true); v.setUint32(14,serial,true); v.setUint32(18,seq++,true);
+    p[26]=lac.length; p.set(lac,27); let o=27+lac.length; segs.forEach(s=>{p.set(s,o); o+=s.length;});
+    let c=0; for(let i=0;i<p.length;i++) c=((c<<8)^T[((c>>>24)^p[i])&255])>>>0; v.setUint32(22,c,true); pages.push(p); };
+  const head=new Uint8Array(19), hv=new DataView(head.buffer); head.set([79,112,117,115,72,101,97,100]); head[8]=1; head[9]=1; hv.setUint16(10,preSkip,true); hv.setUint32(12,inRate,true);
+  const ven=Uint8Array.from('fretmap',c=>c.charCodeAt(0)), tags=new Uint8Array(8+4+ven.length+4), tv=new DataView(tags.buffer); tags.set([79,112,117,115,84,97,103,115]); tv.setUint32(8,ven.length,true); tags.set(ven,12); tv.setUint32(12+ven.length,0,true);
+  page([head],0,2); page([tags],0,0);
+  let gran=preSkip, segs=[], nl=0;
+  packets.forEach((pk,i)=>{ const need=Math.floor(pk.data.length/255)+1; if(nl+need>255||segs.length>=50){page(segs,gran,0); segs=[]; nl=0;}
+    segs.push(pk.data); nl+=need; gran+=pk.n; if(i===packets.length-1) page(segs,gran,4); });
+  if(!packets.length) page([],preSkip,4);
+  const out=new Uint8Array(pages.reduce((a,p)=>a+p.length,0)); let o=0; pages.forEach(p=>{out.set(p,o); o+=p.length;}); return out;
+}
+function lsWav(chunks,rate){ const n=chunks.reduce((a,c)=>a+c.length,0), b=new ArrayBuffer(44+n*2), v=new DataView(b), w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
+  let o=44; chunks.forEach(c=>{for(let i=0;i<c.length;i++,o+=2) v.setInt16(o,Math.max(-1,Math.min(1,c[i]))*32767,true);}); return new Uint8Array(b); }
+async function lsEncoder(rate){ // push the take's samples as they come; end() → {bytes, mime}
+  const cfg={codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:48000,bitrateMode:'variable'};
+  let ok=false; try{ ok=!!window.AudioEncoder&&(await AudioEncoder.isConfigSupported(cfg)).supported; }catch(e){}
+  const wav=()=>{ const chunks=[]; return {push:x=>chunks.push(x.slice()),end:async()=>({bytes:lsWav(chunks,rate),mime:'audio/wav'})}; };
+  if(!ok) return wav(); try{
+  const pk=[], rs=lsResampler(rate,48000); let pre=312, ts=0, err=null;
+  const enc=new AudioEncoder({output:(c,meta)=>{ const d=new Uint8Array(c.byteLength); c.copyTo(d); pk.push({data:d,n:Math.round((c.duration||20000)*48/1000)});
+      const desc=meta&&meta.decoderConfig&&meta.decoderConfig.description; if(desc){const b=new Uint8Array(desc.buffer||desc); if(b.length>=12&&b[0]===79) pre=b[10]|b[11]<<8;} },error:e=>{err=e;}});
+  enc.configure(cfg);
+  const feed=x=>{ if(!x.length||err) return; const a=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:x.length,numberOfChannels:1,timestamp:Math.round(ts*1e6/48000),data:x}); ts+=x.length; enc.encode(a); a.close(); };
+  return {push:x=>feed(rs.push(x,false)), end:async()=>{ feed(rs.push(new Float32Array(0),true)); await enc.flush(); enc.close(); if(err) throw err;
+    let tot=pk.reduce((a,p)=>a+p.n,0); if(tot>ts&&pk.length) pk[pk.length-1].n-=Math.min(pk[pk.length-1].n,tot-ts); // the last packet's padding isn't played
+    return {bytes:lsOgg(pk,pre,rate),mime:'audio/ogg; codecs=opus'}; }};
+  }catch(e){ return wav(); }
+}
+// ---- the takes' store (IndexedDB fretmap-takes: meta = what a take is and what was heard; audio = its bytes)
+function lsDb(stores,mode,f){ return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store takes'));
+  const o=indexedDB.open('fretmap-takes',1); o.onupgradeneeded=()=>{const d=o.result; if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta',{keyPath:'id'}); if(!d.objectStoreNames.contains('audio')) d.createObjectStore('audio',{keyPath:'id'});};
+  o.onerror=()=>rej(o.error); o.onsuccess=()=>{ const d=o.result, tx=d.transaction(stores,mode); let out; Promise.resolve(f(tx,v=>{out=v;})).catch(rej); tx.oncomplete=()=>{d.close(); res(out);}; tx.onerror=()=>{d.close(); rej(tx.error);}; }; }); }
+const lsReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});
+async function lsLoad(){ // every take's record (no audio): the lists, the history's ▶ and the space used
+  try{ LS.metas=await lsDb(['meta'],'readonly',async(tx,set)=>set(await lsReq(tx.objectStore('meta').getAll())))||[]; }catch(e){ LS.metas=[]; }
+  if(LS.view){ const v=LS.metas.find(x=>x.id===LS.view.id); LS.view=v||null; if(!v) LS.R=null; }
+  LS.byE=new Map(); LS.metas.forEach(m=>{(m.eids||[]).forEach(id=>LS.byE.set(id,m.id));}); LS.used=LS.metas.reduce((a,m)=>a+(m.size||0),0); return LS.metas; }
+async function lsPut(meta,bytes){ await lsDb(['meta','audio'],'readwrite',tx=>{ tx.objectStore('meta').put(meta); if(bytes) tx.objectStore('audio').put({id:meta.id,bytes}); }); }
+async function lsAudio(id){ const r=await lsDb(['audio'],'readonly',async(tx,set)=>set(await lsReq(tx.objectStore('audio').get(id)))); return r&&r.bytes; }
+async function lsDel(ids){ await lsDb(['meta','audio'],'readwrite',tx=>ids.forEach(id=>{tx.objectStore('meta').delete(id); tx.objectStore('audio').delete(id);})); }
+async function lsTidy(){ // the newest LS_KEEP of each loop, starred ones always; then oldest unstarred first until under the cap
+  await lsLoad(); const gone=[], by={};
+  LS.metas.slice().sort((a,b)=>b.at-a.at).forEach(m=>{ const k=m.skill; by[k]=(by[k]||0)+(m.star?0:1); if(!m.star&&by[k]>LS_KEEP) gone.push(m.id); });
+  let used=LS.metas.filter(m=>!gone.includes(m.id)).reduce((a,m)=>a+(m.size||0),0); const cap=(saved.lsCap||LS_CAP_MB)*1048576;
+  for(const m of LS.metas.slice().sort((a,b)=>a.at-b.at)){ if(used<=cap) break; if(m.star||gone.includes(m.id)) continue; gone.push(m.id); used-=m.size||0; }
+  if(gone.length){ await lsDel(gone); await lsLoad(); } return gone; }
+// ---- recording a take: from Play to pause or stop on the highway
+function lsNewTake(g){ // what a take keeps while it records
+  return {id:rid('k'),g,at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:0,u0:null,
+    fid:g.fid||null,file:g.name,ti:g.ti,track:(gpTr()||{}).name||'',acc:g.acc||'',tab:!!g.tab,skill:gpSkill().id,lk:gpLoopKey(),loop:g.loop?g.loop.slice():null,lq:gpLoopBeats()?{a:g.loopQ.a,b:g.loopQ.b}:null,bars:gpSkill().a?[gpSkill().a,gpSkill().b]:null,pct:gpPct(),bpm:gpBpmNow(),lat:lsLat()};
+}
+function lsBegin(){
+  const g=st.gp; if(!saved.lsRec||!g||LS.take) return;
+  if(!lsCan()){ LS.inErr='This browser can’t record from an input.'; return; }
+  const T=LS.take=lsNewTake(g);
+  lsView(null); lsPbStop();
+  lsOpen().then(async r=>{ if(LS.take!==T) return; T.enc=await lsEncoder(ac.sampleRate); r.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh()),on:true}); lsShow(); }).catch(()=>{ if(LS.take===T){LS.take=null; lsShow();} });
+  lsWorker().then(w=>{ if(!T.anOn||T.dead) return; LS.jobs=LS.jobs||{}; T.job=new Promise((res,rej)=>{LS.jobs[T.id]={resolve:res,reject:rej,done:0};});
+    w.postMessage({cmd:'start',id:T.id,rate:T.rate||ac.sampleRate}); T.started=true; T.pend.forEach(p=>w.postMessage({cmd:'push',id:T.id,pcm:p},[p.buffer])); T.pend=[]; }).catch(()=>{T.anOn=false; T.pend=[];});
+  lsShow();
+}
+function lsExpect(L,a,b){ // the notes gpQueue is about to play, with their audio times: what the take is checked against
+  const T=LS.take, g=st.gp; if(!T||g!==T.g) return;
+  if(L!==T.lap){ T.lap=L; T.pass++; T.laps.push([Math.round((L.t0)*1000),L.q0]); }
+  const leg=lsLegato(g), sh=(gpTr()||{}).shift||0;
+  for(const e of g.ev){ if(e.q0>=b-1e-9) break; if(e.q0<a-1e-9) continue;
+    const ns=e.notes.filter(n=>!n.tie), t=gpTimeOf(L,e.q0); if(!ns.length) continue;
+    let end=e.q1; const dur=Math.round((gpTimeOf(L,end)-t)*1000);
+    ns.forEach(n=>T.exp.push({t:t*1000,q:e.q0,s:n.s,f:n.f,m:gpMidi(n)+sh,ch:ns.filter(x=>!x.dead).length,d:dur,
+      fl:(n.dead?1:0)|(n.ghost?2:0)|(leg.has(n)?4:0)|(n.bend?8:0),bt:n.bend?Math.round(Math.max(...n.bend.map(p=>p.val))):0,p:T.pass,u:gpBarAt(e.q0)})); }
+}
+function lsLegato(g){ // notes that aren't picked: the targets of hammer-ons, pull-offs and slides
+  if(g.lsLeg&&g.lsLeg.ev===g.ev) return g.lsLeg.set; const set=new Set();
+  for(const e of g.ev) for(const n of e.notes) if(n.next&&(n.hammer||n.slide==='legato')) set.add(n.next.n);
+  g.lsLeg={ev:g.ev,set}; return set; }
+function lsMapTick(){ const T=LS.take, g=st.gp; if(!T||g!==T.g||!g.lap||ac.currentTime<g.lap.t0) return; const t=Math.round(ac.currentTime*1000);
+  const last=T.map[T.map.length-1]; if(!last||t-last[0]>=80) T.map.push([t,Math.round(g.cur*1e4)/1e4,T.pass]); }
+function lsSeekCut(){ const T=LS.take; if(!T) return; const t=ac.currentTime*1000; T.exp=T.exp.filter(x=>x.t<t); T.lap=null; } // a jump: what was queued past now won't play
+function lsMeta(T){ // a finished take's record: times in ms from its first sample; exp = [ms, q, string, fret, midi, notes in the chord, length ms, flags, bend, pass, bar]
+  const rel=ms=>Math.round(ms-T.t0*1000);
+  return {id:T.id,at:T.at,fid:T.fid,file:T.file,ti:T.ti,track:T.track,acc:T.acc,tab:T.tab,skill:T.skill,lk:T.lk,loop:T.loop,lq:T.lq,bars:T.bars,pct:T.pct,bpm:T.bpm,lat:T.lat,secs:Math.round(T.secs*10)/10,
+    eids:T.eid?[T.eid]:[],star:false,peak:Math.round(T.peak*100)/100,
+    exp:T.exp.map(x=>[rel(x.t),Math.round(x.q*1e4)/1e4,x.s,x.f,x.m,x.ch,x.d,x.fl,x.bt,x.p,x.u]).filter(x=>x[0]>=0&&x[0]<=T.secs*1000+50),
+    map:T.map.map(([t,q,p])=>[rel(t),q,p]).filter(x=>x[0]>=0)};
+}
+async function lsEnd(){
+  const T=LS.take; if(!T) return; LS.take=null;
+  if(LS.rec) LS.rec.node.port.postMessage({on:false});
+  const g=T.g; T.eid=g&&g.lgEnd>=T.at?g.lgLast:null; // the log entry this run went into (none when it was too short to log)
+  T.secs=T.f0==null?0:T.n/T.rate;
+  await new Promise(r=>setTimeout(r,60)); // the worklet's last block
+  if(T.anOn&&!T.started&&LS.wP){ try{ await LS.wP; await new Promise(r=>setTimeout(r,0)); }catch(e){} } // the note reader was still loading: check this take once it's there
+  if(T.f0==null||T.secs<1){ T.dead=true; if(T.started) LS.w.postMessage({cmd:'drop',id:T.id}); lsShow(); return; } // nothing (or under a second) came in
+  T.state='saving'; LS.busy=T; lsShow();
+  const meta=lsMeta(T);
+  let bytes=null; try{ const r=T.enc?await T.enc.end():null; if(r){bytes=r.bytes; meta.mime=r.mime; meta.size=bytes.length;} }catch(e){ meta.encErr=String(e.message||e); }
+  try{ if(T.started){ LS.w.postMessage({cmd:'end',id:T.id}); const r=await T.job; meta.cand=r.cand; meta.lvl=r.lvl; meta.an={ms:r.ms,backend:LS.backend}; }
+    else meta.an={none:LS.wState==='error'?LS.wErr:'the note reader wasn’t ready'}; }catch(e){ meta.an={none:String(e.message||e)}; }
+  if(meta.cand) meta.sum=lsSum(lsMatch(meta,meta.lat));
+  try{ await lsPut(meta,bytes); await lsTidy(); }catch(e){ LS.inErr=`The take couldn’t be kept: ${e.message||e}`; }
+  LS.busy=null; if(gpOn()&&st.gp===g) lsView(meta.id,true); else lsShow();
+}
+// ---- matching what was heard to what the highway played (pure: the take's record in, a mark for every note out)
+function lsMatch(meta,lat){
+  const exp=meta.exp.map((x,i)=>({i,t:x[0],q:x[1],s:x[2],f:x[3],m:x[4],ch:x[5],d:x[6],fl:x[7],bt:x[8],p:x[9],u:x[10]})), off=(lat||0)+LS_BP_OFF;
+  const gate=meta.lvl==null?-1e9:meta.lvl-LS_GATE, C=(meta.cand||[]).filter(c=>c[4]==null||c[4]>=gate).map((c,j)=>({j,m:c[0],t:c[1]-off,s:c[2]/100,k:c[3],used:false}));
+  const secs=(meta.secs||0)*1000;
+  const mk=exp.map(x=>({k:x.t<0||x.t>secs-30?'none':null,dt:0}));
+  const chordOf={}; exp.forEach(x=>{ if(x.ch>1&&!(x.fl&1)){ const key=x.p+':'+x.q; (chordOf[key]=chordOf[key]||[]).push(x); } });
+  const byM={}; C.forEach(c=>{ if(c.s>=LS_ON||c.k) (byM[c.m]=byM[c.m]||[]).push(c); }); // weak onsets (under LS_ON) are leakage from neighbours, not notes
+  const pitchesOf=x=>x.bt?[x.m,x.m+x.bt]:[x.m]; // a bend counts if the struck or the bent-to pitch is heard
+  const groups={}; exp.forEach(x=>{ if(mk[x.i].k||x.fl&1) return; pitchesOf(x).forEach((m,a)=>{ if(a&&byM[m]==null) return; (groups[m]=groups[m]||[]).push(x); }); });
+  for(const m in groups){ // one-to-one in time order, per pitch: a small dynamic program, so no heard note counts twice
+    const E=groups[m].sort((a,b)=>a.t-b.t), H=(byM[m]||[]).filter(c=>!c.used).sort((a,b)=>a.t-b.t); if(!H.length) continue;
+    const win=E.map((x,i)=>{ const pv=i?x.t-E[i-1].t:1e9, nx=i<E.length-1?E[i+1].t-x.t:1e9, ch=x.ch>1;
+      return [-Math.min(LS_WIN,pv/2-1),Math.min(LS_WIN+(ch?LS_STRUM:0),nx/2-1)]; });
+    const memo=new Map(), MISS=1000, f=(i,j)=>{ if(i>=E.length) return [0]; const key=i*100003+j; if(memo.has(key)) return memo.get(key);
+      while(j<H.length&&H[j].t-E[i].t<win[i][0]) j++;
+      let best=[MISS+f(i+1,j)[0],'m'];
+      for(let jj=j;jj<H.length&&H[jj].t-E[i].t<=win[i][1];jj++){ const c=H[jj]; if(c.used) continue; const cost=Math.abs(c.t-E[i].t)+(c.k?25:0)+(1-c.s)*10+f(i+1,jj+1)[0]; if(cost<best[0]) best=[cost,'h',jj]; }
+      memo.set(key,best); return best; };
+    let i=0, j=0; while(i<E.length){ const r=f(i,j); while(j<H.length&&H[j].t-E[i].t<win[i][0]) j++;
+      if(r[1]==='h'){ const c=H[r[2]]; const x=E[i]; if(!mk[x.i].k||Math.abs(c.t-x.t)<Math.abs(mk[x.i].dt)){ if(mk[x.i].c) mk[x.i].c.used=false; mk[x.i]={k:'hit',dt:c.t-x.t,c}; c.used=true; } j=r[2]+1; }
+      i++; }
+  }
+  for(const key in chordOf){ // a chord lands at its first note; the strum's spread isn't early or late
+    const xs=chordOf[key], hit=xs.filter(x=>mk[x.i].k==='hit'); if(!hit.length) continue;
+    const dt=Math.min(...hit.map(x=>mk[x.i].dt)); hit.forEach(x=>{mk[x.i].dt0=mk[x.i].dt; mk[x.i].dt=dt;});
+    xs.forEach(x=>{ if(mk[x.i].k) return; const pc=x.m%12; if(xs.some(y=>y!==x&&y.m%12===pc&&mk[y.i].k==='hit')) mk[x.i]={k:'unsure',why:'the same note an octave away sounds in the chord'}; });
+  }
+  exp.forEach(x=>{ const M=mk[x.i]; if(M.k) return;
+    if(x.fl&1){mk[x.i]={k:'unsure',why:'a dead note has no pitch'}; return;}
+    const near=[x.m-1,x.m+1].flatMap(m=>byM[m]||[]).filter(c=>!c.used&&!c.k&&c.s>=LS_WRONG&&c.t-x.t>=-LS_WIN&&c.t-x.t<=LS_WIN), solo=x.ch<=1;
+    const own=(byM[x.m]||[]).some(c=>Math.abs(c.t-x.t)<=LS_WIN); // a neighbour heard alongside the right note is the right note's slip, not a wrong one
+    if(near.length&&!own&&solo){ const c=near.sort((a,b)=>Math.abs(a.t-x.t)-Math.abs(b.t-x.t))[0]; c.used=true; mk[x.i]={k:'wrong',dt:c.t-x.t,heard:c.m}; return; }
+    if(x.fl&6) {mk[x.i]={k:'unsure',why:x.fl&2?'a ghost note is quiet':'a hammer-on, pull-off or slide isn’t picked'}; return;}
+    mk[x.i]={k:'miss'}; });
+  exp.forEach(x=>{ const M=mk[x.i]; if(M.k==='hit') M.k=Math.abs(M.dt)<=LS_OK?'ok':M.dt<0?'early':'late'; });
+  // extra notes: strong onsets nothing explains (not an overtone, a neighbour or a re-strike of a note that's ringing)
+  const ring=exp.filter(x=>!(x.fl&1)), X=[];
+  C.forEach(c=>{ if(c.used||c.k||c.s<LS_XTRA) return; if(c.t<0||c.t>secs) return;
+    if(c.m<28||c.m>92) return; // past a guitar's range: an artefact
+    const why=ring.some(x=>c.t>=x.t-LS_WIN&&c.t<=x.t+Math.max(x.d,2000)&&[0,12,19,24,28,31,36,-12,1,-1,2,-2,x.bt].includes(c.m-x.m)); if(!why) X.push({t:c.t,m:c.m,s:c.s}); }); // a string rings on past its written length
+  const HARM=[12,19,24,28,31,36], src=exp.filter(x=>mk[x.i].k==='wrong').map(x=>({t:x.t+mk[x.i].dt,m:mk[x.i].heard})), keep=[]; // an extra or wrong note's own overtones aren't more extras
+  X.sort((a,b)=>a.m-b.m).forEach(c=>{ if(![...src,...keep].some(y=>Math.abs(y.t-c.t)<60&&HARM.includes(c.m-y.m))) keep.push(c); }); X.length=0; X.push(...keep.sort((a,b)=>a.t-b.t));
+  // bars: by the plan's rules, each pass of each bar
+  const bars={}; exp.forEach(x=>{ const M=mk[x.i]; if(M.k==='none') return; const key=x.p+':'+x.u, B=bars[key]=bars[key]||{p:x.p,u:x.u,n:0,ok:0,miss:0,wrong:0,unsure:0,off:[]};
+    if(M.k==='unsure'){B.unsure++; return;} B.n++; if(M.k==='miss') B.miss++; else if(M.k==='wrong') B.wrong++; else {B.ok++; B.off.push(Math.abs(M.dt));} });
+  Object.values(bars).forEach(B=>{ if(!B.n){B.grade=''; return;} const bad=B.miss+B.wrong, over=x=>B.off.filter(d=>d>x).length;
+    B.grade=!bad&&over(LS_OK)<=1&&!over(50)?'clean':bad<=1&&!over(60)?'mostly':'notyet'; });
+  return {mk,exp,X,bars};
+}
+function lsSum(R,pass){ // counts for the whole take, or one pass of it
+  const xs=R.exp.filter(x=>pass==null||x.p===pass), c={total:0,heard:0,ok:0,early:0,late:0,miss:0,wrong:0,unsure:0,none:0,extra:0};
+  xs.forEach(x=>{ const k=R.mk[x.i].k; c[k==='none'?'none':k]++; if(k!=='none'&&k!=='unsure') c.total++; if(['ok','early','late'].includes(k)) c.heard++; });
+  c.extra=R.X.filter(x=>pass==null||lsPassAt(R,x.t)===pass).length;
+  const B=Object.values(R.bars).filter(b=>b.grade&&(pass==null||b.p===pass)), nb=B.filter(b=>b.grade==='notyet').length;
+  c.bars=B.length; c.sug=!B.length?'':B.every(b=>b.grade==='clean')?'clean':nb>B.length/4?'notyet':'mostly';
+  c.passes=Math.max(0,...R.exp.map(x=>x.p)); return c; }
+function lsPassAt(R,t){ let p=1; for(const x of R.exp){ if(x.t>t) break; p=x.p; } return p; }
+const lsSumText=c=>!c?'':!c.total?'No notes to check in this take.':`Heard ${c.heard} of ${c.total}${c.early?` · ${c.early} early`:''}${c.late?` · ${c.late} late`:''}${c.miss?` · ${c.miss} missed`:''}${c.wrong?` · ${c.wrong} wrong`:''}`;
+// ---- the latency check: 16 clicks at 80 bpm, a muted strum on each; the median gap is what the input and output add
+const lsLat=()=>{const L=saved.lsLat&&saved.lsLat[lsInKey()]; return L?L.ms:0;};
+function lsOnsets(pcm,rate){ // attacks in a recording, in seconds: the high-passed level jumping well above what was there just before
+  const hop=Math.round(rate*0.002), n=Math.floor(pcm.length/hop), E=new Float32Array(n); let prev=0;
+  for(let k=0;k<n;k++){ let s=0; for(let i=k*hop;i<(k+1)*hop;i++){ const d=pcm[i]-prev; prev=pcm[i]; s+=d*d; } E[k]=Math.sqrt(s/hop); }
+  const sorted=Float32Array.from(E).sort(), floor=sorted[Math.floor(n*0.3)]||0, peak=sorted[n-1]||0, th=Math.max(floor*6,peak*0.12,1e-4), out=[];
+  let last=-1e9; for(let k=8;k<n;k++){ if(E[k]<th) continue; let bg=0; for(let i=k-8;i<k-2;i++) bg=Math.max(bg,E[i]); if(E[k]<bg*3||k-last<40) continue;
+    let s0=k*hop; const thr=th*0.5; for(let i=Math.max(1,(k-2)*hop);i<(k+1)*hop;i++){ if(Math.abs(pcm[i]-pcm[i-1])>=thr){s0=i; break;} } out.push(s0/rate); last=k; }
+  return out; }
+async function lsLatCheck(){
+  if(LS.cal&&LS.cal.on) return; let r; try{ r=await lsOpen(); }catch(e){ return; }
+  const bpm=80, spb=60/bpm, n=16, t0=ac.currentTime+0.4, clicks=[];
+  for(let k=0;k<n+4;k++){ const t=t0+k*spb; click(t,k%4?1175:1760,k<4?0.25:0.4); if(k>=4) clicks.push(t); } // a bar to count in, then 16 to strum on
+  LS.cal={on:true,blocks:[],clicks,end:t0+(n+4)*spb+0.4,res:null}; r.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh()),on:true}); lsShow();
+  const tick=()=>{ if(!LS.cal||!LS.cal.on) return; if(ac.currentTime<LS.cal.end){ LS.cal.left=Math.max(0,Math.ceil(n-(ac.currentTime-clicks[0])/spb)); lsShow(); setTimeout(tick,250); return; }
+    if(!LS.take) r.node.port.postMessage({on:false}); setTimeout(()=>{ LS.cal.on=false; LS.cal.res=lsLatFrom(LS.cal.blocks,LS.cal.clicks,ac.sampleRate);
+      if(LS.cal.res.ok){ saved.lsLat=saved.lsLat||{}; saved.lsLat[lsInKey()]={ms:LS.cal.res.ms,sd:LS.cal.res.sd,n:LS.cal.res.n,at:now(),outL:Math.round((ac.outputLatency||0)*1000),baseL:Math.round((ac.baseLatency||0)*1000)}; save(); }
+      LS.cal.blocks=[]; lsShow(); },80); };
+  tick();
+}
+function lsLatFrom(blocks,clicks,rate){ // the recorded blocks and the clicks' audio times → {ok, ms, sd, n}
+  if(!blocks.length) return {ok:false,why:'Nothing came in from the input.'};
+  const f0=blocks[0].f0, len=blocks[blocks.length-1].f0+blocks[blocks.length-1].pcm.length-f0, pcm=new Float32Array(len);
+  blocks.forEach(b=>pcm.set(b.pcm,b.f0-f0)); const on=lsOnsets(pcm,rate).map(s=>s+f0/rate);
+  const offs=clicks.map(c=>{ let best=null; on.forEach(t=>{ const d=t-c; if(d>-0.1&&d<0.35&&(best==null||Math.abs(d)<Math.abs(best))) best=d; }); return best; }).filter(d=>d!=null).map(d=>d*1000);
+  if(offs.length<8) return {ok:false,n:offs.length,why:`Heard ${offs.length} of 16 strums. Check the input and channel (the level should move when you strum), then try again.`};
+  const med=a=>{const s=a.slice().sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+  let m=med(offs); const keep=offs.filter(d=>Math.abs(d-m)<=60); m=med(keep); const sd=Math.round(1.4826*med(keep.map(d=>Math.abs(d-m))));
+  return {ok:true,ms:Math.round(m),sd,n:keep.length};
+}
+// ---- reviewing a take: marks on the highway and the tab, a result per bar, play it back against the highway
+async function lsView(id,fresh){ // id null hides the marks
+  if(!id){ LS.view=null; LS.R=null; lsShow(); return; }
+  const m=LS.metas.find(x=>x.id===id)||(await lsLoad()).find(x=>x.id===id); if(!m){LS.view=null; lsShow(); return;}
+  LS.view=m; LS.R=m.cand?lsMatch(m,m.lat||lsLat()):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
+  if(LS.R&&fresh){ const full=lsFullPass(m); if(full) LS.pass=full; } // the last whole pass
+  lsShow(); if(gpOn()) gpDraw();
+}
+function lsFullPass(m){ const ps=[...new Set(m.exp.map(x=>x[9]))]; return ps.length>1?ps[ps.length-2]:ps[0]||1; }
+const lsHere=()=>{ const m=LS.view, g=st.gp; return !!(m&&g&&g.song&&(m.fid?m.fid===g.fid:m.tab&&g.tab&&m.file===g.name)&&m.ti===g.ti&&(m.acc||'')===(g.acc||'')); };
+const LS_COL={ok:'#2F9E6B',early:'#4C8FD6',late:'#E07B39',miss:'#D1495B',wrong:'#D1495B',extra:'#9aa0a0'};
+function lsMarks(x,o){ // on the highway: a ring in the result's color around each note of the pass shown; a missed note's ring is dashed
+  if(!lsHere()||!LS.R) return; const R=LS.R, P=LS.pass, g=st.gp;
+  const at=new Map(); R.exp.forEach(e=>{ if(e.p===P) at.set(Math.round(e.q*1000)+':'+e.s,e); });
+  x.save(); x.textAlign='center'; x.textBaseline='alphabetic';
+  for(const e of o.vis) for(const n of e.notes){ if(n.tie) continue; const E=at.get(Math.round(e.q0*1000)+':'+n.s); if(!E) continue; const M=R.mk[E.i]; if(!M||M.k==='none'||M.k==='unsure') continue;
+    const cx=o.X(e.q0), yy=o.y(n.s), r=o.R+4, col=LS_COL[M.k]; x.lineWidth=3; x.strokeStyle=col;
+    if(M.k==='miss'||M.k==='wrong') x.setLineDash([4,3]); x.beginPath(); x.arc(cx,yy,r,0,7); x.stroke(); x.setLineDash([]);
+    if(M.k==='early'||M.k==='late'){ const px=Math.max(-o.R*2.5,Math.min(o.R*2.5,M.dt/1000*gpRate(e.q0)*o.PX)); x.beginPath(); x.moveTo(cx,yy+r); x.lineTo(cx+px,yy+r); x.stroke();
+      if(o.PX>40){x.fillStyle=col; x.font='700 10.5px Sora,system-ui,sans-serif'; x.fillText((M.dt>0?'+':'')+Math.round(M.dt),cx,yy-r-3);} }
+    if(M.k==='wrong'&&o.PX>40){x.fillStyle=col; x.font='700 10.5px Sora,system-ui,sans-serif'; x.fillText(`heard ${noteName(M.heard%12)}`,cx,yy-r-3);} }
+  const qAt=t=>lsQAt(LS.view,t);
+  for(const X of R.X){ if(lsPassAt(R,X.t)!==P) continue; const q=qAt(X.t); if(q==null||q<o.q0||q>o.q1) continue; // extra notes: a faint dot on the string nearest one that can play it
+    const tr=gpTr(), S=tr.tuning.length; let s=1, bf=99; for(let k=1;k<=S;k++){ const f=X.m-(tr.tuning[k-1]+tr.capo+(tr.shift||0)); if(f>=0&&f<=22&&f<bf){bf=f; s=k;} }
+    x.globalAlpha=.75; x.fillStyle=LS_COL.extra; x.beginPath(); x.arc(o.X(q),o.y(s),Math.max(3,o.R*.55),0,7); x.fill(); x.globalAlpha=1; }
+  for(const k in R.bars){ const B=R.bars[k]; if(B.p!==P||!B.grade) continue; const b=g.bars[B.u]; if(!b) continue; const bx=o.X(b.q0); if(bx>o.W||o.X(b.q1)<0) continue; // each bar's result, at its foot
+    const t=B.grade==='clean'?'Clean':B.grade==='mostly'?'Mostly':'Not yet', col=B.grade==='clean'?LS_COL.ok:B.grade==='mostly'?'#E9A93A':LS_COL.miss;
+    x.font='700 11px Sora,system-ui,sans-serif'; x.textAlign='left'; const w=x.measureText(t).width; x.fillStyle='rgba(20,12,8,.78)'; x.fillRect(bx+4,o.H-17,w+10,15); x.fillStyle=col; x.fillText(t,bx+9,o.H-6); }
+  x.restore();
+}
+function lsTabMark(x,q,n,Xi,ty,L){ // in the tab under the highway: the same colors, around the fret number
+  if(!lsHere()||!LS.R) return; const R=LS.R; if(!LS.tabAt||LS.tabAt.R!==R||LS.tabAt.p!==LS.pass){ const m=new Map(); R.exp.forEach(e=>{ if(e.p===LS.pass) m.set(Math.round(e.q*1000)+':'+e.s,e); }); LS.tabAt={R,p:LS.pass,m}; }
+  const E=LS.tabAt.m.get(Math.round(q*1000)+':'+n.s); if(!E) return; const M=R.mk[E.i]; if(!M||M.k==='none'||M.k==='unsure') return;
+  x.save(); x.strokeStyle=LS_COL[M.k]; x.lineWidth=2; if(M.k==='miss'||M.k==='wrong') x.setLineDash([3,2]); x.beginPath(); x.arc(Xi,ty,L*1.05,0,7); x.stroke(); x.restore();
+}
+function lsQAt(m,t){ const M=m.map; if(!M||!M.length) return null; let lo=0, hi=M.length-1; if(t<=M[0][0]) return M[0][1];
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(M[mid][0]<=t) lo=mid; else hi=mid; } const a=M[lo], b=M[hi];
+  if(b[1]<a[1]||b[2]!==a[2]||t>=b[0]) return t>=b[0]?b[1]:a[1]; return a[1]+(b[1]-a[1])*(t-a[0])/Math.max(1,b[0]-a[0]); }
+async function lsPlayTake(id){ // the take, with the highway following it; You ◐ File fades in the track's notes as fretmap plays them
+  if(LS.pb){ const same=LS.pb.id===id; lsPbStop(); if(same) return; }
+  const m=LS.metas.find(x=>x.id===id); if(!m) return; ensureAC(); if(st.gp&&st.gp.playing) gpPause();
+  let buf=LS.dec&&LS.dec.id===id?LS.dec.buf:null;
+  if(!buf){ try{ const bytes=await lsAudio(id); buf=await ac.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)); LS.dec={id,buf}; }catch(e){ LS.inErr='This take couldn’t be played back.'; lsShow(); return; } }
+  if(LS.view!==m) await lsView(id);
+  const mix=lsMix(), you=ac.createGain(), file=ac.createGain(); you.gain.value=Math.min(1,(100-mix)/50); file.gain.value=Math.min(1,mix/50); you.connect(ac.destination); file.connect(ac.destination);
+  const src=ac.createBufferSource(); src.buffer=buf; src.connect(you); const t0=ac.currentTime+0.12; src.start(t0);
+  LS.pb={id,src,you,file,t0,dur:buf.duration,qi:0,timer:setInterval(lsPbQueue,40)}; src.onended=()=>{ if(LS.pb&&LS.pb.src===src) lsPbStop(); };
+  lsPbQueue(); lsPbFrame(); lsShow();
+}
+function lsPbQueue(){ const P=LS.pb, m=P&&LS.metas.find(x=>x.id===P.id); if(!m) return; const until=(ac.currentTime-P.t0+0.2)*1000;
+  while(P.qi<m.exp.length&&m.exp[P.qi][0]<=until){ const e=m.exp[P.qi++]; if(e[7]&1) continue; const t=P.t0+e[0]/1000; if(t<ac.currentTime) continue; lsPluck(e[4],t,Math.min(3,e[6]/1000),P.file); } }
+function lsPluck(midi,t,dur,dest){ try{ const f=440*Math.pow(2,(midi-69)/12), o=ac.createOscillator(), g=ac.createGain(), lp=ac.createBiquadFilter(); o.type='triangle'; o.frequency.setValueAtTime(f,t);
+  lp.type='lowpass'; lp.frequency.setValueAtTime(3000,t); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.25,t+0.006); g.gain.exponentialRampToValueAtTime(0.0001,t+Math.max(0.15,dur));
+  o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t+Math.max(0.15,dur)+0.05); }catch(e){} }
+function lsPbFrame(){ const P=LS.pb; if(!P) return; const m=LS.view, g=st.gp; const t=(ac.currentTime-P.t0)*1000;
+  if(m&&g&&lsHere()){ const q=lsQAt(m,t); if(q!=null){ g.cur=Math.max(0,Math.min(g.total,q)); g.win=gpWinFor(g.cur,g.win); } const R=LS.R; if(R){ const p=lsPassAt(R,t); if(p!==LS.pass){LS.pass=p; lsShowBar();} } gpDraw(); }
+  const el=document.getElementById('lsPbT'); if(el) el.textContent=minSec(Math.max(0,t/1000));
+  P.raf=requestAnimationFrame(lsPbFrame); }
+function lsPbStop(){ const P=LS.pb; if(!P) return; LS.pb=null; clearInterval(P.timer); cancelAnimationFrame(P.raf); try{P.src.onended=null; P.src.stop();}catch(e){} try{P.you.disconnect(); P.file.disconnect();}catch(e){} lsShow(); }
+const lsMix=()=>saved.lsMix==null?25:+saved.lsMix;
+function lsMixSet(v){ saved.lsMix=+v; const P=LS.pb; if(P){P.you.gain.value=Math.min(1,(100-v)/50); P.file.gain.value=Math.min(1,v/50);} }
+// ---- what you see: the Listen fold in the highway's left panel, the take's line in the play bar, the suggestion
+function lsStatus(){ // the note reader's state, in words
+  if(LS.wState==='ready') return `Ready${LS.backend?` (${LS.backend==='wasm'?'WebAssembly':LS.backend})`:''}. Runs in this browser.`;
+  if(LS.wState==='loading') return `Getting the note reader: ${LS.wPct}% of about 2.4 MB, once.`;
+  if(LS.wState==='error') return `The note reader didn’t load: ${LS.wErr}. Takes are still recorded; they’ll be checked when it loads.`;
+  return 'Basic Pitch (2.4 MB with what runs it) loads the first time you record, then works offline.'; }
+function lsTakesHere(){ const g=st.gp; if(!g) return []; const k=gpSkill().id; return LS.metas.filter(m=>m.skill===k).sort((a,b)=>a.at-b.at); }
+function lsPanelHTML(){
+  const g=st.gp; if(!g) return ''; const on=!!saved.lsRec, can=lsCan();
+  if(on&&can&&!LS.rec&&!LS.tried){ LS.tried=true; setTimeout(()=>{ lsOpen().catch(()=>{}); lsWorker().catch(()=>{}); },0); } // Record takes was left on: the input (for the level) and the note reader, once a visit
+  const devs=LS.devs||[], L=saved.lsLat&&saved.lsLat[lsInKey()], cal=LS.cal;
+  const pick=saved.lsIn||{}, opts=devs.length?devs.map((d,i)=>`<option value="${esc(d.deviceId)}"${d.deviceId===pick.id||!pick.id&&d.deviceId==='default'?' selected':''}>${esc(d.label||`Input ${i+1}`)}</option>`).join(''):`<option value="">${esc(pick.label||'Default input')}</option>`;
+  const lvl=LS.lvl||[0,0], bar=(i,lab)=>`<span class="lsm${['L','R','B'].indexOf(lsCh())===i||lsCh()==='B'?' on':''}"><small>${lab}</small><i id="lsLv${i}" style="--v:${lsLvV(lvl[i]).toFixed(3)}"></i></span>`;
+  const latT=cal&&cal.on?`Strum (muted) on each click: ${cal.left==null?16:cal.left} to go.`:cal&&cal.res&&!cal.res.ok?cal.res.why:L?`${L.ms} ms, steady to ±${L.sd} ms · checked ${new Date(L.at).toDateString()===new Date().toDateString()?'today':new Date(L.at).toLocaleDateString()}`:'Not checked yet: marks need it.';
+  const takes=lsTakesHere(), shown=takes.slice(-6).reverse(), mb=x=>x>=1048576?`${(x/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(x/1024))} KB`;
+  const row=m=>{ const i=takes.indexOf(m)+1, s=m.sum, sug=s&&s.sug, pl=LS.pb&&LS.pb.id===m.id, del=LS.del===m.id;
+    return `<div class="lstake${LS.view===m?' on':''}"><button class="icon sm" data-act="gplsplay" data-id="${m.id}" aria-label="${pl?'Stop':'Play'} take ${i}" data-tip="${pl?'Stop playing this take.':'Play this take back, with the highway following it.'}">${pl?'❚❚':'▶'}</button>
+      <button class="lstx" data-act="gplsview" data-id="${m.id}" data-tip="${LS.view===m?'Hide this take’s marks.':'Show this take’s marks on the highway and the tab.'}"><b>Take ${i} · ${m.pct}% · ${minSec(m.secs)}</b><small>${m.cand?esc(lsSumText(s)):m.an&&m.an.none?`Not checked: ${esc(m.an.none)}`:'Not checked'}</small></button>
+      ${sug?`<span class="lspill ${sug}">${RESULTS.find(r=>r[0]===sug)[1]}</span>`:''}
+      <button class="icon sm${m.star?' star':''}" data-act="gplsstar" data-id="${m.id}" aria-pressed="${!!m.star}" aria-label="Keep take ${i}" data-tip="${m.star?'Kept: never cleared to make room. Click to unstar.':'Keep this take: starred takes are never cleared to make room.'}">${m.star?'★':'☆'}</button>
+      <button class="${del?'btn danger sm':'icon sm'}" data-act="gplsdel" data-id="${m.id}" aria-label="Delete take ${i}" data-tip="${del?'Delete this take for good.':'Delete this take. Click again to confirm.'}">${del?'Delete':'✕'}</button></div>`; };
+  const where=g.loop?`bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}`:'the whole song';
+  const body=(!can?`<p class="hint">This browser can’t record from an input. Chrome or Edge can.</p>`:`
+    <div class="gprow"><span class="blab">Record takes</span><button class="chip" data-act="gplsrec" aria-pressed="${on}" data-tip="${on?'Recording each Play: click to stop recording takes.':'Record your guitar every time you press Play here, then check each take against the file. Audio stays in this browser.'}">${on?'On':'Off'}</button>${LS.take?'<span class="lsrec"><i></i>Recording</span>':''}</div>
+    ${on?`<label class="gprow"><span class="blab">Input</span><select class="bsel" id="gpLsIn" aria-label="Input" data-tip="The audio interface your guitar comes in on.">${opts}</select></label>
+    <label class="gprow"><span class="blab">Channel</span><select class="bsel" id="gpLsCh" aria-label="Channel" data-tip="Which of the interface’s inputs is the guitar: input 1 is Left, input 2 is Right. Strum and watch which level moves.">${LS_CHS.map(([v,l])=>`<option value="${v}"${lsCh()===v?' selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="gprow lslv"><span class="blab">Level</span>${bar(0,'L')}${bar(1,'R')}</div>
+    <div class="gprow"><span class="blab">Latency</span><span class="lslat">${esc(latT)}</span><button class="chip" data-act="gplslat" data-tip="Plays a bar to count in, then 16 clicks at 80 bpm: strum muted strings on each click. Fretmap measures how late they come in and takes that off every mark."${cal&&cal.on?' disabled':''}>${L?'Check again':'Check latency'}</button></div>
+    ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}
+    <p class="hint">Note reader: ${esc(lsStatus())}</p>`:''}`)+`
+    ${takes.length?`<p class="st-lab">Takes of ${esc(where)}</p>${shown.map(row).join('')}${takes.length>6?`<p class="hint">And ${takes.length-6} older.</p>`:''}`:on?`<p class="hint">Press Play: each run is recorded and checked when you stop.</p>`:''}
+    ${LS.metas.length?`<p class="hint">${mb(LS.used)} of takes in this browser. The newest ${LS_KEEP} of each loop and starred ones are kept, up to ${(saved.lsCap||LS_CAP_MB)/1024} GB. Audio never leaves this computer.</p>`:''}`;
+  return `<div id="lspanel">${fold('listen','Listen',body)}</div>`;
+}
+function lsBarHTML(){ // in the play bar: recording, checking, or the take on show with its counts, pass and playback
+  const g=st.gp; if(!g) return '';
+  if(LS.take&&LS.take.g===g) return `<span class="lsbar" id="lsbar"><span class="lsrec"><i></i>Recording take</span></span>`;
+  if(LS.busy) return `<span class="lsbar" id="lsbar"><span class="hint">Checking the take…</span></span>`;
+  const m=LS.view; if(!m||!lsHere()) return '<span id="lsbar"></span>';
+  const takes=lsTakesHere(), i=takes.indexOf(m)+1, R=LS.R, ps=R?Math.max(...m.exp.map(x=>x[9]),1):0, c=R&&lsSum(R,LS.pass), pl=LS.pb&&LS.pb.id===m.id;
+  return `<span class="lsbar" id="lsbar"><button class="chip" data-act="gplsplay" data-id="${m.id}" data-tip="${pl?'Stop playing the take.':'Play the take back with the highway following it. You ◐ File mixes in the track’s notes.'}">${pl?'❚❚ Stop take':'▶ Play take'}</button>${pl?'<span class="rtime" id="lsPbT">0:00</span>':''}
+    <label class="lsmix"><small>You</small><input type="range" id="gpLsMix" min="0" max="100" step="5" value="${lsMix()}" aria-label="You or the file" data-tip="Fade between your take (left) and the track’s notes as fretmap plays them (right): ${lsMix()}% file."><small>File</small></label>
+    <span class="lshd"><b>Take ${i||''}</b>${ps>1?` <button class="icon sm" data-act="gplspass" data-v="-1" aria-label="Pass before" data-tip="Show the marks of the pass before."${LS.pass<=1?' disabled':''}>‹</button><span>pass ${LS.pass} of ${ps}</span><button class="icon sm" data-act="gplspass" data-v="1" aria-label="Pass after" data-tip="Show the marks of the next pass."${LS.pass>=ps?' disabled':''}>›</button>`:''}
+    · ${R?esc(lsSumText(c))+(c.extra?` · ${c.extra} extra`:''):esc(m.an&&m.an.none?`not checked: ${m.an.none}`:'not checked')}</span>
+    <button class="icon sm" data-act="gplsview" data-id="" aria-label="Hide the marks" data-tip="Hide the take’s marks.">✕</button></span>`;
+}
+function lsSug(r){ // the result fretmap would give the stretch, when the take on show is this stretch's
+  const m=LS.view; if(!m||!m.sum||!lsHere()||!r) return ''; const ids=[r.prev&&r.prev.id,r.e&&r.e.id].filter(Boolean);
+  return (m.eids||[]).some(id=>ids.includes(id))||!m.eids.length&&m.skill===gpSkill().id?m.sum.sug:''; }
+function lsShow(){ // redraw just the Listen parts
+  if(!gpOn()||!gpView()) return; const p=document.getElementById('lspanel'); if(p) p.outerHTML=lsPanelHTML(); lsShowBar(); }
+function lsShowBar(){ const b=document.getElementById('lsbar'); if(b) b.outerHTML=lsBarHTML(); renderGpPass(); }
+const lsLvV=pk=>Math.max(0,Math.min(1,(20*Math.log10((pk||0)+1e-9)+54)/54)); // the level meter: −54 dB to 0 dB (the red end is the last 5 dB before clipping)
+function lsMeter(){ for(let i=0;i<2;i++){ const el=document.getElementById('lsLv'+i); if(el) el.style.setProperty('--v',lsLvV(LS.lvl[i]).toFixed(3)); } }
+async function lsRecSet(on){
+  saved.lsRec=on; save();
+  if(on){ try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){} LS.inErr=''; lsShow(); try{ await lsOpen(); }catch(e){} lsWorker().catch(()=>{}); }
+  else { lsClose(); }
+  lsShow();
+}
+function lsAct(act,b){
+  const id=b.dataset.id;
+  switch(act){
+    case 'gplsrec': lsRecSet(!saved.lsRec); return true;
+    case 'gplslat': lsLatCheck(); return true;
+    case 'gplsview': lsView(id&&(!LS.view||LS.view.id!==id)?id:null,true); return true;
+    case 'gplsplay': lsPlayTake(id); return true;
+    case 'gplspass': { const ps=LS.R?Math.max(...LS.view.exp.map(x=>x[9])):1; LS.pass=Math.max(1,Math.min(ps,LS.pass+(+b.dataset.v))); lsShowBar(); gpDraw(); return true; }
+    case 'gplsstar': { const m=LS.metas.find(x=>x.id===id); if(m){m.star=!m.star; lsPut(m).then(lsShow);} return true; }
+    case 'gplsdel': if(LS.del!==id){LS.del=id; lsShow(); return true;} LS.del=null; if(LS.view&&LS.view.id===id) lsView(null); if(LS.pb&&LS.pb.id===id) lsPbStop(); lsDel([id]).then(lsLoad).then(()=>{lsShow(); if(st.mode==='practice') render();}); return true;
+    case 'gplsopen': lsOpenTake(id); return true;
+  }
+  return false;
+}
+async function lsOpenTake(id){ // ▶ beside a run in the history: its file on the highway, its loop, its marks, playing
+  const m=LS.metas.find(x=>x.id===id); if(!m) return;
+  if(!(gpOn()&&st.gp.fid===m.fid)){ const sid=m.fid&&gpSongOf(m.fid); if(!sid||!await gpOpenSong(sid)) return; }
+  if(st.mode!=='drill') setMode('drill');
+  const g=st.gp; if(g.ti!==m.ti){ g.ti=m.ti; gpStop(); gpBuild(); }
+  if(m.loop&&g.bars[m.loop[1]]){ g.loop=m.loop.slice(); if(m.lq) g.loopQ={a:m.lq.a,b:m.lq.b,of:g.loop}; gpSeek(gpStart()); }
+  render(); await lsView(id,true); lsPlayTake(id);
+}
+document.addEventListener('change',e=>{
+  if(e.target.id==='gpLsIn'){ const d=(LS.devs||[]).find(d=>d.deviceId===e.target.value); saved.lsIn={id:e.target.value,label:d?d.label:''}; save(); lsClose(); LS.inErr=''; if(saved.lsRec) lsOpen().catch(()=>{}); lsShow(); }
+  if(e.target.id==='gpLsCh'){ saved.lsCh=e.target.value; save(); if(LS.rec) LS.rec.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())}); lsShow(); }
+  if(e.target.id==='gpLsMix'){ lsMixSet(e.target.value); save(); lsShowBar(); }
+});
+document.addEventListener('input',e=>{ if(e.target.id==='gpLsMix') lsMixSet(e.target.value); });
+lsLoad().then(()=>{ if(LS.metas.length) render(); });
 
 // ---------- Guitar Pro files as songs (Evan, 2026-12-13) ----------
 // The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
@@ -10332,7 +10871,7 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-window.__fretDebug={gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

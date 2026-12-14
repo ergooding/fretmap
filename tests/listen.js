@@ -1,0 +1,149 @@
+// Listen checks (fast, part of npm test): recording takes and checking them against the highway, without a guitar or the model.
+// What the highway queues while a take records, the matcher's marks and bar results on planted mistakes, the suggestion,
+// the Ogg/Opus file the take is kept in, the latency check's onset finder, the resampler, the takes' store and the Listen UI.
+// The model itself runs in tests/listen-model.js (regression suite).
+const {JSDOM}=require('jsdom');
+const fs=require('fs'), path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const IDB=require('fake-indexeddb');
+let bad=0; const fail=(k,m)=>{bad++; console.log('FAIL',k,m===undefined?'':m);}, ok=(c,k,m)=>{if(!c) fail(k,m);};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const fx=f=>{const b=fs.readFileSync(path.join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+function mk(opts={}){
+  const errs=[];
+  const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://fretmap.test/',beforeParse(w){
+    w.matchMedia=q=>({matches:!/max-height/.test(q),addEventListener(){}}); w.__now=0;
+    const node=()=>({type:'',connect(){},disconnect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
+    w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,createBufferSource:node,sampleRate:48000,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),createDynamicsCompressor:()=>({...node(),threshold:{value:0},ratio:{value:0}}),resume(){}}};
+    w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
+    w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp'&&n!=='fretmap-takes') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}};
+    if(opts.mic){ w.AudioWorkletNode=function(){}; Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:()=>Promise.reject(Object.assign(new Error('denied'),{name:'NotAllowedError'})),enumerateDevices:async()=>[]}}); }
+    w.addEventListener('error',e=>errs.push(e.message));}});
+  return {dom,errs,w:dom.window,d:dom.window.document};
+}
+(async()=>{
+  const {errs,w,d}=mk(); await wait(60); const X=w.__fretDebug;
+  const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+
+  // ---- the matcher on a hand-made take: 8 single notes and a 3-note chord, at 120 bpm (500 ms a beat), latency 20 ms
+  // exp rows: [ms, q, string, fret, midi, notes in chord, length ms, flags, bend, pass, bar]
+  const E=[[0,0,3,2,57,1,450,0,0,1,0],[500,1,3,4,59,1,450,0,0,1,0],[1000,2,2,1,60,1,450,0,0,1,0],[1500,3,2,3,62,1,450,0,0,1,0],
+    [2000,4,1,0,64,1,450,0,0,1,1],[2500,5,1,1,65,1,450,4,0,1,1],[3000,6,1,3,67,1,450,0,0,1,1],[3500,7,2,1,60,1,450,0,0,1,1],
+    [4000,8,5,0,45,3,900,0,0,1,2],[4000,8,4,2,52,3,900,0,0,1,2],[4000,8,3,2,57,3,900,0,0,1,2]];
+  const lat=20, C=[[57,0+lat+5,90,0],[59,500+lat+70,90,0],[60,1000+lat-50,80,0],/* 62 missed */[64,2000+lat+10,90,0],/* 65 is a hammer-on target: missed → not sure */
+    [68,3000+lat+5,85,0]/* a wrong note: 68 where 67 should be */,[60,3500+lat,90,0],[45,4000+lat+10,90,0],[52,4000+lat+40,80,0],/* 57 of the chord missing; 45 is its octave? no: A2 and A3 */
+    [76,2000+lat+5,70,0]/* 64+12: an overtone, not an extra */,[80,3700+lat,80,0]/* an extra note nothing explains */,[57,4000+lat+60,30,1]];
+  const meta={secs:5,lat,exp:E,cand:C.map(c=>[c[0],c[1]+X.LS_BP_OFF,c[2],c[3]])};
+  let R=X.lsMatch(meta,lat); const k=i=>R.mk[i].k;
+  ok(k(0)==='ok'&&Math.abs(R.mk[0].dt-5)<=1,'match: on time',JSON.stringify(R.mk[0]));
+  ok(k(1)==='late'&&Math.abs(R.mk[1].dt-70)<=1,'match: late',JSON.stringify(R.mk[1]));
+  ok(k(2)==='early'&&Math.abs(R.mk[2].dt+50)<=1,'match: early',JSON.stringify(R.mk[2]));
+  ok(k(3)==='miss','match: missed',k(3)); ok(k(4)==='ok','match: on time 2',k(4));
+  ok(k(5)==='unsure','match: a missed hammer-on is not sure, not missed',k(5));
+  ok(k(6)==='wrong'&&R.mk[6].heard===68,'match: a wrong note (a semitone off)',JSON.stringify(R.mk[6]));
+  ok(k(7)==='ok','match: same pitch again later',k(7));
+  ok(k(8)==='ok'&&k(9)==='ok'&&Math.abs(R.mk[9].dt-10)<=1,'match: a strummed chord lands at its first note',JSON.stringify([R.mk[8],R.mk[9]]));
+  ok(k(10)==='ok'||k(10)==='late','match: a note start without an onset still counts, inside the strum',JSON.stringify(R.mk[10]));
+  ok(R.X.length===1&&R.X[0].m===80,'match: one extra note, the overtone not counted',JSON.stringify(R.X));
+  const B=Object.values(R.bars).sort((a,b)=>a.u-b.u).map(b=>b.grade);
+  ok(B.join()==='notyet,mostly,clean','match: bar results (70 ms late and one missed: not yet; one wrong: mostly; the chord: clean)',B.join());
+  let S=X.lsSum(R); ok(S.total===10&&S.heard===8&&S.miss===1&&S.wrong===1&&S.unsure===1&&S.late===1&&S.early===1&&S.extra===1&&S.sug==='notyet','sum',JSON.stringify(S));
+  ok(X.lsSumText(S)==='Heard 8 of 10 · 1 early · 1 late · 1 missed · 1 wrong','sum text',X.lsSumText(S));
+  // latency taken off: the same take checked with latency 0 is late everywhere
+  R=X.lsMatch(meta,0); ok(R.mk[0].k==='ok'&&R.mk[4].k==='ok'&&R.mk[1].k==='late'&&Math.abs(R.mk[1].dt-90)<=1,'match: latency matters',JSON.stringify(R.mk.slice(0,5)));
+  // a clean take, and an octave-doubled chord note
+  const E2=[[0,0,3,2,57,1,400,0,0,1,0],[500,1,3,4,59,1,400,0,0,1,0],[1000,2,5,0,45,3,900,0,0,1,1],[1000,2,4,2,52,3,900,0,0,1,1],[1000,2,3,2,57,3,900,0,0,1,1],[1000,2,2,1,57-12+24,3,900,0,0,1,1]];
+  E2[5][4]=69; E2[5][5]=4; E2.forEach(e=>{if(e[1]===2) e[5]=4;});
+  R=X.lsMatch({secs:3,exp:E2,cand:[[57,3+X.LS_BP_OFF,90,0],[59,505+X.LS_BP_OFF,90,0],[45,1002+X.LS_BP_OFF,90,0],[52,1015+X.LS_BP_OFF,90,0],[57,1030+X.LS_BP_OFF,80,0]]},0);
+  ok(R.mk[5].k==='unsure'&&/octave/.test(R.mk[5].why),'match: a chord note doubled an octave away is not sure',JSON.stringify(R.mk[5]));
+  S=X.lsSum(R); ok(S.sug==='clean'&&S.heard===5&&S.total===5,'match: clean take suggests Clean',JSON.stringify(S));
+  // two notes of one pitch close together each find their own onset (fast 16ths)
+  const E3=[0,125,250,375].map((t,i)=>[t,i*.25,1,5,69,1,120,0,0,1,0]);
+  R=X.lsMatch({secs:1,exp:E3,cand:[[69,140+X.LS_BP_OFF,90,0],[69,258+X.LS_BP_OFF,90,0],[69,380+X.LS_BP_OFF,90,0]]},0);
+  ok(R.mk.map(m=>m.k).join()==='miss,late,ok,ok'||R.mk.map(m=>m.k).join()==='miss,ok,ok,ok','match: fast notes don’t steal each other’s onsets',R.mk.map(m=>m.k+(m.dt|0)).join());
+
+  // ---- Ogg Opus: pages, CRC, granule positions, the Opus head
+  const pk=Array.from({length:120},(_,i)=>({data:new Uint8Array(40+(i%7)).fill(i),n:960}));
+  const ogg=X.lsOgg(pk,312,48000); let o=0, pages=[];
+  while(o<ogg.length){ ok(String.fromCharCode(...ogg.slice(o,o+4))==='OggS','ogg capture pattern at '+o); const ns=ogg[o+26], lac=ogg.slice(o+27,o+27+ns), len=lac.reduce((a,b)=>a+b,0), v=new DataView(ogg.buffer,ogg.byteOffset+o);
+    const page=ogg.slice(o,o+27+ns+len), crc=v.getUint32(22,true); page.fill(0,22,26); const T=X.lsCrc(); let c=0; for(const b of page) c=((c<<8)^T[((c>>>24)^b)&255])>>>0;
+    pages.push({flags:ogg[o+5],gran:v.getUint32(6,true),crcOk:c===crc,seq:v.getUint32(18,true),first:ogg.slice(o+27+ns,o+27+ns+8)}); o+=27+ns+len; }
+  ok(pages.length===5&&pages.every(p=>p.crcOk)&&pages[0].flags===2&&pages.at(-1).flags===4&&pages.every((p,i)=>p.seq===i),'ogg pages',JSON.stringify(pages.map(p=>[p.flags,p.gran,p.crcOk])));
+  ok(String.fromCharCode(...pages[0].first)==='OpusHead'&&String.fromCharCode(...pages[1].first)==='OpusTags'&&pages.at(-1).gran===312+120*960&&pages[2].gran===312+50*960,'ogg opus head and granules',JSON.stringify(pages.map(p=>p.gran)));
+
+  // ---- the latency check: muted strums (noise bursts) found to within a few ms; the median gap is the latency
+  {const rate=48000, n=rate*6, pcm=new Float32Array(n); let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647; return seed/2147483647*2-1;};
+   for(let i=0;i<n;i++) pcm[i]=rnd()*0.002; const clicks=[], f0=96000, lat=0.023;
+   for(let k=0;k<12;k++){ const c=(f0/rate)+0.3+k*0.4, t=c+lat+(k%3-1)*0.003; clicks.push(c); const i0=Math.round((t-f0/rate)*rate); for(let i=0;i<rate*0.08&&i0+i<n;i++) pcm[i0+i]+=rnd()*0.5*Math.exp(-i/(rate*0.015)); }
+   const on=X.lsOnsets(pcm,rate).map(s=>s+f0/rate), errs=clicks.map((c,k)=>Math.min(...on.map(t=>Math.abs(t-(c+lat+(k%3-1)*0.003))))*1000);
+   ok(on.length===12&&Math.max(...errs)<2.5,'latency: strums found',JSON.stringify({n:on.length,max:Math.max(...errs)}));
+   const blocks=[]; for(let i=0;i<n;i+=1024) blocks.push({f0:f0+i,pcm:pcm.slice(i,i+1024)});
+   const L=X.lsLatFrom(blocks,clicks,rate); ok(L.ok&&Math.abs(L.ms-23)<=2&&L.sd<=4&&L.n===12,'latency: 23 ms measured',JSON.stringify(L));
+   const L2=X.lsLatFrom(blocks.map(b=>({f0:b.f0,pcm:b.pcm.map(x=>x*0)})),clicks,rate); ok(!L2.ok&&/Heard 0 of 16/.test(L2.why),'latency: nothing heard says so',JSON.stringify(L2));}
+
+  // ---- the resampler: a 440 Hz sine stays 440 Hz, in time, at the new rate
+  {const rs=X.lsResampler(48000,22050), x=Float32Array.from({length:48000},(_,i)=>Math.sin(2*Math.PI*440*i/48000)); let y=[];
+   for(let i=0;i<x.length;i+=4096) y.push(...rs.push(x.subarray(i,i+4096),false)); y.push(...rs.push(new Float32Array(0),true));
+   let err=0; for(let i=200;i<y.length-200;i++) err=Math.max(err,Math.abs(y[i]-Math.sin(2*Math.PI*440*i/22050)));
+   ok(Math.abs(y.length-22050)<=2&&err<0.02,'resampler',JSON.stringify({n:y.length,err}));}
+
+  // ---- recording on the highway: what's queued becomes the take's expected notes, pass by pass, on the audio clock
+  X.saved.sound=true; d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); await wait(30); const g=X.gp; X.gpLoopPart(1);
+  ok(d.querySelector('#exhead #lspanel details[data-fold=listen]')||d.querySelector('#lspanel details[data-fold=listen]'),'panel: Listen in the highway’s left panel');
+  ok(/can’t record/.test(d.getElementById('lspanel').textContent),'panel: says so when the browser can’t record',d.getElementById('lspanel').textContent);
+  const T=X.LS.take=X.lsNewTake(g); click(d.querySelector('[data-act=play]')); w.clearInterval(g.timer);
+  const t0=g.count.t0; T.t0=t0-0.05; T.f0=Math.round(T.t0*48000); T.rate=48000;
+  const stop=w.__now+30; while(w.__now<stop){w.__now+=0.02; X.gpSchedule(); X.gpFrame();}
+  T.f0=null; click(d.querySelector('[data-act=play]')); ok(!X.LS.take,'record: pause ends the take'); // no samples came in, so nothing is saved: the test makes the record itself
+  T.n=Math.round((w.__now-T.t0)*48000); T.secs=T.n/48000;
+  const B1=g.bars[g.loop[0]], B2=g.bars[g.loop[1]], inLoop=g.ev.filter(e=>e.q0>=B1.q0-1e-9&&e.q0<B2.q1-1e-9), perPass=inLoop.reduce((a,e)=>a+e.notes.filter(n=>!n.tie).length,0);
+  const m=X.lsMeta(T), p1=m.exp.filter(x=>x[9]===1);
+  ok(m.exp.length>perPass&&p1.length===perPass,'record: the loop’s notes, each pass',JSON.stringify({all:m.exp.length,perPass,p1:p1.length}));
+  ok(Math.abs(p1[0][0]-50)<=1&&p1.every(x=>x[1]>=B1.q0-1e-9&&x[1]<B2.q1),'record: times from the take’s first sample, places in the loop',JSON.stringify(p1.slice(0,3)));
+  const passes=Math.max(...m.exp.map(x=>x[9])); {const p2=m.exp.filter(x=>x[9]===2).length; ok(passes>=2&&p2>0&&p2<=perPass&&m.exp.filter(x=>x[9]===2).every((x,i)=>x[1]===p1[i][1]&&x[0]>p1.at(-1)[0]),'record: a second pass, the same notes later',JSON.stringify({passes,p2}));}
+  const sh=e=>X.gp.ev.find(v=>Math.abs(v.q0-e[1])<1e-6), one=p1.find(e=>e[5]===1), ev=sh(one), nn=ev.notes.find(n=>n.s===one[2]);
+  ok(nn&&one[3]===nn.f&&one[4]===X.gpMidi(nn),'record: each note’s string, fret and sounding pitch',JSON.stringify(one));
+  ok(m.map.length>20&&m.map.every((r,i)=>!i||r[0]>=m.map[i-1][0]),'record: the highway’s place over time',m.map.length);
+  ok(Math.abs(X.lsQAt(m,p1[3][0])-p1[3][1])<0.05,'record: the place at a note’s time is that note',JSON.stringify([X.lsQAt(m,p1[3][0]),p1[3][1]]));
+  // a perfect take of it, but for two planted slips in pass 1: one late, one missed
+  const late=p1.findIndex(x=>x[5]===1), miss=p1.findIndex((x,i)=>i>late+1&&x[5]===1);
+  m.cand=m.exp.filter(x=>!(x[9]===1&&(x===p1[miss]))).map(x=>[x[4],x[0]+(x===p1[late]?70:3)+X.LS_BP_OFF,90,0]); m.lat=0; m.eids=[];
+  R=X.lsMatch(m,0); const mk1=R.exp.filter(x=>x.p===1).map(x=>R.mk[x.i].k);
+  ok(mk1[late]==='late'&&mk1[miss]==='miss'&&mk1.filter(k=>k==='ok').length===mk1.length-2,'record → match: the planted slips are marked, the rest on time',mk1.join());
+  m.sum=X.lsSum(R); ok(m.sum.sug==='notyet'||m.sum.sug==='mostly','record → match: a suggestion',m.sum.sug);
+
+  // ---- kept in this browser, listed, shown, starred, deleted
+  m.size=1234; await X.lsPut(m,new Uint8Array([1,2,3])); await X.lsLoad(); X.render(); await X.lsView(m.id,true);
+  ok(X.LS.view&&X.LS.view.id===m.id&&X.LS.pass===passes-1,'view: the last whole pass',JSON.stringify({p:X.LS.pass,passes}));
+  const bar=()=>d.getElementById('lsbar')?.textContent.replace(/\s+/g,' ')||'';
+  ok(/Take 1/.test(bar())&&/Heard \d+ of \d+/.test(bar())&&/pass \d of \d/.test(bar()),'view: the play bar line',bar());
+  click(d.querySelector('[data-act=gplspass][data-v="-1"]')); ok(X.LS.pass===passes-2||passes===2&&X.LS.pass===1,'view: pass before',X.LS.pass);
+  {const s1=X.lsSum(X.LS.R,1); X.LS.pass=1; X.render(); ok(new RegExp(`Heard ${s1.heard} of ${s1.total}`).test(bar())&&/1 late · 1 missed/.test(bar()),'view: pass 1 shows its slips',bar());}
+  ok(/Takes of bars/.test(d.getElementById('lspanel').textContent)&&d.querySelectorAll('#lspanel .lstake').length===1,'panel: the take is listed',d.getElementById('lspanel').textContent);
+  click(d.querySelector('#lspanel [data-act=gplsstar]')); await wait(40); ok((await X.lsLoad()).find(x=>x.id===m.id).star,'star keeps it');
+  // the suggestion outlines a result button when the take is this stretch's
+  m.eids=[g.lgLast].filter(Boolean); m.star=true; await X.lsPut(m); await X.lsLoad(); await X.lsView(m.id); X.render();
+  const sug=d.querySelector('#gppass .rg.sug'); ok(sug&&sug.dataset.v===X.LS.view.sum.sug&&/suggests this one/.test(sug.dataset.tip),'suggestion: a dashed outline on the result button',sug&&sug.outerHTML);
+  ok(X.LS.byE.get(g.lgLast)===m.id,'history: the run links to its take');
+  // tidy: the newest 20 of a loop are kept, starred ones always
+  for(let i=0;i<22;i++) await X.lsPut({...m,id:'kx'+i,at:m.at+1000+i,star:false,eids:[],size:10},new Uint8Array(1));
+  const gone=await X.lsTidy(); const left=(await X.lsLoad()).filter(x=>x.skill===m.skill);
+  ok(gone.length===2&&gone.includes('kx0')&&gone.includes('kx1')&&left.length===21&&left.some(x=>x.id===m.id),'tidy: newest 20 a loop, plus starred',JSON.stringify({gone,n:left.length}));
+  X.render(); click(d.querySelector('#lspanel [data-act=gplsdel][data-id=kx21]')); click(d.querySelector('#lspanel [data-act=gplsdel][data-id=kx21]')); await wait(60);
+  ok(!(await X.lsLoad()).some(x=>x.id==='kx21'),'delete: two clicks');
+  click(d.querySelector('#lsbar [data-act=gplsview]')); ok(!X.LS.view&&!d.querySelector('#lsbar .lshd'),'view: ✕ hides the marks');
+  ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'no bad text');
+  ok(!errs.length,'errors',errs.join(' | ')); w.close();
+
+  // ---- with an input API: Record takes asks for the input; a refusal is explained
+  {const {errs,w,d}=mk({mic:true}); await wait(60); const X=w.__fretDebug; X.saved.sound=true;
+   d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); await wait(30);
+   const rec=d.querySelector('#lspanel [data-act=gplsrec]'); ok(rec&&rec.getAttribute('aria-pressed')==='false','mic: Record takes off by default');
+   rec.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await wait(60);
+   const t=d.getElementById('lspanel').textContent;
+   ok(X.saved.lsRec&&/Input/.test(t)&&/Channel/.test(t)&&/Latency/.test(t)&&/wasn’t allowed to use the input/.test(t),'mic: the rows show, and a refusal is explained',t.replace(/\s+/g,' ').slice(0,400));
+   const ch=d.getElementById('gpLsCh'); ch.value='R'; ch.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.lsCh==='R'&&d.getElementById('gpLsCh').value==='R','mic: the channel is remembered',X.saved.lsCh);
+   ok(!errs.length,'mic errors',errs.join(' | ')); w.close();}
+  console.log('listen checks done, bad',bad); process.exit(bad?1:0);
+})();

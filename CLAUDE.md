@@ -44,8 +44,8 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 
 | Command | What | Time | When |
 | --- | --- | --- | --- |
-| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
-| `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit` in turn | about 15 min | after a deploy |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model` in turn | about 15 min | after a deploy |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 
@@ -295,9 +295,49 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
 
 ## Evan's rig
 
-Boss GT-1000 into a Focusrite Scarlett 8i6 on Windows. The guitar is on Analog 1, which a browser sees as the
-left channel. The app does not take audio input today (no `getUserMedia` in `index.html`); this matters for any
-future feature that listens to the guitar.
+Boss GT-1000 into a Focusrite Scarlett 8i6 on Windows. The amp-modelled guitar is on Analog 1 (a browser's left channel).
+For Listen, Evan (2026-12-14) runs a clean Send from before any effects into the 8i6's front input 2, which a browser
+sees as the RIGHT channel: that is what Listen should analyse, not the GT-1000's USB "DRY" input. The input and channel
+are picked in Listen and remembered per input (`saved.lsIn`, `saved.lsCh`).
+
+## Listen (record takes, check them with Basic Pitch)
+
+Plan Evan approved 2026-12-14: https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB. Phases 1+2 are built (record a take of a
+Guitar Pro loop, analyse it after it stops, marks on the highway, a suggested result). Phase 3 (feed take summaries to the
+tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (just before the GP-files-as-songs block), all `ls*`.
+
+- Panel: `lsPanelHTML` in `gpBuilderHTML` (fold `listen`): **Record takes** switch (`saved.lsRec`), input picker (`lsDevices`,
+  labels need mic permission), channel L/R/Both (`LS_CHS`, `lsCh`), level meter (`lsMeter`, dB −54..0), **Check latency**
+  (`lsLatCheck`: 4 count-in + 16 clicks at 80 bpm, muted strums, `lsOnsets` + median, stored per input label in `saved.lsLat`),
+  model status, and the takes of this loop (`lsTakesHere`: view, play, star, delete with two clicks).
+- Audio in: `lsOpen` = getUserMedia channelCount 2, echoCancellation/noiseSuppression/autoGainControl off, on the app's own
+  AudioContext; an AudioWorklet `fretmap-tap` (`LS_WORKLET`) posts blocks stamped with `currentFrame`, so a take lines up with
+  the click and the highway with no guessing.
+- A take: `lsBegin` (hooked before every `gpSchedule` start: Play, Start together, Tap) → `lsExpect` (from `gpQueue`, the notes
+  each lap/pass will play, with dead/ghost/legato/bend flags) → `lsEnd` (from gpPause/gpStop) saves it. Store: IndexedDB
+  `fretmap-takes` (`meta`, `audio`); Opus VBR via WebCodecs `AudioEncoder` in our own Ogg muxer (`lsOgg`, `lsCrc`), WAV
+  if the browser has no Opus encoder. `lsTidy`: newest `LS_KEEP` (20) per loop plus starred, `LS_CAP_MB` (1 GB) total.
+  Takes never leave the browser: not in LOG, Gist, backups or the tutor.
+- Model: Spotify Basic Pitch (Apache-2.0) graph model + TensorFlow.js 4.22.0 (core, converter, wasm backend), pinned on
+  jsDelivr (`LS_CDN`, `LS_FILES` with SHA-256 each), fetched lazily the first time, kept in Cache Storage `fretmap-listen-v1`,
+  run in a blob Worker (`lsWorker`, `lsWorkerMain`: `lsResampler` to 22050 Hz, `lsAnalyzer` windows of 43844 samples,
+  hop 36164, per-window times so frames don't drift). To bump a version, change `LS_FILES` paths and hashes together.
+- Matching (`lsMatch`, pure, tested): per pitch, one heard onset per expected note in ±`LS_WIN` ms (narrowed by half the gap
+  to neighbours), chords get `LS_STRUM` extra and are timed by their first string; latency (`lsLat`) and `LS_BP_OFF` are
+  taken off first. Results per note: ok / early / late (`LS_OK` ms) / missed / wrong (a neighbour semitone heard, own pitch
+  not) / unsure (hammer-ons, pull-offs, ghost and dead notes, octave-doubled chord notes). Extras ignore overtones, ringing
+  notes and quiet hiss (`LS_GATE` dB under the take's loud level; Basic Pitch invents notes in hiss). `lsSum`/`lsSumText`
+  give the bars' grades and the one-line summary; `lsSug` outlines the suggested Clean/Mostly/Not yet (class `.rg.sug`)
+  in `resultHTML`, never picks it.
+- Showing a take: `lsView` sets `LS.R`; `lsMarks` (in `gpHighway`) rings notes and labels ms, `lsTabMark` (in `gpSheetDraw`)
+  colours tab frets; `lsBarHTML` (in `gpPanelHTML`) has the summary, the pass stepper and Play take (`lsPlayTake`, which drives
+  the highway from the take's clock). Exercise history rows get ▶ (`gplsopen`) when `LS.byE` has a take for that entry.
+- Tests: `tests/listen.js` (in `npm test`, about 2 s): matcher cases, Ogg/CRC, latency onsets, resampler, a recorded loop
+  in jsdom, store/view/star/tidy/delete, mic refusal. `tests/listen-model.js` (regression, about 80 s): synthesizes a take
+  of the highway-demo loop with planted mistakes and runs the real model on TensorFlow.js CPU in Node (dev dependencies
+  pinned to 4.22.0; model files cached in `node_modules/.cache/fretmap-listen`).
+- Real-browser check: Playwright + Chrome with a fake getUserMedia (a MediaStreamDestination fed by a synth); routes
+  jsDelivr to local node_modules files. Not yet checked: Evan's real input, his latency, distorted patches, CPU load.
 
 ## Exercise results (one place for every exercise type)
 
