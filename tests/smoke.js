@@ -676,13 +676,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(X.R.pat==='faithful',`${L} the song's strum pattern for a part without its own`,X.R.pat);
       drill(2); ok(X.cur.nbars===8&&names()==='G5,D5,G5,A,G5,D5,G5,A,G5,D5,G5,A,G5,D5,G5,A',`${L} a part with shared bars`,[X.cur.nbars,names()]);
       click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${sid}"]`)); click(d.querySelector(`[data-act=songplay][data-id="${sid}"]:not([data-part])`));
-      ok(X.cur.nbars===28&&names().startsWith('C/E,C5'),`${L} Practice plays the whole song`,[X.cur.nbars,names()]);
+      ok(X.cur.nbars===8&&names().startsWith('G5,D5'),`${L} Practice keeps the part picked last`,[X.cur.nbars,names()]);
+      // a Guitar Pro song: Drill this part opens the file looped on the part's bars
       const G=(await X.gpImport([fb('highway-demo.gp5')]))[0].song, gp=G&&X.LOG.skills[G];
-      if(gp&&gp.parts&&gp.parts.some(p=>X.parseChords(p.text).chords.length)){
-        const k=gp.parts.findIndex(p=>X.parseChords(p.text).chords.length), want=X.parseChords(gp.parts[k].text).bars.flatMap(b=>b.map(x=>x.name)).join();
-        click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${G}"]`)); await wait(20); click(d.querySelector(`[data-act=songplay][data-part="${k}"]`));
-        ok(X.D.prog===G&&names()===want,`${L} Drill this part on a Guitar Pro song`,[names(),want]);
-      }else fail(`${L} the Guitar Pro fixture has a part with chords`,JSON.stringify(gp&&gp.parts));
+      const openG=async()=>{click(d.querySelector('[data-mode=songs]')); click(d.querySelector(`.sl-b[data-id="${G}"]`)); X.gpFilesLoad(); await wait(40); X.st.songPane=null; click(d.querySelector(`.sl-b[data-id="${G}"]`));};
+      const k=gp.parts.length-1; await openG(); click(d.querySelector(`[data-act=songplay][data-part="${k}"]`)); await wait(60);
+      const F=X.gp&&X.gpPartBars(X.gp.song), lp=X.gp&&X.gp.loop;
+      ok(F&&F.length===gp.parts.length&&lp&&lp[0]===F[k].a&&lp[1]===F[k].b&&X.st.mode==='drill',`${L} Drill this part opens the file on the part's bars`,[gp.parts.map(p=>p.name),F,lp]);
+      if(F&&F.length>1) ok(X.gp.bars[lp[0]].marker===gp.parts[k].name,`${L} the loop starts at the part's section`,X.gp.bars[lp[0]].marker);
+      X.gpClose(); X.saveParts(G,gp.parts.map(p=>({...p,name:'Renamed'}))); await openG(); click(d.querySelector(`[data-act=songplay][data-part="${k}"]`)); await wait(60);
+      ok(!(X.gp&&!X.gp.off&&X.gp.song)&&X.D.prog===G&&X.cur.prog&&X.cur.prog.length,`${L} no matching section: the part's chords`,[X.D.prog,X.gp&&X.gp.name]);
       ok(!errs.length,`${L} Drill this part errors`,errs.join(' | '));
     }
     // a session step: removed in Edit, then Undo puts it back in its place
