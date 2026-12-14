@@ -11061,7 +11061,12 @@ async function setMonStart(){ SM.mine=!saved.lsRec; LS.inErr='';
   if(LS.rec&&lsMono()) LS.rec.node.port.postMessage({ch:0});
   if(st.setOn&&setSec()==='audio'){ setInRefresh(); setMonRefresh(); } }
 function setMonDone(){ cancelAnimationFrame(SM.raf); SM.raf=0; if(SM.mine&&!saved.lsRec&&!LS.take&&!(LS.cal&&LS.cal.on)) lsClose(); SM.mine=false; }
-function setInRefresh(){ const c=document.getElementById('setInCard'); if(c&&!(document.activeElement&&document.activeElement.id==='setIn')) c.innerHTML=setInHTML(); }
+function setInRefresh(){ const c=document.getElementById('setInCard'); if(!c) return;
+  const sel=document.getElementById('setIn');
+  if(sel&&document.activeElement===sel){ // the box has focus: swap in the new list, keep the card
+    const t=document.createElement('div'); t.innerHTML=setInHTML(); const n=t.querySelector('#setIn');
+    if(n&&n.innerHTML!==sel.innerHTML){ const v=sel.value; sel.innerHTML=n.innerHTML; if([...sel.options].some(o=>o.value===v)) sel.value=v; } return; }
+  c.innerHTML=setInHTML(); }
 function setMonRefresh(){ const c=document.getElementById('setMon'); if(c){ c.innerHTML=setMonHTML(); setMonLoop(); } }
 function setMonTap(d){ // from lsTap: a level message, with the picked channel's block peaks
   const t=performance.now()/1000;
@@ -11191,6 +11196,7 @@ setEl.addEventListener('change',e=>{
   if(t.id==='setBackVol'){ saved.gpBackVol=+t.value; if(gpOn()) gpBackApply(); save(); return; }
   if(t.id==='setSpot'){ saved.gpSpot=+t.value; if(gpOn()) gpBackApply(); save(); return; }
 });
+setEl.addEventListener('focusin',e=>{ if(e.target.id==='setIn'&&lsCan()) lsDevices().then(setInRefresh); }); // read the inputs again each time the list is opened
 setEl.addEventListener('input',e=>{ const t=e.target;
   if(t.id==='setLatR'){ document.getElementById('setLatN').value=t.value; document.getElementById('setLatV').innerHTML=`${t.value}<small> ms</small>`; }
   if(t.id==='setLatN'&&t.value!==''){ const r=document.getElementById('setLatR'); r.value=t.value; } });
