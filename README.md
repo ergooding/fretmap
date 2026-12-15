@@ -16,6 +16,10 @@ into Settings › Tutor and never into a file or the repo), and a short tour. Wi
 `npm start`, and open http://localhost:8000/. Each address keeps its own progress; move it with Settings › Sync and
 storage.
 
+On Windows, double-click **`fretmap.vbs`** to open fretmap in its own window: it starts the server hidden if it
+isn't running and opens http://localhost:8000/ as an Edge app window. For a desktop icon, right-click it ›
+Show more options › Send to › Desktop (create shortcut).
+
 ## Settings
 
 The ⚙ in the top bar opens **Settings** in place of the tab; the links on its left show one section at a time, and Back, Esc or any tab returns to where you were.

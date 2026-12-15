@@ -14,6 +14,9 @@ highway. `README.md` describes every feature from the player's side; keep it in 
 - `package.json` is for the tests (dev dependency: jsdom) and `npm start`, which runs `serve.js`: a dependency-free static
   server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git` and `node_modules`).
   `node_modules/` is ignored by git.
+- `fretmap.vbs` (Windows launcher, Evan 2026-12-15): if http://localhost:8000/ doesn't answer it runs `node serve.js`
+  hidden from its own folder, waits up to 5 s, then opens `msedge --app=http://localhost:8000/` (window title is the
+  page's `<title>`). The server keeps running after the window closes. Keep the port in step with serve.js.
 - Sharing (Evan, 2026-12-14): `.claude/skills/setup-fretmap/SKILL.md` is the `/setup-fretmap` skill a new player runs after
   cloning (Node check, `npm start`, Claude API key in its own Console workspace with a spend limit, pasted only into the
   Settings › Tutor, never into chat or a file, a short tour). The README's "Set it up" points to it. Every feature, Guitar Pro
