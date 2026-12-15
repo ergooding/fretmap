@@ -1390,6 +1390,10 @@ html:not(.wide) .tu-grip{display:none}
 .sdb{font-variant-numeric:tabular-nums;font-size:.78rem;text-align:right}
 .sclip{border:1px solid #4a565e;border-radius:6px;background:#26323a;color:#98A39D;font-size:.66rem;font-weight:700;padding:3px 0;cursor:pointer}
 .sclip.hit{background:var(--bad);color:#fff;border-color:var(--bad)}
+#setGainR{width:170px;accent-color:var(--wood)}
+#setGainN{width:4.5em!important}
+.sgw{border:0;background:none;padding:0;font:inherit;font-size:.82rem;color:var(--muted);cursor:pointer;text-align:left}
+.sgw.bad{color:#ff8a96;font-weight:700}
 .sscale{font-size:.66rem;color:#98A39D}
 .sscale>div{position:relative;height:14px}
 .sscale>div span{position:absolute;transform:translateX(-50%)}
@@ -8667,6 +8671,18 @@ const LS_CHS=[['L','Left'],['R','Right'],['B','Both, mixed']];
 const lsCh=()=>{ if(lsMono()) return 'L'; const v=saved.lsChs&&saved.lsChs[lsInKey()]||saved.lsCh; return LS_CHS.some(c=>c[0]===v)?v:'L'; }; // remembered per input (Settings › Audio input)
 const lsCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.AudioWorkletNode);
 const lsInKey=()=>(saved.lsIn&&(saved.lsIn.label||saved.lsIn.id))||'default';
+// input gain per input (saved.lsGain, dB 0 to LS_GMAX), a GainNode between the input and the tap; changes apply live
+const LS_GMAX=40;
+const lsGainOf=k=>{ const v=+(saved.lsGain&&saved.lsGain[k]); return isFinite(v)?Math.max(0,Math.min(LS_GMAX,Math.round(v))):0; };
+const lsGain=()=>lsGainOf(lsInKey()), lsGainLin=()=>Math.pow(10,lsGain()/20);
+const lsGainText=()=>`${lsGain()?'+':''}${lsGain()} dB`;
+function lsGainApply(){ const r=LS.rec; if(!r||!r.gain) return; const g=r.gain.gain, v=lsGainLin();
+  try{ if(g.cancelScheduledValues) g.cancelScheduledValues(ac.currentTime); g.setTargetAtTime(v,ac.currentTime,0.015); }catch(e){ g.value=v; } }
+function lsGainSet(db,live){ // live: while the slider moves (no redraw, no save)
+  db=Math.max(0,Math.min(LS_GMAX,Math.round(+db||0))); saved.lsGain=saved.lsGain||{}; const k=lsInKey();
+  if(db) saved.lsGain[k]=db; else delete saved.lsGain[k];
+  lsGainApply(); if(typeof setGainSync==='function') setGainSync(); if(live) return; save(); lsShow(); }
+const lsGainNow=()=>{ const r=LS.rec; const v=r&&r.gain&&+r.gain.gain.value; return v>0?v:lsGainLin(); }; // the gain the signal has now (a ramp in between)
 async function lsAddWorklet(){ // a blob: URL fails where the page has no origin (opened as a file), so fall back to a data: URL
   try{ await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([LS_WORKLET],{type:'text/javascript'}))); }
   catch(e){ await ac.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(LS_WORKLET)); } }
@@ -8683,16 +8699,17 @@ async function lsOpen(){ // open the input (asks for the microphone the first ti
     lsShow(); // the names are listed now the browser may use the input
     try{ if(!LS.wl){ await lsAddWorklet(); LS.wl=true; } }catch(e){ stream.getTracks().forEach(t=>t.stop()); throw e; }
     const src=ac.createMediaStreamSource(stream), node=new AudioWorkletNode(ac,'fretmap-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete'});
-    const mute=ac.createGain(); mute.gain.value=0; src.connect(node); node.connect(mute); mute.connect(ac.destination); // pulled by the graph, never heard
+    const gain=ac.createGain(); try{ gain.channelCountMode='max'; gain.channelInterpretation='discrete'; }catch(e){} gain.gain.value=lsGainLin(); // Input gain (Settings › Audio input): the meters, takes and note reader all hear it
+    const mute=ac.createGain(); mute.gain.value=0; src.connect(gain); gain.connect(node); node.connect(mute); mute.connect(ac.destination); // pulled by the graph, never heard
     node.port.onmessage=e=>lsTap(e.data); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())});
-    LS.rec={stream,src,node,mute,chs:s.channelCount||tr&&tr.getSettings&&tr.getSettings().channelCount||null,label:dev?dev.label:(tr&&tr.label)||'Default input'};
+    LS.rec={stream,src,gain,node,mute,chs:s.channelCount||tr&&tr.getSettings&&tr.getSettings().channelCount||null,label:dev?dev.label:(tr&&tr.label)||'Default input'};
     tr.addEventListener('ended',()=>{LS.rec=null; LS.inErr='The input went away (unplugged?).'; lsShow();});
     LS_CHN()[lsInKey()]=LS.rec.chs||2; save(); node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())}); // a mono input reads its one channel
     LS.inErr=LS.inErr||''; lsShow(); return LS.rec; })();
   try{ return await LS.opening; }catch(e){ LS.inErr=e.name==='NotAllowedError'?'The browser wasn’t allowed to use the input. Allow the microphone for this page (the icon in the address bar), then turn Record takes on again.':`Couldn’t open the input: ${e.message||e.name}.`; lsShow(); throw e; }
   finally{ LS.opening=null; }
 }
-function lsClose(){ const r=LS.rec; if(!r) return; try{r.src.disconnect(); r.node.disconnect(); r.mute.disconnect(); r.stream.getTracks().forEach(t=>t.stop());}catch(e){} LS.rec=null; }
+function lsClose(){ const r=LS.rec; if(!r) return; try{r.src.disconnect(); if(r.gain) r.gain.disconnect(); r.node.disconnect(); r.mute.disconnect(); r.stream.getTracks().forEach(t=>t.stop());}catch(e){} LS.rec=null; }
 function lsTap(d){ // a block from the input: the level, or recorded samples with the audio-clock frame of the first one
   if(d.lvl){ LS.lvl=d.lvl; lsMeter(); if(st.setOn) setMonTap(d); return; }
   if(LS.cal&&LS.cal.on) LS.cal.blocks.push(d);
@@ -8985,7 +9002,7 @@ function lsPanelHTML(){
   const where=g.loop?`bars ${g.bars[g.loop[0]].bi+1}–${g.bars[g.loop[1]].bi+1}`:'the whole song';
   const body=(!can?`<p class="hint">This browser can’t record from an input. Chrome or Edge can.</p>`:`
     <div class="gprow"><span class="blab">Record takes</span><button class="chip" data-act="gplsrec" aria-pressed="${on}" data-tip="${on?'Recording each Play: click to stop recording takes.':'Record your guitar every time you press Play here, then check each take against the file. Audio stays in this browser.'}">${on?'On':'Off'}</button>${LS.take?'<span class="lsrec"><i></i>Recording</span>':''}</div>
-    ${on?`<div class="gprow lsline"><span class="blab">Input</span><span class="sval">${esc((LS.rec&&LS.rec.label)||(saved.lsIn&&saved.lsIn.label)||'Default')} · ${esc(lsChText())} · ${lsLat()} ms</span><button class="chip" data-act="gplsset" data-tip="The input, its channel, the signal monitor and latency are in Settings › Audio input.">Settings ›</button></div>
+    ${on?`<div class="gprow lsline"><span class="blab">Input</span><span class="sval">${esc((LS.rec&&LS.rec.label)||(saved.lsIn&&saved.lsIn.label)||'Default')} · ${esc(lsChText())} · ${lsGainText()} · ${lsLat()} ms</span><button class="chip" data-act="gplsset" data-tip="The input, its channel, input gain, the signal monitor and latency are in Settings › Audio input.">Settings ›</button></div>
     <div class="gprow lslv"><span class="blab">Level</span>${lsMono()?bar(0,'M'):bar(0,'L')+bar(1,'R')}</div>
     ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}
     ${saved.lsLat&&saved.lsLat[lsInKey()]?'':'<p class="hint">Latency isn’t checked for this input yet: marks need it (Settings ›).</p>'}`:''}`)+`
@@ -11102,6 +11119,7 @@ function setInHTML(){
     ${setRow('Device',`<select id="setIn" aria-label="Input device" data-tip="Every audio input this computer reports.">${opts}</select><button class="icon sm" data-sa="devs" aria-label="Look for inputs again" data-tip="Look for inputs again, after plugging one in.">↻</button>`)}
     ${named||!devs.length?'':setRow('',`<span class="hint">Names show once the browser may use an input.</span><button class="chip" data-sa="mon" data-tip="Ask the browser for the input, to list its name and show its signal.">Allow</button>`)}
     ${setRow('Channel',lsMono()?'<span class="sval">Mono</span>':`<div class="seg" role="group" aria-label="Channel" data-tip="Pick the side whose meter moves when you play.">${[['L','Left',0],['R','Right',1],['B','Both']].map(([k,l,i])=>`<button data-sa="ch" data-v="${k}" aria-pressed="${k===ch}" data-tip="${k==='B'?'Both channels, mixed.':`The ${l.toLowerCase()} channel.`}">${l}${i!=null?mini(i):''}</button>`).join('')}</div>`)}
+    ${setRow('Input gain',`<input type="range" id="setGainR" min="0" max="${LS_GMAX}" step="1" value="${lsGain()}" aria-label="Input gain in dB" data-tip="Boosts a quiet input inside fretmap, for this input: the meters, recorded takes and the note reader all get it. Aim for loud notes peaking around −12 dB."><input type="number" id="setGainN" min="0" max="${LS_GMAX}" step="1" value="${lsGain()}" aria-label="Input gain in dB" data-tip="Type the gain in dB, 0 to ${LS_GMAX}."><span class="hint">dB</span><button class="chip" data-sa="gauto"${LS.rec?'':' disabled'} data-tip="${LS.rec?'Play your loudest for a few seconds, then click: sets the gain so the loudest peak of the last 4 seconds lands near −12 dB.':'Start the signal monitor first, then play and click.'}">Auto</button><button class="sgw" id="setGainW" data-sa="gainw" hidden data-tip="Click to clear."></button>`)}
     ${setRow('Record takes',setSw('rec',saved.lsRec,'Record takes'),setTag('Also on the highway’s Listen'))}
     ${setRow('Note reader',`<span class="sval">${esc(lsStatus())}</span>`)}
     ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}`;
@@ -11118,8 +11136,10 @@ function setMonHTML(){
     <p class="smstat" id="smStat">${on?'':'Start the monitor to see the input.'}</p>`;
 }
 // the monitor's state: peaks held 1.5 s, clip lights latched, and 4 s of the picked channel's peaks (one a 128-sample block)
-const SM={n:1500,buf:null,head:0,pk:[0,0],pkT:[0,0],clip:[false,false],raf:0,last:[0,0],mine:false};
-function setMonInit(){ if(!SM.buf) SM.buf=new Float32Array(SM.n);
+// rbuf: the same peaks before Input gain (for Auto); gT/rT: when the picked channel last clipped after gain / already before it; note: a short message by the gain
+const SM={n:1500,buf:null,rbuf:null,head:0,pk:[0,0],pkT:[0,0],clip:[false,false],raf:0,last:[0,0],mine:false,gT:0,rT:0,note:null};
+const smIx=()=>lsMono()?[0]:lsCh()==='B'?[0,1]:[lsCh()==='R'?1:0]; // the meters of the channel(s) fretmap uses
+function setMonInit(){ if(!SM.buf){ SM.buf=new Float32Array(SM.n); SM.rbuf=new Float32Array(SM.n); }
   if(lsCan()&&!LS.rec&&!LS.opening&&(saved.lsRec||SM.mine)){ setMonStart(); return; }
   if(lsCan()&&!LS.rec&&!LS.devs) lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); });
   setMonLoop(); }
@@ -11130,6 +11150,7 @@ async function setMonStart(){ SM.mine=!saved.lsRec; LS.inErr='';
   if(st.setOn&&setSec()==='audio'){ setInRefresh(); setMonRefresh(); } }
 function setMonDone(){ cancelAnimationFrame(SM.raf); SM.raf=0; if(SM.mine&&!saved.lsRec&&!LS.take&&!(LS.cal&&LS.cal.on)) lsClose(); SM.mine=false; }
 function setInRefresh(){ const c=document.getElementById('setInCard'); if(!c) return;
+  const a=document.activeElement; if(a&&(a.id==='setGainR'||a.id==='setGainN')&&c.contains(a)){ setGainSync(); return; } // don't cut a drag or a typed number short
   const sel=document.getElementById('setIn');
   if(sel&&document.activeElement===sel){ // the box has focus: swap in the new list, keep the card
     const t=document.createElement('div'); t.innerHTML=setInHTML(); const n=t.querySelector('#setIn');
@@ -11137,10 +11158,21 @@ function setInRefresh(){ const c=document.getElementById('setInCard'); if(!c) re
   c.innerHTML=setInHTML(); }
 function setMonRefresh(){ const c=document.getElementById('setMon'); if(c){ c.innerHTML=setMonHTML(); setMonLoop(); } }
 function setMonTap(d){ // from lsTap: a level message, with the picked channel's block peaks
-  const t=performance.now()/1000;
+  const t=performance.now()/1000, g=lsGainNow(); // the levels come after Input gain; divided by it, they are the input as it arrives
   for(let i=0;i<2;i++){ const v=d.lvl[i]||0; SM.last[i]=v; if(v>=SM.pk[i]||t-SM.pkT[i]>1.5){SM.pk[i]=v; SM.pkT[i]=t;} if(v>=0.999) SM.clip[i]=true; }
-  if(d.wv&&SM.buf) for(const v of d.wv){ SM.head=(SM.head+1)%SM.n; SM.buf[SM.head]=v; }
+  for(const i of smIx()){ const v=d.lvl[i]||0; if(v/g>=0.99) SM.rT=t; else if(v>=0.99) SM.gT=t; }
+  if(d.wv&&SM.buf) for(const v of d.wv){ SM.head=(SM.head+1)%SM.n; SM.buf[SM.head]=v; if(SM.rbuf) SM.rbuf[SM.head]=v/g; }
 }
+function setGainSync(){ // the slider and number follow the gain of the input in use
+  const g=lsGain(); for(const id of ['setGainR','setGainN']){ const e=document.getElementById(id); if(e&&document.activeElement!==e) e.value=g; } }
+function setGainAuto(){ // the loudest peak of the last 4 s, before gain, brought to about −12 dB
+  if(!LS.rec||!SM.rbuf) return; let p=0; for(const v of SM.rbuf) if(v>p) p=v;
+  if(p<0.001){ SM.note={t:performance.now()/1000,x:'Nothing heard in the last 4 seconds: play, then click Auto.'}; return; }
+  lsGainSet(Math.round(-12-20*Math.log10(p))); SM.note={t:performance.now()/1000,x:`Set to ${lsGainText()}.`}; }
+function setGainWarn(){ // beside Input gain: clipping in the last 2 s (before fretmap first), else a short note
+  const e=document.getElementById('setGainW'); if(!e) return; const t=performance.now()/1000;
+  const x=t-SM.rT<2&&SM.rT?'Input is clipping before fretmap, lower the gain on your interface':t-SM.gT<2&&SM.gT?'Clipping, lower the gain':SM.note&&t-SM.note.t<3?SM.note.x:'';
+  e.hidden=!x; if(e.textContent!==x) e.textContent=x; e.classList.toggle('bad',!!x&&!(SM.note&&x===SM.note.x)); }
 const smDb=v=>v>1e-6?20*Math.log10(v):-Infinity;
 function setMonLoop(){ cancelAnimationFrame(SM.raf); SM.raf=requestAnimationFrame(setMonFrame); }
 function setMonFrame(){
@@ -11160,9 +11192,10 @@ function setMonFrame(){
       if(on&&SM.buf){ const per=SM.n/W; for(let px=0;px<W;px++){ let v=0; const a=Math.floor(px*per), b=Math.max(a+1,Math.floor((px+1)*per)); for(let k=a;k<b;k++){ const s=SM.buf[(SM.head+1+k)%SM.n]; if(s>v) v=s; }
         if(v<1e-4) continue; const h=Math.max(1,Math.min(1,v)*mid); x.fillStyle=v>=0.999?'#D1495B':v>=0.5?'#E9A93A':'#2F9E6B'; x.fillRect(px,mid-h,1,h*2); } } } }
   const s=document.getElementById('smStat');
-  if(s&&on){ const ix=mono?[0]:lsCh()==='B'?[0,1]:[lsCh()==='R'?1:0], pk=Math.max(...ix.map(i=>SM.pk[i])), d=smDb(pk), clip=ix.some(i=>SM.clip[i]);
+  setGainWarn();
+  if(s&&on){ const ix=smIx(), pk=Math.max(...ix.map(i=>SM.pk[i])), d=smDb(pk), clip=ix.some(i=>SM.clip[i]);
     s.className='smstat'+(clip?' bad':d>-6?' warn':'');
-    s.textContent=clip?'Clipping: turn the input’s gain down until the clip light stays dark.':d<-40?'Very quiet: play, and check the channel or the input’s gain.':d>-6?'Hot: loud notes may clip.':'Good level.'; }
+    s.textContent=clip?(SM.rT&&SM.rT>=SM.gT?'Clipping before fretmap: turn the gain down on the interface until the clip light stays dark.':'Clipping: lower Input gain until the clip light stays dark.'):d<-40?'Very quiet: play, and check the channel, or raise Input gain.':d>-6?'Hot: loud notes may clip.':'Good level.'; }
   SM.raf=requestAnimationFrame(setMonFrame);
 }
 // latency: per input, measured by Check latency (ms, sd, at, offs) or set by hand (set); lsLat() reads it
@@ -11245,6 +11278,8 @@ setEl.addEventListener('click',e=>{
     case 'ch': lsChSet(v); setInRefresh(); setMonRefresh(); lsShow(); return;
     case 'rec': lsRecSet(!saved.lsRec).then(()=>{ if(st.setOn) setRender(); }); return;
     case 'clip': SM.clip[+v]=false; b.classList.remove('hit'); return;
+    case 'gauto': setGainAuto(); setGainWarn(); return;
+    case 'gainw': SM.gT=SM.rT=0; SM.note=null; setGainWarn(); return;
     case 'lat': lsLatCheck(); return;
     case 'latm': { const L=saved.lsLat[lsInKey()]; delete L.set; save(); setLatSync(); lsRemarkSoon(lsInKey()); return; }
     case 'sound': saved.sound=!saved.sound; save(); renderStats(); if(saved.sound) tone(57); setRender(); return;
@@ -11261,20 +11296,22 @@ setEl.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='setIn'){ lsInPick(t.value); return; }
   if(t.id==='setLatN'||t.id==='setLatR'){ lsLatSet(t.value); return; }
+  if(t.id==='setGainR'||t.id==='setGainN'){ lsGainSet(t.value); t.value=lsGain(); return; }
   if(t.id==='setBackVol'){ saved.gpBackVol=+t.value; if(gpOn()) gpBackApply(); save(); return; }
   if(t.id==='setSpot'){ saved.gpSpot=+t.value; if(gpOn()) gpBackApply(); save(); return; }
 });
 setEl.addEventListener('focusin',e=>{ if(e.target.id==='setIn'&&lsCan()) lsDevices().then(setInRefresh); }); // read the inputs again each time the list is opened
 setEl.addEventListener('input',e=>{ const t=e.target;
   if(t.id==='setLatR'){ document.getElementById('setLatN').value=t.value; document.getElementById('setLatV').innerHTML=`${t.value}<small> ms</small>`; }
-  if(t.id==='setLatN'&&t.value!==''){ const r=document.getElementById('setLatR'); r.value=t.value; } });
+  if(t.id==='setLatN'&&t.value!==''){ const r=document.getElementById('setLatR'); r.value=t.value; }
+  if(t.id==='setGainR'||t.id==='setGainN'&&t.value!==''){ const o=document.getElementById(t.id==='setGainR'?'setGainN':'setGainR'); if(o) o.value=t.value; lsGainSet(t.value,true); } }); // the gain moves as you drag
 setBtn.innerHTML=ICONS.gear;
 setBtn.addEventListener('click',()=>st.setOn?setClose():setOpen());
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document.getElementById('gloss').hidden&&!setTyping(e.target)){ e.preventDefault(); setClose(); } });
 try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); }).catch(()=>{}); }catch(e){} // allowed or blocked: list the inputs again
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
-window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

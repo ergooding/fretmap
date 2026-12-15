@@ -333,6 +333,11 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   AudioContext; an AudioWorklet `fretmap-tap` (`LS_WORKLET`) posts blocks stamped with `currentFrame`, so a take lines up with
   the click and the highway with no guessing. Every 16 render quanta it also posts `{lvl:[L,R] peaks, wv}` (`wv`: the picked
   channel's peak per 128-sample quantum) for the meters and Settings' waveform (`setMonTap`).
+- Input gain per input: `saved.lsGain[lsInKey()]` in dB (0 to `LS_GMAX` 40, missing = 0), `lsGain()`, `lsGainText()` ("+12 dB").
+  `lsOpen` puts a GainNode (`LS.rec.gain`, discrete channels) between the source and the tap, so the meters, the clip lights,
+  the waveform, recorded takes, the latency check and Basic Pitch all get the boosted signal; `lsGainSet` moves it live
+  (`setTargetAtTime`), no reopening. The Listen panel's Input line shows it beside the channel and latency (no slider there).
+  The one `getUserMedia` (in `lsOpen`) already had echoCancellation, noiseSuppression and autoGainControl off.
 - A take: `lsBegin` (hooked before every `gpSchedule` start: Play, Start together, Tap) → `lsExpect` (from `gpQueue`, the notes
   each lap/pass will play, with dead/ghost/legato/bend flags) → `lsEnd` (from gpPause/gpStop) saves it. Store: IndexedDB
   `fretmap-takes` (`meta`, `audio`); Opus VBR via WebCodecs `AudioEncoder` in our own Ogg muxer (`lsOgg`, `lsCrc`), WAV
@@ -378,7 +383,11 @@ list every input, generic text, plain label/control rows with help in tooltips).
   `data-sa` on `#setpage` (its own click/change/input listeners); `onClick`/`onChange` and `tuClick` are attached to it too,
   for `syncHTML`'s `lg*` buttons and the tutor's `data-tu` form.
   - Audio input: `setInHTML` (device select `#setIn` → `lsInPick`, ↻ `lsDevices`, channel seg → `lsChSet` with small meters
-    `setChLv0/1`, or "Mono"; Record takes → `lsRecSet`; note reader `lsStatus`), the monitor `setMonHTML` (meters −54..0 dB
+    `setChLv0/1`, or "Mono"; Input gain (Evan, 2026-12-15: a quiet input): range `#setGainR` + number `#setGainN` 0 to `LS_GMAX` (40) dB,
+    `input` → `lsGainSet(v,true)` live, `change` saves; **Auto** (`setGainAuto`) puts the loudest peak of the last 4 s before gain
+    (`SM.rbuf`) at about −12 dB; `#setGainW` (`setGainWarn`, each monitor frame) says "Clipping, lower the gain" when the picked
+    channel reached 0.99 after gain in the last 2 s (`SM.gT`), or that the input clips before fretmap when it did before gain
+    (`SM.rT`, the level over `lsGainNow()`); a click clears it; Record takes → `lsRecSet`; note reader `lsStatus`), the monitor `setMonHTML` (meters −54..0 dB
     with the −18..−6 zone, peak held 1.5 s, clip lights latched at ≥0.999 until clicked, `#smWave` = the last 4 s of `SM.buf`,
     a status line), latency card (`setLatSync`: value, source, range `#setLatR` + number `#setLatN` → `lsLatSet` on change,
     Check latency, Use measured, 16 bars). The monitor opens the input with `lsOpen` (Start, or automatically when Record takes
@@ -392,7 +401,8 @@ list every input, generic text, plain label/control rows with help in tooltips).
   - Sync and storage: `syncHTML()`, the Guitar Pro files kept (`st.gpFiles`, Manage in Songs opens `st.songPane='files'`) and
     the takes' share of the cap (`LS.used`, `saved.lsCap || LS_CAP_MB`; read-only, no control).
   - Display: layout (`saved.layout`, `applyLayout`), highway dots (`saved.gplab`), finger colors (`saved.gpFing`).
-- Tests: `tests/listen.js` "settings:" checks (Listen's Settings › opens Audio input, channel per input, mono, latency by hand
+- Tests: `tests/listen.js` "gain:" checks (processing off, the GainNode in the chain and live, kept per input, meters after gain,
+  the two clip warnings, Auto, Listen's line) and "settings:" checks (Listen's Settings › opens Audio input, channel per input, mono, latency by hand
   and back, peaks and clip latch, every section on its own, sync moved, Back); smoke.js reaches the tutor form through it.
 - The worklet loads from a blob: URL, falling back to a data: URL: opened as a file (origin null) a blob: worklet fails. Before the microphone is allowed the browser lists one unnamed input (shown as Default); the list is read again when access is granted (getUserMedia, permissions onchange, devicechange).
 

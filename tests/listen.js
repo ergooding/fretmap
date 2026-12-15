@@ -17,6 +17,14 @@ function mk(opts={}){
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,createBufferSource:node,sampleRate:48000,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),createDynamicsCompressor:()=>({...node(),threshold:{value:0},ratio:{value:0}}),resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
     w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp'&&n!=='fretmap-takes') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}};
+    if(opts.input){ // an input that opens: two devices, a stereo track, a graph that records what connects to what
+      const A=w.AudioContext; w.__g=[]; w.AudioContext=function(){ const c=A(); c.audioWorklet={addModule:async()=>{}};
+        c.createMediaStreamSource=()=>({kind:'src',to:[],connect(n){this.to.push(n);},disconnect(){}});
+        c.createGain=()=>{ const n={kind:'gain',to:[],connect(x){this.to.push(x);},disconnect(){},gain:{value:1,setValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(v){this.value=v;}}}; w.__g.push(n); return n; }; return c; };
+      w.AudioWorkletNode=function(){ return {kind:'tap',port:{msgs:[],postMessage(m){this.msgs.push(m);}},connect(){},disconnect(){}}; };
+      const devs=[{kind:'audioinput',deviceId:'d1',label:'Interface 1-2'},{kind:'audioinput',deviceId:'d2',label:'Interface 3'}];
+      Object.defineProperty(w.navigator,'mediaDevices',{value:{enumerateDevices:async()=>devs,getUserMedia:async c=>{ const id=c.audio.deviceId&&c.audio.deviceId.exact||'d1'; w.__cons=c.audio;
+        const tr={label:devs.find(d=>d.deviceId===id).label,getSettings:()=>({deviceId:id,channelCount:2}),addEventListener(){},stop(){}}; return {getAudioTracks:()=>[tr],getTracks:()=>[tr]}; }}}); }
     if(opts.mic){ w.AudioWorkletNode=function(){}; Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:()=>Promise.reject(Object.assign(new Error('denied'),{name:'NotAllowedError'})),enumerateDevices:async()=>[]}}); }
     w.addEventListener('error',e=>errs.push(e.message));}});
   return {dom,errs,w:dom.window,d:dom.window.document};
@@ -161,5 +169,30 @@ function mk(opts={}){
    ok(/Gist/.test((S.querySelector('[data-sa=sec][data-v=data]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})),S.textContent))&&S.querySelector('[data-act=lgexport]'),'settings: sync and backup moved here');
    S.querySelector('[data-sa=close]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); ok(!X.st.setOn&&S.hidden&&d.getElementById('lspanel'),'settings: Back returns to the highway');
    ok(!errs.length,'mic errors',errs.join(' | ')); w.close();}
+  // ---- Input gain (Evan, 2026-12-15): per input, a GainNode between the input and the tap, live; clipping told apart before and after it
+  {const {errs,w,d}=mk({input:true}); await wait(60); const X=w.__fretDebug;
+   X.saved.lsIn={id:'d1',label:'Interface 1-2'}; const r=await X.lsOpen();
+   ok(!w.__cons.echoCancellation&&!w.__cons.noiseSuppression&&!w.__cons.autoGainControl,'gain: the browser’s voice processing is off',JSON.stringify(w.__cons));
+   ok(r.gain&&r.src.to[0]===r.gain&&r.gain.to[0]===r.node&&r.gain.gain.value===1,'gain: input → gain → tap, 0 dB to start');
+   X.setOpen('audio'); await wait(20); const S=d.getElementById('setpage'), R=S.querySelector('#setGainR');
+   ok(R&&S.querySelector('#setGainN')&&S.querySelector('[data-sa=gauto]')&&!S.querySelector('[data-sa=gauto]').disabled,'gain: the row shows in Settings › Audio input');
+   R.value='12'; R.dispatchEvent(new w.Event('input',{bubbles:true}));
+   ok(Math.abs(r.gain.gain.value-Math.pow(10,12/20))<1e-9&&S.querySelector('#setGainN').value==='12','gain: the slider sets the GainNode live',r.gain.gain.value);
+   R.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.lsGain['Interface 1-2']===12&&X.lsGain()===12,'gain: kept for this input',JSON.stringify(X.saved.lsGain));
+   // what the tap hears is the input times the gain: a 0.1 peak reads as 0.1·10^(12/20) on the meters, and the input's own peak is that over the gain
+   const lin=X.lsGainNow(), sig=0.1*lin; X.SM.gT=X.SM.rT=0; X.setMonTap({lvl:[sig,0],wv:[sig]});
+   ok(Math.abs(X.SM.last[0]-0.398)<0.001&&Math.abs(X.SM.rbuf[X.SM.head]-0.1)<1e-6,'gain: the meters read after gain, Auto reads before',JSON.stringify([X.SM.last[0],X.SM.rbuf[X.SM.head]]));
+   X.setMonTap({lvl:[1,0],wv:[1]}); X.setGainWarn(); const W=S.querySelector('#setGainW');
+   ok(!W.hidden&&W.textContent==='Clipping, lower the gain','gain: clipping after gain',W.textContent);
+   W.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); ok(W.hidden,'gain: a click clears the warning');
+   X.setMonTap({lvl:[lin,0],wv:[lin]}); X.setGainWarn(); ok(/before fretmap/.test(W.textContent),'gain: clipping before fretmap is told apart',W.textContent);
+   X.SM.rT=X.SM.gT=0; X.SM.rbuf.fill(0); X.SM.rbuf[5]=0.05; X.setGainAuto(); ok(X.lsGain()===Math.round(-12-20*Math.log10(0.05))&&Math.abs(r.gain.gain.value-Math.pow(10,X.lsGain()/20))<1e-9,'gain: Auto brings the loudest peak to about −12 dB',X.lsGain());
+   const g1=X.lsGain(); X.lsInPick('d2'); await wait(40);
+   ok(X.lsGain()===0&&X.LS.rec&&X.LS.rec.gain.gain.value===1,'gain: another input has its own gain',X.lsGain());
+   X.lsInPick('d1'); await wait(40); ok(X.lsGain()===g1&&Math.abs(X.LS.rec.gain.gain.value-Math.pow(10,g1/20))<1e-9,'gain: the first input’s gain comes back',X.lsGain());
+   X.saved.lsRec=true; X.setClose(true); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await wait(30); X.render();
+   const lp=d.getElementById('lspanel'); ok(lp&&new RegExp(`\\+${g1} dB`).test(lp.textContent)&&!lp.querySelector('#setGainR'),'gain: Listen shows the gain, no second slider',lp&&lp.textContent.replace(/\s+/g,' ').slice(0,300));
+   ok(!/undefined|NaN|\[object/.test(S.textContent),'gain: no bad text');
+   ok(!errs.length,'gain errors',errs.join(' | ')); w.close();}
   console.log('listen checks done, bad',bad); process.exit(bad?1:0);
 })();
