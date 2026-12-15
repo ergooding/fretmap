@@ -399,7 +399,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       click(d.querySelector('#pbar [data-act=gpgrade][data-v=mostly]')); ok(Math.abs(X.saved.gpSpeed-0.6)<1e-9&&g.pend==null&&g.lg.grade==='mostly'&&!g.lg.clean,`${L} mostly: logged, no speed-up`);
       click(d.querySelector('#pbar [data-act=gpgrade][data-v=clean]')); ok(Math.abs(X.saved.gpSpeed-0.6)<1e-9&&Math.abs(g.pend-0.65)<1e-9&&r.items[2].set.now===65&&g.lg.clean&&g.lg.grade==='clean'&&d.querySelector('#pbar [data-act=gpgrade][data-v=clean][aria-pressed=true]'),`${L} clean stretch waits for the next pass`,JSON.stringify([X.saved.gpSpeed,g.pend]));
       run(10); ok(Math.abs(X.saved.gpSpeed-0.65)<1e-9&&g.pend==null&&g.lg&&!g.lg.clean&&X.lg.last.clean&&X.lg.last.grade==='clean'&&X.lg.last.cleanPct===60&&X.lg.last.passes>=2,`${L} clean stretch speeds up`,JSON.stringify([X.saved.gpSpeed,X.lg.last]));
-      X.gpPause(); }
+      X.gpPause();
+      { // what a highway result keeps for the tutor (Evan, 2026-12-15): times, start and stop bars, partial passes, a comment; short runs count
+        const D0=w.Date.now, base=D0()-w.__now*1000; w.Date.now=()=>base+w.__now*1000;
+        try{ const B0=g.bars[g.loop[0]].bi+1, B1=g.bars[g.loop[1]].bi+1;
+          g.noMerge=true; X.gpPlay(); w.clearInterval(g.timer); run(5); X.gpPause(); const e1=X.lg.last;
+          ok(e1&&e1.secs>=3&&e1.secs<15&&e1.end>e1.t&&e1.runs&&e1.runs.length===1&&e1.runs[0].from>=B0&&e1.runs[0].to>=B0&&e1.runs[0].to<=B1&&typeof e1.part==='number',`${L} highway result: a short run is logged with its times and bars`,JSON.stringify(e1));
+          X.gpPlay(); w.clearInterval(g.timer); run(4); X.gpPause();
+          ok(X.lg.last===e1&&e1.runs.length===2&&e1.runs[1].secs>=3&&e1.runs[1].t0>=e1.runs[0].t1,`${L} a short run on the same loop joins the stretch`,JSON.stringify(e1.runs));
+          const box=d.querySelector('#gppass .rnote'); ok(box&&!box.disabled&&box.dataset.tip,`${L} comment box beside the marks`);
+          box.value='  B string buzzed in bar 10 '; box.dispatchEvent(new w.Event('input',{bubbles:true})); box.dispatchEvent(new w.Event('change',{bubbles:true}));
+          ok(e1.note==='B string buzzed in bar 10'&&JSON.parse(w.localStorage.getItem('fret-log-v1')).sessions.some(s=>s.entries.some(x=>x.id===e1.id&&x.note===e1.note)),`${L} comment saved with the result`,JSON.stringify(e1.note));
+          X.render(); ok(d.querySelector('#gppass .rnote')?.value===e1.note,`${L} comment shows again after a redraw`);
+          const tx=X.tuEntryText(e1);
+          ok(/\d+:\d\d:\d\d to \d+:\d\d:\d\d/.test(tx)&&/\d+ s played in 2 runs/.test(tx)&&/started at bar \d+, stopped at bar \d+/.test(tx)&&/\d+ partial/.test(tx)&&/comment: “B string buzzed in bar 10”/.test(tx)&&/runs: .* \| /.test(tx)&&!/undefined|NaN/.test(tx),`${L} the tutor gets the result's details`,tx);
+          const sent=JSON.stringify(X.tuContext()); ok(sent.includes(e1.id)&&/B string buzzed/.test(sent),`${L} the open track's latest results go in the tutor's context`,sent.slice(0,200));
+        } finally{ w.Date.now=D0; } }
+    }
     ok(!BAD_TEXT.test(d.querySelector('.app').textContent),`${L} song loop text`);
     ok(wide?!T().hidden:T().hidden,`${L} tutor after accept`); if(!wide) click(d.getElementById('tutorBtn'));
     // bad proposals: one retry with the errors, then refused

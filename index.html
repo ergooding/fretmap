@@ -601,6 +601,9 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .rg[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .rg.ok[aria-pressed="true"]{background:var(--good);color:#fff}
 .rg:disabled{opacity:.55;cursor:default}
+.rnote{font:inherit;font-size:.8rem;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);width:15em;min-width:8em;max-width:100%}
+.rnote:disabled{opacity:.55}
+.exrun-n{font-style:italic}
 .pcount b{color:var(--ink)}
 .pcount b.on{color:var(--bg);background:var(--ink);border-radius:5px;padding:0 4px}
 .pcount .gh{opacity:.6}
@@ -3115,8 +3118,15 @@ function gradeEntry(e,v,bpm,pct){ // v '' takes the result back
 }
 function resultHTML(o){ // the tally (passes · time) and the three buttons. o: grade, passes, secs, act, id, off (why they're off, or ''), tip(v), sug (a result fretmap heard: a dashed outline)
   const n=o.passes||0, tally=o.secs==null?'':`<span class="rtally"><b>${n} pass${n===1?'':'es'}</b> · <span class="rtime">${minSec(o.secs)}</span></span>`;
-  return `<span class="result"${o.id?` id="${o.id}"`:''}>${tally}<span class="rgroup" role="group" aria-label="How did it go?">${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}${o.sug===v?' sug':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${o.grade===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(o.grade===v?'Click again to take it back.':o.tip(v)+(o.sug===v?' Fretmap’s check of your take suggests this one (dashed outline); it’s still your call.':'')))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span></span>`;
+  return `<span class="result"${o.id?` id="${o.id}"`:''}>${tally}<span class="rgroup" role="group" aria-label="How did it go?">${RESULTS.map(([v,l])=>`<button class="rg${v==='clean'?' ok':''}${o.sug===v?' sug':''}" data-act="${o.act}" data-v="${v}" aria-pressed="${o.grade===v}"${o.off?' disabled':''} data-tip="${esc(o.off||(o.grade===v?'Click again to take it back.':o.tip(v)+(o.sug===v?' Fretmap’s check of your take suggests this one (dashed outline); it’s still your call.':'')))}">${v==='clean'?'✓ ':''}${l}</button>`).join('')}</span>${o.nk?`<input class="rnote" type="text" data-note="${o.nk}" maxlength="${RUN_NOTE_MAX}" value="${esc(o.note||'')}" placeholder="Comment (optional)" aria-label="Your comment on how it went"${o.off?' disabled':''} data-tip="${esc(o.off||'Optional: a few words on how it went, in your own words. Kept with this result; the tutor reads it.')}">`:''}</span>`;
 }
+const RUN_NOTE_MAX=200;
+const noteFocus=()=>{const a=document.activeElement; return a&&a.classList&&a.classList.contains('rnote')?{k:a.dataset.note,v:a.value,s:a.selectionStart,e:a.selectionEnd}:null;};
+function noteRefocus(f){ if(!f) return; const x=document.querySelector(`.rnote[data-note="${f.k}"]`); if(!x||x===document.activeElement||x.disabled) return;
+  if(x.value!==f.v) x.value=f.v; x.focus(); try{x.setSelectionRange(f.s,f.e);}catch(e){} } // a redraw while typing keeps the box, its text and the caret
+function runNote(v,keep){ const e=lg.last; if(!e) return; v=String(v||'').slice(0,RUN_NOTE_MAX); if(keep) v=v.trim(); if(v) e.note=v; else delete e.note; if(keep) saveLog(); } // Drill: the run just played
+addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('rnote')) (t.dataset.note==='gp'?gpNote:runNote)(t.value,false); });
+addEventListener('change',e=>{ const t=e.target; if(t.classList&&t.classList.contains('rnote')) (t.dataset.note==='gp'?gpNote:runNote)(t.value,true); });
 const minSec=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
 function gradeRun(v){ const e=lg.last; if(!e) return; gradeEntry(e,gradeOf(e)===v?'':v,e.bpm[1]); saveLog(); render(); } // Drill: the run just played
 const canClean=()=>!st.playing&&lg.last&&lg.last.bpm&&now()-(lg.last.t+lg.last.secs*1000)<10*60e3&&lg.last.skill===skillNow().id;
@@ -3236,7 +3246,9 @@ function render(){
   appEl.classList.toggle('m-practice',st.mode==='practice'||st.mode==='songs'); appEl.classList.toggle('m-songs',st.mode==='songs'); appEl.classList.toggle('m-drill',st.mode==='drill');
   if(saved.fmode==='song'&&!focusSong()) saved.fmode='key'; // the song was removed
   if(st.gp) gpKeepPlace();
+  const nf=noteFocus();
   fillSongSel(); renderStats(); focusText(); gpHead(); renderBoard(); renderPrompt(); renderPanel(); renderSheet(); renderVoice(); renderHowto(); renderEx(); updateLive(); setShow(); navSync(); padForBar();
+  noteRefocus(nf);
 }
 let pbarSeen=null, pbarRO=null;
 function padForBar(){
@@ -4799,7 +4811,7 @@ function sessRuns(r){ // this session's runs, newest first: tagged with it (from
 function runRowHTML(r,{e,it}){
   const sp=(a,u)=>a&&a.length?`${a[0]===a[1]?a[1]:`${a[0]}→${a[1]}`}${u}`:'', g=gradeOf(e), gl=(RESULTS.find(x=>x[0]===g)||[])[1];
   const how=e.skill==='iv'?`${e.right} of ${e.asked} right`:e.pct?sp(e.pct,'%'):sp(e.bpm,' bpm');
-  return `<li><span><b>${dayText(e.t)}</b> · ${esc(it?itemLabel(r,it):'a step since removed')}</span><span class="exrun-r">${Math.max(1,Math.round((e.secs||0)/60))} min${how?` · ${how}`:''}${gl?` · <b class="${g==='clean'?'ok':''}">${gl}</b>`:''}${LS.byE.has(e.id)?` <button class="icon sm" data-act="gplsopen" data-id="${LS.byE.get(e.id)}" aria-label="Play the take" data-tip="Play the take recorded on this run, on the highway with its marks.">▶</button>`:''}</span></li>`;
+  return `<li><span><b>${dayText(e.t)}</b> · ${esc(it?itemLabel(r,it):'a step since removed')}</span><span class="exrun-r">${Math.max(1,Math.round((e.secs||0)/60))} min${how?` · ${how}`:''}${gl?` · <b class="${g==='clean'?'ok':''}">${gl}</b>`:''}${e.note?` · <span class="exrun-n">“${esc(e.note)}”</span>`:''}${LS.byE.has(e.id)?` <button class="icon sm" data-act="gplsopen" data-id="${LS.byE.get(e.id)}" aria-label="Play the take" data-tip="Play the take recorded on this run, on the highway with its marks.">▶</button>`:''}</span></li>`;
 }
 function exItemHTML(r,it,k,next){
   const E=exOf(it.ex); if(!E) return ''; // a saved setup you deleted
@@ -5282,7 +5294,7 @@ function syncHTML(){
     <p class="hint">Fretmap syncs when it opens, a few seconds after each run, and when you switch away from it.</p>
     <div class="actions"><button class="btn primary" data-act="lgsync"${sync.busy?' disabled':''}>Sync now</button><button class="btn" data-act="lgforget">Forget token</button></div>${backup}`;
 }
-const cleanChip=()=>canClean()?resultHTML({grade:gradeOf(lg.last),passes:lg.last.passes,secs:lg.last.secs,act:'grade',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
+const cleanChip=()=>canClean()?resultHTML({grade:gradeOf(lg.last),passes:lg.last.passes,secs:lg.last.secs,act:'grade',note:lg.last.note,nk:'run',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
 const RAMPS=[[0,'Off'],[2,'+2 bpm a pass'],[4,'+4 bpm a pass'],[8,'+8 bpm a pass']];
 function renderSheet(){
   // what you play: the chord chips for scale lines, or one tile per bar for a progression or song
@@ -7502,7 +7514,8 @@ const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
 // not counted), whole passes of the loop, the speed and the bars. Playing the same loop again within GP_RESUME carries on the
 // same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
 // a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
-const GP_RESUME=2*60e3;
+const GP_RESUME=2*60e3, GP_MIN_SECS=3, GP_RUNS=20; // a highway run of 3 s or more is logged (a short loop's run counts too, Evan 2026-12-15); a stretch keeps its last 20 runs
+const gpBarNo=q=>{const g=st.gp; return g.bars[gpBarAt(Math.max(0,Math.min(q,g.total-1e-6)))].bi+1;}; // the file's bar number at a spot
 const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-')+(gpLoopBeats()?'@'+gpLQ().map(q=>Math.round(q*1000)/1000).join('-'):''):'all';};
 const gpAtStart=q=>Math.abs(q-gpStart())<1e-6;
 const gpPct=()=>gpSyncOn()?100:Math.round(saved.gpSpeed*100);
@@ -7518,16 +7531,16 @@ function gpSkill(){ // what the log calls this: the song (or tab), the track and
 }
 function gpLogBegin(){
   const g=st.gp; if(!g||!g.playing) return; if(g.lg) gpLogEnd(g);
-  const sk=gpSkill(), p=gpPct(), b=gpBpmNow();
-  g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b],...exTag()};
+  const sk=gpSkill(), p=gpPct(), b=gpBpmNow(), q0=g.lap?g.lap.q0:Math.max(0,g.cur||0);
+  g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b],q0,from:gpBarNo(q0),laps:0,part:0,...exTag()};
   if(g.noMerge){g.lg.fresh=true; g.noMerge=false;} // after a clean stretch sped up, the next one is its own
   g.passOk=!!g.lap&&gpAtStart(g.lap.q0);
 }
 function gpLogPass(){ // the lap that just ended: a whole pass, unless it began part way in
   const g=st.gp; if(!g||!g.lg) return;
   const pct=g.passPct||gpPct(), bpm=g.passBpm||gpBpmNow(); g.passPct=g.passBpm=0; // the speed the pass was played at
-  if(g.passOk){ g.lg.passes++; g.lg.pct[1]=pct; g.lg.bpm[1]=bpm; }
-  g.passOk=true;
+  if(g.passOk){ g.lg.passes++; g.lg.pct[1]=pct; g.lg.bpm[1]=bpm; } else g.lg.part++; // a lap that began part way in is a partial pass
+  g.lg.laps++; g.passOk=true;
   if(g.sped){ g.sped=false; const e=g.lg; e.pct[1]=pct; e.bpm[1]=bpm; g.noMerge=true; gpLogEnd(g); gpLogBegin(); render(); } // a clean stretch sped up: a new stretch at the new speed
   else renderGpPass();
 }
@@ -7535,27 +7548,42 @@ function gpLogEnd(g){ // the run stops (pause, stop, time up, another file or ta
   const e=g&&g.lg; if(!e) return; g.lg=null;
   const t=now(), secs=Math.round((t-e.t0)/1000);
   if(g===st.gp&&!g.noMerge){e.pct[1]=gpPct(); e.bpm[1]=gpBpmNow();}
+  const run=gpRunOf(g,e,t,secs);
   const prev=g.lgLast&&findEntry(g.lgLast);
   if(!e.fresh&&prev&&prev.skill===e.skill&&e.t0-(g.lgEnd||0)<=GP_RESUME){ // played again soon after: the same sitting
     prev.secs+=secs; prev.passes=(prev.passes||0)+e.passes; prev.bpm[1]=e.bpm[1]; prev.pct[1]=e.pct[1];
     if(e.graded) ['grade','clean','cleanPct'].forEach(k=>{if(e[k]!=null) prev[k]=e[k]; else delete prev[k];});
+    if(e.noted){ if(e.note) prev.note=e.note; else delete prev.note; }
+    prev.part=(prev.part||0)+run.part; prev.end=t; prev.runs=[...(prev.runs||[]),run].slice(-GP_RUNS); if(run.tempos) prev.tempos=gpTempoJoin(prev.tempos,run.tempos);
     const s=LOG.sessions.find(s=>s.entries.includes(prev)); if(s) s.end=Math.max(s.end,t);
     g.lgEnd=t; lg.last=prev; saveLog(); return;
   }
-  if(secs<MIN_SECS&&!e.passes&&!e.grade) return;
+  if(secs<GP_MIN_SECS&&!e.passes&&!e.grade&&!e.note) return;
   if(!LOG.skills[e.skill]||LOG.skills[e.skill].name!==e.name) LOG.skills[e.skill]={kind:'gp',name:e.name,updated:t};
-  const out={id:rid('e'),skill:e.skill,t:e.t0,secs,bpm:e.bpm,pct:e.pct,passes:e.passes,bars:e.bars};
+  const out={id:rid('e'),skill:e.skill,t:e.t0,end:t,secs,bpm:e.bpm,pct:e.pct,passes:e.passes,part:run.part,bars:e.bars,runs:[run]};
+  if(run.tempos) out.tempos=run.tempos; if(e.note) out.note=e.note;
   if(e.grade) out.grade=e.grade; if(e.clean) Object.assign(out,{clean:e.clean,cleanPct:e.cleanPct});
   if(e.song) out.song=e.song; if(g.acc) out.acc=g.acc; if(e.rid) Object.assign(out,{rid:e.rid,uid:e.uid});
   const s=sessionFor(e.t0); s.entries.push(out); s.end=Math.max(s.end,t);
   g.lgLast=out.id; g.lgEnd=t; lg.last=out; saveLog(); tuLinkEntry(out);
 }
+function gpRunOf(g,e,t,secs){ // one run, Play to stop: its times, the bars it started and stopped at, whole and partial passes, the speed, and the file's tempo changes inside what it played
+  const r={t0:e.t0,t1:t,secs,from:e.from,passes:e.passes,part:e.part,pct:[...e.pct]};
+  if(g!==st.gp||!g.bars||!g.bars.length) return r;
+  const q=Math.max(0,g.cur||0), lq0=g.lap?g.lap.q0:e.q0, end=gpEnd()-1e-6, moved=q>lq0+1e-3;
+  if(moved&&q<end) r.part++; // stopped part way through a lap
+  const stopQ=moved?Math.min(q,end):e.laps?end:q; r.to=gpBarNo(stopQ); // stopped right at a lap's start: the lap before ended at the loop's end
+  const qa=e.laps?gpStart():e.q0, qb=e.laps?gpEnd():stopQ, T=g.tempos||[];
+  if(T.length){ const tp=[[gpBarNo(qa),gpBpm(qa)]]; T.forEach(x=>{ if(x.q>qa+1e-6&&x.q<qb-1e-6&&x.bpm!==tp[tp.length-1][1]) tp.push([gpBarNo(x.q),x.bpm]); }); if(tp.length>1) r.tempos=tp; }
+  return r;
+}
+const gpTempoJoin=(a,b)=>{const m=new Map(); [...(a||[]),...(b||[])].forEach(x=>m.set(x.join(':'),x)); return [...m.values()].sort((x,y)=>x[0]-y[0]||x[1]-y[1]);};
 function gpRunNow(){ // the stretch on this loop: the running entry plus the one it carries on, or the last one logged on it
   const g=st.gp; if(!g) return null; const e=g.lg, prev=g.lgLast&&findEntry(g.lgLast);
   const cont=!!prev&&(e?!e.fresh&&prev.skill===e.skill&&e.t0-(g.lgEnd||0)<=GP_RESUME:prev.skill===gpSkill().id);
   if(!e&&!cont) return null;
   const secs=(cont?prev.secs:0)+(e?Math.round((now()-e.t0)/1000):0), passes=(cont?prev.passes||0:0)+(e?e.passes:0);
-  return {secs,passes,grade:(e&&e.graded?e.grade:cont?prev.grade:e&&e.grade)||'',prev:cont?prev:null,e};
+  return {secs,passes,grade:(e&&e.graded?e.grade:cont?prev.grade:e&&e.grade)||'',note:(e&&e.noted?e.note:cont?prev.note:e&&e.note)||'',prev:cont?prev:null,e};
 }
 const gpCanMark=()=>{const g=st.gp; return !!g&&!!(g.loop||gpLoopS());};
 function gpGrade(v){ // how the whole stretch on this loop went (Evan picked three answers, 2026-12-14); the same answer again takes it back
@@ -7574,12 +7602,17 @@ function gpGrade(v){ // how the whole stretch on this loop went (Evan picked thr
   }
   render();
 }
+function gpNote(v,keep){ // the player's own words on the stretch, beside its result (Evan, 2026-12-15: the tutor reads them)
+  const r=gpRunNow(); if(!r) return; v=String(v||'').slice(0,RUN_NOTE_MAX); if(keep) v=v.trim();
+  [r.e,r.prev].forEach(x=>{ if(!x) return; if(v) x.note=v; else delete x.note; if(x===r.e) x.noted=true; });
+  if(r.prev&&keep) saveLog();
+}
 function gpPassHTML(){ // the play bar's tally for this stretch, and how it went (the shared resultHTML)
   if(!gpCanMark()) return ''; const r=gpRunNow(), sp=gpLoopS()?', and the next stretch is faster':'';
   const tip={clean:`This stretch on the loop was clean: logged clean at ${gpPct()}%${sp}. Shortcut: C.`,mostly:'Nearly clean: a slip or two. Logged, no speed-up.',notyet:'Not clean yet. Logged, no speed-up.'};
-  return resultHTML({grade:r?r.grade:'',passes:r?r.passes:0,secs:r?r.secs:0,sug:lsSug(r),act:'gpgrade',id:'gppass',off:r?'':'Play the loop: its time and passes are counted for you. Then say how the stretch went.',tip:v=>tip[v]});
+  return resultHTML({grade:r?r.grade:'',passes:r?r.passes:0,secs:r?r.secs:0,sug:lsSug(r),act:'gpgrade',id:'gppass',note:r?r.note:'',nk:'gp',off:r?'':'Play the loop: its time and passes are counted for you. Then say how the stretch went.',tip:v=>tip[v]});
 }
-function renderGpPass(){const el=document.getElementById('gppass'); if(el) el.outerHTML=gpPassHTML();}
+function renderGpPass(){const el=document.getElementById('gppass'); if(!el) return; const f=noteFocus(); el.outerHTML=gpPassHTML(); noteRefocus(f);}
 function gpSchedule(){
   // queue the clicks and notes of the next 0.15 seconds; at the loop's end, the next lap starts at the loop's start
   const g=st.gp; if(!g||!g.playing) return;
@@ -9795,6 +9828,8 @@ function tuContext0(){
       noteFormat:'Each bar: its time signature, then every note and rest in order as "count = what, written length", separated by |. The count is worked out by fretmap: "2 &" is the and of 2, "3 e" and "3 a" the 16ths, "1 trip" and "1 let" the triplet 8ths after 1. {string,fret}: string 1 = the highest string; effects after it; + joins notes struck together. Use these counts as given; do not add up lengths yourself.',notes:bars};
     const ct=other||tr, plan=tuChordPlan(ct,bis,g.song.bars,tr), feel=tuFeel(ct,bis,g.song.bars)||(ct!==tr?tuFeel(tr,bis,g.song.bars):null);
     if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
+    { const pre=`gp:${g.fid||gpSlug(g.name)}:${g.ti}:`, mine=tuEntries().filter(e=>e.skill.startsWith(pre)).slice(-5).reverse();
+      if(mine.length) c.song.yourRecentResults={about:'The last results logged on this track, newest first (any bars), from the practice log, in the player\'s local time. Each id is one entry; the same id is the same result.',results:mine.map(e=>`${e.id}: ${tuEntryText(e)}`)}; }
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets string 6 to string 1 as played on that track; a change inside a bar has its count.',...chords};
   }
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
@@ -9838,8 +9873,41 @@ function tuLinkLoop(s,done){ try{ // a song loop or tab step is a result too: th
   const g=st.gp&&st.gp.tab?st.gp.keep:st.gp, t=now(), sid=g&&gpSongOf(g.fid);
   TUH.items.push({id:rid('x'),k:'res',t0:t,t,c:tuConvFor(t,st.ex&&st.ex.rid),what:st.ex.ex==='tab'?`tab “${s.title||'tab'}”`:`song loop bars ${s.a}–${s.b}`,
     songName:sid?LOG.skills[sid].name:g?(g.song.title||g.name):'',pct:s.now,to:s.to,done:!!done}); tuHSave(); }catch(err){} }
-const tuEntryText=e=>{const sk=LOG.skills[e.skill]; if(e.pct) return `${dayText(e.t)}: ${sk?sk.name:e.skill} on the highway, ${Math.round(e.secs/60)||1} min, ${e.passes||0} whole pass${e.passes===1?'':'es'} at ${e.pct[0]===e.pct[1]?e.pct[0]:`${e.pct[0]}–${e.pct[1]}`}% (${e.bpm[0]===e.bpm[1]?e.bpm[0]:`${e.bpm[0]}–${e.bpm[1]}`} bpm)${e.clean?`, marked clean at ${e.cleanPct}%`:e.grade==='mostly'?', marked mostly clean':e.grade==='notyet'?', marked not clean yet':', not marked'}`;
-  return `${dayText(e.t)}: ${sk?sk.name:e.skill}, ${Math.round(e.secs/60)||1} min at ${e.bpm[0]===e.bpm[1]?e.bpm[0]:`${e.bpm[0]}–${e.bpm[1]}`} bpm${e.clean?`, clean at ${e.clean}`:', not marked clean'}`;};
+// what a result tells the tutor (Evan relayed the tutor's ask, 2026-12-15): exact local times, length in seconds, start and stop bars,
+// whole and partial passes, the speed, the file's tempo changes inside it, the mark, the player's comment and Listen's check of a recorded take
+const tuClock=t=>{const d=new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;};
+const tuWhen=t=>{const d=dayText(t), md=new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'}); return `${d===md?md:`${d} (${md})`} ${tuClock(t)}`;};
+const tuSpan=e=>{const t1=e.end||e.t+(e.secs||0)*1000; return `${tuWhen(e.t)} to ${new Date(t1).toDateString()===new Date(e.t).toDateString()?tuClock(t1):tuWhen(t1)}${e.end?'':' (about)'}`;};
+const tuSecs=s=>(s=Math.round(s||0))<60?`${s} s`:`${s} s (${minSec(s)})`;
+const tuRange=(a,u)=>!a?'':a[0]===a[1]?`${a[1]}${u}`:`${a[0]}–${a[1]}${u}`;
+const tuGradeText=e=>e.clean?`marked clean at ${e.cleanPct!=null?e.cleanPct+'%':e.clean+' bpm'}`:e.grade==='mostly'?'marked mostly clean':e.grade==='notyet'?'marked not clean yet':'not marked';
+const tuNoteText=e=>e.note&&String(e.note).trim()?`player's comment: “${String(e.note).trim()}”`:'no comment';
+const LS_TU=new Map();
+function tuListenBars(m){ // the bars of a take that weren't clean, per pass, when its file is open (bar numbers come from the open file)
+  const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; if(!g||!g.bars||g.fid!==m.fid||!m.cand) return '';
+  const k=m.id+':'+m.lat; let R=LS_TU.get(k); if(!R){ try{R=lsMatch(m,m.lat||lsLat());}catch(err){return '';} if(LS_TU.size>40) LS_TU.clear(); LS_TU.set(k,R); }
+  const by={}; Object.values(R.bars).forEach(B=>{ if(!B.grade||B.grade==='clean') return; const b=g.bars[B.u]; if(!b) return; (by[b.bi+1]=by[b.bi+1]||[]).push(`pass ${B.p} ${RESULT_WORD[B.grade]}`); });
+  return Object.keys(by).sort((a,b)=>a-b).slice(0,12).map(n=>`bar ${n} (${by[n].join(', ')})`).join(', ');
+}
+function tuListenOf(e){ // Listen's check of the takes recorded on this result: counts only, never the audio
+  const M=(LS.metas||[]).filter(m=>(m.eids||[]).includes(e.id)&&m.sum); if(!M.length) return '';
+  return M.slice(-3).map(m=>{ const c=m.sum, bad=tuListenBars(m);
+    return `Listen's check of the take recorded at ${tuClock(m.at)} (fretmap's note reader; it can be wrong): ${!c.total?'no notes to check':`${c.heard} of ${c.total} notes heard, ${c.ok} in time${c.early?`, ${c.early} early`:''}${c.late?`, ${c.late} late`:''}${c.miss?`, ${c.miss} missed`:''}${c.wrong?`, ${c.wrong} wrong`:''}${c.extra?`, ${c.extra} extra`:''}${c.sug?`; it suggests ${RESULT_WORD[c.sug]}`:''}${bad?`; not clean: ${bad}`:''}`}`; }).join('; ');
+}
+function tuEntryText(e){
+  const sk=LOG.skills[e.skill], name=sk?sk.name:e.skill;
+  if(!e.pct) return [`${tuSpan(e)}, ${tuSecs(e.secs)}: ${name}`,`${tuRange(e.bpm,' bpm')}`,`${e.passes||0} pass${e.passes===1?'':'es'}`,tuGradeText(e),tuNoteText(e)].join('; ');
+  const R=e.runs||[], f=R[0], l=R[R.length-1], parts=[`${tuSpan(e)}, ${tuSecs(e.secs)} played${R.length>1?` in ${R.length} runs`:''}: ${name}, on the highway`];
+  if(f&&f.from) parts.push(`started at bar ${f.from}${l.to?`, stopped at bar ${l.to}`:''}`);
+  parts.push(`${e.passes||0} whole pass${e.passes===1?'':'es'} (start to end without a jump)${e.part!=null?`, ${e.part} partial`:''}`);
+  parts.push(`speed ${tuRange(e.pct,'%')} (${tuRange(e.bpm,' bpm')})`);
+  if(e.tempos){ const p=e.pct&&e.pct[0]===e.pct[1]&&e.pct[1]!==100?e.pct[1]:0;
+    parts.push(`the file's tempo inside what was played: ${e.tempos.map(([b,v])=>`${v} bpm from bar ${b}`).join(', ')}${p?` (heard at ${p}%: ${e.tempos.map(x=>Math.round(x[1]*p/100)).join(', ')} bpm)`:''}`); }
+  parts.push(tuGradeText(e),tuNoteText(e));
+  if(R.length>1) parts.push(`runs: ${R.slice(-6).map(r=>`${tuClock(r.t0)} to ${tuClock(r.t1)}, ${r.secs} s, bar ${r.from} to ${r.to}, ${r.passes} whole, ${r.part} partial`).join(' | ')}${R.length>6?` (last 6 of ${R.length})`:''}`);
+  const L=tuListenOf(e); parts.push(L||'no take recorded');
+  return parts.join('; ');
+}
 const tuEntries=()=>LOG.sessions.flatMap(s=>s.entries).filter(e=>e.skill!=='iv'&&Array.isArray(e.bpm));
 function tuConvResults(c){ // conversation → the results linked to it
   const L=TUH.links||{}, ids=new Set(Object.keys(L).filter(k=>L[k]===c));
@@ -9870,7 +9938,7 @@ function tuPractice(x){
   const nm=id=>(LOG.skills[id]||{}).name||id;
   if(what==='recent'){ const L=TUH.links||{};
     const conv=c=>{const h=tuHist().filter(h=>h.c===c&&h.k==='said'); const n=h.filter(h=>h.note).map(h=>h.note); return n.length?n.slice(-2).join('; '):h.length?`talked about: ${h[h.length-1].x.slice(0,80)}`:'';};
-    return {entries:E.slice(-15).reverse().map(e=>({result:tuEntryText(e),...(L[e.id]?{conversation:L[e.id],talk:conv(L[e.id])}:{})})),
+    return {entries:E.slice(-15).reverse().map(e=>({id:e.id,result:tuEntryText(e),...(L[e.id]?{conversation:L[e.id],talk:conv(L[e.id])}:{})})),
       songLoops:TUH.items.filter(h=>h.k==='res'&&h.t0>=since).slice(-10).reverse().map(h=>`${dayText(h.t0)}: ${h.songName} ${h.what} at ${h.pct}% of ${h.to}%${h.done?', reached':''}`)}; }
   if(what==='tempo_trend'){ const by={}; E.filter(e=>e.t>=since).forEach(e=>{(by[e.skill]=by[e.skill]||[]).push(e);});
     const rows=Object.entries(by).map(([id,es])=>{const cl=es.filter(e=>e.clean), f=cl[0], l=cl[cl.length-1], best=cl.reduce((m,e)=>Math.max(m,e.clean),0);
@@ -10033,7 +10101,7 @@ What the player sees and does (this is how fretmap really behaves; don't guess b
 - Each of the player's messages comes with a "fretmap screen" block: what their screen shows at that moment (the tab, what's playing and where, the tempo, the chords and which one is lit, every dot on the neck, an open proposal, any notices) and what changed since their last message. fretmap reads it from itself, so it is the truth: trust it over anything earlier in the conversation, and when the player says "this", "here" or "now", they mean what it shows.
 - On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore (the key's scale on the neck, each degree in its own color, with chips to show or hide degrees; clicking a note explains it against the root and lists the key's chords that use it; clicking a chord shows its shape), Quiz (Name it and Find it) and Songs.
 - Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
-- fretmap can't hear the guitar. A run is the time from Play to stop; runs of 15 seconds or more are logged. After one, the player can press "Mark last run clean", which records it as clean at the tempo it ended at. Clean is the player's own judgment: no missed, buzzed or extra notes, and in time with the click.
+- A run is the time from Play to stop. Drill runs of 15 seconds or more are logged. On the highway, runs of 3 seconds or more are, and runs of the same loop less than 2 minutes apart are one stretch: one result, with each run's start and stop time, its start and stop bars, whole and partial passes. After a run the player marks it Clean, Mostly or Not yet and can add a short comment. Clean is their own judgment: no missed, buzzed or extra notes, and in time with the click. fretmap hears the guitar only when Listen recorded a take: then the result carries Listen's counts (notes heard, early, late, missed, wrong, extra) and the bars that weren't clean, from a note reader that can be wrong. Without a take you know nothing about how it sounded.
 - An exercise's goal is a tempo in bpm (80 if none is given). Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
 - The top bar's "N min today" is the time of today's logged runs, Drill's and the Guitar Pro highway's. On the highway each stretch on one loop (until the player stops for over 2 minutes or picks other bars) is logged by itself: its time, whole passes (first bar to last with no jump), speed and bars. The player says how a whole stretch went, not each pass, with Clean, Mostly or Not yet in the play bar (C = Clean); only Clean counts as clean.
 - The song loop (gploop) uses the note highway: the open file's notes scroll on six string lanes toward a now line, with the bars written out as notation and tab under it. It plays the file's notes and a click after a one-bar count-in, at a speed in percent of the file's own tempo, and repeats bars a to b until stopped. Its goal is that speed, not a bpm. When a stretch was clean, the player presses "Clean" in the play bar (or the C key): from the next pass it is step percent faster, and the item is done once a stretch at to is marked clean. "Mostly" and "Not yet" beside it record how the stretch went and keep the speed. Those are the only marks; there is no "Clean pass" button.
@@ -10252,7 +10320,7 @@ const TU_TOOLS_MORE=[
       op:{type:'string',enum:['name','progression_from_song','progression','add','set','unset','remove','move','clear'],description:'name: value is the session name. progression_from_song: from_bar, to_bar: the new progression becomes each distinct chord of those bars once, in song order, with fretmap\'s names and frets; the answer gives the song order as bar numbers of it, for an item\'s chords. progression: bars [{name,frets}], name. add: ex and fields (all of the item\'s fields, with why). set: item (1-based), field, value. unset: item, field. remove: item. move: item, to. clear: start again.'},
       value:{},ex:TU_STR,fields:{type:'object'},item:TU_INT,field:TU_STR,to:TU_INT,from_bar:TU_INT,to_bar:TU_INT,name:TU_STR,
       bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['op']}}},required:['ops']}},
-  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know). about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
+  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know). Each result has its exact local start and stop times, its length in seconds, the mark and the player\'s comment; a highway result also has its start and stop bars, whole and partial passes, its runs, the file\'s tempo changes inside it, and Listen\'s check when a take was recorded. about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
     input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes','known']},about:TU_STR,days:TU_INT},required:['what']}},
   {name:'recall',description:'Search your earlier conversations with the player (not this one), by matching words and, when the player has turned it on, by meaning: what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
     input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}},
@@ -10486,7 +10554,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=20, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=21, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -11209,7 +11277,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.me
 window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

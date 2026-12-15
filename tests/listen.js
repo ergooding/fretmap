@@ -126,6 +126,8 @@ function mk(opts={}){
   m.eids=[g.lgLast].filter(Boolean); m.star=true; await X.lsPut(m); await X.lsLoad(); await X.lsView(m.id); X.render();
   const sug=d.querySelector('#gppass .rg.sug'); ok(sug&&sug.dataset.v===X.LS.view.sum.sug&&/suggests this one/.test(sug.dataset.tip),'suggestion: a dashed outline on the result button',sug&&sug.outerHTML);
   ok(X.LS.byE.get(g.lgLast)===m.id,'history: the run links to its take');
+  { const e=X.findEntry(g.lgLast), tx=e?X.tuEntryText(e):''; // the tutor gets the take's counts and the bars that weren't clean (never the audio)
+    ok(/Listen's check of the take recorded at \d+:\d\d:\d\d/.test(tx)&&new RegExp(`${m.sum.heard} of ${m.sum.total} notes heard`).test(tx)&&/1 late/.test(tx)&&/1 missed/.test(tx)&&/not clean: bar \d+ \(pass 1 /.test(tx)&&!/undefined|NaN/.test(tx),'tutor: a result carries its take\'s check',tx); }
   // tidy: the newest 20 of a loop are kept, starred ones always
   for(let i=0;i<22;i++) await X.lsPut({...m,id:'kx'+i,at:m.at+1000+i,star:false,eids:[],size:10},new Uint8Array(1));
   const gone=await X.lsTidy(); const left=(await X.lsLoad()).filter(x=>x.skill===m.skill);

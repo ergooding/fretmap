@@ -242,6 +242,11 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   https://claude.ai/artifact/EpDGKtjNVpjZyQPAQ8VdHG): `gpPassHTML` in the play bar (`.pbar.gp` wraps on a desktop) shows passes and
   time and Clean / Mostly / Not yet (`gpGrade`, action `gpgrade`, C key = Clean). Clean on a song loop or tab item sets `g.pend`,
   applied by `gpSchedule` at the next lap; `gpLogPass` then starts a new stretch (`g.noMerge`). `gpRunNow` = the stretch so far.
+  Run details (Evan relayed the tutor's ask, 2026-12-15): a highway run is logged from `GP_MIN_SECS` (3 s), not Drill's 15, so a
+  short loop (bars 1–3) counts; runs of the same loop within `GP_RESUME` still join one entry, so there are no near-duplicates.
+  `gpRunOf` makes one run record per Play-to-stop: `{t0,t1,secs,from,to,passes,part,pct,tempos?}` (file bar numbers via `gpBarNo`;
+  `part` = laps begun part way in plus a stop mid-lap; `tempos` = `[[bar,bpm],…]` of the file's tempo changes inside what was played).
+  The entry keeps `end`, `part`, `runs` (last `GP_RUNS`, 20), `tempos` (`gpTempoJoin`) and `note`.
 - Finger colors (Evan, 2026-12-14): **Finger colors** Off/On in the song header (`saved.gpFing`, action `gpfing`, legend
   `gpFingLegend` beside it while on). `gpFingers(g,srcOf)` (run by `gpBuild`) sets `n.fg` (0 open, 1-4, null dead) on every
   `g.ev` note: a shortest path over hand positions (index at fret p, one finger a fret, a stretch one past either end costs 2, a
@@ -332,7 +337,8 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   each lap/pass will play, with dead/ghost/legato/bend flags) → `lsEnd` (from gpPause/gpStop) saves it. Store: IndexedDB
   `fretmap-takes` (`meta`, `audio`); Opus VBR via WebCodecs `AudioEncoder` in our own Ogg muxer (`lsOgg`, `lsCrc`), WAV
   if the browser has no Opus encoder. `lsTidy`: newest `LS_KEEP` (20) per loop plus starred, `LS_CAP_MB` (1 GB) total.
-  Takes never leave the browser: not in LOG, Gist, backups or the tutor.
+  Takes (audio) never leave the browser: not in LOG, Gist, backups or the tutor. Since 2026-12-15 the tutor gets a take's check
+  (counts from `m.sum` and the bars not clean per pass, `tuListenOf`/`tuListenBars`) inside the text of the result it belongs to.
 - Model: Spotify Basic Pitch (Apache-2.0) graph model + TensorFlow.js 4.22.0 (core, converter, wasm backend), pinned on
   jsDelivr (`LS_CDN`, `LS_FILES` with SHA-256 each), fetched lazily the first time, kept in Cache Storage `fretmap-listen-v1`,
   run in a blob Worker (`lsWorker`, `lsWorkerMain`: `lsResampler` to 22050 Hz, `lsAnalyzer` windows of 43844 samples,
@@ -397,7 +403,10 @@ Evan, 2026-12-14: one result UI and one progress text for every exercise, so a f
 
 - `RESULTS` (Clean, Mostly, Not yet), `gradeOf(e)` (old entries have only `clean`), `gradeEntry(e, v, bpm, pct)` (sets or takes back
   `e.grade`, and `e.clean` = the bpm it was clean at, which every ✓, `bestOf` and goal check read).
-- `resultHTML({grade, passes, secs, act, id, off, tip})`: the tally (passes · m:ss, class `.rtime`) and the three `.rg` buttons.
+- `resultHTML({grade, passes, secs, act, id, off, tip, note, nk})`: the tally (passes · m:ss, class `.rtime`), the three `.rg` buttons
+  and, with `nk`, the comment box `.rnote` (`data-note` `gp` → `gpNote`, `run` → `runNote`; up to `RUN_NOTE_MAX` 200 chars, kept as
+  `e.note` on input, saved on change; Evan, 2026-12-15). `noteFocus`/`noteRefocus` keep its focus and caret through `render()` and
+  `renderGpPass`. Session history rows (`runRowHTML`) show the comment.
   Drill's play bar uses it after a run (`cleanChip`, action `grade` → `gradeRun`, on `lg.last`); the highway uses it for a stretch
   (`gpPassHTML`, action `gpgrade` → `gpGrade`, which adds the session loop's speed-up). Never build another Clean button.
 - `stepProgress(E, s)` → `{done, frac, text}`: one step's own progress, used by the exercise header (`builderHTML` passes the live
@@ -503,6 +512,10 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   (`st.tu.scrWas`). Capped at `TU_SMAX` (faded dots dropped first). Shown in "What the tutor is sent"; the log keeps
   only its size and hash (`state.screen`). Each part is read inside `safe()`, so one broken reader can't stop a send.
   smoke.js checks it against the page (tempo, item, lit tile, dot count). Add new on-screen state here.
+- Results as the tutor reads them (2026-12-15): `tuEntryText(e)` gives exact local start and stop times (`tuSpan`), length in seconds,
+  start and stop bars, whole and partial passes, speed, the file's tempo changes, the mark, the comment, each run, and Listen's check
+  or "no take recorded". `practice_history` recent lists them with their entry `id`; the context's `song.yourRecentResults` has the
+  open track's last 5. The prompt's run rules line says what's logged (TU_PROMPT_V 21).
 - Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
   "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chords per bar (`tuBarChords`: named with Explore's `cbNameIt`, changes inside a bar with their count,
