@@ -5821,8 +5821,6 @@ const onClick=e=>{
       const now=performance.now(); met.taps=met.taps.filter(t=>now-t<2500); met.taps.push(now);
       if(met.taps.length>=2){const d=(met.taps[met.taps.length-1]-met.taps[0])/(met.taps.length-1); saved.bpm=Math.max(30,Math.min(260,Math.round(60000/d))); save(); document.getElementById('bpmVal').textContent=saved.bpm;}
       return;}
-    case 'strum': strumNow(); return;
-    case 'move': stopMet(); st.picking=true; render(); return;
     case 'keepbox': st.picking=false; st.seq=genSeq(); render(); return;
     case 'exch':{const E=exSong(); if(!E) return; if(st.exName!==b.dataset.n){st.lkFv=null; st.lkFh=null;} st.exName=b.dataset.n; st.exTap=null; render();
       if(saved.sound){const f=exVoicing(E,b.dataset.n); if(f) hearFrets(f);}
@@ -6135,7 +6133,6 @@ const TIPS=[
  ['[data-act="lgimport"]',()=>'Merge a log file into this one. Nothing already here is lost.'],
  ['.rstep',el=>{const P=curPat(),k=+el.dataset.i,c=P.steps[k];
    return `<b>${countLabels(P.res)[k]}</b>, ${stepDown(c,k)?'down':'up'}: ${STEP_NAME[stepKind(c)]}. Click to cycle strum, accent, chuck, ghost. The arrow under it flips the stroke${R.pat==='custom'?'':'. This turns the pattern into your own'}.`;}],
- ['[data-set="rpat"]',()=>{const P=curPat();return `<b>${P.name}</b>: ${counting(P)}. Patterns run from plain 8ths through ghost strums, 16ths, syncopation, and shuffle.`;}],
  ['[data-act="rres"][data-v="8"]',()=>'Put your pattern on 8 steps a bar: 1 & 2 & 3 & 4 &.'],
  ['[data-act="rres"][data-v="16"]',()=>'Put your pattern on 16 steps a bar: 1 e & a, four times.'],
  ['[data-act="rtog"][data-k="swing"]',()=>'Shuffle feel: the second note of each pair lands late, two thirds of the way through the pair, like a triplet with the middle note left out.'],
@@ -6193,8 +6190,6 @@ const TIPS=[
  ['[data-act="lbl"][data-v="notes"]',()=>'Label each note by name.'],
  ['[data-act="lbl"][data-v="fing"]',()=>'<b>Fingers</b>: number the chord shape’s dots by the finger that frets them: 1 index to 4 pinky.'],
  ['[data-set="ramp"]',()=>'Raise the tempo automatically after every full pass.'],
- ['[data-act="strum"]',()=>'Hear the chord voicing and see it on the neck.'],
- ['[data-act="move"]',()=>'Pick a new box by clicking the neck.'],
  ['[data-act="keepbox"]',()=>'Go back to the current box.'],
  ['.vc-diag',()=>'Click to hear this voicing and see it ringed on the neck.'],
  ['#glossBtn',()=>'Glossary: what the intervals, chord symbols, and practice terms mean.'],
