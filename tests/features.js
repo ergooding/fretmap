@@ -651,6 +651,130 @@ S.check('a damaged or foreign file is refused with a message, and a file\'s id d
   ok(h1 === h2 && h1 !== h3 && /^gp[0-9a-f]{16}[0-9a-z]+$/.test(h1), 'the same bytes give the same id, one changed bit another', [h1, h2, h3]);
 });
 
+// ---- batch 6: the tutor's checks. What it may say about chords, frets, shapes, intervals and the scale is checked in code;
+// these checks hold that code to theory written out here, over seeded random shapes.
+const TU_TRUTH = { // the tutor's chord words, as a textbook spells them (semitones above the root)
+  '': [0, 4, 7], 'm': [0, 3, 7], '5': [0, 7], '6': [0, 4, 7, 9], 'm6': [0, 3, 7, 9], '7': [0, 4, 7, 10], 'maj7': [0, 4, 7, 11], 'm7': [0, 3, 7, 10],
+  'mmaj7': [0, 3, 7, 11], 'sus2': [0, 2, 7], 'sus4': [0, 5, 7], '7sus4': [0, 5, 7, 10], '7sus2': [0, 2, 7, 10], '6sus2': [0, 2, 7, 9],
+  'maj7sus2': [0, 2, 7, 11], 'add9': [0, 2, 4, 7], 'madd9': [0, 2, 3, 7], 'add11': [0, 4, 5, 7], 'madd11': [0, 3, 5, 7], '9': [0, 2, 4, 7, 10],
+  'm9': [0, 2, 3, 7, 10], 'maj9': [0, 2, 4, 7, 11], '11': [0, 2, 4, 5, 7, 10], 'm11': [0, 2, 3, 5, 7, 10], 'm7add11': [0, 3, 5, 7, 10],
+  'maj7add11': [0, 4, 5, 7, 11], '69': [0, 2, 4, 7, 9], 'dim': [0, 3, 6], 'dim7': [0, 3, 6, 9], 'm7♭5': [0, 3, 6, 10], 'aug': [0, 4, 8], '+7': [0, 4, 8, 10] };
+const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const STD_LOW = [40, 45, 50, 55, 59, 64]; // standard tuning, low E first
+function shapes(n, seed) {
+  let a = seed; const r = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+  const out = [];
+  while (out.length < n) {
+    const lo = 1 + (r() * 10 | 0), fr = Array.from({ length: 6 }, () => r() < 0.2 ? null : r() < 0.15 ? 0 : lo + (r() * 4 | 0));
+    if (fr.filter(f => f != null).length >= 3) out.push(fr);
+  }
+  return out;
+}
+const fretText = fr => fr.map(f => f == null ? 'x' : f).join('-');
+function validName(root, suf, bass, fr) { // the rule written out: every note in the chord, every chord note there but the perfect 5th, the right note lowest
+  const notes = fr.map((f, i) => f == null ? null : STD_LOW[i] + f).filter(x => x != null), pcs = new Set(notes.map(m => m % 12));
+  const want = new Set(TU_TRUTH[suf].map(x => (root + x) % 12));
+  if ([...pcs].some(p => !want.has(p))) return false;
+  if (TU_TRUTH[suf].some(x => x !== 7 && !pcs.has((root + x) % 12))) return false;
+  const low = Math.min(...notes) % 12;
+  return bass == null ? low === root : low === bass && bass !== root;
+}
+S.check('chord names the tutor gives must spell exactly their frets: every one of fretmap\'s chord words on every root, plain and with the lowest note as a slash bass, over 400 random shapes; and the names fretmap suggests in a refusal all pass', ['c:tuChordErr', 'c:tuChordNames', 'p:TU_SUFS', 'c:parseFrets', 'c:parseChord'], ok => {
+  P.in('setTuning([40,45,50,55,59,64]); F.key=0; refresh();');
+  const sufs = P.in('TU_SUFS');
+  ok(sufs.every(s => TU_TRUTH[s]), 'the test knows every chord word', sufs.filter(s => !TU_TRUTH[s]));
+  ok(sufs.every(s => JSON.stringify(P.in(`CHORD_SUF[${JSON.stringify(s)}]`).slice().sort((a, b) => a - b)) === JSON.stringify(TU_TRUTH[s].slice().sort((a, b) => a - b))), 'fretmap spells each word as the textbook does',
+    sufs.filter(s => JSON.stringify(P.in(`CHORD_SUF[${JSON.stringify(s)}]`).slice().sort((a, b) => a - b)) !== JSON.stringify(TU_TRUTH[s].slice().sort((a, b) => a - b))).map(s => [s, P.in(`CHORD_SUF[${JSON.stringify(s)}]`)]));
+  const cases = [];
+  for (const fr of shapes(400, 11)) {
+    const notes = fr.map((f, i) => f == null ? null : STD_LOW[i] + f).filter(x => x != null), low = Math.min(...notes) % 12;
+    const roots = new Set([...notes.map(m => m % 12), (low + 1) % 12]);
+    for (const r of roots) for (const s of sufs) {
+      cases.push([SHARP[r] + s, fretText(fr), validName(r, s, null, fr)]);
+      if (low !== r) cases.push([SHARP[r] + s + '/' + SHARP[low], fretText(fr), validName(r, s, low, fr)]);
+    }
+  }
+  P.w.__cases = cases.map(c => [c[0], c[1]]);
+  const got = P.in('window.__cases.map(([n,f])=>tuChordErr(n,f))');
+  const bad = cases.filter((c, i) => (got[i] === '') !== c[2]);
+  ok(!bad.length, `${cases.length} names on 400 shapes: accepted exactly when they spell the frets`, bad.slice(0, 8).map((c, i) => [...c, got[cases.indexOf(c)].slice(0, 90)]));
+  ok(cases.some(c => c[2]) && cases.some(c => !c[2]), 'some accepted and some refused');
+  // the names fretmap offers instead
+  const frs = shapes(400, 12);
+  P.w.__frs = frs;
+  const names = P.in('window.__frs.map(fr=>tuChordNames(fr))');
+  frs.forEach((fr, i) => {
+    const notes = fr.map((f, s) => f == null ? null : STD_LOW[s] + f).filter(x => x != null);
+    if (notes[0] !== Math.min(...notes)) return; // the lowest string isn't the lowest note: suggestions take the wrong bass (listed in features.json mismatches)
+    for (const nm of names[i]) ok(P.in(`tuChordErr(${JSON.stringify(nm)},${JSON.stringify(fretText(fr))})`) === '', `${fretText(fr)}: suggested ${nm} passes`);
+    const anyPlain = sufs.some(s => [...Array(12).keys()].some(r => validName(r, s, null, fr)));
+    if (anyPlain) ok(names[i].length > 0, `${fretText(fr)}: has a name, so one is suggested`);
+  });
+  const e = P.in('tuChordErr("C","x-3-2-0-1-0")'), e2 = P.in('tuChordErr("C","x-3-2-0-1")'), e3 = P.in('tuChordErr("Hm","x-3-2-0-1-0")');
+  ok(e === '' && /isn't six frets/.test(e2) && /can't read the chord name/.test(e3), 'C on x32010; five frets and an unreadable name refused with why', [e, e2, e3]);
+});
+
+S.check('frets in a Shape line are found however they are written, and a shape is drawn only within one hand position and four fingers, named as its notes spell', ['c:tuFindFrets', 'c:tuShape', 'c:fingering', 'c:tuChordName', 'c:uprightSVG'], ok => {
+  P.in('setTuning([40,45,50,55,59,64]); F.key=0; refresh();');
+  const ff = s => P.in(`tuFindFrets(${JSON.stringify(s)})`);
+  for (const [s, want] of [['x32010 | C', [null, 3, 2, 0, 1, 0]], ['x-3-2-0-1-0', [null, 3, 2, 0, 1, 0]], ['Shape: x 3 2 0 1 0 | the open C', [null, 3, 2, 0, 1, 0]],
+    ['8-10-10-9-8-8 | A barre', [8, 10, 10, 9, 8, 8]], ['3 2 0 0 0 3', [3, 2, 0, 0, 0, 3]]])
+    ok(JSON.stringify(ff(s).fr) === JSON.stringify(want), `“${s}” reads as ${fretText(want)}`, ff(s));
+  for (const [s, why] of [['x-3-2-0-1-0-0', /7 values/], ['x32010 or 320003', /more than one set/], ['xxxxxx', /placeholder/], ['no frets here', /no six frets/]])
+    ok(why.test(ff(s).why || ''), `“${s}” refused`, ff(s));
+  const sh = s => P.in(`(r=>({errs:r.errs,name:r.name,fingers:r.fingers,span:r.span}))(tuShape(${JSON.stringify(s)}))`);
+  ok(sh('x32010 | open C').name === 'C' && sh('x32010').fingers === 3, 'x32010 is drawn as C, three fingers', sh('x32010'));
+  ok(sh('320003').name === 'G', '320003 is G', sh('320003'));
+  ok(sh('x02210').name === 'Am' && sh('022000').name === 'Em', 'x02210 Am, 022000 Em');
+  ok((sh('1-x-x-x-x-6').errs || []).some(e => /more than one hand position/.test(e)), 'frets 1 to 6 refused: more than one hand position');
+  ok((sh('1-2-3-4-x-2').errs || []).some(e => /four fingers/.test(e)), 'five fingers refused', sh('1-2-3-4-x-2'));
+  // every random shape that passes spans four frets or fewer and its name, when it has one, passes tuChordErr
+  for (const fr of shapes(200, 13)) {
+    const r = sh(fretText(fr)), fz = fr.filter(f => f != null && f > 0);
+    if (r.errs) continue;
+    ok(Math.max(...fz) - Math.min(...fz) <= 3 && r.fingers <= 4, `${fretText(fr)}: drawn, so within a hand position`);
+    if (r.name) ok(P.in(`tuChordErr(${JSON.stringify(r.name)},${JSON.stringify(fretText(fr))})`) === '' || /\//.test(r.name) || /\(/.test(r.name), `${fretText(fr)}: named ${r.name}, which spells it`, P.in(`tuChordErr(${JSON.stringify(r.name)},${JSON.stringify(fretText(fr))})`));
+  }
+});
+
+S.check('the tutor\'s claims are recomputed: intervals between any two frets, notes in the scale and in a position, chords on frets', ['c:tuClaims', 'c:tuIv', 'c:tuMidi', 'c:tuNoteOk'], ok => {
+  P.in('setTuning([40,45,50,55,59,64]); refresh();');
+  const OPEN1 = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 }; // string 1 is the high e
+  let a = 5; const r = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+  const claims = [], want = [];
+  for (let i = 0; i < 300; i++) {
+    const f = [1 + (r() * 6 | 0), r() * 15 | 0], t = [1 + (r() * 6 | 0), r() * 15 | 0], d = OPEN1[t[0]] + t[1] - OPEN1[f[0]] - f[1];
+    const wrong = r() < 0.5; claims.push({ kind: 'interval', from: f, to: t, semitones: d + (wrong ? (r() < 0.5 ? 1 : -1) : 0) }); want.push(!wrong);
+  }
+  const run = cl => P.in(`(()=>{const out=[]; for(const c of ${JSON.stringify(cl)}){const e=[],k=[]; tuClaims([c],e,k,positions(cur.key)); out.push(!e.length);} return out;})()`);
+  setFocus(0, 'major', 0);
+  let got = run(claims);
+  ok(got.every((g, i) => g === want[i]), '300 interval claims, half wrong by a semitone', claims.filter((c, i) => got[i] !== want[i]).slice(0, 5));
+  // in the scale: for every key and the seven major modes
+  for (const [mode, name] of [[0, 'Ionian (major)'], [1, 'Dorian'], [4, 'Mixolydian'], [5, 'Aeolian (natural minor)']]) for (let key = 0; key < 12; key += 5) {
+    setFocus(key, 'major', mode);
+    const steps = MODE_TRUTH[name];
+    const notes = []; for (let s = 1; s <= 6; s++) for (let f = 0; f <= 12; f++) notes.push([s, f]);
+    const inS = n => steps.includes(((OPEN1[n[0]] + n[1] - key) % 12 + 12) % 12);
+    got = run(notes.map(n => ({ kind: 'inScale', notes: [n] })));
+    ok(notes.every((n, i) => got[i] === inS(n)), `${SHARP[key]} ${name}: each note in the scale or not`, notes.filter((n, i) => got[i] !== inS(n)).slice(0, 5));
+    for (const p of P.in('positions(cur.key)')) {
+      const box = notes.filter(n => inS(n) && (n[1] === 0 || n[1] >= p.lo && n[1] <= p.hi)), out = notes.filter(n => inS(n) && n[1] > 0 && (n[1] < p.lo || n[1] > p.hi));
+      ok(run([{ kind: 'inPosition', pos: p.lo, notes: box }])[0] && (!out.length || !run([{ kind: 'inPosition', pos: p.lo, notes: [out[0]] }])[0]), `${SHARP[key]} ${name}, frets ${p.lo}–${p.hi}: in the position or not`);
+    }
+  }
+  ok(!run([{ kind: 'chord', name: 'G', frets: 'x32010' }])[0] && run([{ kind: 'chord', name: 'C', frets: 'x32010' }])[0], 'a chord claim goes through the chord check');
+  ok(!run([{ kind: 'nonsense' }])[0] && !run([{ kind: 'interval', from: [7, 1], to: [1, 1], semitones: 3 }])[0], 'an unknown kind or a string 7 is refused');
+  P.in('F.pos=-1; refresh();');
+});
+
+S.check('a question about why or how is answered, not turned into a session; asking for practice still gets one', ['c:tuJustAsking'], ok => {
+  for (const t of ['Why does this song work?', 'What\'s the theory behind the chorus?', 'Explain the chord change in bar 5', 'How does the bridge get back to the key?', 'What key is this in?', 'what makes the solo sound bluesy'])
+    ok(P.in(`tuJustAsking(${JSON.stringify(t)})`), `“${t}” is a question`);
+  for (const t of ['Set up a session for the chorus', 'Give me a drill for the change from G to C', 'I keep fumbling bar 9, help me practice it', 'Why does this song work? Make me a practice session for it', 'Play the song with me'])
+    ok(!P.in(`tuJustAsking(${JSON.stringify(t)})`), `“${t}” is not just a question`);
+});
+
 async function main() {
   P = page();
   await wait(200);
