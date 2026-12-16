@@ -5,8 +5,9 @@
   "scripts": {
     "start": "node tools/build.js && node serve.js",
     "build": "node tools/build.js",
-    "test": "node tools/build.js --check && node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
-    "test:smoke": "node tools/build.js --check && node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
+    "inventory": "node tools/inventory.js --write",
+    "test": "node tools/build.js --check && node tools/inventory.js && node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
+    "test:smoke": "node tools/build.js --check && node tools/inventory.js && node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
     "test:tuning": "node tests/tuning.js",
     "test:key": "node tests/key.js",
     "test:regression": "node tests/boot.js && node tests/tips.js && node tests/rhythm.js && node tests/log.js && node tests/audit.js && node tests/listen-model.js",
@@ -24,6 +25,7 @@
     "@tensorflow/tfjs-backend-cpu": "4.22.0",
     "@tensorflow/tfjs-converter": "4.22.0",
     "@tensorflow/tfjs-core": "4.22.0",
+    "acorn": "^8.19.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^24.1.3"
   }

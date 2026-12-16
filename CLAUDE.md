@@ -23,6 +23,15 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   `page.html` (head, body markup, the two markers), `files.txt` (join order), `css/app.css` (all the CSS),
   `js/app.js` (the whole script, including the `(function(){` … `})();` wrapper, so every top-level name stays private
   to it and order matters only for start-up code). The tests still load the built `index.html`.
+- `features.json` is the feature inventory, extracted from `src/` by `tools/inventory.js` (acorn, a dev dependency):
+  layer 1 every top-level component with its part (the section header it sits under), calls, reads, assignments, effects
+  and callers; layer 2 every plain literal table (keys, scales, tunings, patterns…); layer 3 the surfaces: tabs, `data-*`
+  actions (where each is emitted and handled), `saved.*` settings, storage keys, folds, keyboard handlers, listeners,
+  start-up statements, builder row kinds, tutor tools. `npm test` runs `node tools/inventory.js`, which fails when the
+  code has a component, action, setting, storage key, tab, row kind or tutor tool the catalog lacks, or the other way
+  round. After adding or removing one, run `npm run inventory` (it keeps the hand-written `name`, `summary`, `note` and
+  `check` fields) and commit features.json with the change. `node tools/inventory.js --report` lists parts and their
+  cohesion, actions nobody handles, unreached components; `--who name` shows one component.
 - `package.json` is for the tests (dev dependency: jsdom) and `npm start`, which runs `serve.js`: a dependency-free static
   server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git` and `node_modules`).
   `node_modules/` is ignored by git.
