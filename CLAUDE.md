@@ -93,6 +93,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 | `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model`, `features` in turn | about 15 min | after a deploy |
 | `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 3 min | with any change to what they cover |
+| `npm run test:reach` | the same with coverage, writing each entry's mark into features.json | about 15 min | after adding checks |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 
@@ -109,8 +110,13 @@ The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhy
   clock), seeded `Math.random`, its own IndexedDB, and no network (`w.__net` answers what a check allows). Each check
   names the catalog entries it covers (`c:` component, `a:attr:value`, `s:` saved key, `k:` storage key, `tab:`,
   `p:` table) and proves its rules over the whole parameter space against theory written out in the test, not read from
-  the app. The run prints how many catalog entries have a check; `node tests/features.js --gaps` lists the rest. The
-  move (split steps 1-9) waits until every entry has one.
+  the app. The run prints two numbers: entries **proved** (a check states their rules against independent theory) and
+  entries at least **reached** (a passing check ran them; with `--reach`, `--mark` or `--gaps`, V8 coverage maps every function
+  that ran back to its component through the file-name lines, about 4× slower, 11-15 min). `npm run test:reach` (`--mark`)
+  writes `check: proved|reached` into features.json; `--gaps` lists entries nothing reaches, `--gaps=proved` those not
+  proved; `ONLY=words` runs only checks whose title has them, `NOREACH=1` skips coverage. Sweep checks (`{reach:true}`)
+  click every action on a list of screens (`SCREENS`), with canvases, a fake audio input (`input`) and fake file pickers
+  (`fsa`) from env.js; a new screen is the way to reach a new action.
 - `tests/fixtures/`: tiny self-made Guitar Pro files (`test-riff*.gp3/.gp4/.gp5`, `highway-demo.gp5`; `test-riff.gpx`,
   `test-riff.gp` and `gpif-extras.gp` made by `make-gpif.js`) for the reader
   checks. See its `README.md`. No one else's music goes here.
@@ -162,6 +168,7 @@ Exercises) and `songs`. Quiz has two kinds, Name it and Find it (`data-act=quiz`
 | Builder rows (Drill and exercises) | `// ---- the builder`; a row is `{k:'prog',name:'Over'}`, `{k:'where',name:'Where'}` and so on |
 | Exercise library | `EXS`, `function exStart(`, `function exGo(` |
 | Chord diagrams | `function cbBox(` (upright chord box), `function cbNeckSVG(` (small sideways neck) |
+| Shared helpers (use them, don't copy them) | `cbNamePcs(` (pitch classes → chord name), `cbNameIt(` (frets → name), `cbChordIn(` (frets → chord in the focus key), `voicingsUp(` (a chord's shapes up the neck), `idbDo(` (a one-store IndexedDB database), `tabMount(` (a tab-shaped song on the highway) |
 | Tooltips and glossary | `function tipFor(`, `TIP_SEL`, `const GLOSS=` |
 | Folds | `fold(` and `data-fold=` |
 | Guitar Pro | functions prefixed `gp` (`gpRead`, `gpOpenFile`, `gpBuild`, `gpPlay`, `gpHighway`, `gpNeck`, `gpBuilderHTML`, `gpPanelHTML`, `gpAct`) |
