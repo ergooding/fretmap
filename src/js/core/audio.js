@@ -32,6 +32,18 @@ function voicingOK(frets,R,want,fifths){
   const missing=[...want].filter(x=>!played.includes(x));
   return missing.every(x=>want.size>=4&&fifths.has(x));      // a chord of 4 or more notes may drop a perfect 5th, never a ♭5 or ♯5
 }
+function voicingsUp(ch,key,top){ // findVoicing in each five-fret window from the open strings up to fret top, each shape once, low to high:
+  // [{v, low, hi, open}] (Explore's chord shapes and a song's voicing choices both start here; each labels and keeps its own)
+  const keep={chord:cur.chord,chordPcs:cur.chordPcs,lo:cur.lo,hi:cur.hi}, out=[];
+  Object.assign(cur,{chord:ch,chordPcs:new Set(ch.tones.map(t=>(key+t)%12))});
+  try{ for(let lo=0;lo<=top;lo++){
+    Object.assign(cur,{lo,hi:lo+4}); let v=null; try{v=findVoicing();}catch(e){}
+    if(!v||out.some(o=>fretText(o.v.frets)===fretText(v.frets))) continue;
+    const fr=v.frets.filter(f=>f), low=fr.length?Math.min(...fr):0, hi=fr.length?Math.max(...fr):0;
+    out.push({v,low,hi,open:v.frets.includes(0)&&low<=4});
+  } } finally { Object.assign(cur,keep); }
+  return out;
+}
 function findVoicing(){
   const ch=cur.chord, R=ch.root, B=ch.bass??R, want=cur.chordPcs, lo=cur.lo, hi=cur.hi;
   const fifths=new Set(ch.rel.filter(r=>r===7).map(r=>(R+r)%12));

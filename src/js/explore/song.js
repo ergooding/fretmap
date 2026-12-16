@@ -149,17 +149,8 @@ function setPartOwn(id,k,on){ // give a part its own strum pattern, starting fro
 }
 function voicingChoices(name,key){
   // a few playable shapes up the neck, from the same search Drill uses for a box
-  const c=chordIn(name,key), keep={chord:cur.chord,chordPcs:cur.chordPcs,lo:cur.lo,hi:cur.hi}, out=[];
-  Object.assign(cur,{chord:c,chordPcs:new Set(c.tones.map(t=>(key+t)%12))});
-  for(const lo of [0,1,2,3,4,5,6,7,8,9,10]){
-    Object.assign(cur,{lo,hi:lo+4}); let v=null; try{v=findVoicing();}catch(e){}
-    if(v&&!out.some(o=>fretText(o.frets)===fretText(v.frets))){
-      const fr=v.frets.filter(f=>f), low=fr.length?Math.min(...fr):0, open=v.frets.includes(0)&&low<=4;
-      out.push({name:open?'Open position':`${/shape/.test(v.name)?v.name:'Shape'}, fret ${low}`,frets:v.frets});
-    }
-    if(out.length>=4) break;
-  }
-  Object.assign(cur,keep); return out;
+  return voicingsUp(chordIn(name,key),key,10).slice(0,4)
+    .map(({v,low,open})=>({name:open?'Open position':`${/shape/.test(v.name)?v.name:'Shape'}, fret ${low}`,frets:v.frets}));
 }
 function chordChips(sk,k,text){
   const key=sk.key??0, names=[...new Set(parseChords(text).chords)];

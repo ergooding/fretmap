@@ -92,16 +92,8 @@ function stdOpen(ch,key){
     return ps[0]===bass&&got.size===want.size&&[...want].every(x=>got.has(x));})||null;
 }
 function lkFingList(ch,key=cur.key){ // the common shapes of a chord up the neck: open, then the named CAGED shapes, low to high, inside frets 0-15
-  const out=[], keep={chord:cur.chord,chordPcs:cur.chordPcs,lo:cur.lo,hi:cur.hi};
-  Object.assign(cur,{chord:ch,chordPcs:new Set(ch.tones.map(t=>(key+t)%12))});
-  for(const lo of [0,1,2,3,4,5,6,7,8]){
-    Object.assign(cur,{lo,hi:lo+4}); let v=null; try{v=findVoicing();}catch(e){}
-    if(!v||out.some(o=>fretText(o.frets)===fretText(v.frets))) continue;
-    const fr=v.frets.filter(f=>f), low=fr.length?Math.min(...fr):0, hi=fr.length?Math.max(...fr):0, open=v.frets.includes(0)&&low<=4;
-    if(hi>NF||(!open&&!/shape/.test(v.name))) continue;
-    out.push({name:open?'Open':v.name.replace(/ shape.*/,' shape'),at:open?'':`fret ${low}`,frets:v.frets,barre:!!(fingering(v.frets)||{}).barre});
-  }
-  Object.assign(cur,keep);
+  const out=voicingsUp(ch,key,8).filter(({v,hi,open})=>hi<=NF&&(open||/shape/.test(v.name)))
+    .map(({v,low,open})=>({name:open?'Open':v.name.replace(/ shape.*/,' shape'),at:open?'':`fret ${low}`,frets:v.frets,barre:!!(fingering(v.frets)||{}).barre}));
   const so=stdOpen(ch,key);
   if(so){const t=fretText(so), L=out.filter(v=>v.name!=='Open'&&fretText(v.frets)!==t); L.unshift({name:'Open',at:'',frets:so,barre:!!(fingering(so)||{}).barre}); return L;}
   return out;
