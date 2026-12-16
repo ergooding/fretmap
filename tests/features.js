@@ -315,6 +315,91 @@ S.check('voicings: every chord of every key and 7-note mode, in every position, 
   P.in('D.sev=true; D.chord=0; F.pos=-1; refresh();');
 });
 
+// ---- batch 3: timing on the pinned clock (the audio clock is P.w.__ms / 1000, moved by hand)
+// Plays with the real Play button, then drives the scheduler by hand: every queued step and every sounded note is
+// recorded (toneAt and click are wrapped), and compared with times worked out here from the tempo and the grid.
+function play(secs, setup) {
+  P.in(`window.__snd=[]; window.__t0=window.__t0||toneAt; window.__c0=window.__c0||click;
+    toneAt=(m,t,v,l)=>window.__snd.push({m,t,v,kind:'tone'}); click=(t,f,v)=>window.__snd.push({t,f,v,kind:'click'});`);
+  if (setup) setup();
+  P.in('if(st.playing) stopMet();');
+  if (P.in('st.mode') !== 'drill') P.click(P.d.querySelector('[data-mode=drill]'));
+  const q = [];
+  P.click(P.d.querySelector('[data-act=play]'));
+  P.in('clearInterval(met.timer); cancelAnimationFrame(met.raf);');
+  const t0 = P.w.__ms / 1000;
+  q.push(...P.in('met.queue.splice(0)'));
+  for (let ms = 0; ms < secs * 1000; ms += 10) { P.tick(10); P.in('schedule()'); q.push(...P.in('met.queue.splice(0)')); }
+  const snd = P.in('window.__snd');
+  P.in('stopMet(); toneAt=window.__t0; click=window.__c0;');
+  return { t0, q, snd };
+}
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+
+S.check('scale lines keep time: a bar of count-in, then every step on its grid at every subdivision and tempo, the clicks on the beats, and the tempo ramp after each pass', ['a:act:play', 'c:startMet', 'c:stopMet', 'c:schedule', 'c:passEnd', 'c:click', 'c:toneAt', 'c:ensureAC', 's:bpm', 'p:RAMPS', 'p:SUBS'], ok => {
+  setFocus(0, 'major', 0); P.in('F.pos=0; refresh();');
+  const open = P.in('MIDI');
+  for (const sub of [1, 2, 3, 4]) for (const bpm of [40, 96, 200]) {
+    drillSet({ plan: 'line', prog: 'one', pattern: 'updown', sub, pad: false, click: true, notes: true, ramp: 0 });
+    P.in(`saved.bpm=${bpm}; st.seq=genSeq();`);
+    const seq = P.in('st.seq'), step = 60 / bpm / sub, where = `${sub} a beat at ${bpm} bpm`;
+    const { q, snd } = play(seq.length * step + 4 * 60 / bpm + 0.5);
+    const counts = q.filter(e => 'count' in e), steps = q.filter(e => 'k' in e);
+    ok(counts.map(e => e.count).join() === '1,2,3,4', where + ': four counts', counts.map(e => e.count).join());
+    ok(counts.every((e, i) => !i || near(e.t - counts[i - 1].t, 60 / bpm)), where + ': counts a beat apart');
+    ok(steps.length >= seq.length && near(steps[0].t - counts[0].t, 4 * 60 / bpm), where + ': the line starts on the bar after the count');
+    ok(steps.every((e, i) => near(e.t - steps[0].t, i * step)), where + ': every step on the grid');
+    ok(steps.slice(0, seq.length).every((e, i) => e.k === i) && steps.length > seq.length && steps[seq.length].k === 0, where + ': the line in order, then again from the top');
+    // the notes sound at their steps, with their pitches
+    const tones = snd.filter(s => s.kind === 'tone');
+    const want = steps.filter(e => { const n = seq[e.k]; return n && !n.rest && !n.chord; }).map(e => [open[seq[e.k].s] + seq[e.k].f, e.t]);
+    ok(want.every(([m, t]) => tones.some(x => x.m === m && near(x.t, t))), where + ': each note sounds at its step');
+    // clicks: one on every beat, louder on the bar, from the count-in on
+    const clicks = snd.filter(s => s.kind === 'click' && s.v >= 0.25);
+    ok(clicks.every((c, i) => !i || near(c.t - clicks[i - 1].t, 60 / bpm)), where + ': a click every beat');
+    ok(clicks.every((c, i) => (i % 4 === 0) === (c.v === 0.4)), where + ': the accent on beat 1');
+  }
+  // the ramp: after each pass the tempo goes up by the ramp, never past 260
+  for (const [ramp] of P.in('RAMPS')) {
+    drillSet({ plan: 'line', prog: 'one', pattern: 'updown', sub: 2, ramp });
+    P.in('saved.bpm=250; st.seq=genSeq();');
+    const len = P.in('st.seq.length');
+    const { q } = play(3 * len * 60 / 250 / 2 + 2.5);
+    const bpm = P.in('saved.bpm');
+    ok(ramp ? bpm > 250 && bpm <= 260 && (bpm - 250) % ramp === 0 || bpm === 260 : bpm === 250, `ramp ${ramp}: tempo after three passes`, bpm);
+    ok(!ramp || q.some(e => e.bpm), `ramp ${ramp}: the new tempo is shown`);
+  }
+  P.in('D.ramp=0; saved.bpm=80; F.pos=-1; refresh();');
+});
+
+S.check('strum patterns: every pattern on every chord of a progression, each stroke on its 8th or 16th (shuffle: two thirds through the beat), down on the beat, up between, ghosts silent, chucks muted, voiced as shown', ['c:pschedule', 'c:rstrum', 'c:genProg', 'c:curPat', 'c:stepKind', 'p:RPATS', 's:rhythm', 'r:rpat'], ok => {
+  setFocus(0, 'major', 0); P.in('F.pos=0; refresh();');
+  const open = P.in('MIDI'), pats = Object.values(P.in('RPAT'));
+  for (const pat of pats) for (const bpm of [60, 140]) {
+    drillSet({ plan: 'strum', prog: 'pop', sub: 2, click: true, notes: true, ramp: 0 });
+    P.in(`R.pat=${JSON.stringify(pat.id)}; R.swing=${!!pat.swing}; saved.bpm=${bpm}; refresh(); st.seq=genSeq();`); // as picking it in the Strum row does
+    const seq = P.in('st.seq'), prog = P.in('cur.prog'), where = `${pat.name} at ${bpm} bpm`;
+    const dur = 60 / bpm * 4 / pat.res, bars = prog.length;
+    ok(seq.length === bars * pat.res, where + ': one bar of the pattern per chord', seq.length);
+    ok(seq.every((n, i) => n.chord && n.k === i % pat.res && n.ci === Math.floor(i / pat.res) && n.strum === pat.steps[n.k]), where + ': the pattern\'s steps, chord by chord');
+    ok(seq.every(n => { const c = n.strum; const flip = /[XAM]/.test(c); return n.down === (flip ? n.k % 2 === 1 : n.k % 2 === 0); }), where + ': down on the beat and on the 8th, up between (X, A, M the other way)');
+    const { q, snd } = play(bars * 4 * 60 / bpm + 4 * 60 / bpm + 0.3);
+    const all = q.filter(e => 'k' in e), steps = all.slice(0, seq.length);
+    const start = steps[0].t;
+    ok(steps.every((e, i) => near(e.t, start + i * dur + (pat.swing && i % 2 === 1 ? dur / 3 : 0))), where + ': each stroke on its grid' + (pat.swing ? ' (shuffle)' : ''));
+    const tones = snd.filter(s => s.kind === 'tone');
+    steps.forEach((e, i) => {
+      const n = seq[e.k], v = prog[n.ci].voicing.frets, next = i + 1 < all.length ? all[i + 1].t : e.t + dur;
+      const at = tones.filter(x => x.t >= e.t - 1e-6 && x.t < next - 1e-6).map(x => x.m);
+      const c = n.strum.toLowerCase();
+      if (c === '.' || c === 'm') { ok(!at.length, `${where} step ${e.k} (${n.strum}): no notes`); return; }
+      const strings = (n.down ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2]).filter(s => v[s] != null);
+      ok(at.join() === strings.map(s => open[s] + v[s]).join(), `${where} step ${e.k} (${n.strum} ${n.down ? 'down' : 'up'}) on ${prog[n.ci].ch.name}: the voicing's strings in order`, at.join() + ' vs ' + strings.map(s => open[s] + v[s]).join());
+    });
+  }
+  P.in("R.pat='backbeat'; F.pos=-1; refresh();");
+});
+
 async function main() {
   P = page();
   await wait(200);
@@ -324,7 +409,7 @@ async function main() {
   // coverage against the catalog
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8'));
   const ids = [...Object.keys(cat.components).map(k => 'c:' + k), ...Object.entries(cat.surfaces.actions).flatMap(([a, v]) => Object.keys(v).map(x => 'a:' + a + ':' + x)),
-    ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t)];
+    ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t), ...Object.keys(cat.surfaces.rows).map(k => 'r:' + k), ...Object.keys(cat.surfaces.tools).map(k => 't:' + k)];
   const unknown = [...covered].filter(c => !c.startsWith('p:') && !ids.includes(c));
   if (unknown.length) { console.log('FAIL checks name entries the catalog lacks: ' + unknown.join(', ')); }
   const have = ids.filter(i => covered.has(i)).length;
