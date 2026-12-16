@@ -531,6 +531,126 @@ S.check('gist sync against a fake GitHub: creates one private gist, finds and me
   L.close(); L2.close();
 });
 
+// ---- batch 5: the Guitar Pro readers. The fixtures hold the same music in five layouts; the readings must agree
+// with each other, every bar's beats must fill the bar, and repeats must play in the order written out here.
+const FIX = __dirname + '/fixtures/';
+const readFix = name => { P.w.__b = new Uint8Array(require('fs').readFileSync(FIX + name)); return P.in('gpShapeTune(gpRead(window.__b))'); };
+const music = s => JSON.stringify({ bars: s.bars.map(b => [b.num, b.den, b.open, b.close, b.alt, b.len]), tempo: s.tempo, tempos: s.tempos,
+  tracks: s.tracks.filter(t => !t.perc).map(t => ({ tuning: t.tuning, capo: t.capo || 0, beats: t.beats.filter(b => b.notes.length).map(b => [b.bar, b.t, b.d, b.notes.map(n => n.s + '/' + n.f + (n.tie ? 't' : '')).sort().join(' ')]) })).slice(0, 1) });
+S.check('one riff in every Guitar Pro layout reads the same: .gp3, .gp4 and .gp5 alike, and .gp5, .gpx (Guitar Pro 6) and .gp (Guitar Pro 7) of the repeat version alike', ['c:gpRead', 'c:gpReadContainer', 'c:gpBcfz', 'c:gpBcfs', 'c:gpUnzip', 'c:gpInflate', 'c:gpXml', 'c:gpReadGpif', 'c:gpShapeTune'], ok => {
+  const a = ['test-riff.gp3', 'test-riff.gp4', 'test-riff.gp5'].map(f => music(readFix(f)));
+  ok(a[0] === a[1] && a[1] === a[2], '.gp3, .gp4 and .gp5 give the same bars, tempo and notes', a.map(x => x.slice(0, 200)));
+  const b = ['test-riff-repeat.gp5', 'test-riff.gpx', 'test-riff.gp'].map(f => music(readFix(f)));
+  ok(b[0] === b[1], '.gpx reads as the .gp5', [b[0].slice(0, 300), b[1].slice(0, 300)]);
+  ok(b[0] === b[2], '.gp reads as the .gp5', [b[0].slice(0, 300), b[2].slice(0, 300)]);
+  const r = readFix('test-riff-repeat.gp5');
+  ok(r.bars[0].open && r.bars[1].close === 1 && r.tempo === 90 && JSON.stringify(r.tempos) === JSON.stringify([{ t: 3840 * 2, bpm: 120 }]), 'the repeat version: bars 1–2 twice, 120 bpm from bar 3', { bars: r.bars.map(x => [x.open, x.close]), tempos: r.tempos });
+  const noSlideKind = bs => JSON.stringify(bs.map(b => ({ ...b, notes: b.notes.map(n => ({ ...n, slide: n.slide ? 'slide' : undefined })) })));
+  ok(noSlideKind(readFix('test-riff-repeat.gp3').tracks[0].beats) === noSlideKind(readFix('test-riff-repeat.gp5').tracks[0].beats), 'the repeat version reads alike in .gp3 and .gp5 (Guitar Pro 3 has one kind of slide)');
+  // standard tuning, high e first, frets in range
+  for (const f of ['test-riff.gp5', 'test-riff.gpx', 'test-riff.gp', 'highway-demo.gp5'])
+    ok(readFix(f).tracks.filter(t => !t.perc).every(t => t.beats.every(b => b.notes.every(n => n.s >= 1 && n.s <= t.tuning.length && n.f >= 0 && n.f <= 30))), f + ': every note on a string of its track, frets 0–30');
+});
+
+S.check('every bar\'s beats fill it exactly, voice by voice, with notes on the 960-per-quarter grid, in every fixture', ['c:gpRead', 'c:gpReadGpif'], ok => {
+  const tick = { 1: 3840, 2: 1920, 4: 960, 8: 480, 16: 240, 32: 120, 64: 60 };
+  for (const f of ['test-riff.gp3', 'test-riff.gp4', 'test-riff.gp5', 'test-riff-repeat.gp5', 'test-riff.gpx', 'test-riff.gp', 'highway-demo.gp5', 'gpif-extras.gp']) {
+    const s = readFix(f);
+    ok(s.bars.every((b, i) => b.len === 3840 * b.num / b.den && (!i || b.start === s.bars[i - 1].start + s.bars[i - 1].len)), f + ': bars follow on, each as long as its meter');
+    for (const t of s.tracks) {
+      const by = {}; t.beats.forEach(b => { const k = b.bar + ':' + (b.voice || 0); (by[k] = by[k] || []).push(b); });
+      for (const [k, bs] of Object.entries(by)) {
+        const bar = s.bars[+k.split(':')[0]];
+        const grace = b => b.d === 0;
+        const real = bs.filter(b => !grace(b));
+        ok(real.every((b, i) => b.t === (i ? real[i - 1].t + real[i - 1].d : bar.start)), `${f} ${t.name} bar ${+k.split(':')[0] + 1} voice ${k.split(':')[1]}: beats follow on from the bar's start`);
+        const sum = real.reduce((a, b) => a + b.d, 0);
+        ok(sum === bar.len || (sum < bar.len && (k.split(':')[1] !== '0' || t.perc)), `${f} ${t.name} bar ${+k.split(':')[0] + 1}: the beats fill the bar`, { sum, len: bar.len });
+        // the written value: v (1..64), a dot ×1.5, a double dot ×1.75, a tuplet n:m ×m/n
+        for (const b of real) if (b.v) {
+          const inTimeOf = n => 2 ** Math.floor(Math.log2(n)); // a tuplet of n plays in the time of the power of two below it: 3 in 2, 5 in 4, 6 in 4, 7 in 4
+          const base = tick[b.v] * (b.dot ? 1.5 : 1) * (b.tup ? inTimeOf(b.tup) / b.tup : 1);
+          if (b.dot && Math.abs(tick[b.v] * 1.75 - b.d) < 1) continue; // a double dot is kept as dot:true (listed in features.json mismatches)
+          ok(Math.abs(base - b.d) < 1, `${f} ${t.name}: a beat's length matches its written value`, b);
+        }
+      }
+    }
+  }
+});
+
+// repeats and endings, played in the order Guitar Pro plays them, written out here
+function playOrder(bars) {
+  const out = []; let i = 0;
+  while (i < bars.length) {
+    if (!bars[i].open && !(bars.slice(i).some(b => b.close) && !bars.slice(0, i + 1).some(b => b.open) && i === 0)) {
+      // a close with no open before it repeats from the top
+    }
+    const close = bars.findIndex((b, k) => k >= i && b.close > 0);
+    const opens = close < 0 ? -1 : bars.slice(0, close + 1).map((b, k) => b.open ? k : -1).filter(k => k >= i).pop();
+    if (close < 0) { for (; i < bars.length; i++) if (!bars[i].alt) out.push(i); break; }
+    const from = opens === undefined || opens < 0 ? i : opens;
+    for (let k = i; k < from; k++) out.push(k);
+    let end = close + 1; while (end < bars.length && bars[end].alt) end++; // endings after the close belong to this repeat
+    const passes = bars[close].close + 1;
+    for (let p = 1; p <= passes; p++) {
+      for (let k = from; k < end; k++) {
+        if (bars[k].alt && !(bars[k].alt & (1 << (p - 1)))) continue;
+        out.push(k);
+        if (k >= close && p < passes && (k === close || bars[k].close)) break; // back to the start of the repeat
+      }
+    }
+    i = end;
+  }
+  return out;
+}
+S.check('repeats and endings play in order: plain repeats two to four times, first and second endings, endings 1–2 and 3, two repeats in a row, and the fixtures', ['c:gpOrder'], ok => {
+  const B = (n, o = {}) => Array.from({ length: n }, (_, i) => ({ open: false, close: 0, alt: 0, ...(o[i] || {}) }));
+  const cases = [
+    ['no repeats', B(4), [0, 1, 2, 3]],
+    ['bars 2–3 twice', B(5, { 1: { open: true }, 2: { close: 1 } }), [0, 1, 2, 1, 2, 3, 4]],
+    ['bars 1–2 four times', B(3, { 0: { open: true }, 1: { close: 3 } }), [0, 1, 0, 1, 0, 1, 0, 1, 2]],
+    ['first and second endings', B(5, { 0: { open: true }, 2: { alt: 1, close: 1 }, 3: { alt: 2 } }), [0, 1, 2, 0, 1, 3, 4]],
+    ['endings 1–2 and 3', B(4, { 0: { open: true }, 1: { alt: 3, close: 2 }, 2: { alt: 4 } }), [0, 1, 0, 1, 0, 2, 3]],
+    ['two repeats in a row', B(4, { 0: { open: true }, 1: { close: 1 }, 2: { open: true }, 3: { close: 1 } }), [0, 1, 0, 1, 2, 3, 2, 3]],
+  ];
+  for (const [name, bars, want] of cases) {
+    ok(JSON.stringify(playOrder(bars)) === JSON.stringify(want), name + ': the test\'s own order', playOrder(bars));
+    const got = P.in(`gpOrder({bars:${JSON.stringify(bars)}})`);
+    ok(JSON.stringify(got) === JSON.stringify(want), name, { got, want });
+  }
+  for (const f of ['test-riff-repeat.gp5', 'test-riff.gpx', 'test-riff.gp', 'highway-demo.gp5', 'gpif-extras.gp']) {
+    const s = readFix(f);
+    ok(JSON.stringify(P.in(`gpOrder(${JSON.stringify({ bars: s.bars })})`)) === JSON.stringify(playOrder(s.bars)), f + ': the file\'s repeats in order', [P.in(`gpOrder(${JSON.stringify({ bars: s.bars })})`), playOrder(s.bars)]);
+  }
+});
+
+S.check('a track tuned evenly down or up reads as standard shapes with its shift kept; drop and open tunings stay as they sound', ['c:gpShapeTune', 'p:GP_STD'], ok => {
+  const STD = [64, 59, 55, 50, 45, 40];
+  for (let d = -6; d <= 6; d++) {
+    const s = P.in(`gpShapeTune({tracks:[{tuning:${JSON.stringify(STD.map(m => m + d))}}]})`), t = s.tracks[0];
+    const even = d !== 0 && d >= -6 && d <= 5;
+    ok(even ? JSON.stringify(t.tuning) === JSON.stringify(STD) && t.shift === d && JSON.stringify(t.realTuning) === JSON.stringify(STD.map(m => m + d)) : !t.shift && JSON.stringify(t.tuning) === JSON.stringify(STD.map(m => m + d)), `${d} half steps`, t);
+  }
+  for (const [name, tun] of [['drop D', [64, 59, 55, 50, 45, 38]], ['DADGAD', [62, 57, 55, 50, 45, 38]], ['open G', [62, 59, 55, 50, 43, 38]], ['7 strings', [64, 59, 55, 50, 45, 40, 35]]]) {
+    const t = P.in(`gpShapeTune({tracks:[{tuning:${JSON.stringify(tun)}}]})`).tracks[0];
+    ok(!t.shift && JSON.stringify(t.tuning) === JSON.stringify(tun), name + ' stays as it sounds');
+  }
+  ok(!P.in(`gpShapeTune({tracks:[{perc:true,tuning:${JSON.stringify(STD.map(m => m - 2))}}]})`).tracks[0].shift, 'drums are left alone');
+});
+
+S.check('a damaged or foreign file is refused with a message, and a file\'s id depends only on its bytes', ['c:gpRead', 'c:gpHash'], ok => {
+  const bytes = new Uint8Array(require('fs').readFileSync(FIX + 'test-riff.gp5'));
+  for (const [name, b] of [['empty', []], ['cut short', [...bytes.slice(0, 200)]], ['a text file', [...Buffer.from('hello, this is not a guitar pro file at all')]], ['a zip with no score', [0x50, 0x4b, 5, 6, ...Array(18).fill(0)]]]) {
+    P.w.__b = new Uint8Array(b);
+    const r = P.in('(()=>{try{gpRead(window.__b); return "read"}catch(e){return "threw:"+(e&&e.message)}})()');
+    ok(/^threw:.{8,}/.test(r), name + ': refused with a message', r);
+  }
+  P.w.__b = bytes; const h1 = P.in('gpHash(window.__b)');
+  P.w.__b = new Uint8Array(bytes); const h2 = P.in('gpHash(window.__b)');
+  const c = new Uint8Array(bytes); c[100] ^= 1; P.w.__b = c; const h3 = P.in('gpHash(window.__b)');
+  ok(h1 === h2 && h1 !== h3 && /^gp[0-9a-f]{16}[0-9a-z]+$/.test(h1), 'the same bytes give the same id, one changed bit another', [h1, h2, h3]);
+});
+
 async function main() {
   P = page();
   await wait(200);

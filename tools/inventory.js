@@ -89,7 +89,10 @@ function extract() {
   // the wrapper: (function(){ ... })();
   const top = ast.body.length === 1 && ast.body[0].type === 'ExpressionStatement' && ast.body[0].expression.callee;
   if (!top || !isFn(top)) throw new Error('src/js no longer has its one (function(){ ... })() wrapper');
-  const body = top.body.body;
+  // a self-contained library inside the wrapper, (function(root){ ... root.x=x; })(window) (the Guitar Pro reader): its
+  // functions are components like the rest (the outer code calls them through window)
+  const lib = st => st.type === 'ExpressionStatement' && st.expression.type === 'CallExpression' && isFn(st.expression.callee) && st.expression.callee.params.length && st.expression.callee.body.type === 'BlockStatement';
+  const body = top.body.body.flatMap(st => lib(st) ? st.expression.callee.body.body : [st]);
 
   // sections: "// ---------- name ----------" (major) and "// ---- name" (sub)
   const heads = comments.filter(c => c.type === 'Line' && /^ -{4,} /.test(c.value)).map(c => {
