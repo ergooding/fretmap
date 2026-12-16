@@ -58,4 +58,5 @@ The highway's Listen fold keeps Record takes, a level meter and one line (input 
 The browser loads one `index.html`, built from the files in `src/` (a page, the CSS and the script, joined in the
 order `src/files.txt` lists). Edit `src/`, run `npm run build`, then `npm test` (a few seconds; it fails if `index.html`
 wasn't rebuilt or was edited by hand). `npm start` builds and serves. `node tools/where.js "text"` says which source file
-holds a line. `npm run test:regression` is the full suite (about 15 minutes). `CLAUDE.md` is the developer guide.
+holds a line; in `index.html` each file starts with a comment naming it. Folders follow the app's areas (`src/js/gp/`,
+`src/js/tutor/`, `src/js/listen/` and so on). `npm run test:regression` is the full suite (about 15 minutes). `CLAUDE.md` is the developer guide.

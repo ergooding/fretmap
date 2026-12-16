@@ -18,11 +18,31 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   CSS files in place of its `/*@build:css@*/` line and the script files in place of its `//@build:js@` line, joined in
   the order `src/files.txt` lists them. The build is byte for byte: moving code between src files must leave
   `git diff --stat index.html` empty. `npm start` builds first. `node tools/where.js "text"` prints which src file and
-  line hold some text (`--line N` maps an index.html line number back). `.gitattributes` keeps both LF.
-- Map of `src/` (Step 0 of the split: further files come in later steps, cut along the section headers):
-  `page.html` (head, body markup, the two markers), `files.txt` (join order), `css/app.css` (all the CSS),
-  `js/app.js` (the whole script, including the `(function(){` … `})();` wrapper, so every top-level name stays private
-  to it and order matters only for start-up code). The tests still load the built `index.html`.
+  line hold some text (`--line N` maps an index.html line number back). In index.html each file starts with a comment line
+  naming it (`/* src/js/gp/reader.js */`, the build's `MARK`), so a browser error's line leads to its file. `.gitattributes`
+  keeps both LF.
+- Map of `src/` (split 2026-12-16 along the section headers; one file per `// ----` section or sub-section, named after it).
+  `page.html` (head, body markup, the two markers), `files.txt` (join order, which is the old single file's order:
+  keep it; order matters for start-up code). All the script files are one script inside one `(function(){` … `})();`
+  wrapper (`js/start.js` opens it, `js/boot.js` closes it), so every top-level name is shared across files and private
+  to the page: a function can live in any file. The tests load the built `index.html`.
+  - `css/`: base, phone-portrait, wide, tab-loop, strum-grid, practice, phone-landscape, drill, songs, drill-sheet,
+    exercises, builder, chord-tile, chord-builder, progression-popup, phone, highway, listen, highway-desktop, tutor,
+    settings, jam.
+  - `js/start.js` (the wrapper's start, tuning tables), `js/core/` (typed-chords, spelling, song-strums, persistence,
+    scales, triads, audio), `js/neck/` (build-neck, layout, focus, quiz), `js/drill/` (generate, metronome, strums,
+    on-highway), `js/log/` (log, results, merge, gist-sync, totals), `js/render.js`.
+  - `js/exercises/` (exercises, sessions, start, builder, exercises-tab, customize), `js/explore/` (lock, song),
+    `js/songs/` (songs-tab, songs-page, gp-songs, drill-this-part), `js/practice/` (song-loop, tab-exercise),
+    `js/events.js` (the click and change handlers).
+  - `js/ui/` (glossary, history, tooltips, tab-loop), `js/chords/` (chord-builder, chord-box, small-neck, builder-steps,
+    explore-builder, progressions, progression-popup).
+  - `js/gp/` (reader: the gpread block; highway, song-key, fingers, chord-lane, arpeggios, accompaniment, playback,
+    play-along, practice-log, others, fretboard-view, drawing, notation, arpeggio-shape, chord-shape, builder-panel, select).
+  - `js/listen/` (listen, model, analyzer, model-cache, input, ogg, store, record, drill-takes, match, timing, latency,
+    review, panel), `js/jam/` (jam, read, record, panel), `js/tutor/` (26 files, tutor.js to pills.js),
+    `js/settings/` (page, audio-input, sound, sync, display), `js/boot.js` (`window.__fretDebug`, start-up, the wrapper's end).
+  - A new section gets its own file, listed in `files.txt` where it runs; `node tools/where.js` finds anything.
 - `features.json` is the feature inventory, extracted from `src/` by `tools/inventory.js` (acorn, a dev dependency):
   layer 1 every top-level component with its part (the section header it sits under), calls, reads, assignments, effects
   and callers; layer 2 every plain literal table (keys, scales, tunings, patterns…); layer 3 the surfaces: tabs, `data-*`
@@ -111,7 +131,7 @@ Section headers in the script look like `// ---------- name ----------` (sub-sec
 them with:
 
 ```
-grep -n -E '^// -{4,}' src/js/app.js
+grep -rn -E '^// -{4,}' src/js
 ```
 
 Main sections, in file order: typed chords · spelling · strum patterns for a song · persistence · scale logic ·

@@ -126,7 +126,8 @@ and let them click along.
 - `npm install` once, then `npm test` (a few seconds) before every commit. `npm run test:regression` is the full
   suite (about 15 minutes).
 - Edit the files in `src/`, then `npm run build` to remake `index.html` (never edit `index.html` by hand; `npm test`
-  checks). `node tools/where.js "text"` finds which file holds a line.
+  checks). The script is split into folders by area (`src/js/gp/`, `src/js/tutor/`, …); `node tools/where.js "text"`
+  finds which file holds a line.
 - `CLAUDE.md` is the developer guide: rules, where things are in `src/`, and how the tests work.
 
 End by asking what they'd like to practice first, and point them at the matching tab.
