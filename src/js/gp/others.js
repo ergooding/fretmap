@@ -1,3 +1,8 @@
+// ---- the other tracks, heard and not shown (Evan, 2026-12-14): with Others on, every track but the one on the highway plays
+// along through the same clock (gpTimeOf), so speed, loops, seeking, Play along's nudges and tempo changes all hold. Drums play
+// on a small built-in kit (GM drum numbers); a bass gets a rounder tone. One bus per run (g.bus: volume, then a compressor so
+// many tracks don't clip); pause, stop and seek fade it, so nothing rings on. saved.gpBack (on/off) and saved.gpBackVol (0-100).
+const gpBackOn=()=>!!(saved.gpBack&&st.gp&&!st.gp.tab);
 const gpBackVol=()=>saved.gpBackVol==null?60:saved.gpBackVol;
 // Spotlight (Evan, 2026-12-14): 0 = the others as loud and bright as your track; 100 = much softer (a third) and dull (a low-pass at 700 Hz)
 const gpSpot=()=>saved.gpSpot==null?35:saved.gpSpot;
@@ -99,8 +104,3 @@ function gpSeek(q){ // jump while playing or stopped
   gpDraw();
 }
 
-// ---- Drill on the highway (Evan, 2026-12-16: any drill can be shown on the highway or the fretboard, with the same things around it).
-// Drill's own line (st.seq) becomes a song shaped like a tab's (dhSong), built like a file (gpBuild) into st.dh, and drawn by the
-// highway's own code with st.gp pointed at it for the draw (dhDraw). Drill's clock (met, draw) still plays it: the place comes from
-// the step playing (st.dhAt), so the rows, tab loop, tempo ramp, timer, log and takes are Drill's, unchanged. Two passes are laid
-// out when the next pass plays the same notes (dhSameNext), so what's coming shows past the end. Clicks and drags on the highway do

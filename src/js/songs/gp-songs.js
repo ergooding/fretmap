@@ -1,3 +1,8 @@
+// ---------- Guitar Pro files as songs (Evan, 2026-12-13) ----------
+// The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
+// practice log, Gist sync, a backup or the repo. A song made from a file keeps a small summary in sk.gp (which file, its tuning,
+// tracks, sections and where its chords came from), which does sync; the bytes stay here.
+function gpDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store files'));
   const q=indexedDB.open('fretmap-gp',1); q.onupgradeneeded=()=>q.result.createObjectStore('files',{keyPath:'id'}); q.onerror=()=>rej(q.error);
   q.onsuccess=()=>{const db=q.result, tx=db.transaction('files',mode); let r; try{r=f(tx.objectStore('files'));}catch(e){db.close(); return rej(e);}
     tx.oncomplete=()=>{db.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{db.close(); rej(tx.error||new Error('the file store failed'));};};});}
@@ -133,8 +138,3 @@ document.addEventListener('dragover',e=>{ if(st.mode!=='songs'||!e.dataTransfer|
   if(!st.gpDrop){st.gpDrop=true; const el=document.querySelector('.songs'); if(el) el.classList.add('drop-on');} });
 document.addEventListener('dragleave',e=>{ if(e.relatedTarget||!st.gpDrop) return; st.gpDrop=false; const el=document.querySelector('.songs'); if(el) el.classList.remove('drop-on'); });
 document.addEventListener('drop',e=>{ if(st.mode!=='songs'||!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length) return; e.preventDefault(); st.gpDrop=false; gpRunImport(e.dataTransfer.files); });
-// ---- Drill this part, on the song's Guitar Pro file
-// A song made from a file has a part per section, in playing order (gpSongParts). gpPartBars gives each of those parts its
-// bars in the same playing order (unrolled bars u, as the highway counts them). A song's part k is the file's part k when the
-// song still has the file's parts by name; otherwise the nth part of the same name in the file, if there is one. No match:
-// Drill plays the part's typed chords instead.

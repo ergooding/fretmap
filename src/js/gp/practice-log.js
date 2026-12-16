@@ -1,3 +1,8 @@
+// ---- the highway's practice log (Evan, 2026-12-14): each run is a practice log entry, like a Drill run: the time played (pauses
+// not counted), whole passes of the loop, the speed and the bars. Playing the same loop again within GP_RESUME carries on the
+// same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
+// a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
+const GP_RESUME=2*60e3, GP_MIN_SECS=3, GP_RUNS=20; // a highway run of 3 s or more is logged (a short loop's run counts too, Evan 2026-12-15); a stretch keeps its last 20 runs
 const gpBarNo=q=>{const g=st.gp; return g.bars[gpBarAt(Math.max(0,Math.min(q,g.total-1e-6)))].bi+1;}; // the file's bar number at a spot
 const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-')+(gpLoopBeats()?'@'+gpLQ().map(q=>Math.round(q*1000)/1000).join('-'):''):'all';};
 const gpAtStart=q=>Math.abs(q-gpStart())<1e-6;
@@ -119,8 +124,3 @@ function gpQueue(L,a,b){
       let end=e.q1, x=n; while(x.next&&x.next.n.tie&&Math.abs(x.next.e.q0-end)<1e-6){end=x.next.e.q1; x=x.next.n;} // ties ring on
       const t=gpTimeOf(L,e.q0); gpTone(n,t,Math.min(4,gpTimeOf(L,end)-t)); } }
 }
-// ---- the other tracks, heard and not shown (Evan, 2026-12-14): with Others on, every track but the one on the highway plays
-// along through the same clock (gpTimeOf), so speed, loops, seeking, Play along's nudges and tempo changes all hold. Drums play
-// on a small built-in kit (GM drum numbers); a bass gets a rounder tone. One bus per run (g.bus: volume, then a compressor so
-// many tracks don't clip); pause, stop and seek fade it, so nothing rings on. saved.gpBack (on/off) and saved.gpBackVol (0-100).
-const gpBackOn=()=>!!(saved.gpBack&&st.gp&&!st.gp.tab);

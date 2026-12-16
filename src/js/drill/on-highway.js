@@ -1,3 +1,8 @@
+// ---- Drill on the highway (Evan, 2026-12-16: any drill can be shown on the highway or the fretboard, with the same things around it).
+// Drill's own line (st.seq) becomes a song shaped like a tab's (dhSong), built like a file (gpBuild) into st.dh, and drawn by the
+// highway's own code with st.gp pointed at it for the draw (dhDraw). Drill's clock (met, draw) still plays it: the place comes from
+// the step playing (st.dhAt), so the rows, tab loop, tempo ramp, timer, log and takes are Drill's, unchanged. Two passes are laid
+// out when the next pass plays the same notes (dhSameNext), so what's coming shows past the end. Clicks and drags on the highway do
 // nothing here (they'd move a file); Ctrl and the wheel zoom. Dots are degrees in the key, note names, or fingers (gpFingers: chords by their diagram).
 function viewSeg(label='View'){ return seg(label,'dview',[['neck','Fretboard'],['hw','Highway']],saved.dView==='hw'?'hw':'neck'); }
 function dhOn(){ return st.mode==='drill'&&!gpView()&&saved.dView==='hw'&&!picking()&&!(D.line==='prog'&&!cur.prog)&&!!st.seq&&st.seq.length>0; }
@@ -57,8 +62,3 @@ document.getElementById('hwh').addEventListener('click',e=>{ const b=e.target.cl
   if(!dhOn()||!e.target.closest||!e.target.closest('#hw,#gpsheet,#gpsheet2,#ov')) return;
   if(t==='wheel'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); const i=GP_ZS.indexOf(gpZoom()); gpZoomTo(GP_ZS[Math.max(0,Math.min(4,i+(e.deltaY>0?1:-1)))]); }
   e.stopPropagation(); },{capture:true,passive:false}));}
-// ---- a file (or tab exercise) on the fretboard (Evan, 2026-12-16): View: Fretboard in the bar over it (saved.gView). The Drill neck
-// lights the notes sounding at the now line (degree colors, Dots show's labels, finger colors when on) and fades the next beat's
-// notes in; about 7 frets follow them. The strip, the bar line, the notation and tab (with a take's marks), the play bar, Listen
-// and the left panel are the highway's own. Drawn only when what sounds changes (g.gvKey); clicks on the neck do nothing here.
-function gvNeck(){ return st.mode==='drill'&&gpView()&&saved.gView==='neck'&&!!(st.gp&&st.gp.song); }

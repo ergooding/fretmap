@@ -1,3 +1,8 @@
+// ---------- a tab exercise: a short tab of its own (the tutor writes these), played on the note highway, faster after each clean stretch ----------
+// A tab is {name, tempo, time:'4/4', tuning:[MIDI low E..high e], capo, bars:['8:6/0 8:6/3 4:5/2h …', …]}. A beat is <length>:<notes>:
+// length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes are r (a rest) or string/fret joined by +, string 1 the high e;
+// after a fret: h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b.5 (bend, semitones),
+// ~ (vibrato), pm (palm mute), = (tied from the note before); x for a fret is a dead note.
 const TAB_EX={id:'tab',name:'Tab',grp:'',unit:'tabs',rows:[],def:{from:60,to:100,step:5},loop:true,tab:true};
 const TAB_LENS={1:3840,2:1920,4:960,8:480,16:240,32:120};
 function tabBeat(tok){ // one beat's text: {d, notes, rest} or {err}
@@ -106,8 +111,3 @@ tuEl.addEventListener('keydown',e=>{ if(!e.target.closest('.tu-grip')||!/^Arrow(
   tuWidth(tuEl.getBoundingClientRect().width+(e.key==='ArrowLeft'?24:-24)); save(); });
 if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on'); document.getElementById('tutorBtn').setAttribute('aria-pressed','true'); tuRender();}
 
-// ---------- the Settings page
-// Evan, 2026-12-14 (mockup https://claude.ai/artifact/1KTEJzwTboCk2YzToowm9L): one page for the setup you do once. The top bar's ⚙
-// (#setBtn) opens it in place of the tab (class m-set on .app); the links on its left show one section at a time, in place
-// (saved.setSec), never scrolling. Back, Esc or a tab button closes it. Things you touch while playing stay where they are and
-// show here too ("Also …" tags); what moved here left a one-line pointer behind (Listen's input line, Exercises' sync line, the

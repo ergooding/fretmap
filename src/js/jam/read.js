@@ -1,3 +1,8 @@
+// ---- reading a jam: a grid, a key, chords, phrases; the transcript as a song the highway plays
+const JM_STD=[3840,2880,1920,1440,960,720,480,360,240,180,120], JM_TOK={3840:'1',2880:'2.',1920:'2',1440:'4.',960:'4',720:'8.',480:'8',360:'16.',240:'16',180:'32.',120:'32'};
+const JM_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],mixo:[0,2,4,5,7,9,10]};
+function jmChordName(ms,sp){ // pitches struck together (low first) → a chord name, the way Explore names them (lowest note the root when it can be), or null
+  const pcs=[...new Set(ms.map(m=>m%12))], bass=ms[0]%12; if(pcs.length<2) return null; let best=null;
   for(const r of pcs){ const rel=pcs.map(p=>(p-r+12)%12).sort((a,b)=>a-b), j=rel.join();
     CB_NAMING.forEach(([suf,iv],i)=>{ const no5=iv.includes(7)&&iv.length>3&&!rel.includes(7)&&rel.concat(7).sort((a,b)=>a-b).join()===iv.join();
       if(j!==iv.join()&&!no5) return; const sc=(no5?1:0)+(r!==bass?2:0)+i*0.01; if(!best||sc<best.sc) best={sc,root:r,suf}; }); }
@@ -81,8 +86,3 @@ function jmSong(m){ // the jam as a song the highway plays: 4/4 bars on its own 
     tracks:[{name:'Jam',perc:false,beats,tuning:(m.tune||MIDI).slice().reverse(),frets:24,capo}],
     tabChords:J.chords.map((c,b)=>c&&{bar:b,t:b*3840,name:c}).filter(Boolean)};
 }
-// ---- recording one: Jam at the top starts it, Stop ends it (Evan, 2026-12-16: starts on Record, not always armed)
-var JM={pop:false,err:'',tick:null,t0:0,del:null,kept:null};
-const jmTake=()=>{ try{ return LS.take&&LS.take.src==='jam'?LS.take:null; }catch(e){ return null; } };
-const jmBusy=()=>{ try{ return !!(LS.busy&&LS.busy.src==='jam'); }catch(e){ return false; } };
-const jmList=()=>LS.metas.filter(m=>m.src==='jam').sort((a,b)=>b.at-a.at);

@@ -1,3 +1,5 @@
+// ---------- glossary ----------
+const IVKEY=['root','m2','M2','m3','M3','P4','TT','P5','m6','M6','m7','M7'];
 const GLOSS_GROUPS=[
  ['Intervals',[
   ['half','Half step','The smallest step in Western music: one fret on the guitar. Also called a semitone. Two half steps make a whole step.'],
@@ -101,5 +103,3 @@ document.getElementById('gloss').addEventListener('click',e=>{
 document.getElementById('glossBtn').onclick=()=>openGloss();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('gloss').hidden) closeGloss();});
 
-// ---------- browser history ----------
-// The app stays one page, but each tab, the song open in Songs, the settings sheet and the glossary get an entry in the browser's history, so Back returns to the previous screen.

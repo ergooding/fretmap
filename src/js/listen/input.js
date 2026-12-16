@@ -1,3 +1,8 @@
+// ---- the input: one device, one channel, all of the browser's voice processing off (it would damage the guitar and merge the channels)
+const LS_WORKLET=`class FretmapTap extends AudioWorkletProcessor{
+  constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0; this.w=new Float32Array(16);
+    this.port.onmessage=e=>{ const d=e.data; if('ch' in d) this.ch=d.ch; if('on' in d){ if(!d.on&&this.n) this.flush(); this.on=d.on; } }; }
+  flush(){ this.port.postMessage({f0:this.f0,pcm:this.b.slice(0,this.n)}); this.n=0; }
   process(inputs){ const I=inputs[0]; if(!I||!I.length) return true; const L=I[0], R=I[1]||I[0], N=L.length;
     let w=0; for(let i=0;i<N;i++){ const a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>this.pk[0]) this.pk[0]=a; if(b>this.pk[1]) this.pk[1]=b; const c=this.ch===0?a:this.ch===1?b:Math.abs(L[i]+R[i])*.5; if(c>w) w=c; } this.w[this.k]=w;
     if(this.on){ if(!this.n) this.f0=currentFrame; for(let i=0;i<N;i++) this.b[this.n++]=this.ch===0?L[i]:this.ch===1?R[i]:(L[i]+R[i])*.5; if(this.n>this.b.length-N) this.flush(); }
@@ -55,8 +60,3 @@ function lsTap(d){ // a block from the input: the level, or recorded samples wit
   T.n+=d.pcm.length; T.peak=Math.max(T.peak,...d.pcm.slice(0,2048).map(Math.abs)); if(T.enc) T.enc.push(d.pcm);
   if(T.anOn){ if(LS.w&&T.started) LS.w.postMessage({cmd:'push',id:T.id,pcm:d.pcm},[d.pcm.buffer]); else T.pend.push(d.pcm); }
 }
-// ---- the stored file: Opus packets from the browser's AudioEncoder in an Ogg stream (RFC 7845), or a WAV where there's no AudioEncoder
-function lsCrc(){ if(lsCrc.t) return lsCrc.t; const t=new Uint32Array(256); for(let i=0;i<256;i++){let r=i<<24; for(let k=0;k<8;k++) r=r&0x80000000?(r<<1)^0x04C11DB7:r<<1; t[i]=r>>>0;} return lsCrc.t=t; }
-function lsOgg(packets,preSkip,inRate){ // packets: [{data:Uint8Array, n: samples at 48 kHz}] → Uint8Array
-  const serial=(Math.random()*0xffffffff)>>>0, pages=[], T=lsCrc(); let seq=0;
-  const page=(segs,granule,flags)=>{ const lac=[]; segs.forEach(s=>{let n=s.length; while(n>=255){lac.push(255); n-=255;} lac.push(n);});

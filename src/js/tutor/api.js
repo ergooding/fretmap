@@ -1,3 +1,8 @@
+// ---- talking to Claude
+async function tuPost(body){
+  const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
+  const h={'content-type':'application/json','x-api-key':tuKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
+  if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';
   const r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b)});
   let j=null; try{j=await r.json();}catch(e){}
   if(!r.ok){
@@ -10,8 +15,3 @@
 }
 function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArray(m.content)?m.content:[{type:'text',text:String(m.content)}];
   return c.map(b=>b.type==='tool_result'?{toolResult:b.tool_use_id,isError:!!b.is_error,content:b.content}:/^fretmap context \(/.test(b.text||'')?{context:`sent, ${b.text.length} chars`}:/^fretmap screen at /.test(b.text||'')?{screen:`sent, ${b.text.length} chars`}:{text:b.text}); }
-// ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
-// .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
-// Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=24, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
-const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};

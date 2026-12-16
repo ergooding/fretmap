@@ -1,3 +1,8 @@
+// ---------- the Settings page
+// Evan, 2026-12-14 (mockup https://claude.ai/artifact/1KTEJzwTboCk2YzToowm9L): one page for the setup you do once. The top bar's ⚙
+// (#setBtn) opens it in place of the tab (class m-set on .app); the links on its left show one section at a time, in place
+// (saved.setSec), never scrolling. Back, Esc or a tab button closes it. Things you touch while playing stay where they are and
+// show here too ("Also …" tags); what moved here left a one-line pointer behind (Listen's input line, Exercises' sync line, the
 // tutor's ⚙). Settings text is generic: it must not assume anyone's rig (Evan).
 const setEl=document.getElementById('setpage'), setBtn=document.getElementById('setBtn');
 const SET_SECS=[['audio','Audio input','Input, channel, monitor, latency'],['sound','Sound and backing','Click, notes, other tracks'],
@@ -35,8 +40,3 @@ function setRender(){
   setEl.innerHTML=`${nav}<div class="setmain" role="region" aria-label="${S[1]}"><h2>${S[1]}</h2>${body}</div>`;
   if(sec==='audio'){ setLatSync(); setMonInit(); }
 }
-// ---- Audio input: the device and channel, the monitor, latency
-function LS_CHN(){ return saved.lsChN||(saved.lsChN={}); } // channels each input reported when it was last opened, by input
-function lsMono(){ return LS.rec?LS.rec.chs===1:LS_CHN()[lsInKey()]===1; }
-const lsChText=()=>lsMono()?'mono':{L:'left',R:'right',B:'both channels'}[lsCh()];
-function setAudioHTML(){

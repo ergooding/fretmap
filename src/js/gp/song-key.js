@@ -1,3 +1,8 @@
+// ---- the song's key (Evan, 2026-12-16: files often have no key signature, and an empty one was read as C major or A
+// minor). Worked out from the notes and the chords; the file's signature, when it has one, is only a mild hint.
+// 1. Notes: a 12-bin pitch-class count over every pitched track (drums out), each note weighted by its length, more on
+//    beat 1 and on the beat, more for the lowest note of a beat and for low notes; correlated (Pearson) with the
+//    Krumhansl-Kessler major and minor profiles turned to all 24 keys (Krumhansl-Schmuckler).
 // 2. Chords: the chords the chord guitar plays (as the chord lane names them from the notes), counted by how many bars
 //    each lasts; the share that belongs to a key is added. A key none of the chords belong to loses.
 // 3. Home note (it decides between a major key and its relative minor, which share their notes): the bass of the first
@@ -145,8 +150,3 @@ function gpBuild(){
   gpChords();
   g.cur=Math.min(g.cur||0,g.total); g.win=gpWinFor(g.cur,0);
 }
-// ---- finger colors (Evan, 2026-12-14: a toggle that colors each note by the finger to fret it with, a legend in the song header).
-// Guitar Pro files carry no fingering, so fretmap works one out. The hand sits in a position: the index finger at fret p, one finger a
-// fret, so fret p is 1 (index), p+1 is 2, p+2 is 3, p+3 is 4 (pinky). A note one fret past the pinky or one below the index is a
-// stretch. Through the whole track the hand takes the positions that need the fewest and shortest shifts (a shortest path over every
-// beat), preferring the index on the lowest note it plays. A beat of three or more fretted notes is a chord: it takes the fingers

@@ -1,3 +1,8 @@
+// ---------- the tutor: Claude, with your own API key, suggests practice sessions made of fretmap's exercises ----------
+// Off until you paste a key (Evan, 2026-12-13). The browser calls api.anthropic.com itself; the key stays in this
+// browser's localStorage under its own name and is never synced, exported or written to the repo. What it sends: the
+// bars you're looping on one track (or 8 bars around where you are), the other guitar track's chord shapes, the key and
+// positions at the top, Drill's setup, the exercise list and how many of each exercise's chips are clean. A proposal is
 // data, checked here (every choice is one the builder offers; every note, interval and chord it claims is recomputed)
 // before you see it, and nothing is saved until you press Accept.
 const TU_KEY='fret-claude-key', TU_USE='fret-claude-usage', TU_URL='https://api.anthropic.com/v1/messages';
@@ -22,8 +27,3 @@ function tuAddUsage(u){
 const tuNum=n=>Math.round(n).toLocaleString('en-US');
 const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
 
-// ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
-function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
-const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
-const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
-function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;

@@ -1,3 +1,8 @@
+// ---- timing: how early or late the heard notes landed against the click, latency already taken off (ms, + = late). A chord counts once, at its first string.
+function lsTiming(R){
+  const seen=new Set(), N=[];
+  R.exp.forEach(x=>{ const M=R.mk[x.i]; if(!['ok','early','late'].includes(M.k)) return; const key=x.ch>1?x.p+':'+x.q:'n'+x.i; if(seen.has(key)) return; seen.add(key);
+    N.push({t:x.t,q:x.q,p:x.p,u:x.u,dt:M.dt,ch:x.ch>1}); });
   if(!N.length) return null; N.sort((a,b)=>a.t-b.t);
   const sum=a=>{ const n=a.length, m=a.reduce((s,v)=>s+v,0)/n, sd=Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/n), ab=a.map(Math.abs).sort((x,y)=>x-y);
     return {n,mean:Math.round(m),sd:Math.round(sd),med:Math.round(ab[(n-1)>>1]),early:a.filter(v=>v<-LS_OK).length,late:a.filter(v=>v>LS_OK).length}; };
@@ -10,8 +15,3 @@
   const worst=N.filter(z=>Math.abs(z.dt)>LS_OK).sort((a,b)=>Math.abs(b.dt)-Math.abs(a.dt)).slice(0,6);
   return {...all,N,passes:by(z=>z.p),bars:by(z=>z.u),drift,worst};
 }
-// ---- the latency check: 16 clicks at 80 bpm, a muted strum on each; the median gap is what the input and output add
-const lsLat=()=>lsLatOf(lsInKey()); // measured, or set by hand in Settings
-function lsOnsets(pcm,rate){ // attacks in a recording, in seconds: the high-passed level jumping well above what was there just before
-  const hop=Math.round(rate*0.002), n=Math.floor(pcm.length/hop), E=new Float32Array(n); let prev=0;
-  for(let k=0;k<n;k++){ let s=0; for(let i=k*hop;i<(k+1)*hop;i++){ const d=pcm[i]-prev; prev=pcm[i]; s+=d*d; } E[k]=Math.sqrt(s/hop); }

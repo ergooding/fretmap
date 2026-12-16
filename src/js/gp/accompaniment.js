@@ -1,3 +1,8 @@
+// ---- a simplified accompaniment (Evan, 2026-12-13): the chords named above the highway, as a part of their own to play
+// along with the recording. Roots (the bass note: the root, or the note after a slash), power chords (root and 5th, the
+// octave where it fits; a chord with a ♭5 or ♯5 keeps it) or strummed chords (a full shape with the bass note lowest, every
+// tone in it; a 7th, 6th or 9th chord may leave out its perfect 5th). One strike on every beat (a dotted quarter in 6/8),
+// and on each chord change. The song's bars, repeats and tempo changes are the file's own, so it follows the recording.
 // Frets are in the chord guitar's tuning, counted from its capo. The same chord keeps the same shape all through.
 const GP_ACC=[['','As written','The track as the file writes it.'],['roots','Roots','One note a beat: each chord’s bass note (its root, or the note after the slash), on the low strings.'],['power','Power chords','Each chord’s root and 5th (and the octave where it fits), a strike a beat.'],['strum','Strummed chords','Each chord as a full shape near the last one, strummed once a beat.']];
 function gpAccVoice(M,P,kind,near){ // M: the open strings, low to high, as sounding MIDI with the capo in; frets low to high (null = not played)
@@ -77,8 +82,3 @@ function gpWinFor(q,win){
   let w=lo<=3&&hi<=7?0:lo-1; if(hi>w+7) w=hi-7; return Math.max(0,Math.min(NF-7,w));
 }
 
-// ---------- playback: the audio clock leads, the screen follows ----------
-// a lap is a stretch of the song played from q0 at audio time t0; a loop starts a new lap each time round
-function gpTimeOf0(L,q){ // the audio time a point of the song plays, within a lap
-  const T=st.gp.tempos; let t=L.t0, x=L.q0;
-  for(const c of T){ if(c.q<=x) continue; if(c.q>=q) break; t+=(c.q-x)/gpRate(x); x=c.q; }

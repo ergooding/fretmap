@@ -1,3 +1,8 @@
+// ---- a chord name's shape (Evan, 2026-12-14: hover a chord name to see its chord diagram). The chord as it's played at that spot
+// in the file: the frets of the beat the name was read from, on the track it came from (the chord guitar, or the highway's
+// track where that is silent; a tab's names use the tab's notes there). Degrees under the strings, in the named chord.
+function gpChordShape(C){
+  const g=st.gp, tr=C.tri!=null&&!g.tab?g.song.tracks[C.tri]:gpTr(), P=parseChord(C.name); let fr=C.fr&&C.fr.slice();
   if(!fr||fr.every(f=>f==null)){ fr=[null,null,null,null,null,null]; const i=g.chords.indexOf(C), q1=i>=0&&i+1<g.chords.length?g.chords[i+1].q:g.total; // no beat of its own: the notes under the name
     for(const e of g.ev||[]){ if(e.q0<C.q-1e-6) continue; if(e.q0>=q1-1e-6) break; for(const n of e.notes) if(!n.dead&&n.s>=1&&n.s<=6&&fr[6-n.s]==null) fr[6-n.s]=n.f; } }
   const pc=(i,f)=>(tr.tuning[5-i]+tr.capo+f)%12;
@@ -106,8 +111,3 @@ function gpHead(){
   ['hw','gpsheet','gpsheet2'].forEach(id=>{const c=document.getElementById(id); if(c) c.classList.toggle('sel',!!st.gpSelOn);});
 }
 
-// ---------- the builder rows and the panel ----------
-function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G A D)", "custom (…)"
-  if(t.shift&&t.realTuning) return `standard shapes, tuned ${tunLabel(t.realTuning.slice().reverse())}: it sounds ${gpShiftWords(t.shift)} than the shapes`;
-  if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
-  return tunLabel(t.tuning.slice().reverse());

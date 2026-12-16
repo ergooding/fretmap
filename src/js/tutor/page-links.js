@@ -1,3 +1,8 @@
+// ---- page links (Evan, 2026-12-14): a reply line "View: {json} | caption" becomes a button that sets fretmap's controls in
+// bulk to show what the tutor means: the tab, key, scale and mode, position, dot labels, Explore's degrees, clicked note and
+// chord, one Drill exercise (opened, not saved) and the open song's zoom and Simplify. tuPg checks it in a sandbox (the page
+// is put back as it was), writes the button's label itself from what the page will then show, and refuses a caption whose
+// key, mode or degrees disagree with it. tuPgGo applies it; the first link keeps the player's setup for "Back to where you were".
 const TU_PG_TAB={explore:'explore',quiz_name:'name',quiz_find:'find',drill:'drill',exercises:'practice',songs:'songs'};
 const TU_PG_TABN={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'};
 const TU_PG_WORDY=['Chromatic','Suspended','Altered']; // common words: they name a mode only when capitalized
@@ -156,8 +161,3 @@ function tuPgBack(){ // the player's own setup, as it was before the first link
   tuRender();
 }
 
-// ---- what the tutor is sent
-const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, frets ${p.lo}–${p.hi}`;
-// ---- the beat grid: where each note and rest of a bar falls in the count, worked out here so the tutor never adds up lengths
-const TU_VAL={1:'whole',2:'half',4:'quarter',8:'8th',16:'16th',32:'32nd',64:'64th'};
-function tuDur(b){ // the written value, e.g. "dotted quarter", "8th triplet"

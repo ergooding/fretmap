@@ -1,3 +1,8 @@
+// ---- what you see: the Listen fold in the highway's left panel, the take's line in the play bar, the suggestion
+function lsStatus(){ // the note reader's state, in words
+  if(LS.wState==='ready') return `Ready${LS.backend?` (${LS.backend==='wasm'?'WebAssembly':LS.backend})`:''}. Runs in this browser.`;
+  if(LS.wState==='loading') return `Getting the note reader: ${LS.wPct}% of about 2.4 MB, once.`;
+  if(LS.wState==='error') return `The note reader didn’t load: ${LS.wErr}. Takes are still recorded; they’ll be checked when it loads.`;
   return 'Basic Pitch (2.4 MB with what runs it) loads the first time you record, then works offline.'; }
 function lsTakesHere(){ if(lsDrillOn()){ const k=skillNow().id; return LS.metas.filter(m=>m.src==='drill'&&m.skill===k).sort((a,b)=>a.at-b.at); } const g=st.gp; if(!g) return []; const k=gpSkill().id; return LS.metas.filter(m=>m.skill===k).sort((a,b)=>a.at-b.at); }
 function lsPanelHTML(){
@@ -86,8 +91,3 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{ if(e.target.id==='gpLsMix') lsMixSet(e.target.value); });
 lsLoad().then(()=>{ if(LS.metas.length) render(); });
 
-// ---------- Jam (Evan, 2026-12-16): free play with no file and no click, recorded with Jam at the top, read into notes, a grid,
-// a key, chords and frets, shown on the highway as a tab-like song (st.gp.tab and st.gp.jam = the take's id), sent to the tutor
-// only with Send to tutor, kept as a tab exercise. Plan: https://claude.ai/artifact/DL1y8eVkub94pg8eW6PwFu. Coupling: lsAnalyzer's
-// notes (r.notes → meta.notes), lsEnd (src 'jam' → jmDone; ends only with lsEnd('jam')), lsMeta, lsView, lsHere, lsBarHTML, lsShow,
-// gpView, the builder (jmBuilderHTML), gpLogBegin, lsBegin, gpAct (gpjm*), tuContext/tuPills/tuCtxSend (jam), take_info.

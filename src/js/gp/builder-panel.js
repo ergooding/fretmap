@@ -1,3 +1,8 @@
+// ---------- the builder rows and the panel ----------
+function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G A D)", "custom (…)"
+  if(t.shift&&t.realTuning) return `standard shapes, tuned ${tunLabel(t.realTuning.slice().reverse())}: it sounds ${gpShiftWords(t.shift)} than the shapes`;
+  if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
+  return tunLabel(t.tuning.slice().reverse());
 }
 function gpTuneOpts(){const fileT=gpSix(gpTr())?gpTr().tuning.slice().reverse():null, tf=tunFind(MIDI);
   return TUNINGS.map(t=>`<option value="${t[0]}"${tf===t?' selected':''}>${t[1]}${fileT&&tunSame(fileT,t[2])?' (from the file)':''}</option>`).join('')
@@ -169,8 +174,3 @@ if(window.ResizeObserver) new ResizeObserver(()=>{ if(gpOn()&&st.mode==='drill')
   hw.addEventListener('pointermove',e=>{ if(!gpOn()||e.buttons||e.pointerType==='touch') return; const r=hw.getBoundingClientRect(); hw.style.cursor=gpChordHover(hw,st.gp.chHits,e)||gpArpHit(st.gp.arpHits,e.clientX-r.left,e.clientY-r.top)?'pointer':''; });
   hw.addEventListener('pointerleave',()=>{ const o=st.gp&&st.gp.arpPop; if(o&&o.hover) gpArpClose(); });}
 document.getElementById('gparp').addEventListener('click',e=>{ if(e.target.closest('[data-act=gparpx]')) gpArpClose(); });
-// ---- Select (Evan, 2026-12-14: click and drag on the highway to isolate smaller loops, and to show the tutor which part to talk
-// about). The Select switch over the highway (st.gpSelOn, this visit only): while on, a drag across the highway or either line of
-// the notation picks whole beats (gpBeatQ: quarters, dotted quarters in 6/8), drawn blue there and on the strip, kept in
-// st.gp.sel {a, b} in quarters. A click picks one beat. Its chip: Loop this (whole bars = a bar loop; else a beat range, g.loopQ)
-// and Ask the tutor (st.tu.sel: a Selection pill whose context has exactly those beats' notes and the chords over them). Off, a drag

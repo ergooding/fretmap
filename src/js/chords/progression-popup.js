@@ -1,3 +1,8 @@
+// ---------- the progression builder pop-up: the bars on the left, the chord builder for the bar you pick on the right ----------
+let CP=null; // {id, name, from, bars:[{root,suf,spot,fr}], sel, ui, ctx, msg}
+const cpEl=document.getElementById('cpm');
+const cpOpen_=()=>!cpEl.hidden;
+function cpBarsOf(id){ // a progression's bars as the builder's, voiced the way Drill voices them when it's the one playing
   if(id===D.prog&&cur.prog&&D.line==='prog') return cur.prog.map(p=>({...cbFrom(p.ch.name,p.voicing?p.voicing.frets:null),join:p.from>0}));
   const M=mineProg(id); if(M) return mineBars(M).map(x=>({...cbFrom(x.name,x.frets),join:x.from>0}));
   const names=id==='one'?[cur.chord.name]:progNames(followKey(),id); let near=null;
@@ -202,8 +207,3 @@ cpEl.addEventListener('drop',e=>{const b=e.target.closest('.cpm-bar'); if(!CP||C
   CP.bars=order.flat(); CP.sel=Math.max(0,CP.bars.indexOf(sel)); cpPart();});
 cpEl.addEventListener('dragend',()=>{if(CP) CP.drag=null;});
 
-// gpread: a small Guitar Pro reader for the note highway (3, 4 and 5; 6 and 7/8 through gpReadContainer below). No dependencies,
-// runs in the browser or Node. Reads only what the highway needs: tracks and tunings, bars and time signatures, repeats, tempo
-// changes, and each beat's notes with their techniques. GP3-5 details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
-(function(root){
-// ---- Guitar Pro 6 (.gpx) and 7/8 (.gp): one XML score (GPIF) in two containers. A .gpx is BCFZ, Guitar Pro's own

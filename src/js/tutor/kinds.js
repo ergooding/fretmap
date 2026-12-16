@@ -1,3 +1,8 @@
+// ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
+const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
+function tuKind(it){
+  if(!it) return '';
+  if(it.ex==='gploop') return 'song';
   if(it.ex==='box'||it.ex==='tech') return 'lead';
   if(it.ex==='tones') return 'bridge';
   if(it.ex==='tab'){ const B=tabParse(tuSetOf(it).tab).bars.flatMap(b=>b.beats).filter(x=>!x.rest&&x.notes.length); // chord shapes when most struck beats hold 3 or more notes
@@ -11,8 +16,3 @@ function tuGuideErrs(P,itemsOnly){ // the session's commentary: how to work thro
   items.forEach((it,i)=>{ if(!it) return; const m=['focus','move_on'].filter(k=>!has(it[k])); if(m.length) e.push(`Item ${i+1}: give ${m.join(' and ')} (focus: what to pay attention to in this step, one sentence; move_on: when it's ready, in a few words).`); });
   return e;
 }
-// ---- a checked proposal as session items
-function tuItems(P){
-  const t=now(), key=cur.key, fam=F.fam, mode=F.mode, g=tuSongGp();
-  return P.items.map((it,i)=>{
-    const talk={kind:tuKind(it),focus:it.focus||'',moveOn:it.move_on||''};

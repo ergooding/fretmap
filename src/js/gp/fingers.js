@@ -1,3 +1,8 @@
+// ---- finger colors (Evan, 2026-12-14: a toggle that colors each note by the finger to fret it with, a legend in the song header).
+// Guitar Pro files carry no fingering, so fretmap works one out. The hand sits in a position: the index finger at fret p, one finger a
+// fret, so fret p is 1 (index), p+1 is 2, p+2 is 3, p+3 is 4 (pinky). A note one fret past the pinky or one below the index is a
+// stretch. Through the whole track the hand takes the positions that need the fewest and shortest shifts (a shortest path over every
+// beat), preferring the index on the lowest note it plays. A beat of three or more fretted notes is a chord: it takes the fingers
 // Explore's chord diagrams give it (fingering(), barres included), so the two agree. Open strings take no finger; dead notes none.
 // Frets count from the capo. A tied note keeps the finger it started with.
 const GP_FC=['#EFE7D6','#4C9AF0','#46C277','#B585F0','#F0707E'], GP_FN=['open string','1 index','2 middle','3 ring','4 pinky'];
@@ -36,8 +41,3 @@ function gpFingers(g,srcOf){
 const gpFgOf=(n,u)=>{const m=st.gp.fgOf&&st.gp.fgOf.get(n); return m?m[u]:null;};
 const gpFgCol=n=>n.dead||n.fg==null?'#8d877a':GP_FC[n.fg];
 function gpFingLegend(){return `<span class="gpfl" role="note" aria-label="Finger colors">${[1,2,3,4,0].map(i=>`<span><i style="--c:${GP_FC[i]}"${i?'':' class="o"'}></i>${GP_FN[i]}</span>`).join('')}</span>`;}
-// ---- the chord lane: the file's own chord names where it has them; otherwise each chord the chord guitar plays (the
-// track with the file's chord names, else the one with the most beats of three or more strings), named from its notes
-// as Explore names them and spelled in the key at the top, so the names agree with the neck. Pitches are what sounds
-// (tuning and capo included), put on the neck's current strings, so any tuning names right. Two notes a 5th apart with the
-// root lowest are a power chord (A5). A bar of single notes that together spell a chord is an arpeggio of it.

@@ -1,3 +1,8 @@
+// ---- recall: past exchanges ranked by BM25 over what was said, answered and noted, and their tags (chord names, bars, song)
+const tuToks=s=>String(s||'').toLowerCase().replace(/♭/g,'b').replace(/♯/g,'#').match(/[a-g][#b]?(?:m(?:aj)?|dim|aug|sus)?\d*(?:\/[a-g][#b]?)?(?=$|[^a-z0-9])|[a-z0-9]+/g)||[];
+const TU_STOP=new Set('the a an and or of to in on at is it i my me you your for with this that be are was can how what do does not no so but just its im ive dont'.split(' '));
+function tuDocText(h){const a=h.about||{}; return [h.x,h.a,h.note,h.note,a.songName,a.chords&&a.chords.join(' '),a.bars&&`bar ${a.bars[0]} bar ${a.bars[1]}`,a.skillName,a.session&&a.session.name].filter(Boolean).join(' ');}
+function tuRecall(x,qv){ // qv: the query's vector, when search by meaning is on
   x=x||{}; const q=tuToks(x.query).filter(w=>!TU_STOP.has(w)), lim=Math.max(1,Math.min(10,+x.limit||6));
   let docs=tuHist().filter(h=>h.k==='said'&&h.c!==st.tu.cid); // this conversation is already in front of the tutor
   if(x.song){const s=String(x.song).toLowerCase(); docs=docs.filter(h=>h.about&&[h.about.songName,h.about.file].some(v=>v&&v.toLowerCase().includes(s)));}
@@ -10,8 +15,3 @@
   return {found:R.length,searched:N,how:vec?'matching words and meaning':'matching words (chord names, bars, song, what was said)',results:R.map(({h})=>({when:dayText(h.t0),conversation:h.c,about:tuAboutText(h.about)||'nothing open',
     playerSaid:h.x,youAnswered:h.a||'(no answer saved)',...(h.note?{note:h.note}:{}),resultsSince:tuConvResults(h.c).slice(0,6)}))};
 }
-// ---- progress queries over the practice log, worked out here
-function tuSkillMatch(id,f){ if(!f) return true; const sk=LOG.skills[id]; f=String(f).toLowerCase(); return id.toLowerCase().includes(f)||!!(sk&&sk.name&&sk.name.toLowerCase().includes(f)); }
-function tuPractice(x){
-  x=x||{}; const what=x.what, days=Math.max(1,+x.days||(what==='stale'?14:60)), since=now()-days*864e5, E=tuEntries().filter(e=>tuSkillMatch(e.skill,x.about));
-  const nm=id=>(LOG.skills[id]||{}).name||id;

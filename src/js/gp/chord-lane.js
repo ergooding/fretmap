@@ -1,3 +1,8 @@
+// ---- the chord lane: the file's own chord names where it has them; otherwise each chord the chord guitar plays (the
+// track with the file's chord names, else the one with the most beats of three or more strings), named from its notes
+// as Explore names them and spelled in the key at the top, so the names agree with the neck. Pitches are what sounds
+// (tuning and capo included), put on the neck's current strings, so any tuning names right. Two notes a 5th apart with the
+// root lowest are a power chord (A5). A bar of single notes that together spell a chord is an arpeggio of it.
 function gpChordFr(tr,notes){ // a beat's sounding pitches as frets on the neck's strings, same string order
   const fr=[null,null,null,null,null,null];
   for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s, m=tr.tuning[n.s-1]+tr.capo+n.f; fr[i]=((m-MIDI[i])%12+12)%12; }
@@ -35,8 +40,3 @@ function gpChords(){
   g.arps=gpArpFind(g.ev,g.chords,g.total,gpMidi);
   g.chordSrc={track:(tr.name||`Track ${ct.i+1}`)+(fell?` (and ${own.name||'the track on the highway'} where it’s silent)`:''),ti:ct.i,from:files.has('file')&&files.has('notes')?'both':files.has('file')?'file':'notes'};
 }
-// ---- arpeggios: the notes of one chord played one at a time, grouped under a band in the chord's color. The rule errs on the
-// side of not grouping, so a run or a melody is never boxed: at least 3 single notes in a row under one chord name, every
-// one a tone of that chord, together 3 different tones of it, across at least 3 strings, with at most one half or whole
-// step between neighbours (arpeggios skip, runs step). A rest, a note outside the chord, a second step, two notes at once
-// or the chord changing ends it.

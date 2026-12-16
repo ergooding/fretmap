@@ -1,3 +1,8 @@
+// ---- fetching the model's files once: Cache Storage, checked by SHA-256 before use
+async function lsHex(buf){ const h=await crypto.subtle.digest('SHA-256',buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function lsFetch(k,onBytes){
+  const [path,sha]=LS_FILES[k], url=LS_CDN+path; let cache=null; try{cache=await caches.open(LS_CACHE);}catch(e){}
+  let res=cache&&await cache.match(url), buf=res&&await res.arrayBuffer();
   if(buf&&await lsHex(buf)===sha){onBytes(buf.byteLength,true); return buf;}
   res=await fetch(url,{mode:'cors',cache:'no-cache'}); if(!res.ok) throw new Error(`couldn’t fetch ${path.split('/').pop()} (${res.status})`);
   buf=await res.arrayBuffer(); if(await lsHex(buf)!==sha) throw new Error(`${path.split('/').pop()} isn’t the file fretmap expects, so it wasn’t used`);
@@ -24,8 +29,3 @@ function lsFromWorker(m){
   if(m.cmd==='err'){T.reject(new Error(m.msg)); delete LS.jobs[m.id]; return;}
   if(m.cmd==='done'){T.resolve(m); delete LS.jobs[m.id];}
 }
-// ---- the input: one device, one channel, all of the browser's voice processing off (it would damage the guitar and merge the channels)
-const LS_WORKLET=`class FretmapTap extends AudioWorkletProcessor{
-  constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0; this.w=new Float32Array(16);
-    this.port.onmessage=e=>{ const d=e.data; if('ch' in d) this.ch=d.ch; if('on' in d){ if(!d.on&&this.n) this.flush(); this.on=d.on; } }; }
-  flush(){ this.port.postMessage({f0:this.f0,pcm:this.b.slice(0,this.n)}); this.n=0; }

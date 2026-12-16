@@ -1,3 +1,8 @@
+// ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
+function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
+  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
+  const nm=cbNameIt(fr); if(!nm) return null;
+  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
   return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
@@ -21,8 +26,3 @@ function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar:
   const unit=GP_TPQ*4/h.den;
   return tuBarChordList(tr,beats,h).map((c,i)=>c.arp?`${c.name}, arpeggiated (${tuFretTxt(c.as)})`:i?`${c.name} (${tuFretTxt(c.as)}) on ${tuCount(c.t-h.start,unit)}`:`${c.name} (${tuFretTxt(c.as)})`).join(', then ');
 }
-// ---- what a chord-learning session needs, worked out here: the chords in song order with repeats collapsed, the hardest
-// changes by how far the hand moves (fretmap's own fingering), and the strum patterns closest to the song's rhythm
-function tuChangeCost(a,b){
-  const fa=fingering(a.fr), fb=fingering(b.fr), on=fr=>fr.map((f,s)=>f>0?s:-1).filter(s=>s>=0);
-  const anchors=on(b.fr).filter(s=>a.fr[s]===b.fr[s]&&fa&&fb&&fa.fing[s]===fb.fing[s]).length, moved=on(b.fr).length-anchors;

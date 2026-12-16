@@ -1,3 +1,5 @@
+// ---------- tooltips (mouse hover and keyboard focus) ----------
+const PAT_TIP={updown:'Every scale note in the box: from the root up to the top, down to the bottom, and back up to the root.',
  strings:'Two strings at a time, up and back, so each string pair locks in on its own.',
  thirds:'Skip every other note (1–3, 2–4, 3–5…) to hear the scale in 3rds.',
  thirdsX:'Skip every other note of the scale. Only a 7-note scale makes every skip a 3rd: here some skips are bigger or smaller, such as the 3rds and 4ths of a pentatonic.',
@@ -217,8 +219,3 @@ addEventListener('scroll',hideTip,true);
 addEventListener('resize',hideTip);
 
 
-// ---------- loop a section of the tab ----------
-// Drag the gold edges at either end of the tab to choose a section; Play then repeats only those notes.
-// The loop belongs to the tab it was drawn on: a new line (a new key, pattern or box) clears it.
-const loopOn=()=>!!(st.loop&&st.loop.seq===st.seq&&st.loop.b<st.seq.length);
-const loopEnd=()=>loopOn()?st.loop.b+1:st.seq.length;

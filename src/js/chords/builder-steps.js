@@ -1,3 +1,8 @@
+// ---- the builder's three steps. b: {root,suf,spot,fr} (the chord being built); ui: {step,mode}; o.id names its folds; o.big: step 1 uses the big neck ----
+const cbFolds=id=>(saved.cbFold=saved.cbFold||{})[id]||(saved.cbFold[id]={});
+const CB_STEP_TIP=['<b>Root</b>: where the chord’s root sits, on the 6th, 5th or 4th string. It’s the lowest note.','<b>Chord</b>: the chords on this root that fit in this spot.','<b>Voicing</b>: the ways to play the chord with its root in this spot.'];
+function cbTip(root,suf,n){const ch=cbCh(root,suf); return `<b>${ch.name}</b> (${ch.roman}): ${formulaText(ch)}. ${n} voicing${n>1?'s':''} here.`;}
+function cbHTML(b,ui,o){
   const fold=cbFolds(o.id), rn=(r,s)=>esc(cbCh(r,s).roman), tap=wide?'Click':'Tap', R=esc(cbSp(b.root));
   const isOn=v=>!!b.fr&&v.fr.join()===b.fr.join();
   const steps=[[1,'Root',b.spot?cbSpotName(b.spot):'not picked',!!b.spot],[2,'Chord',b.spot?esc(cbName(b.root,b.suf)):'—',!!b.fr],[3,'Voicing',b.fr?cbFt(b.fr):'—',!!b.fr]]
@@ -53,8 +58,3 @@ function cbRedraw(host,draw){ // redraw, keeping the strips where they were scro
   if(key){const m=[...nb.querySelectorAll('[data-cb]')].find(x=>['cb','n','p','suf','i','s','f','v','dir'].map(k=>x.dataset[k]??'').join('|')===key); if(m) m.focus({preventScroll:true});}
 }
 
-// ---- Explore's builder: always on the page; step 1 rings the root spots on the big neck, and the chord you build shows there ----
-// on: the builder is what you're working with, so the neck shows its rings or its chord; a click on a chord card, a shape or a note hands the neck back
-st.cbx={b:{root:null,suf:'',spot:null,fr:null},ui:{step:1,mode:'fing'},on:false,rootSet:false};
-function cbX(){const x=st.cbx; if(x.b.root==null||(!x.b.spot&&!x.rootSet)) x.b.root=cur.key; return x;} // until you pick, the root is the key's
-const cbXOn=()=>st.mode==='explore'&&!exSong();

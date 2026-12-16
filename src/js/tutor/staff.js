@@ -1,3 +1,8 @@
+// ---- notation and tab in a reply (Evan, 2026-12-14: the tutor can write out the staff and tab in chat). A reply line
+// "Staff: {json} | caption" is drawn with the highway's own notation and tab (gpSheetModel, gpSheetDraw: note values, beams,
+// ties, the count under every note, tuning letters, chord names) as pictures in the reply. The bars use the tab exercise's beat
+// text (tabParse checks it: playable frets, one note a string, a hold-able span, every bar adding up to its time signature).
+// fretmap spells the notes itself in the line's key (or the page's), and refuses a line whose "notes" or "degrees" claim
 // doesn't match what is written. The neck's tuning; an optional capo. Up to 8 bars.
 const TU_ST_F=['time','tempo','bars','chord_names','key','notes','degrees','capo'];
 function tuStaffSig(key){ // a key like "A minor", "D Dorian" or "F♯" → the key signature, speller and name, as gpSig gives them
@@ -64,8 +69,3 @@ function tuStaffHTML(spec){ const k=tuStaff(spec);
   const pics=im.some(x=>x.url)?im.map(x=>`<img src="${x.url}" width="${W}" height="${Math.round(x.h)}" alt="${esc(alt)} Bars ${x.a}–${x.b}.">`).join(''):`<pre class="tu-tab">${esc(tabAscii(k.T))}</pre>`;
   return `<figure class="tu-staff">${pics}<figcaption>${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${esc(k.label)} · degrees ${esc(k.degs.join(' '))}</span></figcaption></figure>`; }
 
-// ---- page links (Evan, 2026-12-14): a reply line "View: {json} | caption" becomes a button that sets fretmap's controls in
-// bulk to show what the tutor means: the tab, key, scale and mode, position, dot labels, Explore's degrees, clicked note and
-// chord, one Drill exercise (opened, not saved) and the open song's zoom and Simplify. tuPg checks it in a sandbox (the page
-// is put back as it was), writes the button's label itself from what the page will then show, and refuses a caption whose
-// key, mode or degrees disagree with it. tuPgGo applies it; the first link keeps the player's setup for "Back to where you were".

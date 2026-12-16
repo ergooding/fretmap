@@ -1,3 +1,8 @@
+// ---------- drawing ----------
+function gpDraw(){ if(!gpOn()) return; drawBoard(); gpHighway(); gpMarkBars(); }
+// zoom: the highway shows 1, 2, 4, 8 or 16 bars after the now line (saved.gpZoom)
+const GP_ZS=[1,2,4,8,16], gpZoom=()=>GP_ZS.includes(saved.gpZoom)?saved.gpZoom:4;
+function gpGeom(W){const g=st.gp, NOW=Math.min(220,W*.2), PX=(W-NOW)/(gpZoom()*(g.barQ||4)); return {NOW,PX,q0:g.cur-NOW/PX,q1:g.cur+(W-NOW)/PX};}
 const gpHwW=()=>{const c=document.getElementById('hw'); return c&&c.getBoundingClientRect().width||900;};
 function gpZoomTo(z){saved.gpZoom=z; save(); render();}
 function gpHighway(){
@@ -80,8 +85,3 @@ function gpHighway(){
   lsMarks(x,{vis,X,y,R,PX,W,H,q0,q1}); // a take's marks, when one is on show
   gpSheet(); // the notation and tab under it follow the same now line
 }
-// ---- notation and tab under the highway (Evan, 2026-12-14: in place of the neck, to see note lengths and the meter while playing)
-// The bars around the now line, written out: a treble clef with the 8 under it (guitar sounds an octave below what is written),
-// the key signature of the key at the top, the time signature, then staff and tab with the count under every note. Each bar gets the
-// same width and every beat in it the same share, so 16ths and triplets sit where they fall in the count. Pitches are what the
-// track's frets sound with its capo (the chord names above count the capo too); a track tuned evenly down is written as its

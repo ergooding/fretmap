@@ -1,3 +1,8 @@
+// ---- the tempo (Evan, 2026-12-16: the tutor must be able to change the active tempo on a drill or tab). set_tempo changes
+// what Play plays now: Drill's bpm and ramp (saved.bpm, D.ramp), or the open file's or tab's speed (saved.gpSpeed) as the
+// play bar's − and + do. The column shows the change with Undo (st.tu.tempo) for as long as the same thing is open.
+function tuTempoNow(){ // what Play plays now, and its tempo
+  if(gpView()){ const g=st.gp; return {k:'gp',file:g.name,tab:!!g.tab,base:gpBpm(Math.max(0,g.cur||gpStart())),speed:saved.gpSpeed,pct:gpPct(),sync:gpSyncOn()}; }
   return {k:'drill',bpm:saved.bpm,ramp:D.ramp||0};
 }
 function tuTempoText(n){ return n.k==='gp'?`${n.pct}% of ${n.base} bpm (${Math.round(n.base*n.pct/100)} bpm)`:`${n.bpm} bpm${n.ramp?`, +${n.ramp} bpm a pass`:''}`; }
@@ -57,8 +62,3 @@ function tuRunTool(b){
   finally{st.gp=g0;}
 }
 
-// ---- talking to Claude
-async function tuPost(body){
-  const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
-  const h={'content-type':'application/json','x-api-key':tuKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
-  if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';

@@ -1,3 +1,8 @@
+// ---- what a chord-learning session needs, worked out here: the chords in song order with repeats collapsed, the hardest
+// changes by how far the hand moves (fretmap's own fingering), and the strum patterns closest to the song's rhythm
+function tuChangeCost(a,b){
+  const fa=fingering(a.fr), fb=fingering(b.fr), on=fr=>fr.map((f,s)=>f>0?s:-1).filter(s=>s>=0);
+  const anchors=on(b.fr).filter(s=>a.fr[s]===b.fr[s]&&fa&&fb&&fa.fing[s]===fb.fing[s]).length, moved=on(b.fr).length-anchors;
   const mean=fr=>{const z=fr.filter(f=>f>0); return z.length?z.reduce((x,y)=>x+y,0)/z.length:0;}, dist=Math.abs(mean(a.fr)-mean(b.fr));
   const barre=!!(fa&&fa.barre)!==!!(fb&&fb.barre)?2:0;
   return {score:moved*2+dist*1.5+barre-anchors*2,anchors,moved,dist:Math.round(dist),barre:!!barre};
@@ -40,8 +45,3 @@ function tuSongFacts(g,tr){
     sections:sections.length?sections:'The file has no section markers, so fretmap doesn’t know where a verse or chorus is. Ask the player which bars they mean before building on a section; don’t guess.',
     playOrder:times?`bars ${times} (repeats as written; D.S. and coda jumps are not followed)`:`bars 1–${B.length} straight through`};
 }
-// ---- the tutor's history: what the player said, what was proposed and how far they got. Local only: its own
-// localStorage key (never in the practice log, so never in Gist sync or a backup), and, when the player picks one, a JSON
-// file on this computer that the browser keeps writing (File System Access; its handle is kept in IndexedDB)
-const TU_HKEY='fret-tutor-history-v1', TU_HMAX=1500;
-let TUH=(()=>{try{const o=JSON.parse(localStorage.getItem(TU_HKEY)||'null'); if(o&&Array.isArray(o.items)) return o;}catch(e){} return {v:1,items:[]};})(); TUH.links=TUH.links||{};

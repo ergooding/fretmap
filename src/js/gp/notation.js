@@ -1,3 +1,8 @@
+// ---- notation and tab under the highway (Evan, 2026-12-14: in place of the neck, to see note lengths and the meter while playing)
+// The bars around the now line, written out: a treble clef with the 8 under it (guitar sounds an octave below what is written),
+// the key signature of the key at the top, the time signature, then staff and tab with the count under every note. Each bar gets the
+// same width and every beat in it the same share, so 16ths and triplets sit where they fall in the count. Pitches are what the
+// track's frets sound with its capo (the chord names above count the capo too); a track tuned evenly down is written as its
 // shapes, as the chord names are (gpShapeTune), with how it really sounds over the clef. Drop and open tunings are written as
 // they sound, their strings named beside the tab. The model (gpSheetModel) is worked out once a page; gpSheet draws it each frame.
 const GP_VALS=[1,2,4,8,16,32,64], GP_TUPT={3:2,5:4,6:4,7:4,9:8,10:8,11:8,12:8,13:8};
@@ -311,8 +316,3 @@ function gpSheetQAt(clientX,c){ // the beat nearest a click on a line of the not
   let best=B.q0, bd=1e9; for(const V of B.voices) for(const it of V.items){const d=Math.abs(Y.xt(B,it.t)-X); if(d<bd){bd=d; best=B.q0+it.t/GP_TPQ;}}
   return best;
 }
-// ---- an arpeggio band's shape (Evan, 2026-12-14: click a band to get a chord diagram for the arpeggio). The band's own notes,
-// frets as played on the open track (counted from its capo; a tuned-down track's shapes, as everywhere), in the upright chord
-// diagram: fingers on the dots, each note's degree in the band's chord under its string, the fret number when off the nut.
-// A second note on one string is a dot of its own.
-function gpArpShape(A){

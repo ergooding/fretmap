@@ -1,3 +1,8 @@
+// ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
+function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
+const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
+const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
+function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
   return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
 // a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply);
@@ -56,8 +61,3 @@ function tuParas(t,live){
   return out.join('');
 }
 
-// ---- notation and tab in a reply (Evan, 2026-12-14: the tutor can write out the staff and tab in chat). A reply line
-// "Staff: {json} | caption" is drawn with the highway's own notation and tab (gpSheetModel, gpSheetDraw: note values, beams,
-// ties, the count under every note, tuning letters, chord names) as pictures in the reply. The bars use the tab exercise's beat
-// text (tabParse checks it: playable frets, one note a string, a hold-able span, every bar adding up to its time signature).
-// fretmap spells the notes itself in the line's key (or the page's), and refuses a line whose "notes" or "degrees" claim

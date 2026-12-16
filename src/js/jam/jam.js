@@ -1,3 +1,8 @@
+// ---------- Jam (Evan, 2026-12-16): free play with no file and no click, recorded with Jam at the top, read into notes, a grid,
+// a key, chords and frets, shown on the highway as a tab-like song (st.gp.tab and st.gp.jam = the take's id), sent to the tutor
+// only with Send to tutor, kept as a tab exercise. Plan: https://claude.ai/artifact/DL1y8eVkub94pg8eW6PwFu. Coupling: lsAnalyzer's
+// notes (r.notes → meta.notes), lsEnd (src 'jam' → jmDone; ends only with lsEnd('jam')), lsMeta, lsView, lsHere, lsBarHTML, lsShow,
+// gpView, the builder (jmBuilderHTML), gpLogBegin, lsBegin, gpAct (gpjm*), tuContext/tuPills/tuCtxSend (jam), take_info.
 // The pure part (jmClean … jmTempo) was tested on Evan's five test takes (tests/jam.js keeps the numbers).
 const JM_AMP=50, JM_DBL=40, JM_LOW=40, JM_TOG=40;
 function jmClean(N){ // the reader's notes, cleaned (2026-12-16 test takes: about half of the raw notes were octave-up doubles and ringing strings,
@@ -60,8 +65,3 @@ function jmTempo(ev){ // the take's own grid, with no click to go by (Evan's jam
   return {u,unit,per,shuf,rot,beat,a:L.a,bpm:Math.round(bpm*10)/10,sd:Math.round(sd),max:Math.round(Math.max(...dev.map(Math.abs))),K:L.K,T,dev,
     drift:u1&&u2?Math.round((60000/(u2*beat/u)-60000/(u1*beat/u))*10)/10:null,swing:sw==null?null:Math.round(sw*100)/100};
 }
-// ---- reading a jam: a grid, a key, chords, phrases; the transcript as a song the highway plays
-const JM_STD=[3840,2880,1920,1440,960,720,480,360,240,180,120], JM_TOK={3840:'1',2880:'2.',1920:'2',1440:'4.',960:'4',720:'8.',480:'8',360:'16.',240:'16',180:'32.',120:'32'};
-const JM_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],mixo:[0,2,4,5,7,9,10]};
-function jmChordName(ms,sp){ // pitches struck together (low first) → a chord name, the way Explore names them (lowest note the root when it can be), or null
-  const pcs=[...new Set(ms.map(m=>m%12))], bass=ms[0]%12; if(pcs.length<2) return null; let best=null;

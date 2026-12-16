@@ -1,3 +1,8 @@
+// ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean stretch ----------
+function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.base:null;}
+function gpLoopReady(s){return gpOn()&&(s.tab?st.gp.tab&&st.gp.name===tabName(s):!st.gp.tab&&st.gp.name===s.file);}
+function gpLoopSum(s){if(s.tab) return `${esc(s.tab.name||'Tab')} · ${(s.tab.bars||[]).length} bars at ${s.tab.tempo} bpm · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`; return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`;}
+function gpLoopChips(s){if(s.tab) return [s.tab.name||'Tab',`${(s.tab.bars||[]).length} bar${(s.tab.bars||[]).length===1?'':'s'} of ${s.tab.time||'4/4'}, ${s.tab.tempo} bpm at 100%`,`${s.from}% → ${s.to}%`]; return [`${s.file}${s.track?`, ${s.track}`:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%`];}
 function gpLoopApply(){ // the file is open: its track, the bars, the speed
   const s=gpLoopS(); if(!s||!gpLoopReady(s)) {render(); return;}
   const g=st.gp; if(g.off) gpSwap(true);
@@ -30,8 +35,3 @@ function gpLoopOpened(){ // after a file is picked during a song loop
   const s=gpLoopS(); if(!s) return; if(st.gp.name!==s.file) st.gpErr=`That’s ${st.gp.name}. This step plays ${s.file}.`; else {st.gpErr=''; gpLoopApply();}
   render();
 }
-// ---------- a tab exercise: a short tab of its own (the tutor writes these), played on the note highway, faster after each clean stretch ----------
-// A tab is {name, tempo, time:'4/4', tuning:[MIDI low E..high e], capo, bars:['8:6/0 8:6/3 4:5/2h …', …]}. A beat is <length>:<notes>:
-// length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes are r (a rest) or string/fret joined by +, string 1 the high e;
-// after a fret: h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b.5 (bend, semitones),
-// ~ (vibrato), pm (palm mute), = (tied from the note before); x for a fret is a dead note.

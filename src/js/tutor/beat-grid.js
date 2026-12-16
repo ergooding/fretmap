@@ -1,3 +1,8 @@
+// ---- what the tutor is sent
+const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, frets ${p.lo}–${p.hi}`;
+// ---- the beat grid: where each note and rest of a bar falls in the count, worked out here so the tutor never adds up lengths
+const TU_VAL={1:'whole',2:'half',4:'quarter',8:'8th',16:'16th',32:'32nd',64:'64th'};
+function tuDur(b){ // the written value, e.g. "dotted quarter", "8th triplet"
   const v=TU_VAL[b.v]; if(!v) return `${+(b.d/GP_TPQ).toFixed(3)} quarter notes`;
   return `${['','dotted ','double-dotted ','triple-dotted '][+b.dot||0]}${v}${b.tup===3?' triplet':b.tup?` (${b.tup}-tuplet)`:''}`;
 }
@@ -29,8 +34,3 @@ function tuBarGrid(beats,h,fx,w){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 
   out.push(`${head}: ${voice(v0)}`); if(v1.length) out.push(`second voice: ${voice(beats.filter(b=>b.voice))}`);
   return out.join(' || ');
 }
-// ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
-function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
-  const nm=cbNameIt(fr); if(!nm) return null;
-  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));

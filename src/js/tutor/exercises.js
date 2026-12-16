@@ -1,3 +1,8 @@
+// ---- the exercises the tutor can use, from the builder's own lists
+const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
+const tuPats=list=>list.map(v=>[v,patLabel(v)]);
+const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
+const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};
 function tuAllowed(ex,k,it){
   const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
   switch(k){
@@ -117,8 +122,3 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
       notes:{type:'array',items:TU_NOTE},pos:TU_INT,from:TU_NOTE,semitones:TU_INT,to:TU_NOTE,name:TU_STR,frets:TU_STR},required:['kind']}}},
   required:[]}};
 
-// ---- checking a proposal against fretmap's own theory and builder
-// chord names: the tutor's name must spell exactly the notes its frets play (only the perfect 5th may be left out); when it
-// doesn't, fretmap offers its own names for those frets so the tutor can retry with one
-const TU_SUFS=['','m','5','6','m6','7','maj7','m7','mmaj7','sus2','sus4','7sus4','7sus2','6sus2','maj7sus2','add9','madd9','add11','madd11','9','m9','maj9','11','m11','m7add11','maj7add11','69','dim','dim7','m7♭5','aug','+7'];
-function tuChordNames(fr){

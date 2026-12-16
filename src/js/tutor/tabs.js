@@ -1,3 +1,8 @@
+// ---- tabs from the song, for the tutor to simplify into stepping stones: the open track's bars as tab text, and transforms
+// done in code (on the beat, one note at a time, no bends or slides) so a simplified version is always a true one
+const TAB_PIECES=[[3840,'1'],[2880,'2.'],[1920,'2'],[1440,'4.'],[1280,'2t'],[960,'4'],[720,'8.'],[640,'4t'],[480,'8'],[360,'16.'],[320,'8t'],[240,'16'],[180,'32.'],[160,'16t'],[120,'32']];
+function tabLen(d){ // ticks as lengths that add up to it, greedy, or null
+  const out=[]; let r=Math.round(d), guard=0; while(r>0&&guard++<20){const p=TAB_PIECES.find(([v])=>v<=r+1&&(r-v===0||r-v>=120||Math.abs(r-v)<=1)); if(!p) return null; out.push(p[1]); r-=p[0]; if(Math.abs(r)<=1) r=0;} return r===0?out:null;
 }
 function tabNoteText(n){ const b=n.bend?Math.round(Math.max(...n.bend.map(p=>p.val))*2)/2:0;
   return `${n.s}/${n.dead?'x':n.f}${n.hammer?'h':''}${n.slide?'s':''}${b>=0.5?`b${b}`:''}${n.vib?'~':''}${n.pm?'pm':''}${n.tie?'=':''}`; }
@@ -30,8 +35,3 @@ function tabFromSong(a,b,simplify){
   return {from:`bars ${a}–${b} of ${tr.name||'the open track'}`,tempo:T.tempo,time:T.time,...(cn?{chord_names:cn,chords_from:ct.name||'the chord track'}:{}),tuning:gpTuneName(tr)+(tr.capo?`, capo ${tr.capo}`:''),bars:T.bars,...(errs.length?{left_out:errs}:{}),
     tab:tabAscii({...T,...(cn?{chords:cn}:{}),tuning:MIDI})};
 }
-// ---- the tempo (Evan, 2026-12-16: the tutor must be able to change the active tempo on a drill or tab). set_tempo changes
-// what Play plays now: Drill's bpm and ramp (saved.bpm, D.ramp), or the open file's or tab's speed (saved.gpSpeed) as the
-// play bar's − and + do. The column shows the change with Undo (st.tu.tempo) for as long as the same thing is open.
-function tuTempoNow(){ // what Play plays now, and its tempo
-  if(gpView()){ const g=st.gp; return {k:'gp',file:g.name,tab:!!g.tab,base:gpBpm(Math.max(0,g.cur||gpStart())),speed:saved.gpSpeed,pct:gpPct(),sync:gpSyncOn()}; }

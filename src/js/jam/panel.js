@@ -1,3 +1,8 @@
+// ---- what you see: Jam at the top, its pop-up (Record, earlier jams), the jam's rows beside the highway
+function jmBtn(){ if(!JM) return;
+  const b=document.getElementById('jamBtn'); if(!b) return; const T=jmTake(), busy=jmBusy();
+  b.classList.toggle('rec',!!T); b.setAttribute('aria-pressed',!!T||JM.pop);
+  b.innerHTML=T?`<i></i>${minSec((Date.now()-JM.t0)/1000)} Stop`:busy?'Reading…':'<i></i>Jam';
   b.dataset.tip=T?'Stop recording: fretmap reads the jam and shows it on the highway.':'<b>Jam</b>: record yourself playing anything, at any tempo, with no click. fretmap works out the beat, key, chords and frets and shows it as notation and tab. Audio stays in this browser.';
   if(JM.pop){ const p=document.getElementById('jamPop'); if(p&&!p.contains(document.activeElement)) p.innerHTML=jmPopHTML(); }
 }
@@ -42,8 +47,3 @@ document.addEventListener('pointerdown',e=>{ if(!JM.pop||e.target.closest('#jamP
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&JM.pop){ JM.pop=false; jmShow(); } });
 jmBtn();
 
-// ---------- Guitar Pro files as songs (Evan, 2026-12-13) ----------
-// The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
-// practice log, Gist sync, a backup or the repo. A song made from a file keeps a small summary in sk.gp (which file, its tuning,
-// tracks, sections and where its chords came from), which does sync; the bytes stay here.
-function gpDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store files'));

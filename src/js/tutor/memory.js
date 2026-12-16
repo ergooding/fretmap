@@ -1,3 +1,8 @@
+// ---- the tutor's memory: every exchange is tagged with what it was about (song, bars, chords, drill, session item) and keeps
+// the tutor's short answer and its "Note:" takeaway; practice results link to the conversation they came from (and back).
+// All of it lives in the tutor's own local history (TUH), never in the practice log, so never in Gist sync or the repo.
+function tuAbout(){ // what the player has open as they write: the tags a later recall or progress query matches on
+  const a={}, safe=f=>{try{f();}catch(e){}};
   safe(()=>{ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; if(!(g&&g.song&&!g.off)) return; const g1=st.gp; st.gp=g; try{ // the song file, even while a tab plays
     a.file=g.name; const sid=gpSongOf(g.fid); if(sid){a.song=sid; a.songName=LOG.skills[sid].name;} else a.songName=g.song.title||g.name;
     let a0, b0; if(g.loop){a0=g.bars[g.loop[0]].bi+1; b0=g.bars[g.loop[1]].bi+1;} else {const bi=g.bars[gpBarAt(Math.max(0,g.cur))].bi; a0=bi+1; b0=Math.min(g.song.bars.length,bi+8);}
@@ -88,8 +93,3 @@ function tuConvResults(c){ // conversation → the results linked to it
   return [...tuEntries().filter(e=>ids.has(e.id)).map(tuEntryText),...TUH.items.filter(h=>h.k==='res'&&h.c===c).map(h=>`${dayText(h.t0)}: ${h.songName} ${h.what} at ${h.pct}% of ${h.to}%${h.done?', reached':''}`)];
 }
 function tuNoteLine(h){return `${dayText(h.t0)}${h.about&&tuAboutText(h.about)?` (${tuAboutText(h.about)})`:''}: ${h.note||h.a||h.x}`;}
-// ---- recall: past exchanges ranked by BM25 over what was said, answered and noted, and their tags (chord names, bars, song)
-const tuToks=s=>String(s||'').toLowerCase().replace(/♭/g,'b').replace(/♯/g,'#').match(/[a-g][#b]?(?:m(?:aj)?|dim|aug|sus)?\d*(?:\/[a-g][#b]?)?(?=$|[^a-z0-9])|[a-z0-9]+/g)||[];
-const TU_STOP=new Set('the a an and or of to in on at is it i my me you your for with this that be are was can how what do does not no so but just its im ive dont'.split(' '));
-function tuDocText(h){const a=h.about||{}; return [h.x,h.a,h.note,h.note,a.songName,a.chords&&a.chords.join(' '),a.bars&&`bar ${a.bars[0]} bar ${a.bars[1]}`,a.skillName,a.session&&a.session.name].filter(Boolean).join(' ');}
-function tuRecall(x,qv){ // qv: the query's vector, when search by meaning is on

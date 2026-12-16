@@ -1,3 +1,8 @@
+// ---- Audio input: the device and channel, the monitor, latency
+function LS_CHN(){ return saved.lsChN||(saved.lsChN={}); } // channels each input reported when it was last opened, by input
+function lsMono(){ return LS.rec?LS.rec.chs===1:LS_CHN()[lsInKey()]===1; }
+const lsChText=()=>lsMono()?'mono':{L:'left',R:'right',B:'both channels'}[lsCh()];
+function setAudioHTML(){
   if(!lsCan()) return `<div class="scard"><p class="hint">This browser can’t use an audio input. Chrome or Edge can.</p></div>`;
   return `<div class="sgrid"><div class="scard" id="setInCard">${setInHTML()}</div><div class="smon" id="setMon">${setMonHTML()}</div></div>
     <div class="scard" id="setLatCard"><h3>Latency compensation</h3>
@@ -132,8 +137,3 @@ function lsInPick(id){ // a device picked here or in Listen: remembered by id an
   if(st.setOn) setRender(); lsShow();
 }
 function lsChSet(v){ saved.lsChs=saved.lsChs||{}; saved.lsChs[lsInKey()]=v; saved.lsCh=v; save(); if(LS.rec) LS.rec.node.port.postMessage({ch:['L','R','B'].indexOf(lsCh())}); }
-// ---- Sound and backing
-function setSoundHTML(){
-  const nud=Object.entries(saved.gpSync||{}).filter(([,S])=>S&&((+S.off||0)||Object.values(S.from||{}).some(v=>+v)));
-  const nm=k=>{const sid=gpSongOf(k), sk=sid&&LOG.skills[sid]; return sk?sk.name:k;};
-  const ms=v=>`${v>0?'+':''}${v} ms`;

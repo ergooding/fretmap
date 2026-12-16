@@ -1,3 +1,8 @@
+// ---- matching what was heard to what the highway played (pure: the take's record in, a mark for every note out)
+function lsMatch(meta,lat){
+  const guess=lat==null?lsLatGuess(meta):null; if(guess!=null) lat=guess; // lat null = the input has none: the take's own offset
+  const exp=meta.exp.map((x,i)=>({i,t:x[0],q:x[1],s:x[2],f:x[3],m:x[4],ch:x[5],d:x[6],fl:x[7],bt:x[8],p:x[9],u:x[10]})), off=(lat||0)+LS_BP_OFF;
+  const gate=meta.lvl==null?-1e9:meta.lvl-LS_GATE, C=(meta.cand||[]).filter(c=>c[4]==null||c[4]>=gate).map((c,j)=>({j,m:c[0],t:c[1]-off,s:c[2]/100,k:c[3],used:false}));
   const secs=(meta.secs||0)*1000;
   const mk=exp.map(x=>({k:x.t<0||x.t>secs-30?'none':null,dt:0}));
   const chordOf={}; exp.forEach(x=>{ if(x.ch>1&&!(x.fl&1)){ const key=x.p+':'+x.q; (chordOf[key]=chordOf[key]||[]).push(x); } });
@@ -59,8 +64,3 @@ function lsPassAt(R,t){ let p=1; for(const x of R.exp){ if(x.t>t) break; p=x.p; 
 const lsSumText=c=>!c?'':!c.total?'No notes to check in this take.':`Heard ${c.heard} of ${c.total}${c.early?` · ${c.early} early`:''}${c.late?` · ${c.late} late`:''}${c.miss?` · ${c.miss} missed${lsWhyText(c)}`:''}${c.wrong?` · ${c.wrong} wrong`:''}${c.guess!=null?` · latency ${c.guess} ms, guessed from this take`:''}`;
 const LS_WHY=[['off','heard over '+LS_WIN+' ms off'],['oct','heard an octave off'],['weak','heard faintly'],['quiet','lost in the hiss'],['none','not heard']];
 const lsWhyText=c=>{ const w=c&&c.why||{}, ps=LS_WHY.filter(([k])=>w[k]).map(([k,t])=>`${w[k]} ${t}`); return ps.length?` (${ps.join(', ')})`:''; };
-// ---- timing: how early or late the heard notes landed against the click, latency already taken off (ms, + = late). A chord counts once, at its first string.
-function lsTiming(R){
-  const seen=new Set(), N=[];
-  R.exp.forEach(x=>{ const M=R.mk[x.i]; if(!['ok','early','late'].includes(M.k)) return; const key=x.ch>1?x.p+':'+x.q:'n'+x.i; if(seen.has(key)) return; seen.add(key);
-    N.push({t:x.t,q:x.q,p:x.p,u:x.u,dt:M.dt,ch:x.ch>1}); });

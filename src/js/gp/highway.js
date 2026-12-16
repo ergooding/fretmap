@@ -1,3 +1,8 @@
+function gpOn(){return !!(st.gp&&st.gp.song);}
+function gpView(){return gpOn()&&(st.gp.tab?(st.gp.jam?!st.ex:!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base)):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
+function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} {const o=document.getElementById('gpov'); if(o) o.hidden=!v||dhOn();} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; if(!v) document.getElementById('gpsheet2').hidden=true; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
+// ---------- Guitar Pro files: a note highway ----------
+// A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is
 // read as standard shapes, as tabs for those songs are written (Evan chose this, 2026-12-13): a G shape is named G, the key
 // and degrees follow the shapes, and the header says how it really sounds. t.shift (semitones, -2 for a whole step down)
 // keeps the real pitch for the sound, so playback still matches the recording; t.realTuning is the file's own.
@@ -15,8 +20,3 @@ const gpShiftWords=d=>{const a=Math.abs(d), w=a===1?'a half step':a===2?'a whole
 const GP_TPQ=960, GP_STD=[64,59,55,50,45,40]; // GP_STD: standard tuning, high e first, as Guitar Pro lists strings
 const gpTr=()=>st.gp.acc&&st.gp.accTr?st.gp.accTr:st.gp.song.tracks[st.gp.ti]; // the simplified accompaniment, when one is picked, plays in the track's place
 const gpSix=t=>!t.perc&&t.tuning.length===6;
-// ---- the song's key (Evan, 2026-12-16: files often have no key signature, and an empty one was read as C major or A
-// minor). Worked out from the notes and the chords; the file's signature, when it has one, is only a mild hint.
-// 1. Notes: a 12-bin pitch-class count over every pitched track (drums out), each note weighted by its length, more on
-//    beat 1 and on the beat, more for the lowest note of a beat and for low notes; correlated (Pearson) with the
-//    Krumhansl-Kessler major and minor profiles turned to all 24 keys (Krumhansl-Schmuckler).

@@ -1,3 +1,8 @@
+// ---- what's on the player's screen now: read when a message is sent, from the state fretmap draws from (the neck's dots
+// from the drawn neck itself), so the tutor never has to guess. Sent with every message, after the cached prefix.
+const TU_TABS={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'}, TU_SMAX=3600;
+const tuPlain=h=>{const e=document.createElement('div'); e.innerHTML=String(h||''); return e.textContent.replace(/\s+/g,' ').trim();};
+const tuSeen=e=>!!e&&!e.closest('[hidden]');
 function tuLabels(){
   if(st.mode==='drill'&&gpView()) return {key:'Key degrees',notes:'Notes',fret:'Fret numbers'}[gpLab()];
   if(st.mode==='drill') return chordPlay()&&saved.fing!==false?'Fingers':saved.labels==='notes'?'Notes':D.ref==='chord'?'Chord degrees':'Key degrees';
@@ -133,8 +138,3 @@ function tuContext0(){
   return c;
 }
 
-// ---- the tutor's memory: every exchange is tagged with what it was about (song, bars, chords, drill, session item) and keeps
-// the tutor's short answer and its "Note:" takeaway; practice results link to the conversation they came from (and back).
-// All of it lives in the tutor's own local history (TUH), never in the practice log, so never in Gist sync or the repo.
-function tuAbout(){ // what the player has open as they write: the tags a later recall or progress query matches on
-  const a={}, safe=f=>{try{f();}catch(e){}};

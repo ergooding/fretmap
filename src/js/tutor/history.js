@@ -1,3 +1,8 @@
+// ---- the tutor's history: what the player said, what was proposed and how far they got. Local only: its own
+// localStorage key (never in the practice log, so never in Gist sync or a backup), and, when the player picks one, a JSON
+// file on this computer that the browser keeps writing (File System Access; its handle is kept in IndexedDB)
+const TU_HKEY='fret-tutor-history-v1', TU_HMAX=1500;
+let TUH=(()=>{try{const o=JSON.parse(localStorage.getItem(TU_HKEY)||'null'); if(o&&Array.isArray(o.items)) return o;}catch(e){} return {v:1,items:[]};})(); TUH.links=TUH.links||{};
 function tuHist(){return TUH.items.slice().sort((a,b)=>a.t0-b.t0);}
 function tuHSave(){TUH.items=tuHist().slice(-TU_HMAX); try{localStorage.setItem(TU_HKEY,JSON.stringify(TUH));}catch(e){} tuFileSoon();}
 function tuHAdd(h){const t=now(); TUH.items.push({...h,t0:t,t}); tuHSave();}
@@ -33,8 +38,3 @@ function tuHLine(h){
   else if(h.rid) s+='. The player has deleted that session since.';
   return s;
 }
-// ---- what's on the player's screen now: read when a message is sent, from the state fretmap draws from (the neck's dots
-// from the drawn neck itself), so the tutor never has to guess. Sent with every message, after the cached prefix.
-const TU_TABS={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'}, TU_SMAX=3600;
-const tuPlain=h=>{const e=document.createElement('div'); e.innerHTML=String(h||''); return e.textContent.replace(/\s+/g,' ').trim();};
-const tuSeen=e=>!!e&&!e.closest('[hidden]');

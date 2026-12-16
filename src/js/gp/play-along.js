@@ -1,3 +1,8 @@
+// ---------- playing along with a recording (Evan, 2026-12-13; mockup https://claude.ai/artifact/9PWTAfEbNKMJCZo95uWKkw) ----------
+// Fretmap can't hear or control Spotify, so the player starts both. Start together counts in a bar and lands "Go" when the
+// player presses play in the other app; fretmap's bar starts at Go plus the song's offset (the recording's lead-in and the
+// app's delay). Tap to align: with the recording already playing, tap beat 1 of four bars in a row; the taps' average sets
+// where the song is, and fretmap joins on the next bar. A nudge from a bar on (a section's start, or the bar when the song
 // has no sections) moves everything after it, for drift. Offsets are milliseconds, kept per file in saved.gpSync. Speed
 // is held at 100% while playing along; the file's tempo and tempo changes are the recording's.
 const gpSyncOn=()=>!!(st.gp&&st.gp.sync&&!st.gp.tab);
@@ -75,8 +80,3 @@ function gpPlay(){
 function gpPause(){const g=st.gp; if(!g||!g.playing) return; gpLogEnd(g); lsEnd(); st.tLeft=met.endAt&&!met.ending?Math.max(0,Math.min(met.tlen,met.endAt-ac.currentTime)):met.ending?null:st.tLeft; met.tlen=0; met.endAt=0; met.ending=false; g.stopAt=0; clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); g.playing=false; g.count=null; g.next=null; render();}
 function gpStop(){const g=st.gp; if(!g) return; gpLogEnd(g); lsEnd(); clearInterval(g.timer); cancelAnimationFrame(g.raf); gpBackHush(); if(g.playing){met.tlen=0; met.endAt=0; met.ending=false; st.tLeft=null;} g.stopAt=0; g.playing=false; g.count=null;}
 const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
-// ---- the highway's practice log (Evan, 2026-12-14): each run is a practice log entry, like a Drill run: the time played (pauses
-// not counted), whole passes of the loop, the speed and the bars. Playing the same loop again within GP_RESUME carries on the
-// same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
-// a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
-const GP_RESUME=2*60e3, GP_MIN_SECS=3, GP_RUNS=20; // a highway run of 3 s or more is logged (a short loop's run counts too, Evan 2026-12-15); a stretch keeps its last 20 runs

@@ -1,3 +1,8 @@
+// ---- search by meaning (Evan chose an in-browser model, 2026-12-13): off until turned on in the tutor's settings. Then
+// transformers.js (jsDelivr) and a small sentence model (Hugging Face, about 23 MB) are fetched once, cached by the browser,
+// and run here; nothing the player writes leaves the browser for this. Each exchange's text becomes a vector kept in
+// IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
+const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
 const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
 function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-tutor-vec',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
@@ -34,8 +39,3 @@ function tuVecHTML(){
     :`<p class="hint">The tutor’s recall finds earlier conversations by matching words. To also find them by meaning (“my barre chord buzzes” finds “F sounds muted”), fretmap downloads a small language model once (about 23 MB, from Hugging Face) and runs it in this browser. What you write isn’t sent anywhere for this.</p><div class="tu-acts"><button class="btn" data-tu="von" data-tip="Download the model once, then search past conversations by meaning as well as words.">Turn on</button></div>`;
   return fold('tuvec','Search by meaning <span class="hint">· '+(saved.tuVec?'on':'off')+'</span>',body);
 }
-// ---- the exercises the tutor can use, from the builder's own lists
-const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
-const tuPats=list=>list.map(v=>[v,patLabel(v)]);
-const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
-const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};

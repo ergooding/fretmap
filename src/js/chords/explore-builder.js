@@ -1,3 +1,8 @@
+// ---- Explore's builder: always on the page; step 1 rings the root spots on the big neck, and the chord you build shows there ----
+// on: the builder is what you're working with, so the neck shows its rings or its chord; a click on a chord card, a shape or a note hands the neck back
+st.cbx={b:{root:null,suf:'',spot:null,fr:null},ui:{step:1,mode:'fing'},on:false,rootSet:false};
+function cbX(){const x=st.cbx; if(x.b.root==null||(!x.b.spot&&!x.rootSet)) x.b.root=cur.key; return x;} // until you pick, the root is the key's
+const cbXOn=()=>st.mode==='explore'&&!exSong();
 function cbXShown(){ // the built chord as Explore's neck shows it
   const x=cbX(); if(!cbXOn()||!x.on||!x.b.fr||x.ui.step===1) return null;
   return {ch:cbCh(x.b.root,x.b.suf),v:{frets:x.b.fr},cb:true};
@@ -15,8 +20,3 @@ function cbXRoot(v){const x=cbX(); x.b.root=+v; x.rootSet=true; x.on=true; x.b.s
 panel.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-cb]'); if(el&&el.closest('#cbX')) cbXAct(el);});
 panel.addEventListener('change',e=>{if(e.target.classList.contains('cb-rootsel')&&e.target.closest('#cbX')) cbXRoot(e.target.value);});
 
-// ---------- your own progressions: saved in the log, so they sync; each keeps the key it was built in and moves with the focus key ----------
-const mineList=()=>!logReady()?[]:Object.values(LOG.progs||{}).filter(p=>p&&!p.gone).sort((a,b)=>a.created-b.created);
-function mineProg(id){if(id==='mine-sketch'){try{return st.sketch||null;}catch(e){return null;}} /* before start-up finishes there's no sketch yet */ if(!/^mine-/.test(id||'')||!logReady()) return null; const p=LOG.progs&&LOG.progs[id]; return p&&!p.gone?p:null;}
-function mineBars(p,key=cur.key){ // its chords in a key, one per bar or two in a split bar: each chord's root and shape move by the same distance
-  let d=((key-p.key)%12+12)%12; if(d>6) d-=12;

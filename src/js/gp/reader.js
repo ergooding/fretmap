@@ -1,3 +1,8 @@
+// gpread: a small Guitar Pro reader for the note highway (3, 4 and 5; 6 and 7/8 through gpReadContainer below). No dependencies,
+// runs in the browser or Node. Reads only what the highway needs: tracks and tunings, bars and time signatures, repeats, tempo
+// changes, and each beat's notes with their techniques. GP3-5 details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
+(function(root){
+// ---- Guitar Pro 6 (.gpx) and 7/8 (.gp): one XML score (GPIF) in two containers. A .gpx is BCFZ, Guitar Pro's own
 // compression, around BCFS, a small file system of 4 KB sectors; a .gp is a zip. gpReadGpif reads the XML into the same
 // song gpRead makes from a .gp5, so everything after it works unchanged. Format details follow alphaTab's readers (MPL).
 function gpBcfz(u8){ // BCFZ: after "BCFZ" and the unpacked length, bit flags: 0 = up to 3 bytes as they are, 1 = copy from earlier
@@ -396,8 +401,3 @@ root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate;
 if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate};
 })(typeof window!=='undefined'?window:globalThis);
 
-function gpOn(){return !!(st.gp&&st.gp.song);}
-function gpView(){return gpOn()&&(st.gp.tab?(st.gp.jam?!st.ex:!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base)):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
-function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} {const o=document.getElementById('gpov'); if(o) o.hidden=!v||dhOn();} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; if(!v) document.getElementById('gpsheet2').hidden=true; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
-// ---------- Guitar Pro files: a note highway ----------
-// A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is

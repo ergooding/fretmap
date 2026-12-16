@@ -1,3 +1,8 @@
+// ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
+// .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
+// Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
+const TU_PROMPT_V=24, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
 function tuLogMem(){try{return localStorage.getItem(TU_LKEY)||'';}catch(e){return '';}}
@@ -131,8 +136,3 @@ function tuAccept(){
   if(!wide) tuShow(false); // on a phone the tutor covers the screen: show the exercise
 }
 
-// ---- the column
-function tuPropHTML(){
-  const p=st.tu.prop, ed=st.tu.edit;
-  const items=p.items.map((it,i)=>{const E=exOf(it.ex), s=it.set, lp=it.ex==='gploop'||it.ex==='tab', grp=it.kind&&(!i||p.items[i-1].kind!==it.kind)?`<div class="tu-grp">${esc(TU_KIND[it.kind])}</div>`:'';
-    const step=(act,v,tip)=>`<button class="icon sm" data-tu="${act}" data-i="${i}" data-v="${v}" aria-label="${tip}" data-tip="${tip}.">${v<0?'−':'+'}</button>`;

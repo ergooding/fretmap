@@ -1,3 +1,8 @@
+// ---- checking a proposal against fretmap's own theory and builder
+// chord names: the tutor's name must spell exactly the notes its frets play (only the perfect 5th may be left out); when it
+// doesn't, fretmap offers its own names for those frets so the tutor can retry with one
+const TU_SUFS=['','m','5','6','m6','7','maj7','m7','mmaj7','sus2','sus4','7sus4','7sus2','6sus2','maj7sus2','add9','madd9','add11','madd11','9','m9','maj9','11','m11','m7add11','maj7add11','69','dim','dim7','m7♭5','aug','+7'];
+function tuChordNames(fr){
   const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null), N=M.map(m=>m%12), have=new Set(N), bass=Math.min(...M)%12, out=[]; // the bass is the lowest note sounding, not always the lowest string
   for(const r of have) for(const suf of TU_SUFS){ const rel=CHORD_SUF[suf], want=new Set(rel.map(x=>(r+x)%12));
     if([...have].some(p=>!want.has(p))) continue; const miss=rel.filter(x=>!have.has((r+x)%12)); if(miss.some(x=>x!==7)) continue;
@@ -112,8 +117,3 @@ function tuClaims(claims,errs,checks,pos){
     errs.push(`${n}: kind must be inScale, inPosition, interval or chord.`);
   });
 }
-// ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
-const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
-function tuKind(it){
-  if(!it) return '';
-  if(it.ex==='gploop') return 'song';

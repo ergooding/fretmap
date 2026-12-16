@@ -1,3 +1,8 @@
+// ---- Basic Pitch on a stream (shared with the worker and the tests through toString, so they run the same code)
+function lsResampler(from,to){ // windowed sinc, a stream in, a stream out
+  const r=from/to, cut=Math.min(1,to/from)*0.94, Z=12; let buf=new Float32Array(0), base=0, pos=0;
+  return {push(x,last){ if(from===to) return Float32Array.from(x);
+    const nb=new Float32Array(buf.length+x.length); nb.set(buf); nb.set(x,buf.length); buf=nb;
     const end=base+buf.length-(last?0:Z+1), out=[];
     while(pos<end){ const c=Math.floor(pos), fr=pos-c; let s=0, ws=0;
       for(let k=-Z;k<=Z;k++){ const i=c+k-base; if(i<0||i>=buf.length) continue; const d=k-fr, xx=d*cut, w=(xx===0?1:Math.sin(Math.PI*xx)/(Math.PI*xx))*(0.5+0.5*Math.cos(Math.PI*d/(Z+1))); s+=buf[i]*w; ws+=w; }
@@ -61,8 +66,3 @@ function lsWorkerMain(self){ // the analysis worker: TensorFlow.js from the file
     if(m.cmd==='drop'){ delete J[m.id]; }
   }
 }
-// ---- fetching the model's files once: Cache Storage, checked by SHA-256 before use
-async function lsHex(buf){ const h=await crypto.subtle.digest('SHA-256',buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
-async function lsFetch(k,onBytes){
-  const [path,sha]=LS_FILES[k], url=LS_CDN+path; let cache=null; try{cache=await caches.open(LS_CACHE);}catch(e){}
-  let res=cache&&await cache.match(url), buf=res&&await res.arrayBuffer();

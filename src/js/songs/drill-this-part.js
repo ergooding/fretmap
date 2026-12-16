@@ -1,3 +1,8 @@
+// ---- Drill this part, on the song's Guitar Pro file
+// A song made from a file has a part per section, in playing order (gpSongParts). gpPartBars gives each of those parts its
+// bars in the same playing order (unrolled bars u, as the highway counts them). A song's part k is the file's part k when the
+// song still has the file's parts by name; otherwise the nth part of the same name in the file, if there is one. No match:
+// Drill plays the part's typed chords instead.
 function gpPartBars(s){
   const order=gpOrder(s), marked=s.bars.some(h=>h.marker), parts=[]; let p=null;
   order.forEach((bi,u)=>{const h=s.bars[bi]; if(!p||h.marker){ const name=h.marker||(marked?'Intro':'Song'); if(!(p&&p.name===name)){p={name,us:[]}; parts.push(p);} } p.us.push(u);});
@@ -24,8 +29,3 @@ async function gpOpenSong(id,acc){ // a song's file, on Drill's highway
   return gpOpenFile(rec.bytes,rec.name,acc);}
 gpRestore().then(ok=>{if(ok) render();}); // after the file store's functions are defined
 
-// ---------- the tutor: Claude, with your own API key, suggests practice sessions made of fretmap's exercises ----------
-// Off until you paste a key (Evan, 2026-12-13). The browser calls api.anthropic.com itself; the key stays in this
-// browser's localStorage under its own name and is never synced, exported or written to the repo. What it sends: the
-// bars you're looping on one track (or 8 bars around where you are), the other guitar track's chord shapes, the key and
-// positions at the top, Drill's setup, the exercise list and how many of each exercise's chips are clean. A proposal is

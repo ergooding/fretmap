@@ -1,3 +1,8 @@
+// ---- recording one: Jam at the top starts it, Stop ends it (Evan, 2026-12-16: starts on Record, not always armed)
+var JM={pop:false,err:'',tick:null,t0:0,del:null,kept:null};
+const jmTake=()=>{ try{ return LS.take&&LS.take.src==='jam'?LS.take:null; }catch(e){ return null; } };
+const jmBusy=()=>{ try{ return !!(LS.busy&&LS.busy.src==='jam'); }catch(e){ return false; } };
+const jmList=()=>LS.metas.filter(m=>m.src==='jam').sort((a,b)=>b.at-a.at);
 function jmStart(){
   JM.err=''; if(!lsCan()){ JM.err='This browser can’t record from an input. Chrome or Edge can.'; jmShow(); return; }
   ensureAC(); if(st.gp&&st.gp.playing) gpPause(); if(st.playing) pauseMet(); lsPbStop(); if(LS.take) lsEnd();
@@ -60,8 +65,3 @@ function jmTakeInfo(x){ // the take_info tool: bars of the jam that was sent, no
     bars[`bar ${i}${J2.chords[i-1]?` (${J2.chords[i-1]})`:''}`]=E.length?E.map(([j,l,t,,,fr])=>`${jmCount(j%BAR,per)} = ${fr.map(([s,f])=>`${sp((tune[6-s]+f)%12)}${jmOct(tune[6-s]+f)} {${s},${f}}`).join(' + ')}, ${len(l)} (at ${minSec(t/1000)})`).join('; '):'rest'; }
   return {jam:m.file,bars,noteFormat:'count in the bar (fretmap’s grid) = note {string,fret} (string 1 the highest; + joins notes struck together), how long it’s written, and when in the recording.'};
 }
-// ---- what you see: Jam at the top, its pop-up (Record, earlier jams), the jam's rows beside the highway
-function jmBtn(){ if(!JM) return;
-  const b=document.getElementById('jamBtn'); if(!b) return; const T=jmTake(), busy=jmBusy();
-  b.classList.toggle('rec',!!T); b.setAttribute('aria-pressed',!!T||JM.pop);
-  b.innerHTML=T?`<i></i>${minSec((Date.now()-JM.t0)/1000)} Stop`:busy?'Reading…':'<i></i>Jam';

@@ -1,3 +1,8 @@
+// ---- what goes to the tutor: pills (Evan approved the mockup https://claude.ai/artifact/L5EwxuhW7B98siTRV4eyNU, 2026-12-14).
+// The context as groups: the song file (its track and bars, the other track's chords), the key (its position), the screen and
+// your practice. ✕ takes a pill out (a parent takes its children with it) and ↺ puts it back; a pin keeps the song's or the
+// key's group as it was while you look around. Both last for the conversation. A pill is known by what it shows (another file,
+// track or loop is a new pill, so it comes in); the screen and your practice stay out once taken out.
 function tuCtxRaw(){ // the context, with the pinned groups in place of the live ones
   const c=tuContext(), P=st.tu.pins||{};
   if(P.song) c.song=JSON.parse(JSON.stringify(P.song.v));
@@ -178,8 +183,3 @@ tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
 ['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));
 
-// ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean stretch ----------
-function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.base:null;}
-function gpLoopReady(s){return gpOn()&&(s.tab?st.gp.tab&&st.gp.name===tabName(s):!st.gp.tab&&st.gp.name===s.file);}
-function gpLoopSum(s){if(s.tab) return `${esc(s.tab.name||'Tab')} · ${(s.tab.bars||[]).length} bars at ${s.tab.tempo} bpm · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`; return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`;}
-function gpLoopChips(s){if(s.tab) return [s.tab.name||'Tab',`${(s.tab.bars||[]).length} bar${(s.tab.bars||[]).length===1?'':'s'} of ${s.tab.time||'4/4'}, ${s.tab.tempo} bpm at 100%`,`${s.from}% → ${s.to}%`]; return [`${s.file}${s.track?`, ${s.track}`:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%`];}

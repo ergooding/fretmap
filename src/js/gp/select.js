@@ -1,3 +1,8 @@
+// ---- Select (Evan, 2026-12-14: click and drag on the highway to isolate smaller loops, and to show the tutor which part to talk
+// about). The Select switch over the highway (st.gpSelOn, this visit only): while on, a drag across the highway or either line of
+// the notation picks whole beats (gpBeatQ: quarters, dotted quarters in 6/8), drawn blue there and on the strip, kept in
+// st.gp.sel {a, b} in quarters. A click picks one beat. Its chip: Loop this (whole bars = a bar loop; else a beat range, g.loopQ)
+// and Ask the tutor (st.tu.sel: a Selection pill whose context has exactly those beats' notes and the chords over them). Off, a drag
 // scrubs and a click jumps or opens a shape, as before; the selection stays until ✕.
 function gpCell(q){ // the beat a place falls in: [start, end] in quarters
   const g=st.gp; q=Math.max(0,Math.min(g.total-1e-6,q)); const B=g.bars[gpBarAt(q)], bq=gpBeatQ(B), s=B.q0+Math.floor((q-B.q0)/bq+1e-9)*bq;
@@ -89,8 +94,3 @@ addEventListener('pagehide',()=>{if(st.gp) gpKeepPlace();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.gp) gpKeepPlace();});
 
 
-// ---------- listening to your takes (Evan approved the plan https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB, 2026-12-14) ----------
-// With Record takes on, every Play on the highway records the guitar from the input and channel picked in Listen. The take is
-// kept in this browser only (IndexedDB fretmap-takes) as Opus, encoded by the browser's own AudioEncoder in an Ogg file of our
-// own making. While it records, Spotify's Basic Pitch (Apache-2.0, 0.9 MB) runs in a worker on 2-second windows; when you stop,
-// its onsets are matched to the notes the highway queued (gpQueue → lsExpect, on the audio clock), and each note gets a mark:

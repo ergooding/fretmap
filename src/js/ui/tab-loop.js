@@ -1,3 +1,8 @@
+// ---------- loop a section of the tab ----------
+// Drag the gold edges at either end of the tab to choose a section; Play then repeats only those notes.
+// The loop belongs to the tab it was drawn on: a new line (a new key, pattern or box) clears it.
+const loopOn=()=>!!(st.loop&&st.loop.seq===st.seq&&st.loop.b<st.seq.length);
+const loopEnd=()=>loopOn()?st.loop.b+1:st.seq.length;
 const tabCols=()=>{const el=document.getElementById('tab'); return el?[...el.querySelectorAll('.tcol')]:[];};
 function colEdges(){ // the left edge of each column, and of the end of the tab, measured inside .tabin; edges sit midway in the gaps
   const C=tabCols(); if(!C.length) return [];
@@ -74,8 +79,3 @@ document.addEventListener('keydown',e=>{ // arrow keys move a focused edge one n
 document.addEventListener('click',e=>{if(e.target.closest('[data-lp="clear"]')){st.loop=null; drawLoop(); const el=document.getElementById('tab'); if(el&&!st.playing) el.scrollLeft=0;}});
 window.addEventListener('resize',()=>drawLoop());
 function logReady(){try{return !!LOG;}catch(e){return false;}}
-// ---------- the chord builder: where the root sits, then a chord on that root, then a voicing in that spot ----------
-// Explore keeps one on the page, with step 1 on the big neck. Drill's progression builder opens one in a pop-up, a bar at a time.
-const CB_TYPES=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['maj7',[0,4,7,11]],['m7',[0,3,7,10]],['sus2',[0,2,7]],['sus4',[0,5,7]],['add9',[0,2,4,7]],
- ['6',[0,4,7,9]],['m6',[0,3,7,9]],['9',[0,2,4,7,10]],['7sus4',[0,5,7,10]],['m7♭5',[0,3,6,10]],['°7',[0,3,6,9]],['°',[0,3,6]],['+',[0,4,8]],['5',[0,7]]];
-// the names a shape is checked against, so a shape is only offered when it reads as the chord picked (a G6 that is really Em7/G isn't)

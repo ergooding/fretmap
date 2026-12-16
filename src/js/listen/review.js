@@ -1,3 +1,8 @@
+// ---- reviewing a take: marks on the highway and the tab, a result per bar, play it back against the highway
+async function lsView(id,fresh){ // id null hides the marks
+  if(!id){ LS.view=null; LS.R=null; lsShow(); return; }
+  const m=LS.metas.find(x=>x.id===id)||(await lsLoad()).find(x=>x.id===id); if(!m){LS.view=null; lsShow(); return;}
+  LS.view=m; LS.R=m.cand&&m.src!=='jam'?lsMatch(m,m.lat||lsLat()||null):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
   if(LS.R&&fresh){ const full=lsFullPass(m); if(full) LS.pass=full; } // the last whole pass
   lsShow(); if(gpOn()) gpDraw(); if(lsDrillOn()) lsTabMarksD(); if(dhOn()) dhDraw();
 }
@@ -60,8 +65,3 @@ function lsPbFrame(){ const P=LS.pb; if(!P) return; const m=LS.view, g=st.gp; co
 function lsPbStop(){ const P=LS.pb; if(!P) return; LS.pb=null; st.dhPbQ=null; clearInterval(P.timer); cancelAnimationFrame(P.raf); try{P.src.onended=null; P.src.stop();}catch(e){} try{P.you.disconnect(); P.file.disconnect();}catch(e){} lsShow(); }
 const lsMix=()=>saved.lsMix==null?25:+saved.lsMix;
 function lsMixSet(v){ saved.lsMix=+v; const P=LS.pb; if(P){P.you.gain.value=Math.min(1,(100-v)/50); P.file.gain.value=Math.min(1,v/50);} }
-// ---- what you see: the Listen fold in the highway's left panel, the take's line in the play bar, the suggestion
-function lsStatus(){ // the note reader's state, in words
-  if(LS.wState==='ready') return `Ready${LS.backend?` (${LS.backend==='wasm'?'WebAssembly':LS.backend})`:''}. Runs in this browser.`;
-  if(LS.wState==='loading') return `Getting the note reader: ${LS.wPct}% of about 2.4 MB, once.`;
-  if(LS.wState==='error') return `The note reader didn’t load: ${LS.wErr}. Takes are still recorded; they’ll be checked when it loads.`;

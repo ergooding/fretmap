@@ -1,3 +1,8 @@
+// ---- arpeggios: the notes of one chord played one at a time, grouped under a band in the chord's color. The rule errs on the
+// side of not grouping, so a run or a melody is never boxed: at least 3 single notes in a row under one chord name, every
+// one a tone of that chord, together 3 different tones of it, across at least 3 strings, with at most one half or whole
+// step between neighbours (arpeggios skip, runs step). A rest, a note outside the chord, a second step, two notes at once
+// or the chord changing ends it.
 function gpArpFind(ev,chords,end,midiOf){ // ev: {q0, q1, notes}; chords: {q, name} or {q, none}, in order
   const out=[];
   chords.forEach((c,i)=>{ if(c.none) return; const P=parseChord(c.name); if(!P) return;
@@ -17,8 +22,3 @@ function gpArpFind(ev,chords,end,midiOf){ // ev: {q0, q1, notes}; chords: {q, na
     close(); });
   return out;
 }
-// ---- a simplified accompaniment (Evan, 2026-12-13): the chords named above the highway, as a part of their own to play
-// along with the recording. Roots (the bass note: the root, or the note after a slash), power chords (root and 5th, the
-// octave where it fits; a chord with a ♭5 or ♯5 keeps it) or strummed chords (a full shape with the bass note lowest, every
-// tone in it; a 7th, 6th or 9th chord may leave out its perfect 5th). One strike on every beat (a dotted quarter in 6/8),
-// and on each chord change. The song's bars, repeats and tempo changes are the file's own, so it follows the recording.

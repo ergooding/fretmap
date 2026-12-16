@@ -1,3 +1,8 @@
+// ---- progress queries over the practice log, worked out here
+function tuSkillMatch(id,f){ if(!f) return true; const sk=LOG.skills[id]; f=String(f).toLowerCase(); return id.toLowerCase().includes(f)||!!(sk&&sk.name&&sk.name.toLowerCase().includes(f)); }
+function tuPractice(x){
+  x=x||{}; const what=x.what, days=Math.max(1,+x.days||(what==='stale'?14:60)), since=now()-days*864e5, E=tuEntries().filter(e=>tuSkillMatch(e.skill,x.about));
+  const nm=id=>(LOG.skills[id]||{}).name||id;
   if(what==='recent'){ const L=TUH.links||{};
     const conv=c=>{const h=tuHist().filter(h=>h.c===c&&h.k==='said'); const n=h.filter(h=>h.note).map(h=>h.note); return n.length?n.slice(-2).join('; '):h.length?`talked about: ${h[h.length-1].x.slice(0,80)}`:'';};
     return {entries:E.slice(-15).reverse().map(e=>({id:e.id,result:tuEntryText(e),...(L[e.id]?{conversation:L[e.id],talk:conv(L[e.id])}:{})})),
@@ -35,8 +40,3 @@ function tuNotesHere(){ // takeaways from earlier conversations about what's ope
   const N=tuHist().filter(h=>h.k==='said'&&h.note&&h.c!==st.tu.cid&&h.about&&(a.file&&h.about.file===a.file||a.song&&h.about.song===a.song||!a.file&&a.skill&&h.about.skill===a.skill));
   return N.length?N.slice(-6).map(tuNoteLine):null;
 }
-// ---- search by meaning (Evan chose an in-browser model, 2026-12-13): off until turned on in the tutor's settings. Then
-// transformers.js (jsDelivr) and a small sentence model (Hugging Face, about 23 MB) are fetched once, cached by the browser,
-// and run here; nothing the player writes leaves the browser for this. Each exchange's text becomes a vector kept in
-// IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
-const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;

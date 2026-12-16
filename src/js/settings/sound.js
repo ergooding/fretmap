@@ -1,3 +1,8 @@
+// ---- Sound and backing
+function setSoundHTML(){
+  const nud=Object.entries(saved.gpSync||{}).filter(([,S])=>S&&((+S.off||0)||Object.values(S.from||{}).some(v=>+v)));
+  const nm=k=>{const sid=gpSongOf(k), sk=sid&&LOG.skills[sid]; return sk?sk.name:k;};
+  const ms=v=>`${v>0?'+':''}${v} ms`;
   return `<div class="scard">
     ${setRow('Sound',setSw('sound',saved.sound,'Sound'),setTag('Also the speaker in the top bar'))}
     ${setRow('Click',setSw('dtog',D.click,'Click','click'),setTag('Also in Drill ⚙'))}
@@ -9,8 +14,3 @@
 }
 // ---- Tutor: the tutor's own settings form, handled by its own click handler (tuClick)
 function setTutorHTML(){ return `<div class="scard stutor">${tuSetHTML()}</div>`; }
-// ---- Sync and storage
-function setDataHTML(){
-  if(st.gpFiles===undefined) gpFilesLoad().then(()=>{ if(st.setOn&&setSec()==='data') setRender(); });
-  const F=st.gpFiles||[], mb=x=>x>=1048576?`${(x/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(x/1024))} KB`, cap=(saved.lsCap||LS_CAP_MB)*1048576;
-  return `<div class="scard"><h3>Gist sync and backup</h3>${syncHTML()}</div>

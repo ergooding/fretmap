@@ -1,3 +1,8 @@
+// ---- Drill's takes (Evan, 2026-12-16: the drills that aren't tabs get takes too). Drill's own clock: each note as schedule()
+// queues it; q = quarters from the line's start, u = its bar, p = the pass (a new line or a fresh pass adds one), k = the step.
+// Strings are kept as the highway counts them (1 = high e), so the matcher, the marks and the tutor read Drill's takes the same way.
+function lsDrillOn(){return st.mode==='drill'&&!gpView();}
+function lsDrillTake(){try{ return LS.take&&LS.take.src==='drill'?LS.take:null; }catch(e){ return null; }} // safe before LS exists
 function lsNewTakeD(){ const sk=skillNow();
   return {id:rid('k'),g:null,src:'drill',at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:1,u0:null,
     fid:null,file:sk.name,ti:0,track:'',acc:'',tab:false,skill:sk.id,lk:'drill:'+sk.id+(loopOn()?`:${st.loop.a}-${st.loop.b}`:''),loop:null,lq:null,bars:null,pct:100,bpm:saved.bpm,lat:lsLat(),inp:lsInKey(),eidsD:[]};
@@ -69,8 +74,3 @@ async function lsEnd(who){
   LS.busy=null; if(T.src==='jam'){ jmDone(meta); return; }
   if(T.src==='drill'?lsDrillOn()&&meta.skill===skillNow().id:gpOn()&&st.gp===g) lsView(meta.id,true); else lsShow();
 }
-// ---- matching what was heard to what the highway played (pure: the take's record in, a mark for every note out)
-function lsMatch(meta,lat){
-  const guess=lat==null?lsLatGuess(meta):null; if(guess!=null) lat=guess; // lat null = the input has none: the take's own offset
-  const exp=meta.exp.map((x,i)=>({i,t:x[0],q:x[1],s:x[2],f:x[3],m:x[4],ch:x[5],d:x[6],fl:x[7],bt:x[8],p:x[9],u:x[10]})), off=(lat||0)+LS_BP_OFF;
-  const gate=meta.lvl==null?-1e9:meta.lvl-LS_GATE, C=(meta.cand||[]).filter(c=>c[4]==null||c[4]>=gate).map((c,j)=>({j,m:c[0],t:c[1]-off,s:c[2]/100,k:c[3],used:false}));

@@ -1,3 +1,8 @@
+// ---- a file (or tab exercise) on the fretboard (Evan, 2026-12-16): View: Fretboard in the bar over it (saved.gView). The Drill neck
+// lights the notes sounding at the now line (degree colors, Dots show's labels, finger colors when on) and fades the next beat's
+// notes in; about 7 frets follow them. The strip, the bar line, the notation and tab (with a take's marks), the play bar, Listen
+// and the left panel are the highway's own. Drawn only when what sounds changes (g.gvKey); clicks on the neck do nothing here.
+function gvNeck(){ return st.mode==='drill'&&gpView()&&saved.gView==='neck'&&!!(st.gp&&st.gp.song); }
 function gvDraw(){
   const g=st.gp; if(!g||!g.ev) return; gpSheet();
   const now=[], nx=[]; let nq=null;
@@ -15,8 +20,3 @@ function gvDraw(){
     if(!A){dot(c,null); continue;} const n=A.n, iv=gpIv(n);
     dot(c,n.dead?{t:'×',cls:'mute'+(A.nx?' faint':'')}:{t:gpLabel(n),c:FG?gpFgCol(n):COL[iv],cls:(iv===0&&!FG?'root':'')+(gpOut(iv)&&!FG?' outk':'')+(A.nx?' faint':'')}); }
 }
-// ---------- drawing ----------
-function gpDraw(){ if(!gpOn()) return; drawBoard(); gpHighway(); gpMarkBars(); }
-// zoom: the highway shows 1, 2, 4, 8 or 16 bars after the now line (saved.gpZoom)
-const GP_ZS=[1,2,4,8,16], gpZoom=()=>GP_ZS.includes(saved.gpZoom)?saved.gpZoom:4;
-function gpGeom(W){const g=st.gp, NOW=Math.min(220,W*.2), PX=(W-NOW)/(gpZoom()*(g.barQ||4)); return {NOW,PX,q0:g.cur-NOW/PX,q1:g.cur+(W-NOW)/PX};}

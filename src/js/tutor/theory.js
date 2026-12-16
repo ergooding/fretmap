@@ -1,3 +1,8 @@
+// ---- the theory behind a song's chords, worked out here (Evan, 2026-12-14: a "why does this song work" question gets an
+// explanation from first principles, so the tutor needs the facts: the key, its chords, what the song takes from it and how it moves)
+const TU_NATMIN=[0,2,3,5,7,8,10], TU_TRI={'4,7':'','3,7':'m','3,6':'dim','4,8':'aug'}, TU_SEV={'4,7,11':'maj7','4,7,10':'7','3,7,10':'m7','3,6,10':'m7♭5','3,6,9':'dim7'};
+const TU_ROLE={maj:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with I)','away (predominant)','tension (dominant: pulls to I)','close to home (tonic family: two notes shared with I)','tension (dominant: pulls to I)'],
+  min:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with i)','away (predominant)','tension (dominant; the minor v pulls less than a major V)','away (predominant)','tension (subtonic: leads back to i in rock and folk)']};
 const TU_COLOR={maj:{1:'♭2, the note of Phrygian',3:'♭3, borrowed from the parallel minor',6:'♯4, the note that makes Lydian',8:'♭6, borrowed from the parallel minor',10:'♭7, the note that makes Mixolydian'},
   min:{1:'♭2, the note that makes Phrygian',4:'3, borrowed from the parallel major',6:'♯4 (or ♭5)',9:'6, the note that makes Dorian',11:'7, the raised 7th of harmonic minor'}};
 const TU_MOVE=['stays put','moves up a half step','moves up a whole step','moves up a minor 3rd','moves up a major 3rd','moves up a 4th (or down a 5th)','moves a tritone','moves down a 4th (or up a 5th)','moves down a major 3rd','moves down a minor 3rd','moves down a whole step','moves down a half step'];
@@ -123,8 +128,3 @@ function tuDraftOps(ops){
     res.push({op:o&&o.op,...r}); }
   return {results:res,draft:tuDraftView(st.tu.draft)};
 }
-// ---- tabs from the song, for the tutor to simplify into stepping stones: the open track's bars as tab text, and transforms
-// done in code (on the beat, one note at a time, no bends or slides) so a simplified version is always a true one
-const TAB_PIECES=[[3840,'1'],[2880,'2.'],[1920,'2'],[1440,'4.'],[1280,'2t'],[960,'4'],[720,'8.'],[640,'4t'],[480,'8'],[360,'16.'],[320,'8t'],[240,'16'],[180,'32.'],[160,'16t'],[120,'32']];
-function tabLen(d){ // ticks as lengths that add up to it, greedy, or null
-  const out=[]; let r=Math.round(d), guard=0; while(r>0&&guard++<20){const p=TAB_PIECES.find(([v])=>v<=r+1&&(r-v===0||r-v>=120||Math.abs(r-v)<=1)); if(!p) return null; out.push(p[1]); r-=p[0]; if(Math.abs(r)<=1) r=0;} return r===0?out:null;
