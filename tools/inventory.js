@@ -462,6 +462,11 @@ function main() {
     console.log(JSON.stringify({ name: n, ...c }, null, 1)); return;
   }
   if (arg === '--report') { report(d); return; }
+  // every script file is whole: it parses alone inside a function (start.js opens the wrapper, boot.js closes it)
+  const torn = files().filter(f => f.endsWith('.js') && f !== 'js/start.js' && f !== 'js/boot.js').filter(f => {
+    try { acorn.parse('(function(){' + read(f) + '\n})', { ecmaVersion: 'latest', sourceType: 'script' }); return false; } catch (e) { return true; }
+  });
+  if (torn.length) { console.error('inventory: these src files do not parse on their own (a cut inside a function or a block?): ' + torn.join(', ')); process.exit(1); }
   const bad = check(old, d);
   if (bad.length) {
     console.error('inventory: features.json and the code disagree (catalog a new part, or drop one that is gone, then node tools/inventory.js --write):');
@@ -500,4 +505,4 @@ function report(d) {
 }
 
 if (require.main === module) main();
-module.exports = { extract, derive };
+module.exports = { extract, derive, stringify };

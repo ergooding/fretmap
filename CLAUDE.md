@@ -43,6 +43,8 @@ highway. `README.md` describes every feature from the player's side; keep it in 
     review, panel), `js/jam/` (jam, read, record, panel), `js/tutor/` (26 files, tutor.js to pills.js),
     `js/settings/` (page, audio-input, sound, sync, display), `js/boot.js` (`window.__fretDebug`, start-up, the wrapper's end).
   - A new section gets its own file, listed in `files.txt` where it runs; `node tools/where.js` finds anything.
+    `node tools/inventory.js` (in `npm test`) fails if a file doesn't parse on its own, so a file never starts or ends inside
+    a function or block.
 - `features.json` is the feature inventory, extracted from `src/` by `tools/inventory.js` (acorn, a dev dependency):
   layer 1 every top-level component with its part (the section header it sits under), calls, reads, assignments, effects
   and callers; layer 2 every plain literal table (keys, scales, tunings, patterns…); layer 3 the surfaces: tabs, `data-*`
