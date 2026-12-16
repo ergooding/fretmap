@@ -22,6 +22,17 @@ css/tutor.css
 css/settings.css
 css/jam.css
 js/app.js
+js/exercises/exercises.js
+js/explore/lock.js
+js/exercises/sessions.js
+js/exercises/start.js
+js/exercises/builder.js
+js/exercises/exercises-tab.js
+js/exercises/customize.js
+js/songs/songs-tab.js
+js/explore/song.js
+js/songs/songs-page.js
+js/app.1.js
 js/ui/glossary.js
 js/ui/history.js
 js/ui/tooltips.js
@@ -44,7 +55,7 @@ js/gp/playback.js
 js/gp/play-along.js
 js/gp/practice-log.js
 js/gp/others.js
-js/app.1.js
+js/app.2.js
 js/gp/fretboard-view.js
 js/gp/drawing.js
 js/gp/notation.js
@@ -98,7 +109,8 @@ js/tutor/api.js
 js/tutor/dev-log.js
 js/tutor/column.js
 js/tutor/pills.js
-js/app.2.js
+js/practice/song-loop.js
+js/practice/tab-exercise.js
 js/settings/page.js
 js/settings/audio-input.js
 js/settings/sound.js
