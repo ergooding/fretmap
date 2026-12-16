@@ -335,7 +335,7 @@ Settings text must stay generic, never about this rig (Evan).
 
 Plan Evan approved 2026-12-14: https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB. Phases 1+2 are built (record a take of a
 Guitar Pro loop, analyse it after it stops, marks on the highway, a suggested result). Phase 3 (feed take summaries to the
-tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (just before the GP-files-as-songs block), all `ls*`.
+tutor) and live marks are NOT built yet; drills got takes 2026-12-16 (see "Views and Drill's takes"). Block `// ---------- Listen` (just before the GP-files-as-songs block), all `ls*`.
 
 - Panel: `lsPanelHTML` in `gpBuilderHTML` (fold `listen`): **Record takes** switch (`saved.lsRec`), one line with the input,
   channel and latency and a **Settings ›** chip (action `gplsset`), the level meter (`lsMeter`, dB −54..0; one bar for a mono
@@ -398,6 +398,32 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   pinned to 4.22.0; model files cached in `node_modules/.cache/fretmap-listen`).
 - Real-browser check: Playwright + Chrome with a fake getUserMedia (a MediaStreamDestination fed by a synth); routes
   jsDelivr to local node_modules files. Not yet checked: Evan's real input, his latency, distorted patches, CPU load.
+
+## Views and Drill's takes (Evan, 2026-12-16)
+
+Evan: non-tab drills get the automatic takes, and any drill can be toggled between the highway and the fretboard with the
+surroundings at parity. Rule kept: the toggle swaps only the centre display; each context keeps its own surroundings (Drill's rows,
+tab, loop, ramp, timer, results; a file's header, strip, Track/Others/Simplify, Listen).
+
+- Drill's takes (block `// ---- Drill's takes`, `ls*D`): `lsBeginD` from `startMet`, `lsEndD` from `stopMet`/`pauseMet`; `lsExpD(t,k)`
+  is called where `schedule`/`pschedule` queue each step. A take has `src:'drill'`, `skill` = `skillNow().id`, `eidsD` (every run logged
+  during it, pushed in `logStop`), pass = `T.pass` (+1 in `passEnd` and in `regen` while playing). exp rows gain a 12th field, the step k;
+  q = `lsQD(k)` (quarters from the line's start), u = its bar, strings 1 = high e. Strums: the strings `rstrum` sounds (up = top four),
+  chucks flagged dead (unsure). `lsBeginT` is the shared begin. `lsHere`, `lsTakesHere`, `lsPanelHTML`, `lsBarHTML`, `lsShow` and
+  `lsShowBar` branch on `lsDrillOn()`; Drill's Listen fold is appended to `builderHTML()` in `renderEx`; marks on Drill's tab:
+  `lsTabMarksD` (classes `lsk ok|early|late|miss|wrong` on the fret `<b>`); suggestion `lsSugD` on `cleanChip` (id `runres`).
+  `tuEntryText` adds `tuListenOf` for Drill runs; `tuListenBars`/`tuTiming` say "bar N of the line". Live tally `dTally` (#dtally);
+  Drill keys: C = Clean (`canClean`), + − zoom when `dhOn()`.
+- Drill on the highway (block `// ---- Drill on the highway`, `dh*`): `saved.dView==='hw'`, `viewSeg()` (action `dview`) in the desktop
+  toolbar and the phone ⚙ sheet. `dhSong` makes a tab-shaped song from `st.seq` (`dhNotes`; two passes when `dhSameNext()`), `dhGet`
+  builds it with `gpBuild` into `st.dh` (`drill:true, tab:true, off:true`, so `gpView()` stays false), `dhDraw` points `st.gp` at it and
+  calls `gpHighway` (labels via a temporary `saved.gplab`: notes, `fing` = finger numbers, else key degrees). The place is `dhCur()`
+  from `st.dhAt` (set in `draw()` per step and count). `gpHighway` and `gpMarkBars` defer to it while `dhOn()`; a capture listener on
+  `.neck-box` swallows pointer/wheel on the highway canvases (they'd move a file) except Ctrl+wheel zoom. `#hwh` = `dhHwhHTML`.
+- A file or tab exercise on the fretboard (`gv*`): `saved.gView==='neck'`, seg `gpview` in `gpHwhHTML`. `gvNeck()`; class `gpn` on
+  `.neck-box` (with `gp`) shows the neck in the highway's place (CSS `order`); `gvDraw` (called by `gpHighway`) lights the notes at
+  `g.cur` and fades the next beat's (`faint`), redrawing only when `g.gvKey` changes. Neck clicks do nothing then.
+- Tests: tests/listen.js "drill …", "view: …" and "file view: …" checks.
 
 ## Settings page
 
