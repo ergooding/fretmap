@@ -98,16 +98,17 @@ function reacher() {
   for (const f of files().filter(f => f.endsWith('.js'))) {
     const t = fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8').replace(/\r\n/g, '\n'), at = script.indexOf(MARK(f) + t.slice(0, 40), from); // not more: the test page adds a line before the wrapper's end
     if (at < 0) throw new Error('env.js: the page script does not hold src/' + f);
-    segs.push([j, at + MARK(f).length - j]); j += t.length; from = at + 1;
+    segs.push([j, at + MARK(f).length - j, at, f]); j += t.length; from = at + 1;
   }
+  const fileAt = o => { let k = -1; for (let i = 0; i < segs.length && segs[i][2] <= o; i++) k = i; return k < 0 ? null : 'src/' + segs[k][3]; }; // the src file a page offset is in
   const off = p => { let k = 0; while (k + 1 < segs.length && segs[k + 1][0] <= p) k++; return p + segs[k][1]; };
   const spans = Object.values(x.comps).filter(c => (c.kind === 'fn' || c.kind === 'class') && c.node).map(c => [off(c.node.start), off(c.node.end), c.name]).sort((a, b) => a[0] - b[0]);
   const find = (a, b) => { let lo = 0, hi = spans.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (spans[m][0] <= a) { k = m; lo = m + 1; } else hi = m - 1; } return k >= 0 && b <= spans[k][1] ? spans[k][2] : null; };
   return {
     async start() { await post('Profiler.enable'); await post('Profiler.startPreciseCoverage', { callCount: true, detailed: false }); },
-    async take() { // the components that ran since the last take
-      const { result } = await post('Profiler.takePreciseCoverage'), ran = new Set();
-      for (const sc of result) { if (!/^https?:\/\//.test(sc.url)) continue; for (const f of sc.functions) { const r = f.ranges[0]; if (r.count > 0) { const n = find(r.startOffset, r.endOffset); if (n) ran.add(n); } } }
+    async take() { // the components that ran since the last take (and ran.files: the src files they are in)
+      const { result } = await post('Profiler.takePreciseCoverage'), ran = new Set(); ran.files = new Set();
+      for (const sc of result) { if (!/^https?:\/\//.test(sc.url)) continue; for (const f of sc.functions) { const r = f.ranges[0]; if (r.count > 0 && r.startOffset > 0) { const n = find(r.startOffset, r.endOffset); if (n) ran.add(n); const fl = fileAt(r.startOffset); if (fl) ran.files.add(fl); } } }
       return ran;
     },
   };
@@ -120,19 +121,23 @@ function suite(name) {
   const api = {
     // opt.reach: the check only shows its entries run without error (a sweep), so they count as reached, not proved
     check(title, covers, fn, opt = {}) { checks.push({ title, covers, fn, reach: !!opt.reach }); },
+    titles: () => checks.map(c => c.title),
     async run({ reach } = {}) { // reach: also collect the components each passing check ran
-      const covered = new Set(), reached = new Set(), R = reach ? reacher() : null;
-      if (R) await R.start();
+      const covered = new Set(), reached = new Set(), R = reach ? reacher() : null, tags = {}; // tags: each check's title → the src files it ran
+      const pick = process.env.CHECKS ? new Set(JSON.parse(fs.readFileSync(process.env.CHECKS, 'utf8'))) : null; // CHECKS=file.json: only these titles (npm run test:changed)
+      let boot = new Set(); if (R) { await R.start(); const B = page(); await new Promise(r => setTimeout(r, 300)); boot = await R.take(); B.close(); } // boot: what any page runs at start-up
       for (const c of checks) {
         if (process.env.ONLY && !c.title.includes(process.env.ONLY)) continue; // ONLY=words: run just the checks whose title has them
+        if (pick && !pick.has(c.title)) continue;
         if (R) await R.take(); // drop what ran before this check
         const fails = [];
         const ok = (cond, what, detail) => { n++; if (!cond) fails.push(what + (detail === undefined ? '' : ': ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)))); };
         try { await c.fn(ok); } catch (e) { fails.push('threw ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); }
         if (fails.length) { bad += fails.length; console.log('FAIL ' + c.title + '\n  ' + fails.slice(0, +(process.env.SHOW||8)).join('\n  ') + (fails.length > 8 ? '\n  … and ' + (fails.length - 8) + ' more' : '')); }
-        else { c.covers.forEach(x => (c.reach ? reached : covered).add(x)); if (R) for (const k of await R.take()) reached.add('c:' + k); }
+        else c.covers.forEach(x => (c.reach ? reached : covered).add(x));
+        if (R) { const ran = await R.take(); tags[c.title] = [...ran].filter(k => !boot.has(k)).sort(); if (!fails.length) for (const k of ran) reached.add('c:' + k); }
       }
-      return { bad, n, covered, reached };
+      return { bad, n, covered, reached, tags, boot: [...boot].sort() };
     },
   };
   return api;

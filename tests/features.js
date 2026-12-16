@@ -1318,11 +1318,14 @@ S.check('the notation: each key and mode has its parent major\'s key signature, 
 });
 
 async function main() {
+  if (process.argv.includes('--list')) { console.log(JSON.stringify(S.titles())); return; } // every check's title (tools/tags.js)
   P = page();
   await wait(200);
   if (P.errs.length) console.log('page errors at start: ' + P.errs.join(' | '));
-  const cov = !process.env.NOREACH && (['--reach', '--mark'].some(a => process.argv.includes(a)) || process.argv.some(a => a.startsWith('--gaps'))); // NOREACH=1: gaps of the named entries only, fast // V8 coverage makes the run about 4 times slower
-  const { bad, n, covered, reached } = await S.run({ reach: cov });
+  const tagOut = (process.argv.find(a => a.startsWith('--tags=')) || '').slice(7); // --tags=file.json: each check's src files, from coverage
+  const cov = !process.env.NOREACH && (['--reach', '--mark'].some(a => process.argv.includes(a)) || !!tagOut || process.argv.some(a => a.startsWith('--gaps'))); // NOREACH=1: gaps of the named entries only, fast // V8 coverage makes the run about 4 times slower
+  const { bad, n, covered, reached, tags, boot } = await S.run({ reach: cov });
+  if (tagOut) fs.writeFileSync(tagOut, JSON.stringify({ boot, checks: tags })); // each check's components beyond start-up
   P.close();
   // coverage against the catalog
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8'));
