@@ -10392,6 +10392,7 @@ How to write:
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
   - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
+  - To change the tempo of what's open (Drill's line or progression, or the Guitar Pro file or tab on the highway), call set_tempo: bpm for Drill (30 to 260), and ramp (0, 2, 4 or 8 bpm added after each full pass) if it should climb; for a file or tab, percent of its tempo (30 to 150), or bpm, which fretmap turns into the percent at the bar it's on. It applies straight away, even while playing, and the player sees it with Undo. Do it when the player asks for a tempo, or agrees to one you suggested; then say the new tempo in your reply as set_tempo gave it. The screen's tempo or speed is what's open now.
   - To write music out, add a line on its own: Staff: {"key":"A minor","time":"4/4","tempo":80,"bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"chord_names":["Am"],"notes":"A C D E G","degrees":["1","♭3","4","5","♭7"]} | <a few words>. fretmap draws it as standard notation with the tab under it (note values, beams, ties, the count under every note, chord names over the bars) in the neck's tuning. bars: 1 to 8, written as for a tab exercise ("<length>:<notes>", string 1 the highest; h, s, b1, ~, pm, =, x; a bar may start with its own time like "3/4 |"); every bar must add up to its time signature. key: a key like A minor, D Dorian or G; leave it out for the context's key. fretmap spells the notes in that key. notes (the note names written, each once) and degrees (in that key) are optional claims; give them when your text names notes or degrees, since fretmap refuses a line whose claim doesn't match what it writes. capo: 0 to 12. Use it to show a lick, a rhythm or how a line is counted; at most two a reply, and don't also write the tab as text.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
@@ -10656,7 +10657,9 @@ const TU_TOOLS_MORE=[
   {name:'recall',description:'Search your earlier conversations with the player (not this one), by matching words and, when the player has turned it on, by meaning: what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
     input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}},
   {name:'check_theory',description:'Check theory facts before you state them, without proposing a session: the same claims as propose_session (inScale, inPosition, interval, chord). fretmap answers which hold, worked out from the neck in the key at the top; state only those.',
-    input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}}];
+    input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}},
+  {name:'set_tempo',description:'Change the tempo of what Play plays now, straight away (also while playing): Drill\'s tempo in bpm (30 to 260) and its ramp (bpm added after each full pass: 0, 2, 4 or 8), or, with a Guitar Pro file or tab on the highway, its speed as percent of the file\'s tempo (30 to 150; bpm is turned into the percent at the bar it\'s on). fretmap checks the value, shows the player the change with an Undo button, and answers with the tempo before and after. Use it when the player asks for a tempo or agrees to one you suggested.',
+    input_schema:{type:'object',properties:{bpm:TU_INT,percent:TU_INT,ramp:{type:'integer',enum:[0,2,4,8]},why:{type:'string',description:'A few words the player sees beside the change, like "slower until the F change is clean".'}},required:['why']}}];
 function tuBarSpan(L){ const out=[]; for(const n of L){const r=out[out.length-1]; if(r&&n===r[1]+1) r[1]=n; else out.push([n,n]);} return out.map(([x,y])=>x===y?`${x}`:`${x}–${y}`).join(', '); } // [3,4,5,9] → 3–5, 9
 function tuChordTrack(other){ const g=st.gp, tr=gpTr(), c=gpChordTrack(other?{tracks:g.song.tracks.filter((t,i)=>i!==g.ti)}:g.song); return c?c.t:tr; } // the guitar that plays the chords (gpChordTrack, as the chord lane), other: never the open track
 function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name,fr,as,bar}]
@@ -10851,7 +10854,56 @@ function tabFromSong(a,b,simplify){
   return {from:`bars ${a}–${b} of ${tr.name||'the open track'}`,tempo:T.tempo,time:T.time,...(cn?{chord_names:cn,chords_from:ct.name||'the chord track'}:{}),tuning:gpTuneName(tr)+(tr.capo?`, capo ${tr.capo}`:''),bars:T.bars,...(errs.length?{left_out:errs}:{}),
     tab:tabAscii({...T,...(cn?{chords:cn}:{}),tuning:MIDI})};
 }
+// ---- the tempo (Evan, 2026-12-16: the tutor must be able to change the active tempo on a drill or tab). set_tempo changes
+// what Play plays now: Drill's bpm and ramp (saved.bpm, D.ramp), or the open file's or tab's speed (saved.gpSpeed) as the
+// play bar's − and + do. The column shows the change with Undo (st.tu.tempo) for as long as the same thing is open.
+function tuTempoNow(){ // what Play plays now, and its tempo
+  if(gpView()){ const g=st.gp; return {k:'gp',file:g.name,tab:!!g.tab,base:gpBpm(Math.max(0,g.cur||gpStart())),speed:saved.gpSpeed,pct:gpPct(),sync:gpSyncOn()}; }
+  return {k:'drill',bpm:saved.bpm,ramp:D.ramp||0};
+}
+function tuTempoText(n){ return n.k==='gp'?`${n.pct}% of ${n.base} bpm (${Math.round(n.base*n.pct/100)} bpm)`:`${n.bpm} bpm${n.ramp?`, +${n.ramp} bpm a pass`:''}`; }
+function tuTempoPut(v){ // v: tuTempoNow()'s shape
+  if(v.k==='gp'){ const g=st.gp; if(!g) return; g.pend=null; saved.gpSpeed=v.speed; save();
+    if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;}} // as the play bar's − and +
+    render(); return; }
+  saved.bpm=v.bpm; D.ramp=v.ramp; save();
+  if(st.playing){const el=document.getElementById('bpmVal'); if(el) el.textContent=saved.bpm;} else render(); // playing: the next beat is at the new tempo, as with − and +
+}
+const tuTempoLive=()=>{const t=st.tu.tempo; if(!t) return false; const n=tuTempoNow(); return n.k===t.was.k&&(n.k!=='gp'||n.file===t.was.file);};
+function tuTempo(x){
+  const n=tuTempoNow(), has=k=>x[k]!=null&&x[k]!=='', nothing=' Nothing changed.';
+  if(!has('bpm')&&!has('percent')&&!has('ramp')) return {error:'Give bpm, percent or ramp.'+nothing};
+  if(has('bpm')&&has('percent')) return {error:'Give bpm or percent, not both.'+nothing};
+  for(const k of ['bpm','percent','ramp']) if(has(k)&&!Number.isInteger(+x[k])) return {error:`${k} must be a whole number.`+nothing};
+  let to;
+  if(n.k==='gp'){
+    const what=n.tab?'the tab':'the Guitar Pro file';
+    if(n.sync) return {error:`The player is playing along with a recording, so ${what} plays at the recording's speed (100%).`+nothing};
+    if(has('ramp')) return {error:`ramp is Drill's (bpm added after each pass). ${what[0].toUpperCase()+what.slice(1)} on the highway steps up with Clean in a session's song loop instead.`+nothing};
+    const pct=has('percent')?+x.percent:Math.round(100*(+x.bpm)/n.base);
+    if(!(pct>=30&&pct<=150)) return {error:`${what[0].toUpperCase()+what.slice(1)} plays at 30% to 150% of its tempo (${n.base} bpm at this bar, so ${Math.ceil(n.base*.3)} to ${Math.floor(n.base*1.5)} bpm); ${has('bpm')?`${x.bpm} bpm would be ${pct}%`:`${pct}% is outside that`}.`+nothing};
+    to={...n,speed:pct/100,pct};
+  } else {
+    if(has('percent')) return {error:'percent is for a Guitar Pro file or tab on the highway, and none is open; Drill\'s tempo is in bpm.'+nothing};
+    if(has('bpm')&&!(+x.bpm>=30&&+x.bpm<=260)) return {error:`Drill's tempo goes from 30 to 260 bpm; ${x.bpm} is outside it.`+nothing};
+    if(has('ramp')&&!RAMPS.some(r=>r[0]===+x.ramp)) return {error:`ramp is one of ${RAMPS.map(r=>r[0]).join(', ')} (bpm added after each pass).`+nothing};
+    to={...n,bpm:has('bpm')?+x.bpm:n.bpm,ramp:has('ramp')?+x.ramp:n.ramp};
+  }
+  const from=tuTempoText(n), now=tuTempoText(to), why=String(x.why||'').trim().slice(0,120), where=n.k==='gp'?(n.tab?'the tab':n.file):'Drill';
+  const s=gpLoopS(), sess=n.k==='gp'&&s?`The session's ${s.tab?'tab':'song loop'} goes from ${s.from}% to ${s.to}%, ${s.step}% faster after each Clean stretch from the speed played.`:n.k==='drill'&&st.ex&&st.ex.goal?`This session step's goal is ${st.ex.goal} bpm.`:'';
+  if(from===now) return {done:false,now,where,note:'Already at that tempo; nothing changed.'};
+  tuTempoPut(to); const T=st.tu; T.tempo={was:{...n},say:`${where}: ${from} → ${now}`};
+  T.msgs.push({who:'note',t:`The tutor changed the tempo of ${where}: ${from} → ${now}${why?` (${why})`:''}. Undo is below.`});
+  tuLog({kind:'tempo',where,from,to:now,why});
+  return {done:true,where,was:from,now,playing:n.k==='gp'?!!(st.gp&&st.gp.playing):!!st.playing,...(sess?{session:sess}:{}),note:'The player sees the change in your column with an Undo button, and on the play bar.'};
+}
+function tuTempoUndo(){
+  const T=st.tu, t=T.tempo; if(!t) return; const live=tuTempoLive(); T.tempo=null; if(!live) return; // something else is open now
+  const now=tuTempoText(tuTempoNow()); tuTempoPut(t.was); const back=tuTempoText(tuTempoNow());
+  T.msgs.push({who:'note',t:`Tempo put back: ${back}.`}); tuLog({kind:'player',action:'undid the tempo change',from:now,to:back});
+}
 function tuRunTool(b){
+  if(b.name==='set_tempo'){ try{return tuTempo(b.input||{});}catch(e){return {error:`fretmap failed running set_tempo: ${e.message}`};} } // the open tab's own speed, so before the song file is swapped in
   const g0=st.gp; if(g0&&g0.tab) st.gp=g0.keep||null; // the song's facts come from the song file, even while a tab is on the highway
   try{ const x=b.input||{};
     if(b.name==='song_info') return tuSongInfo(x);
@@ -10885,7 +10937,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=22, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=23, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -11158,6 +11210,7 @@ function tuRender(){
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+    ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
     <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
@@ -11203,6 +11256,7 @@ const tuClick=e=>{
     case 'view': tuPgGo(b.dataset.j); return;
     case 'cx': tuPillAct(b); break;
     case 'vback': tuPgBack(); return;
+    case 'tundo': tuTempoUndo(); break;
     case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
@@ -11628,7 +11682,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.me
 window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
-Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuTempo,tuTempoNow,tuTempoUndo,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

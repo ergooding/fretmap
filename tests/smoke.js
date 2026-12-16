@@ -556,6 +556,29 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }
+  // the tutor sets the tempo (Evan, 2026-12-16): Drill's bpm and ramp, a file's or tab's speed, checked, shown with Undo
+  { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const run=input=>X.tuRunTool({name:'set_tempo',input});
+    ok(X.TU_TOOLS_MORE.some(t=>t.name==='set_tempo')&&/call set_tempo/.test(X.tuSystem()),'tempo: the tutor is given set_tempo and told how to use it');
+    click(d.querySelector('[data-mode=drill]')); X.tuShow(true); X.saved.bpm=80; X.D.ramp=0;
+    let r=run({bpm:72,why:'slower until clean'});
+    ok(r.done&&X.saved.bpm===72&&r.was==='80 bpm'&&r.now==='72 bpm'&&d.getElementById('bpmVal').textContent==='72','tempo: Drill set to 72 bpm, on the play bar too',JSON.stringify(r));
+    X.tuRender(); const T=d.getElementById('tutor');
+    ok(/Tempo set by the tutor: Drill: 80 bpm → 72 bpm/.test(T.textContent)&&/slower until clean/.test(T.textContent)&&T.querySelector('[data-tu=tundo]'),'tempo: the change and Undo show in the column',T.textContent.slice(-400));
+    ok(/30 to 260/.test(run({bpm:300,why:'x'}).error||'')&&X.saved.bpm===72,'tempo: Drill refuses 300 bpm and keeps its tempo');
+    ok(/bpm/.test(run({percent:80,why:'x'}).error||'')&&/whole number/.test(run({bpm:70.5,why:'x'}).error||'')&&/one of 0, 2, 4, 8/.test(run({ramp:3,why:'x'}).error||''),'tempo: percent, fractions and odd ramps refused in Drill');
+    click(T.querySelector('[data-tu=tundo]')); ok(X.saved.bpm===80&&!d.querySelector('#tutor [data-tu=tundo]')&&/Tempo put back: 80 bpm/.test(d.getElementById('tutor').textContent),'tempo: Undo puts 80 bpm back',X.saved.bpm);
+    r=run({bpm:60,ramp:4,why:'climb'}); ok(r.done&&X.saved.bpm===60&&X.D.ramp===4&&r.now==='60 bpm, +4 bpm a pass','tempo: Drill tempo and ramp together',JSON.stringify(r));
+    X.tuRender(); click(d.querySelector('#tutor [data-tu=tundo]')); ok(X.saved.bpm===80&&X.D.ramp===0,'tempo: Undo puts the ramp back too');
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); await wait(30); X.saved.gpSpeed=0.7; const b0=X.saved.bpm;
+    const n=X.tuTempoNow(); ok(n.k==='gp'&&n.pct===70,'tempo: with a file open, the highway speed is the tempo',JSON.stringify(n));
+    r=run({percent:85,why:'faster'}); ok(r.done&&X.saved.gpSpeed===0.85&&X.saved.bpm===b0,'tempo: file speed set to 85%, Drill untouched',JSON.stringify(r));
+    const want=Math.round(n.base*0.6); r=run({bpm:want,why:'by bpm'}); ok(r.done&&Math.round(X.saved.gpSpeed*100)===60&&new RegExp(`^60% of ${n.base} bpm`).test(r.now),'tempo: bpm turned into the file\'s percent',JSON.stringify(r));
+    ok(/30% to 150%/.test(run({percent:200,why:'x'}).error||'')&&/Drill's/.test(run({ramp:4,why:'x'}).error||'')&&Math.round(X.saved.gpSpeed*100)===60,'tempo: 200% and a ramp refused on the highway');
+    X.tuRender(); click(d.querySelector('#tutor [data-tu=tundo]')); ok(X.saved.gpSpeed===0.85,'tempo: Undo on the highway puts the last speed back',X.saved.gpSpeed);
+    ok(!errs.length,'tempo errors',errs.join(' | ')); w.close(); }
   // page links: a reply's View lines become buttons that set the page, checked against fretmap's own lists; Back puts it back
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

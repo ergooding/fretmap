@@ -628,6 +628,12 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   names another key or mode, a degree the scale lacks, or {string,fret} notes. Bad lines get one retry in `tuCall` (with Shape
   lines). `tuPgGo` applies it (keeping `st.tu.back`, the player's setup before the first link) and `tuPgBack` restores it ("Back
   to where you were", `.tu-back`). Never the tuning. The screen sends `linksInYourLastReply` and `linkOpened`. smoke.js "page links".
+- Tempo (Evan, 2026-12-16: the tutor must be able to change the active tempo on a drill or tab; block `// ---- the tempo`). Tool
+  `set_tempo` {bpm, percent, ramp, why}, run first in `tuRunTool` (before the song file is swapped in for a tab). `tuTempoNow()`: with
+  `gpView()` the file's or tab's speed (`saved.gpSpeed`, 30-150% of `gpBpm` at the bar it's on; bpm is turned into that percent;
+  refused while playing along with a recording; no ramp), otherwise Drill's `saved.bpm` (30-260) and `D.ramp` (`RAMPS`). `tuTempoPut`
+  applies it like the play bar's − and + (live while playing). The column gets a note and a `.tu-back` bar with Undo (`st.tu.tempo`,
+  `tuTempoUndo`) while the same thing is open. TU_PROMPT_V 23. smoke.js "the tutor sets the tempo".
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written
