@@ -192,12 +192,28 @@ function mk(opts={}){
     const sug=d.querySelector('#runres .rg.sug'); ok(sug&&sug.dataset.v===m.sum.sug,'drill suggestion: a dashed outline on the result button',sug&&sug.outerHTML);
     { const tx=X.tuEntryText(X.lg.last); ok(/Listen's check of the take/.test(tx)&&/1 late/.test(tx)&&/bar \d+ of the line/.test(tx)&&!/undefined|NaN/.test(tx),'drill tutor: the run carries its take\'s check',tx); }
     ok(X.LS.byE.get(X.lg.last.id)===m.id,'drill history: the run links to its take');
+    // ---- the same drill on the highway (View: Highway): Drill's rows, play bar and take stay; the line scrolls on the highway
+    {const vb=d.querySelector('.toolbar [data-act=dview][data-v=hw]'); ok(vb&&vb.getAttribute('aria-pressed')==='false','view: the toggle under the neck, Fretboard first'); click(vb);}
+    ok(X.dhOn()&&!d.getElementById('hw').hidden&&d.getElementById('gpov').hidden&&!d.getElementById('hwh').hidden&&d.querySelector('.neck-box').classList.contains('gp'),'view: Highway shows the highway, not the whole-song strip');
+    ok(d.querySelector('#exhead [data-row]')&&d.getElementById('tab')&&d.querySelector('#pbar [data-act=play]')&&d.getElementById('lsbar')&&!d.getElementById('gphead').textContent.trim(),'view: Drill’s rows, tab, play bar and take line stay');
+    {const g=X.dhGet(), ns=g.ev.reduce((a,e)=>a+e.notes.length,0), want=notes.length*(X.dhSameNext()?2:1);
+     ok(g.drill&&ns===want&&g.ev[0].q0===notes[0].k/X.D.sub&&g.ev[0].notes[0].s===6-notes[0].n.s&&g.ev[0].notes[0].f===notes[0].n.f,'view: the highway holds Drill’s notes, step for step',JSON.stringify({ns,want}));
+     ok(g.bars.every(b=>b.q1-b.q0===4),'view: 4/4 bars');}
+    ok(/Bar 1 of \d+ · beat 1/.test(d.getElementById('dhWhere').textContent),'view: where on the line',d.getElementById('dhWhere').textContent);
+    {click(d.querySelector('[data-act=play]')); w.clearInterval(X.met.timer); const st0=w.__now; for(let i=0;i<120;i++){w.__now+=0.02; X.schedule(); w.__fretDebug.st.playing&&w.requestAnimationFrame;}
+     X.st.dhAt=null; const q0=X.dhCur(); X.st.dhAt={t:w.__now,q:2,q1:2.5}; w.__now+=0.1; const q1=X.dhCur();
+     ok(q1>2&&q1<=2.5,'view: the place moves on at the tempo between steps',JSON.stringify({q0,q1})); click(d.querySelector('[data-act=play]'));}
+    click(d.querySelector('.toolbar [data-act=dview][data-v=neck]')); ok(!X.dhOn()&&d.getElementById('hw').hidden&&!d.querySelector('.neck-box').classList.contains('gp'),'view: back to the fretboard');
     // a progression's strums: every string down, the top four up, a chuck not checked
     X.D.line='prog'; X.D.prog='pop'; X.D.plan='strum'; X.refresh(); X.regen(); await wait(10);
     const T2=await run(12), m2=X.lsMeta(T2), ch=m2.exp.filter(x=>x[5]>1);
     const downs=X.st.seq.filter(n=>n.chord&&X.stepKind(n.strum)!=='.'&&(n.down??n.k%2===0)), ups=X.st.seq.filter(n=>n.chord&&X.stepKind(n.strum)!=='.'&&!(n.down??n.k%2===0));
     ok(ch.length&&m2.exp.every(x=>x[2]>=1&&x[2]<=6),'drill record: strums are checked as chords',ch.length);
     ok(!ups.length||m2.exp.some(x=>x[9]===1&&x[5]<=4&&x[5]>1&&m2.exp.filter(y=>y[0]===x[0]).every(y=>y[2]<=4)),'drill record: an upstroke reaches the top four strings',JSON.stringify(ups.length));
+    {X.saved.dView='hw'; X.render(); const g=X.dhGet(), names=[...new Set(X.cur.prog.map(p=>p.ch.name))], lane=[...new Set(g.chords.filter(c=>!c.none).map(c=>c.name))];
+     ok(X.dhOn()&&g.ev.some(e=>e.notes.length>=4)&&names.every(n=>lane.includes(n)),'view: a progression on the highway, strums as chords, its chords named above',JSON.stringify({names,lane}));
+     const up=X.st.seq.findIndex(n=>n.chord&&X.stepKind(n.strum)!=='.'&&!(n.down??n.k%2===0)); if(up>=0){const e=g.ev.find(e=>Math.abs(e.q0-X.lsQD(up))<1e-6); ok(e&&e.notes.every(n=>n.s<=4),'view: an upstroke shows the top four strings',JSON.stringify(e&&e.notes.map(n=>[n.s,n.f])));}
+     X.saved.dView=''; X.render();}
     ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'drill: no bad text');
     ok(!errs.length,'drill errors',errs.join(' | ')); w.close(); }
 
