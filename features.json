@@ -2349,7 +2349,6 @@
     "28 saved settings the docs never name: best, cbFold, exlab, fcFr, fing, fkey, fmode, fsong, hits, labels, lkChg, lkFing, lkFlab, lkLock, lkSev, lkTri, lkTstr, lsIn, lsMix, quiz, rfree, rid, sound, streak, timer, total, weights, xtab.",
     "12 folds the docs never name: bshut, howto, jamhow, qall, tabtxt, tuctx, tuhist, tulog, tuvec, vbuilt, vdots, vshape.",
     "154 of 172 data-act actions are not named in CLAUDE.md or the README (the README names controls by label); features.json is now the list.",
-    "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists.",
-    "Regression suite: audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192 (tips.js and log.js fixed 2026-12-16)."
+    "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists."
   ]
 }
