@@ -153,7 +153,7 @@ S.check('the five positions of every key and mode hold the scale, low to high, i
   }
 });
 
-S.check('Explore: the neck shows every note of the scale and nothing else, each labelled with its degree or name, in every key and mode', ['tab:explore', 'a:mode:explore', 'c:renderBoard', 'c:render', 'c:focusChanged', 's:labels', 's:focus'], ok => {
+S.check('Explore: the neck shows every note of the scale and nothing else, each labelled with its degree or name, in every key and mode', ['tab:explore', 'a:mode:explore', 'c:renderBoard', 'c:drawBoard', 'c:relabelNeck', 'c:render', 'c:focusChanged', 's:labels', 's:focus'], ok => {
   const IVN = ['R', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
   // the focus bar's pickers, as a player changes them (Explore keeps its own degree choices in step through these)
   const pick = (id, v) => { const el = P.d.getElementById(id); el.value = String(v); el.dispatchEvent(new P.w.Event('change', { bubbles: true })); };
@@ -176,7 +176,8 @@ S.check('Explore: the neck shows every note of the scale and nothing else, each 
           if (!dot || !inScale) continue;
           const name = c.getAttribute('aria-label').split(', ').pop();
           if (pcOf(name) !== pc) wrong.push(`${s}/${f} named ${name}`);
-          // note names follow the key's spelling (noteName, checked above); the cell's aria-label uses plain names: see the findings
+          if (name !== P.in(`noteName(${pc})`)) wrong.push(`${s}/${f} spoken as ${name}, shown as ${P.in(`noteName(${pc})`)}`);
+          // note names follow the key's spelling (noteName, checked above), on the dot and in the cell's spoken name alike
           const want = labels === 'notes' ? P.in(`noteName(${pc})`) : M.n === 7 ? degLabel(truth, truth.indexOf(iv)) : IVN[iv];
           if (dot.textContent !== want) wrong.push(`${s}/${f} shows ${dot.textContent}, want ${want}`);
         }

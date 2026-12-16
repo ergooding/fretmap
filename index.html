@@ -2196,7 +2196,10 @@ let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, l
   if(window.ResizeObserver) new ResizeObserver(sizeDots).observe(neck); else addEventListener('resize',sizeDots);
   neckBuilt=true;
 })();
-function relabelNeck(){for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) cells[s][f].setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+NOTES[pc(s,f)]);}
+let labelKey=''; // the spelling the cells' names were written in
+function relabelNeck(){ // each cell's spoken name: its string, fret and note, spelled in the key as the dots are (G♭ in D♭ major, not F♯)
+  const nm=p=>cur.A7?noteName(p):NOTES[p]; labelKey=NOTES.map((_,p)=>nm(p)).join()+STR_NAME.join();
+  for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) cells[s][f].setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+nm(pc(s,f)));}
 function place(el,col,row){el.style.gridColumn=col; el.style.gridRow=row;}
 function layoutNeck(){
   neck.classList.toggle('h',horiz);
@@ -3368,6 +3371,7 @@ function drawBoard(){
   fnums[0].textContent=cp?`capo ${cp}`:'open';
   if(st.mode!=='drill') nextTagEl.hidden=true;
   if(st.mode==='practice'||st.mode==='songs') return; // the neck is hidden
+  if(NOTES.map((_,p)=>noteName(p)).join()+STR_NAME.join()!==labelKey) relabelNeck();
   const songWin=wide&&st.mode==='drill'&&!picking()&&songNow()&&(st.playing||st.paused)&&cur.voicing; // a song playing: about 7 frets that follow the chord
   if(songWin){const fz=cur.voicing.frets.filter(f=>f>0), lo=fz.length?Math.min(...fz):1, a=cur.voicing.frets.includes(0)||lo<=3?0:Math.min(NF-7,lo-1); setZoom(a,a+7);} // open strings keep the nut in view
   else if(st.mode==='drill'&&!picking()&&!wide) setZoom(Math.max(0,cur.lo-1),Math.min(NF,cur.hi+1)); else setZoom(0,NF);
