@@ -47,7 +47,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 
 | Command | What | Time | When |
 | --- | --- | --- | --- |
-| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model` in turn | about 15 min | after a deploy |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
@@ -197,6 +197,27 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   files; dropping files on the Songs tab imports them. A file opened from Drill's Play dropdown is added as a song too.
 - No songs are hosted. The only Guitar Pro files in the repo are the self-made test fixtures in `tests/fixtures/`.
 - The highway is the `<canvas id="hw">`, with the notation and tab under it in the neck's place. Opening a file sets the focus key from the file
+- The song's key (Evan relayed the ask, 2026-12-16: an empty key signature had been read as C major/A minor; block `// ---- the song's key`).
+  `keyRank(D,ks)` (pure): a duration-weighted pitch-class count (beat 1 ×1.6, on the beat ×1.2, a beat's lowest note ×1.3, below
+  MIDI 48 ×1.2) correlated with the Krumhansl-Kessler profiles for all 24 keys, plus 0.8 × the share of chord-bars that fit the key
+  (`keyFits`: in the scale; in minor the V and vii° may take the raised 7th; a key no chord fits takes −1), plus home-note points
+  (first downbeat's bass, last chord's root and quality, the chord held longest, the note most returned to), plus 0.08 for the
+  file's signature when non-zero. Gap to the runner-up: `KEY_SURE` .3 sure, `KEY_FAIR` .12 fairly sure, else not sure; `alts` the
+  next two. `gpKeyData(s,a,b)` builds D from file bars (every non-drum track, sounding pitch with capo; chords from `gpChordTrack`
+  through `gpBarChordList` with the file's names ignored, so capo and shapes don't mislead). `gpKeyGuess` = {key, minor, conf,
+  alts, secs, ks, maj, min}. `gpKeySecs`: per marker section (else 8-bar stretches, joined when alike) a key whose relative pair
+  differs from the song's and beats it by `KEY_SEC_GAP` .25 there. Names: `keyText` (`KEY_MAJ_N`/`KEY_MIN_N`, fewest accidentals),
+  `keySay` ("F♯ minor, fairly sure; A major also possible").
+  The open file: `g.det` = detection, `g.guess` = `gpKeyOf(g)`: the song's own key when `sk.keyBy==='you'`, else detection (`by`,
+  `det`, `sid`). `gpSetKey` updates a song that follows detection (key, minor, `sk.gp.kd`). `#gpKey` lists "X (detected)" (value
+  `det`), the alternatives, then all keys; `gpKeyPick` saves a pick on the song (`keyBy:'you'`), `det` clears it; `#gpKd` beside it
+  says how sure or "Your choice". The song keeps `sk.gp.kd` (`gpKdOf`, read back with `kdK`: key, minor, conf, alts, secs as
+  [name,a,b,key,minor]); `gpSongInfo` makes it on import; linking a typed song whose key differs sets `keyBy:'you'`; the editor's
+  Key/Major-minor fields set `keyBy` when the song has a file, and `songKeyLine` shows the detection with Use detected
+  (`songkeydet`). Key changes: `gpSecKey(K,bi)` in the bar line (`gpMarkBars`), About this file, `tuSongFacts`, `tuTheory` (bars
+  inside one use its key); Explore's song view (`exSong`: `p.k` per part matched by name, `kOf(n)` = that key only when every use of
+  the chord is in it, `E.k0` the song's key for the summary, `E.kname`, `E.inSec`). Highway colors stay in the song's key.
+  `tests/key.js` (in `npm test`).
   (`gpKeyGuess`, `gpSetKey`); closing it (`gpClose`) puts the old key back. It shows 6-string tracks only.
 - Layout while the highway shows (Evan approved the redesign mockup, 2026-12-13): `gpHead` swaps the focus bar for a
   song header (`#gphead`: title, artist, a Key picker `#gpKey`, Dots show = `saved.gplab`, Frets by default; no scale
@@ -529,7 +550,7 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
 - Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
   "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chords per bar (`tuBarChords`: named with Explore's `cbNameIt`, changes inside a bar with their count,
-  arpeggios, any tuning), the song's facts (`tuSongFacts`: key signature and fretmap's key guess, tuning, capo, tempo
+  arpeggios, any tuning), the song's facts (`tuSongFacts`: key signature, fretmap's key with how sure and any key changes, or the player's key, tuning, capo, tempo
   changes, meters, sections from markers, play order with repeats), Drill's setup without a file, and clean counts per exercise. The conversation (`st.tu`)
   lasts for the visit.
 - Output: the tool `propose_session` (`TU_TOOL`). `tuCheck` validates it (fields per exercise in `TU_FIELDS`, values

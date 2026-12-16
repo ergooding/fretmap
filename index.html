@@ -1149,6 +1149,7 @@ html.land,html.land body{height:auto}
 .gprow.gpaccr{grid-template-columns:4.2em minmax(0,1fr)}
 .gprow.gpbackr{grid-template-columns:4.2em auto minmax(0,1fr)}.gprow.gpspotr{grid-template-columns:4.2em minmax(0,1fr)}.gpspotr input[type=range]{width:100%;max-width:260px;accent-color:var(--gold)}.gpbackr input[type=range]{width:100%;max-width:180px;accent-color:var(--gold)}
 .gpsound{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.gpkd{font-size:.8rem;color:var(--muted);max-width:22em;line-height:1.25}.gpwhere .sec.kc{color:var(--muted);font-weight:600}.ex-kc{font-size:.78rem;color:var(--gold);margin-left:8px}
 .gpsync{margin:10px 0;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;background:var(--surface)}
 .gpsync-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .gpsync-g{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -3473,8 +3474,8 @@ function renderPrompt(){
   if(E&&E.c){
     const t=st.exTap;
     promptEl.innerHTML=`<span class="big" style="color:var(--gold)">${esc(E.sel)}</span><span>`+(t!=null
-      ?`<b>${exNote(E,t)}</b> is the ${exDeg(E,t)[1]} of ${esc(E.sel)}${E.c.rel.includes((t-E.c.root+12)%12)?', one of its notes':''}, and ${E.scale.includes((t-E.key+12)%12)?`the ${labIn((t-E.key+12)%12,new Set(E.scale))[1]} of ${songKey(E.sk)}`:`outside ${songKey(E.sk)}`}.`
-      :`${esc(E.c.roman)} in ${songKey(E.sk)}. ${tapWord()} a note to see what it is here.`)+`</span>`;
+      ?`<b>${exNote(E,t)}</b> is the ${exDeg(E,t)[1]} of ${esc(E.sel)}${E.c.rel.includes((t-E.c.root+12)%12)?', one of its notes':''}, and ${E.scale.includes((t-E.key+12)%12)?`the ${labIn((t-E.key+12)%12,new Set(E.scale))[1]} of ${E.kname}`:`outside ${E.kname}`}.`
+      :`${esc(E.c.roman)} in ${E.kname}. ${tapWord()} a note to see what it is here.`)+`</span>`;
   }else if(E){
     promptEl.innerHTML=`<span class="big" style="color:var(--gold)">${E.sp(E.key)}</span><span>${esc(E.sk.name)} has no chords yet, so this shows the ${songKey(E.sk)} scale.</span>`;
   }else if(st.mode==='explore'){
@@ -5031,14 +5032,18 @@ const MODE_COLOR={Dorian:[9,'6'],Phrygian:[1,'♭2'],Lydian:[6,'♯4'],Mixolydia
 function exSong(){
   if(st.mode!=='explore') return null;
   const fs=focusSong(); if(!fs) return null;
-  const sk=fs.sk, key=sk.key??0, minor=!!sk.minor, parts=songParts(sk).map(p=>({name:p.name,chords:parseChords(p.text).chords}));
+  const sk=fs.sk, parts=songParts(sk).map(p=>({name:p.name,chords:parseChords(p.text).chords}));
   if(!parts.some(p=>p.chords.length)&&sk.chords&&sk.chords.length) parts.splice(0,parts.length,{name:'Chords',chords:sk.chords});
   const seq=parts.flatMap(p=>p.chords), names=[...new Set(seq)];
-  const scale=minor?[0,2,3,5,7,8,10]:MAJ;
-  const sel=names.includes(st.exName)?st.exName:names[0]||null, c=sel?chordIn(sel,key,letterOf(songSpell(sk)(key))):null;
+  // a part in a key of its own (a key change fretmap found in the song's file): its chords are numbered in that key
+  const mk=(k,m)=>({key:k,minor:m,sp:songSpell({...sk,key:k,minor:m}),scale:m?[0,2,3,5,7,8,10]:MAJ,kname:songKey({...sk,key:k,minor:m})}), k0=mk(sk.key??0,!!sk.minor);
+  const kd=sk.gp&&sk.gp.kd&&kdK(sk.gp.kd); parts.forEach(p=>{const x=kd&&kd.secs.find(y=>y.name===p.name); p.k=x&&(x.key!==k0.key||x.minor!==k0.minor)?mk(x.key,x.minor):null;});
+  const kOf=n=>{const ks=parts.filter(p=>p.chords.includes(n)).map(p=>p.k); return ks.length&&ks.every(k=>k&&k.key===ks[0].key&&k.minor===ks[0].minor)?ks[0]:k0;}; // only where every use of the chord is in that key
+  const sel=names.includes(st.exName)?st.exName:names[0]||null, K=sel?kOf(sel):k0, key=K.key, minor=K.minor, scale=K.scale;
+  const c=sel?chordIn(sel,key,letterOf(K.sp(key))):null;
   // the notes to play over the chosen chord: the key, with each chord note from outside it replacing the key's note
   // of the same letter (E in A minor turns G into G♯; B♭ in C turns B into B♭)
-  const sp=songSpell(sk), cs=c?chordSpell(c):null, kl=letterOf(sp(key));
+  const sp=K.sp, cs=c?chordSpell(c):null, kl=letterOf(sp(key));
   let over=[...scale]; const swaps=[];
   if(c) cs.forEach(x=>{
     const t=(x.p-key+12)%12; if(over.includes(t)) return;
@@ -5046,7 +5051,7 @@ function exSong(){
     if(!c.tones.includes(y)){over=over.filter(z=>z!==y); swaps.push([t,y]);}
     over.push(t);
   });
-  return {id:fs.id,sk,key,minor,parts,seq,names,scale,sel,c,cs,sp,over,swaps};
+  return {id:fs.id,sk,key,minor,parts,seq,names,scale,sel,c,cs,sp,over,swaps,k0,kOf,kname:K.kname,inSec:K!==k0?parts.filter(p=>p.k&&p.chords.includes(sel)).map(p=>p.name):null};
 }
 function labIn(iv,S){ // a degree's name in a scale: in a 7-note scale each note takes the next letter, so sharps where it calls for them
   const h=x=>S.has(x);
@@ -5098,7 +5103,7 @@ function exRole(E,c){ // what the chord does in the song's key
   return 'From outside the key. It adds a color the key on its own doesn\'t have.';
 }
 function exCard(E,side=false){ // side: the card beside the neck on a desktop, with the head every card has and the note you clicked
-  const c=E.c, sel=E.sel, key=E.key, kname=songKey(E.sk), cn=rootName(c), N=p=>exNote(E,p);
+  const c=E.c, sel=E.sel, key=E.key, kname=E.kname, cn=rootName(c), N=p=>exNote(E,p);
   const pcs=c.rel.map(r=>(c.root+r)%12), outs=c.tones.filter(t=>!E.scale.includes(t));
   const notes=E.cs.map((x,k)=>`<span class="exn${E.scale.includes(c.tones[k])?'':' outk'}" style="--c:${x.sym==='R'?'var(--gold)':COL[c.rel[k]]}"><b>${x.name}</b><small>${x.sym} of ${esc(cn)} · ${E.scale.includes(c.tones[k])?labIn(c.tones[k],new Set(E.scale))[0]+' in key':'outside the key'}</small></span>`).join('');
   let over;
@@ -5126,24 +5131,26 @@ function exCard(E,side=false){ // side: the card beside the neck on a desktop, w
   const t=st.exTap, tapped=t==null?`<p class="hint vc-tap">${tapWord()} a note on the neck to see what it is here.</p>`
     :`<p class="xn-pent"><b>${exNote(E,t)}</b> is the ${exDeg(E,t)[1]} of ${esc(sel)}${c.rel.includes((t-c.root+12)%12)?', one of its notes':''}, and ${E.scale.includes((t-E.key+12)%12)?`the ${labIn((t-E.key+12)%12,new Set(E.scale))[1]} of ${kname}`:`outside ${kname}`}.</p>`;
   if(side) return `<div class="xnote ex-side"><div class="vc-head"><b>${esc(sel)}</b><span class="rn">${esc(c.roman)}</span><span>in ${kname} · ${esc(E.sk.name)}</span></div>
-    ${outs.length?'<p class="ex-tag out">Outside the key</p>':''}<p>${exRole(E,c)}${c.bass!==undefined?` ${N(c.bass)} is its lowest note: ${c.rel.slice(0,c.core).includes((c.bass-c.root+12)%12)?`the chord's own ${exDeg(E,c.bass)[1]}, moved to the bottom`:'an extra note under the chord'}.`:''}</p>
+    ${E.inSec?`<p class="hint">Played only in ${esc(E.inSec.join(', '))}, where the song changes key to ${kname}, so its numeral counts from there.</p>`:''}${outs.length?'<p class="ex-tag out">Outside the key</p>':''}<p>${exRole(E,c)}${c.bass!==undefined?` ${N(c.bass)} is its lowest note: ${c.rel.slice(0,c.core).includes((c.bass-c.root+12)%12)?`the chord's own ${exDeg(E,c.bass)[1]}, moved to the bottom`:'an extra note under the chord'}.`:''}</p>
     <div class="exns">${notes}</div><p>${over}</p>${next}
     <div class="row ex-play">${f?`<code>${fretText(f)}</code><button class="chip" data-act="exhear">Hear it</button>`:''}</div>${tapped}${fold('vdots','What the neck shows',legend)}</div>`;
   return `<div class="ex-card"><div class="ex-head"><b class="ex-name">${esc(sel)}</b><span class="rn">${esc(c.roman)}</span><span class="ex-tag${outs.length?' out':''}">${outs.length?'Outside the key':'In the key'}</span></div>
-    <p>${exRole(E,c)}${c.bass!==undefined?` ${N(c.bass)} is its lowest note: ${c.rel.slice(0,c.core).includes((c.bass-c.root+12)%12)?`the chord's own ${exDeg(E,c.bass)[1]}, moved to the bottom`:'an extra note under the chord'}.`:''}</p><div class="exns">${notes}</div><p>${over}</p>${next}
+    ${E.inSec?`<p class="hint">Played only in ${esc(E.inSec.join(', '))}, where the song changes key to ${kname}, so its numeral counts from there.</p>`:''}<p>${exRole(E,c)}${c.bass!==undefined?` ${N(c.bass)} is its lowest note: ${c.rel.slice(0,c.core).includes((c.bass-c.root+12)%12)?`the chord's own ${exDeg(E,c.bass)[1]}, moved to the bottom`:'an extra note under the chord'}.`:''}</p><div class="exns">${notes}</div><p>${over}</p>${next}
     <div class="row ex-play">${f?`<code>${fretText(f)}</code><button class="btn" data-act="exhear">Hear it</button>`:''}</div>${legend}</div>`;
 }
 function exploreSongHTML(E){
-  const sk=E.sk, key=E.key, kname=songKey(sk);
+  const sk=E.sk, K0=E.k0, key=K0.key, kname=songKey(sk);
   if(!E.names.length) return `<p class="hint">${esc(sk.name)} has no chords yet. Add them in the Songs tab, and Explore will show what each one does in ${kname} and what to play over it.</p><div class="actions"><button class="btn" data-act="songopen" data-id="${esc(E.id)}">Open in Songs</button></div>`;
-  const pent=(E.minor?[0,3,5,7,10]:[0,2,4,7,9]).map(x=>E.sp((key+x)%12)).join(' '), rel=E.sp((key+(E.minor?3:9))%12);
-  const homeC=E.names.find(n=>chordIn(n,key,letterOf(E.sp(key))).roman.replace(/[^IViv♭♯]/g,'')===(E.minor?'i':'I'));
-  const cp=sk.capo?`<p class="ex-sum">Played with a capo on fret ${sk.capo}: everything here is in the shapes you play, in ${kname}. It sounds ${sk.capo} half step${sk.capo>1?'s':''} higher, in ${songKey({key:(key+sk.capo)%12,minor:E.minor})}.</p>`:'';
-  const sum=`${cp}<p class="ex-sum"><b>${esc(sk.name)}</b> is in <b>${kname}</b>${homeC?`, so ${esc(homeC)} is home`:''}. Over the whole song, play ${kname} pentatonic (${pent}): the same notes as ${rel} ${E.minor?'major':'minor'} pentatonic${E.minor?'':', so your minor pentatonic shapes work with '+rel+' as the root'}.</p>`;
-  const chips=E.names.map(n=>{const c=chordIn(n,key,letterOf(E.sp(key))), out=!exInKey(E,c);
+  const pent=(K0.minor?[0,3,5,7,10]:[0,2,4,7,9]).map(x=>K0.sp((key+x)%12)).join(' '), rel=K0.sp((key+(K0.minor?3:9))%12);
+  const homeC=E.names.find(n=>chordIn(n,key,letterOf(K0.sp(key))).roman.replace(/[^IViv♭♯]/g,'')===(K0.minor?'i':'I'));
+  const cp=sk.capo?`<p class="ex-sum">Played with a capo on fret ${sk.capo}: everything here is in the shapes you play, in ${kname}. It sounds ${sk.capo} half step${sk.capo>1?'s':''} higher, in ${songKey({key:(key+sk.capo)%12,minor:K0.minor})}.</p>`:'';
+  const moves=E.parts.filter(p=>p.k&&p.chords.length).map(p=>`${esc(p.name)} changes key to ${p.k.kname}`);
+  const sum=`${cp}<p class="ex-sum"><b>${esc(sk.name)}</b> is in <b>${kname}</b>${homeC?`, so ${esc(homeC)} is home`:''}. Over the whole song, play ${kname} pentatonic (${pent}): the same notes as ${rel} ${K0.minor?'major':'minor'} pentatonic${K0.minor?'':', so your minor pentatonic shapes work with '+rel+' as the root'}.${moves.length?` ${moves.join('; ')}: its chords are numbered in that key.`:''}</p>`;
+  const cIn=(n,k)=>chordIn(n,k.key,letterOf(k.sp(k.key))), outOf=(c,k)=>!c.tones.every(t=>k.scale.includes(t)); // a chord in the key it's played in
+  const chips=E.names.map(n=>{const k=E.kOf(n), c=cIn(n,k), out=outOf(c,k);
     return wide?`<button class="cchip ex-ch ctile${out?' outk':''}" data-act="exch" data-n="${esc(n)}" aria-pressed="${n===E.sel}">${ctileHTML(c,n,exVoicing(E,n),esc(c.roman),out?'<small class="ct-out">Outside the key</small>':'')}</button>`
       :`<button class="cchip ex-ch${out?' outk':''}" data-act="exch" data-n="${esc(n)}" aria-pressed="${n===E.sel}"><b>${esc(n)}</b><small>${esc(c.roman)}${out?' · outside':''}</small></button>`;}).join('');
-  const parts=E.parts.filter(p=>p.chords.length).map(p=>`<div class="ex-part"><span class="seglab">${esc(p.name)}</span><div class="sh-bars ex-bars">${p.chords.map(n=>`<button class="bar" data-act="exch" data-n="${esc(n)}" aria-pressed="${n===E.sel}"><span class="nm">${esc(n)}</span><span class="rn">${esc(chordIn(n,key,letterOf(E.sp(key))).roman)}</span></button>`).join('')}</div></div>`).join('');
+  const parts=E.parts.filter(p=>p.chords.length).map(p=>`<div class="ex-part"><span class="seglab">${esc(p.name)}</span>${p.k?`<span class="ex-kc">Key change: ${p.k.kname}</span>`:''}<div class="sh-bars ex-bars">${p.chords.map(n=>`<button class="bar" data-act="exch" data-n="${esc(n)}" aria-pressed="${n===E.sel}"><span class="nm">${esc(n)}</span><span class="rn">${esc(cIn(n,p.k||K0).roman)}</span></button>`).join('')}</div></div>`).join('');
   const fs=saved.lkFing&&E.c;
   return `<div class="toolbar"><div class="tl">${seg('Labels','exlab',[['chord','From the chord'],['key','From the key'],['notes','Notes'],['fing','Fingers']],saved.lkFing&&saved.lkFlab?'fing':saved.exlab||'chord')}</div></div>
     <div class="ex-song">${sum}${wide?`<div class="xch"><div class="xch-top"><b>Chords in ${esc(sk.name)}</b></div><div class="cchips ctiles">${chips}</div><p class="hint">Click a chord to hear it and see what it does; the card beside the neck explains it.</p>${exFingHTML(E)}</div>`
@@ -5207,6 +5214,10 @@ function partGoHTML(id,sk,p,k){ // a part's practice control: Song (its Guitar P
       <button class="mi" role="menuitem" ${drill} data-tip="${drillTip}">Drill</button></div>`:'';
   return `<span class="sbp"><button class="chip sb-drill" data-act="spmenu" data-part="${k}" aria-haspopup="menu" aria-expanded="${open}" data-tip="Practice ${esc(p.name)}: Song plays it on the Guitar Pro file, Drill practices its chords with the metronome.">▶ Practice this part ▾</button>${menu}</span>`;
 }
+function songKeyLine(id,sk){ // what fretmap worked out from the song's file, and the way back to it once you set the key yourself
+  const K=kdK(sk.gp.kd), you=sk.keyBy==='you'&&(sk.key!==K.key||!!sk.minor!==K.minor), kc=K.secs.filter(x=>x.key!==(sk.key??0)||x.minor!==!!sk.minor);
+  return `<p class="hint se-kd">${you?`You set the key. Fretmap worked out ${esc(keySay(K))} from the file.`:`Key worked out from the file: ${esc(keySay(K))}.`}${kc.length?` Key change${kc.length>1?'s':''}: ${kc.map(x=>`${esc(x.name)} in ${keyText(x.key,x.minor)}`).join('; ')}.`:''}${you?` <button class="chip" data-act="songkeydet" data-id="${esc(id)}" data-tip="Put back the key fretmap worked out from the file.">Use detected (${keyText(K.key,K.minor)})</button>`:''}</p>`;
+}
 function songEditor(id){
   const sk=LOG.skills[id], parts=songParts(sk), key=sk.key??0, r=sk.rating||0;
   const rate=[1,2,3,4,5].map(x=>`<button data-act="rate" data-id="${esc(id)}" data-v="${x}" aria-pressed="${r>=x}" aria-label="${x} of 5">★</button>`).join('');
@@ -5222,6 +5233,7 @@ function songEditor(id){
       <label class="field">Major or minor<select data-sf="minor"><option value="0">Major</option><option value="1"${sk.minor?' selected':''}>Minor</option></select></label>
       <span class="field">How well you play it<span class="stars" role="group" aria-label="How well you play it">${rate}</span></span>
       ${sk.link?`<a class="se-link" href="${esc(sk.link)}" target="_blank" rel="noopener" data-tip="Open the tab in Songsterr">Open in Songsterr ↗</a>`:''}<button class="chip se-del" data-act="songdel" data-id="${esc(id)}" data-tip="Delete ${esc(sk.name)} from your songs. You’re asked first.">Delete song</button></div>
+    ${sk.gp&&sk.gp.kd?songKeyLine(id,sk):''}
     ${st.songDel===id?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(sk.name)}"><span><b>Delete ${esc(sk.name)}?</b> Its chords, parts and strum pattern go${sk.gp?', and its Guitar Pro file is removed from this browser':''}. Your practice history stays.</span><span class="row"><button class="btn" data-act="songdelno" data-tip="Keep the song.">Cancel</button><button class="btn danger" data-act="songdelyes" data-id="${esc(id)}" data-tip="Delete ${esc(sk.name)} on every device that syncs.">Delete</button></span></div>`:''}`;
   const G=sk.gp, has=G&&(st.gpFiles||[]).some(f=>f.id===G.id), kb=G&&Math.max(1,Math.round(G.size/1024));
   const fileRow=!G?'':`<div class="gp-file"><span class="gpb">${esc((G.file.match(/\.(gp\d?)$/i)||[,'GP'])[1].toUpperCase())}</span><b>${esc(G.file)}</b><small>${kb} KB · ${has?'kept in this browser':st.gpFiles?'not in this browser: it was added on another device, or removed':''}</small><span class="sp"></span>
@@ -5280,7 +5292,7 @@ function songsPage(){
 function songRows(list){ // a line per song, by title; the search matches title or artist
   const q=(st.songQ||'').trim().toLowerCase(), short=sk=>songKey(sk).replace(' major','').replace(' minor','m');
   const rows=list.slice().sort((a,b)=>a.s.name.localeCompare(b.s.name)).filter(({s})=>!q||`${s.name} ${s.artist||''}`.toLowerCase().includes(q));
-  return rows.map(({id,s})=>`<tr class="${id===st.song&&!st.newSong&&!st.songPane?'on':''}${st.gpNew&&st.gpNew.has(id)?' new':''}"><td><button class="sl-b" data-act="songopen" data-id="${esc(id)}" title="${esc(s.name)}">${esc(s.name)}</button></td><td class="c-a m">${esc(s.artist||'')}</td><td>${esc(short(s))}</td><td class="c-b n">${s.tempo||''}</td><td>${s.gp?'<span class="gpb" data-tip="Has a Guitar Pro file">GP</span>':''}</td></tr>`).join('')
+  return rows.map(({id,s})=>`<tr class="${id===st.song&&!st.newSong&&!st.songPane?'on':''}${st.gpNew&&st.gpNew.has(id)?' new':''}"><td><button class="sl-b" data-act="songopen" data-id="${esc(id)}" title="${esc(s.name)}">${esc(s.name)}</button></td><td class="c-a m">${esc(s.artist||'')}</td><td${s.gp&&s.gp.kd&&s.keyBy!=='you'?` data-tip="${esc('Worked out from the file: '+keySay(kdK(s.gp.kd)))}"`:''}>${esc(short(s))}${s.gp&&s.gp.kd&&s.keyBy!=='you'&&s.gp.kd.conf==='not sure'?' ?':''}</td><td class="c-b n">${s.tempo||''}</td><td>${s.gp?'<span class="gpb" data-tip="Has a Guitar Pro file">GP</span>':''}</td></tr>`).join('')
     ||`<tr><td colspan="5" class="m">${list.length?'No song matches.':'No songs yet.'}</td></tr>`;
 }
 function syncHTML(){
@@ -5548,8 +5560,8 @@ function songChange(e){
     if(f==='name'){if(!v){render(); return true;} setSong(id,{name:v.slice(0,120)});}
     else if(f==='artist') setSong(id,{artist:v.slice(0,120)});
     else if(f==='link'){if(v&&!/^https:\/\//.test(v)){const m=document.getElementById('sfMsg'); if(m) m.textContent='A link needs to start with https://, so it wasn’t saved.'; return true;} if(v) setSong(id,{link:v}); else {delete sk.link; setSong(id,{});}}
-    else if(f==='key') setSong(id,{key:+v});
-    else if(f==='minor') setSong(id,{minor:v==='1'});
+    else if(f==='key') setSong(id,{key:+v,...(sk.gp?{keyBy:'you'}:{})}); // with a file, your key wins over the one worked out
+    else if(f==='minor') setSong(id,{minor:v==='1',...(sk.gp?{keyBy:'you'}:{})});
     else if(f==='capo'){const c=+v; if(c>0&&c<=9) setSong(id,{capo:c}); else {delete sk.capo; setSong(id,{});}}
     else if(f==='prog') setSong(id,{prog:PROG_BY[v]?v:'pop'});
     else if(f==='tempo'){const n=Math.round(+v); if(v&&!(n>=30&&n<=260)){const m=document.getElementById('sfMsg'); if(m) m.textContent='Tempo needs to be between 30 and 260 bpm.'; return true;} if(n) setSong(id,{tempo:n}); else {delete sk.tempo; setSong(id,{});}}
@@ -5710,6 +5722,9 @@ const onClick=e=>{
       if(bad.length){say(`Fretmap can't read ${bad.slice(0,4).map(x=>`“${x}”`).join(', ')}. Write chords like A, E6, Dmaj7, F#m, Bb7 or C/G.`); return;}
       const id=addSong(val('sgName'),val('sgArtist'),val('sgLink'),-1,0,'pop',text,{});
       saveParts(id,[{name:'Verse',text}]); st.song=id; st.newSong=false; st.prefill=null; render(); return;}
+    case 'songkeydet':{const id=b.dataset.id, sk=LOG.skills[id], K=sk&&sk.gp&&kdK(sk.gp.kd); if(!K) return; delete sk.keyBy; setSong(id,{key:K.key,minor:K.minor});
+      const fs=focusSong(); if(fs&&fs.id===id){F.key=K.key; F.fam='major'; F.mode=K.minor?5:0; fillSelects(); refresh();}
+      if(st.gp&&!st.gp.tab&&st.gp.fid===sk.gp.id) st.gp.guess=gpKeyOf(st.gp); render(); return;}
     case 'rate':{const id=b.dataset.id, r=+b.dataset.v, sk=LOG.skills[id]; if(sk) setSong(id,{rating:sk.rating===r?r-1:r}); render(); return;}
     case 'songedit': cpOpen('song',cur.prog&&cur.prog[cur.pci]?cur.prog[cur.pci].bar:0); return;
     case 'songexplore':{const id=b.dataset.id; if(!LOG.skills[id]) return; if(saved.fmode!=='song'||saved.fsong!==id) setFocusSong(id); setMode('explore'); return;}
@@ -6116,7 +6131,7 @@ const TIPS=[
  ['#stats',()=>'Your quiz score and streak from Name it and Find it, and your practice time today.'],
  ['#layoutBtn',()=>`Layout: ${{auto:'automatic, based on the window shape',wide:'always desktop',compact:'always phone (sideways phones get a horizontal neck)'}[saved.layout]}. Click to switch.`],
  ['#soundBtn',()=>`Note sounds are ${saved.sound?'on':'off'} for tapping and quizzes. The drill has its own Click and Notes switches.`],
- ['[data-act="exch"]',el=>{const E=exSong(), n=el.dataset.n, c=E?chordIn(n,E.key,letterOf(E.sp(E.key))):chordIn(n,cur.key);return `<b>${esc(n)}</b> (${esc(c.roman)}): ${chordSpell(c).map(x=>x.name).join(' ')}. Click to see it on the neck${saved.sound?' and hear it':''}.`;}],
+ ['[data-act="exch"]',el=>{const E=exSong(), n=el.dataset.n, k=E&&E.kOf(n), c=k?chordIn(n,k.key,letterOf(k.sp(k.key))):chordIn(n,cur.key);return `<b>${esc(n)}</b> (${esc(c.roman)}): ${chordSpell(c).map(x=>x.name).join(' ')}. Click to see it on the neck${saved.sound?' and hear it':''}.`;}],
  ['[data-act="exhear"]',()=>'Hear the shape ringed on the neck. Set your own shape for a chord in the Songs tab.'],
  ['[data-act="exlab"][data-v="chord"]',()=>'Count every dot from the chord\'s root, so you see its 3rd, 5th and 7th, and the 2, 4 and 6 around them.'],
  ['[data-act="exlab"][data-v="key"]',()=>'Count every dot from the key\'s root, the way the scale is numbered.'],
@@ -7162,15 +7177,93 @@ const gpShiftWords=d=>{const a=Math.abs(d), w=a===1?'a half step':a===2?'a whole
 const GP_TPQ=960, GP_STD=[64,59,55,50,45,40]; // GP_STD: standard tuning, high e first, as Guitar Pro lists strings
 const gpTr=()=>st.gp.acc&&st.gp.accTr?st.gp.accTr:st.gp.song.tracks[st.gp.ti]; // the simplified accompaniment, when one is picked, plays in the track's place
 const gpSix=t=>!t.perc&&t.tuning.length===6;
-function gpKeyGuess(song){
-  // the key signature names a major key and its relative minor; the one the music centers on (the pitch that sounds
-  // longest in all the pitched tracks, with the song's last note weighted) wins
-  const ks=Math.max(-7,Math.min(7,song.keySig||0)), maj=((ks*7)%12+12)%12, min=(maj+9)%12, w=new Array(12).fill(0); let last=null, lastT=-1;
-  for(const tr of song.tracks) if(!tr.perc) for(const b of tr.beats) for(const n of b.notes){ if(n.dead) continue; const p=(tr.tuning[n.s-1]+n.f+tr.capo)%12; w[p]+=b.d; if(b.t>=lastT){lastT=b.t; last=p;} }
-  if(last!=null) w[last]+=w.reduce((a,b)=>a+b,0)*.15;
-  const minor=w[min]>w[maj];
-  return {key:minor?min:maj,minor,ks,maj,min};
+// ---- the song's key (Evan, 2026-12-16: files often have no key signature, and an empty one was read as C major or A
+// minor). Worked out from the notes and the chords; the file's signature, when it has one, is only a mild hint.
+// 1. Notes: a 12-bin pitch-class count over every pitched track (drums out), each note weighted by its length, more on
+//    beat 1 and on the beat, more for the lowest note of a beat and for low notes; correlated (Pearson) with the
+//    Krumhansl-Kessler major and minor profiles turned to all 24 keys (Krumhansl-Schmuckler).
+// 2. Chords: the chords the chord guitar plays (as the chord lane names them from the notes), counted by how many bars
+//    each lasts; the share that belongs to a key is added. A key none of the chords belong to loses.
+// 3. Home note (it decides between a major key and its relative minor, which share their notes): the bass of the first
+//    downbeat, the last chord's root, the root of the chord held longest, and the note most returned to.
+// 4. The gap between the best key and the next gives how sure: sure, fairly sure, not sure.
+const KK_MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88], KK_MIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+const KEY_MAJ_N=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], KEY_MIN_N=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B']; // fewest sharps or flats
+const keyText=(k,m)=>`${(m?KEY_MIN_N:KEY_MAJ_N)[k]} ${m?'minor':'major'}`;
+const KEY_SURE=.3, KEY_FAIR=.12, KEY_SEC_GAP=.25; // score gaps: sure, fairly sure; a section's key must beat the song's by KEY_SEC_GAP to count as a change
+function keyFits(c,k,m){ // a chord belongs to a key when all its notes are in the scale; in minor the V and vii° may take the raised 7th
+  const rel=c.pcs.map(p=>((p-k)%12+12)%12);
+  if(rel.every(r=>(m?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).includes(r))) return true;
+  const d=((c.root-k)%12+12)%12; return !!m&&(d===7||d===11)&&rel.every(r=>[0,2,3,5,7,8,11].includes(r));
 }
+function keyPearson(x,y){ const n=x.length, mx=x.reduce((a,b)=>a+b,0)/n, my=y.reduce((a,b)=>a+b,0)/n; let s=0, sx=0, sy=0;
+  for(let i=0;i<n;i++){const a=x[i]-mx, b=y[i]-my; s+=a*b; sx+=a*a; sy+=b*b;} return sx&&sy?s/Math.sqrt(sx*sy):0; }
+function keyRank(D,ks=0){ // D: {notes:[{pc, w, down}], chords:[{root, pcs, minor, w (bars)}], first: pc, last: {root, minor}}
+  const h=Array(12).fill(0), hd=Array(12).fill(0); for(const n of D.notes){h[n.pc]+=n.w; if(n.down) hd[n.pc]+=n.w;}
+  if(!h.some(x=>x>0)) return null;
+  const cw=D.chords.reduce((a,c)=>a+c.w,0), held=Array(12).fill(0); D.chords.forEach(c=>{held[c.root]+=c.w;});
+  const hTop=cw?held.indexOf(Math.max(...held)):null, mh=Math.max(...h), mhd=Math.max(...hd), sig=ks?((ks*7)%12+12)%12:null;
+  const rank=[];
+  for(const m of [0,1]) for(let k=0;k<12;k++){
+    const r=keyPearson(h,h.map((_,i)=>(m?KK_MIN:KK_MAJ)[(i-k+12)%12]));
+    const cf=cw?D.chords.filter(c=>keyFits(c,k,m)).reduce((a,c)=>a+c.w,0)/cw:null;
+    const L=D.last, home=.12*(D.first===k)+(L&&L.root===k?.12+(L.minor===!!m?.04:0):0)+.12*(hTop===k)+.15*(.5*h[k]/mh+.5*(mhd?hd[k]/mhd:h[k]/mh));
+    const s=r+(cf==null?0:.8*cf-(cf===0?1:0))+home+(sig!=null&&(m?(sig+9)%12:sig)===k?.08:0);
+    rank.push({key:k,minor:!!m,s,r,cf}); }
+  rank.sort((a,b)=>b.s-a.s);
+  const margin=rank[0].s-rank[1].s;
+  return {key:rank[0].key,minor:rank[0].minor,margin,conf:margin>=KEY_SURE?'sure':margin>=KEY_FAIR?'fairly sure':'not sure',alts:rank.slice(1,3).map(x=>({key:x.key,minor:x.minor,gap:rank[0].s-x.s})),rank};
+}
+function gpKeyData(s,a=0,b=s.bars.length-1){ // the notes and chords of file bars a to b, for keyRank (pitches as they sound, capo in)
+  const notes=[]; let first=null;
+  for(const tr of s.tracks){ if(tr.perc) continue;
+    for(const bt of tr.beats){ if(bt.rest||bt.bar<a||bt.bar>b||!bt.notes.length) continue; const h=s.bars[bt.bar]; if(!h) continue;
+      const ns=bt.notes.filter(n=>!n.dead&&tr.tuning[n.s-1]!=null); if(!ns.length) continue;
+      const unit=GP_TPQ*4/h.den, off=bt.t-h.start, ms=ns.map(n=>tr.tuning[n.s-1]+(tr.capo||0)+n.f), lo=Math.min(...ms), d=Math.min(4,Math.max(bt.d,GP_TPQ/8)/GP_TPQ);
+      ns.forEach((n,i)=>{ const m=ms[i], on=!n.tie, down=on&&off===0; let w=d*(down?1.6:on&&off%unit===0?1.2:1); if(ns.length>1&&m===lo) w*=1.3; if(m<48) w*=1.2; notes.push({pc:m%12,w,down}); });
+      if(!ns.every(n=>n.tie)&&(!first||bt.t<first.t||bt.t===first.t&&lo<first.m)) first={t:bt.t,m:lo}; }}
+  const chords=[], ct=gpChordTrack(s);
+  if(ct){ const tr=ct.t, by={}; tr.beats.forEach(bt=>{ if(!bt.voice&&!bt.rest&&bt.notes.length&&bt.bar>=a&&bt.bar<=b) (by[bt.bar]=by[bt.bar]||[]).push({...bt,chordName:null}); }); // named from what sounds
+    for(let bi=a;bi<=b;bi++){ const h=s.bars[bi], bs=(by[bi]||[]).sort((x,y)=>x.t-y.t); if(!bs.length) continue;
+      const L=gpBarChordList(tr,bs);
+      L.forEach((c,i)=>{ const P=parseChord(c.name); if(!P) return; const t1=i+1<L.length?L[i+1].t:h.start+h.len;
+        chords.push({root:P.root,pcs:[...new Set(P.rel.map(r=>(P.root+r)%12))],minor:P.rel.includes(3)&&!P.rel.includes(4),w:Math.max(0,t1-Math.max(c.t,h.start))/h.len}); }); }}
+  const lc=chords[chords.length-1];
+  return {notes,chords,first:first?first.m%12:null,last:lc?{root:lc.root,minor:lc.minor}:null};
+}
+function gpKeySecs(s,R){ // sections (markers, else 8-bar stretches) whose own key clearly isn't the song's: not its relative, and well ahead of it
+  const B=s.bars, marked=B.some(h=>h.marker), secs=[];
+  if(marked){ B.forEach((h,i)=>{ if(h.marker||!i) secs.push({name:h.marker||'Intro',a:i}); }); }
+  else if(B.length>=16) for(let i=0;i<B.length;i+=8) secs.push({name:'',a:i});
+  secs.forEach((x,j)=>{x.b=(j+1<secs.length?secs[j+1].a:B.length)-1;});
+  const pair=(k,m)=>m?(k+3)%12:k, out=[];
+  for(const x of secs){ if(x.b-x.a<1) continue; const D=gpKeyData(s,x.a,x.b); if(D.notes.length<8) continue;
+    const Q=keyRank(D,0); if(!Q||pair(Q.key,Q.minor)===pair(R.key,R.minor)) continue;
+    const own=Math.max(...Q.rank.filter(y=>pair(y.key,y.minor)===pair(R.key,R.minor)).map(y=>y.s));
+    if(Q.rank[0].s-own<KEY_SEC_GAP) continue;
+    const L=out[out.length-1];
+    if(!x.name&&L&&!L.name&&L.b===x.a-1&&L.key===Q.key&&L.minor===Q.minor){L.b=x.b; continue;} // stretches in the same new key join
+    out.push({name:x.name,a:x.a,b:x.b,key:Q.key,minor:Q.minor,conf:Q.conf}); }
+  out.forEach(x=>{if(!x.name) x.name=`Bars ${x.a+1}–${x.b+1}`;});
+  return out;
+}
+function gpKeyGuess(song){ // {key, minor, conf, alts, secs} worked out as above, with ks the file's signature and maj/min the key's relative pair
+  const ks=Math.max(-7,Math.min(7,song.keySig||0)), R=keyRank(gpKeyData(song),ks)||{key:((ks*7)%12+12)%12,minor:false,conf:'not sure',alts:[],margin:0};
+  const maj=R.minor?(R.key+3)%12:R.key;
+  return {key:R.key,minor:R.minor,ks,maj,min:(maj+9)%12,conf:R.conf,margin:R.margin,alts:R.alts,secs:R.rank?gpKeySecs(song,R):[]};
+}
+function keySay(K,alt=true){ // "F♯ minor, fairly sure; A major also possible"
+  const a=alt&&K.conf!=='sure'&&K.alts&&K.alts[0];
+  return `${keyText(K.key,K.minor)}, ${K.conf}${a?`; ${keyText(a.key,a.minor)} also possible`:''}`;
+}
+const gpKdOf=K=>({key:K.key,minor:K.minor,conf:K.conf,alts:(K.alts||[]).slice(0,2).map(a=>[a.key,a.minor?1:0]),secs:(K.secs||[]).map(x=>[x.name,x.a,x.b,x.key,x.minor?1:0])}); // the summary a song keeps (synced)
+const kdK=kd=>kd&&{key:kd.key,minor:!!kd.minor,conf:kd.conf,alts:(kd.alts||[]).map(([k,m])=>({key:k,minor:!!m})),secs:(kd.secs||[]).map(([name,a,b,k,m])=>({name,a,b,key:k,minor:!!m}))};
+function gpKeyOf(g){ // the key the open song is in: the player's choice for its song when made, else what fretmap worked out
+  const det=g.det||(g.det=gpKeyGuess(g.song)), sid=!g.tab&&g.fid&&gpSongOf(g.fid), sk=sid&&LOG.skills[sid], you=!!(sk&&sk.keyBy==='you');
+  const key=you?sk.key??0:det.key, minor=you?!!sk.minor:det.minor, maj=minor?(key+3)%12:key;
+  return {...det,key,minor,maj,min:(maj+9)%12,det,by:you?'you':null,sid:sid||null};
+}
+const gpSecKey=(K,bi)=>{const x=K&&(K.secs||[]).find(y=>bi>=y.a&&bi<=y.b); return x&&(x.key!==K.key||x.minor!==K.minor)?x:null;}; // the key change a file bar is in
 function gpOpenFile(buf,name,acc){
   let song; const bytes=new Uint8Array(buf.slice?buf.slice(0):buf); // a copy to keep in this browser
   const fail=m=>{if(gpView()) st.gpErr=m; else st.bmsg=esc(m); render(); return false;}; // shown in the file's rows, or Drill's own
@@ -7185,16 +7278,25 @@ function gpOpenFile(buf,name,acc){
   st.gpErr=''; st.gp={song,name,ti,prev,cur:0,playing:false,loop:null,win:0,lap:null,acc:acc||''};
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
   if(saved.fold.gpkey===undefined) saved.fold.gpkey=true; // the explainer starts folded, as the others do
-  gpBuild(); gpSetTune(); gpSetKey(); gpKeepFile(bytes,name);
+  gpBuild(); gpSetTune(); gpKeepFile(bytes,name); gpSetKey(); // the file's id first: a key you set for its song wins
   if(st.mode!=='drill') setMode('drill'); else render();
   if(gpLoopS()) gpLoopOpened();
   return true;
 }
 function gpSetKey(){
-  const g=st.gp, k=gpKeyGuess(g.song); g.guess=k;
+  const g=st.gp; g.det=g.det||gpKeyGuess(g.song); const k=g.guess=gpKeyOf(g);
+  if(k.sid&&!k.by){ const sk=LOG.skills[k.sid], kd=gpKdOf(k.det); // the song follows what fretmap works out, until you set its key
+    if(sk.gp&&(sk.key!==k.key||!!sk.minor!==k.minor||JSON.stringify(sk.gp.kd)!==JSON.stringify(kd))) setSong(k.sid,{key:k.key,minor:k.minor,gp:{...sk.gp,kd}}); }
   if(saved.fmode==='song') saved.fmode='key';
   Object.assign(F,{key:k.key,fam:'major',mode:k.minor?5:0});
   refresh(); st.visible=new Set(cur.allowed); save(); fillSelects();
+}
+function gpKeyPick(v){ // the Key picker: a key you pick is kept for the song (keyBy 'you'); Detected goes back to fretmap's
+  const g=st.gp, D=g.det||(g.det=gpKeyGuess(g.song)), sid=!g.tab&&g.fid&&gpSongOf(g.fid); let k, m;
+  if(v==='det'){k=D.key; m=D.minor;} else {const a=v.split(':').map(Number); k=a[0]; m=!!a[1];}
+  if(sid){ const sk=LOG.skills[sid]; if(v==='det'){delete sk.keyBy; setSong(sid,{key:k,minor:m,...(sk.gp?{gp:{...sk.gp,kd:gpKdOf(D)}}:{})});} else setSong(sid,{key:k,minor:m,keyBy:'you'}); }
+  g.guess=gpKeyOf(g); if(!sid) Object.assign(g.guess,{key:k,minor:m,maj:m?(k+3)%12:k,min:m?k:(k+9)%12});
+  Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();
 }
 function gpClose(){
   if(st.gp&&st.gp.tab){exEnd(); render(); return;} // ✕ on a tab ends the exercise and gives the song back
@@ -8206,7 +8308,7 @@ const gpBeatOf=b=>Math.min(Math.round((b.q1-b.q0)/gpBeatQ(b)),Math.floor((Math.m
 function gpMarkBars(){
   const g=st.gp; if(!g) return; const u=gpBarAt(Math.max(0,g.cur)), b=g.bars[u];
   const wh=document.getElementById('gpWhere'); if(wh){const P=gpPartAt(u);
-    wh.innerHTML=`Bar <b>${b.bi+1}</b>${b.pass>1?' again':''} of ${g.song.bars.length} · beat <b>${gpBeatOf(b)}</b>${P?`<span class="sec">${esc(P.name)}</span>`:''}`;}
+    wh.innerHTML=`Bar <b>${b.bi+1}</b>${b.pass>1?' again':''} of ${g.song.bars.length} · beat <b>${gpBeatOf(b)}</b>${P?`<span class="sec">${esc(P.name)}</span>`:''}${(x=>x?`<span class="sec kc">Key change: ${keyText(x.key,x.minor)}</span>`:'')(!g.tab&&gpSecKey(g.guess,b.bi))}`;}
   const pc=document.getElementById('pcount');
   if(pc){ const C=g.playing&&g.count&&ac&&ac.currentTime<g.count.t0?g.count:null;
     if(C){const k=Math.min(C.n,Math.max(1,C.n-Math.ceil((C.t0-ac.currentTime)/C.spb)+1)); pc.innerHTML=`Count-in <b class="on">${k}</b>`;} else if(pc.textContent) pc.innerHTML=''; }
@@ -8242,13 +8344,17 @@ function gpOv(){
 }
 function gpLoopPart(i){const P=st.gp.parts[i]; if(!P) return; st.gp.loop=[P.a,P.b]; gpSeek(gpStart()); render();}
 function gpHeadHTML(){ // the top bar while the highway shows: the song, the key that colors it, and what the dots say
-  const g=st.gp, s=g.song, K=g.guess, MAJ_N=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], MIN_N=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
-  const plain=F.fam==='major'&&(F.mode===0||F.mode===5), here=plain?`${F.key}:${F.mode===5?1:0}`:'cur', fileV=`${K.key}:${K.minor?1:0}`;
-  const opt=(k,m)=>{const v=`${k}:${m}`, nm=v===here?`${keyName()} ${m?'minor':'major'}`:`${(m?MIN_N:MAJ_N)[k]} ${m?'minor':'major'}`; return `<option value="${v}"${v===here?' selected':''}>${nm}${v===fileV?' (from the file)':''}</option>`;};
-  const opts=(plain?'':`<option value="cur" selected>${esc(keyName()+' '+modeName())}</option>`)+opt(K.key,K.minor?1:0)+opt(K.minor?K.maj:K.min,K.minor?0:1)
-    +[0,1].flatMap(m=>[...Array(12).keys()].filter(k=>!(k===K.key&&m===(K.minor?1:0))&&!(k===(K.minor?K.maj:K.min)&&m===(K.minor?0:1))).map(k=>opt(k,m))).join('');
+  const g=st.gp, s=g.song, K=g.guess, KD=K.det||K, MAJ_N=KEY_MAJ_N, MIN_N=KEY_MIN_N;
+  const plain=F.fam==='major'&&(F.mode===0||F.mode===5), here=plain?`${F.key}:${F.mode===5?1:0}`:'cur', detV=`${KD.key}:${KD.minor?1:0}`, sel=plain&&K.by!=='you'&&here===detV?'det':here;
+  const opt=(k,m)=>{const v=`${k}:${m}`, nm=v===here?`${keyName()} ${m?'minor':'major'}`:keyText(k,m); return `<option value="${v}"${v===sel?' selected':''}>${nm}</option>`;};
+  const alts=(KD.alts||[]).map(a=>[a.key,a.minor?1:0]), first=[[KD.key,KD.minor?1:0],...alts];
+  const opts=(plain?'':`<option value="cur" selected>${esc(keyName()+' '+modeName())}</option>`)+`<option value="det"${sel==='det'?' selected':''}>${keyText(KD.key,KD.minor)} (detected)</option>`
+    +first.map(([k,m])=>opt(k,m)).join('')+[0,1].flatMap(m=>[...Array(12).keys()].filter(k=>!first.some(x=>x[0]===k&&x[1]===m)).map(k=>opt(k,m))).join('');
+  const kh=K.by==='you'?`Your choice · detected ${keyText(KD.key,KD.minor)}`:`${KD.conf[0].toUpperCase()+KD.conf.slice(1)}${KD.conf!=='sure'&&alts.length?` · ${keyText(...alts[0])} also possible`:''}`;
+  const kc=(KD.secs||[]).filter(x=>x.key!==K.key||x.minor!==K.minor).map(x=>`${x.name}: ${keyText(x.key,x.minor)}`);
+  const ktip=`The key the colors are degrees in. Fretmap works it out from the notes and chords (${esc(keySay(KD))})${KD.ks?'':', since the file has no key signature'}; pick another if that’s wrong, and the song keeps your choice. The one marked (detected) puts back fretmap’s.${kc.length?` Key changes: ${esc(kc.join('; '))}.`:''}`;
   return `<span class="gpsong" title="${esc(s.title||g.name)}">${esc(s.title||g.name)}${s.artist?` <small>· ${esc(s.artist)}</small>`:''}</span><span class="sp"></span>
-    <label class="gpk2"><span class="lab">Key </span><select class="bsel" id="gpKey" aria-label="Key" data-tip="The key the colors are degrees in. Fretmap reads it from the file; change it if that’s wrong.">${opts}</select></label>
+    <label class="gpk2"><span class="lab">Key </span><select class="bsel" id="gpKey" aria-label="Key" data-tip="${ktip}">${opts}</select></label>${kh||kc.length?`<span class="gpkd" id="gpKd" data-tip="${ktip}">${esc([kh,kc.length?`Key change${kc.length>1?'s':''}: ${kc.join('; ')}`:''].filter(Boolean).join(' · '))}</span>`:''}
     <label class="gpk2"><span class="lab">Tuning </span><select class="bsel" id="gpTune" aria-label="Tuning" data-tip="The tuning the neck is drawn in. Fretmap takes it from the file’s track; change it to your guitar’s if that’s different (the file’s frets stay as written).">${gpTuneOpts()}</select></label>
     ${gpTr().shift?`<span class="gpsound" data-tip="${esc(`The file is tuned ${tunLabel(gpTr().realTuning.slice().reverse())}. Fretmap names its chords, key and degrees by the shapes you fret, as a tab would; tune your guitar to match the recording.`)}">Tuned ${esc(tunLabel(gpTr().realTuning.slice().reverse()))} · sounds in ${esc(`${(F.mode===5?MIN_N:MAJ_N)[((F.key+gpTr().shift)%12+12)%12]} ${F.mode===5?'minor':'major'}`)}</span>`:''}
     ${seg('Dots show','gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab())}
@@ -8288,9 +8394,11 @@ function gpBuilderHTML(){
   const g=st.gp, s=g.song, tr=gpTr(), K=g.guess, sig=K.ks===0?'no sharps or flats':`${Math.abs(K.ks)} ${K.ks>0?'sharp':'flat'}${Math.abs(K.ks)>1?'s':''}`;
   const tracks=s.tracks.map((t,i)=>`<option value="${i}"${i===g.ti?' selected':''}${gpSix(t)?'':' disabled'}>${esc(t.name||'Track '+(i+1))}${t.perc?' (drums, not shown)':gpSix(t)?'':` (${t.tuning.length} strings, not shown)`}</option>`).join('');
   const kn=`${keyName(cur.key)} ${F.mode===5&&F.fam==='major'?'minor':F.mode===0&&F.fam==='major'?'major':modeName()}`;
-  const keyNote=K.key===F.key&&F.fam==='major'&&F.mode===(K.minor?5:0)
-    ?`Key: the key signature has ${sig} (${noteName(K.maj,K.maj)} major or ${noteName(K.min,K.min)} minor), and the music centers on ${keyName(K.key)}, so the colors are degrees in <b>${esc(kn)}</b>. Change it at the top if that’s wrong.`
-    :`The colors are degrees in <b>${esc(kn)}</b>, the key at the top.`;
+  const KD=K.det||K, kc=(KD.secs||[]).filter(x=>x.key!==K.key||x.minor!==K.minor), same=K.key===F.key&&F.fam==='major'&&F.mode===(K.minor?5:0);
+  const keyNote=(same?(K.by==='you'?`Key: <b>${esc(kn)}</b>, the key you set for this song; fretmap worked out ${esc(keySay(KD))}. Pick the key marked (detected) at the top to go back to it.`
+      :`Key: worked out from the notes and chords, ${esc(keySay(KD))}: the notes each count for how long they ring (more on the beat and in the bass), the chords for the bars they last, and the home note from the first bass note, the last chord, the chord held longest and the note most returned to. The file’s key signature has ${sig}${K.ks?', taken as a hint only':', which says nothing about the key'}. The colors are degrees in <b>${esc(kn)}</b>; change it at the top if that’s wrong.`)
+    :`The colors are degrees in <b>${esc(kn)}</b>, the key at the top.`)
+    +(kc.length?` Key change${kc.length>1?'s':''}: ${kc.map(x=>`${esc(x.name)} (bars ${x.a+1}–${x.b+1}) is in ${keyText(x.key,x.minor)}`).join('; ')}; the colors stay in the song’s key there.`:'');
   const about=fold('gpkey','About this file',`<p class="gpmeta">${s.format.toUpperCase()} · ${s.bars.length} bars${g.bars.length!==s.bars.length?` (${g.bars.length} with repeats)`:''} · ${s.tempo} bpm${s.tempos.length?', with tempo changes':''} · tuning ${esc(gpTuneName(tr))}${tr.capo?` · capo ${tr.capo}`:''}</p>
     <p class="hint gplocal">Read in this browser from your computer and never uploaded. This browser keeps it for next time, until you close it with ✕.</p>
     <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='tab'?'the ones the tab gives, over the notes they sound under':g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}${g.chordSrc?`<p class="hint">A band behind notes marks an arpeggio of the chord named above: at least 3 single notes in a row under that chord, all tones of it and 3 different ones, across at least 3 strings, with at most one half or whole step between neighbours. A rest, a note outside the chord, a second step or the chord changing ends it, so runs and melodies aren’t grouped. Click a band (or its name over the notation) to see its shape as a chord diagram. Point at a chord name (tap on a phone) to see that chord as it’s played there.</p>`:''}<div class="nkey">
@@ -8339,7 +8447,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='gpSpot'){gpSpotSet(e.target.value); save(); render(); return;}
   if(e.target.id==='gpTrack'){st.gp.ti=+e.target.value; gpStop(); gpBuild(); if(gpSetTune()) fillSelects(); render();} // the key stays: it's the song's
   if(e.target.id==='gpTune'){const v=e.target.value, t=TUNINGS.find(x=>x[0]===v), m=t?t[2]:v==='file'?gpTr().tuning.slice().reverse():null; if(m&&tuneTo(m)){fillSelects(); render();}}
-  if(e.target.id==='gpKey'&&e.target.value!=='cur'){const [k,m]=e.target.value.split(':').map(Number); Object.assign(F,{key:k,fam:'major',mode:m?5:0}); refresh(); st.visible=new Set(cur.allowed); save(); fillSelects(); render();}
+  if(e.target.id==='gpKey'&&e.target.value!=='cur') gpKeyPick(e.target.value);
 });
 function gpAct(act,b){
   if(act.startsWith('gpls')) return lsAct(act,b);
@@ -8525,7 +8633,7 @@ async function gpRestore(){
   const ti=six.includes(pl.ti)?pl.ti:six[0];
   st.gp={song,name:pl.name||rec.name||'Guitar Pro file',fid:pl.fid,ti,prev:pl.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode},cur:0,playing:false,loop:null,win:0,lap:null,off:!!pl.off,acc:GP_ACC.some(x=>x[0]===pl.acc)?pl.acc:''};
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
-  gpBuild(); st.gp.guess=gpKeyGuess(song); // the key at the top was saved with the rest of the page
+  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); // the key at the top was saved with the rest of the page
   const g=st.gp;
   if(Array.isArray(pl.loop)&&pl.loop.length===2&&pl.loop[0]>=0&&pl.loop[1]<g.bars.length&&pl.loop[0]<=pl.loop[1]){ g.loop=pl.loop;
     const q=pl.lq; if(Array.isArray(q)&&q[0]>=g.bars[g.loop[0]].q0-1e-6&&q[1]<=g.bars[g.loop[1]].q1+1e-6&&q[0]<q[1]) g.loopQ={a:q[0],b:q[1],of:g.loop}; }
@@ -9119,7 +9227,7 @@ function gpSongInfo(s){ // everything fretmap can read from a file for its Songs
   return {name:(s.title||'').trim(),artist:(s.artist||'').trim(),album:(s.album||'').trim(),key:K.key,minor:!!K.minor,tempo:s.tempo,
     tempos:[...new Set((s.tempos||[]).map(t=>t.bpm).filter(x=>x>0))],capo:tr.capo||0,tuning:gpTuneName(tr),meters:[...new Set(meters)],bars:s.bars.length,
     tracks:s.tracks.map(t=>[t.name,gpSix(t)?1:0]),chordTrack:ct.i,sections:s.bars.map((h,i)=>h.marker?[h.marker,i+1]:null).filter(Boolean),
-    parts,chordsFrom:any?(tr.beats.some(b=>b.chordName)?'file':'notes'):'none'};}
+    parts,chordsFrom:any?(tr.beats.some(b=>b.chordName)?'file':'notes'):'none',kd:gpKdOf(K)};}
 function gpNameFromFile(I,file){ // a file with no title or artist inside it: read them from a name like "Artist - Title.gp4" (or Artist_-_Title)
   const base=file.replace(/\.gp\w*$/i,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim(), m=base.split(/\s+[-–—]\s+/);
   I.named=[];
@@ -9146,11 +9254,11 @@ async function gpImport(files,onEach,opt={}){ // files: [{name, buf}]; one resul
         for(let k=2;;k++){const n2=`${name} (${k})`; if(!(LOG.skills[slugOf(n2)]&&!LOG.skills[slugOf(n2)].gone)){name=n2; sid=slugOf(n2); o=LOG.skills[sid]; break;}}
       }
       await gpDbPut({id,name:f.name,size:u.length,added:now(),bytes:u.buffer.slice(u.byteOffset,u.byteOffset+u.length)});
-      const gp={id,file:f.name,size:u.length,tuning:I.tuning,album:I.album||undefined,meters:I.meters,tempos:I.tempos,bars:I.bars,tracks:I.tracks,chordTrack:I.chordTrack,sections:I.sections,chordsFrom:I.chordsFrom};
+      const gp={id,file:f.name,size:u.length,tuning:I.tuning,album:I.album||undefined,meters:I.meters,tempos:I.tempos,bars:I.bars,tracks:I.tracks,chordTrack:I.chordTrack,sections:I.sections,chordsFrom:I.chordsFrom,kd:I.kd};
       if(o&&!o.gone){ // a song already here: link the file, and fill only what's empty
         const old=o.gp&&o.gp.id, typed=!!(o.chords&&o.chords.length);
         if(!typed&&I.parts.some(p=>p.text)) saveParts(sid,I.parts);
-        setSong(sid,{gp,...(o.artist?{}:{artist:I.artist}),...(o.tempo?{}:{tempo:I.tempo}),...(o.capo?{}:{capo:Math.min(9,I.capo)}),...(typed?{}:{key:I.key,minor:I.minor})});
+        setSong(sid,{gp,...(o.artist?{}:{artist:I.artist}),...(o.tempo?{}:{tempo:I.tempo}),...(o.capo?{}:{capo:Math.min(9,I.capo)}),...(o.keyBy==='you'?{}:typed?(o.key!==I.key||!!o.minor!==I.minor?{keyBy:'you'}:{}):{key:I.key,minor:I.minor})}); // a typed song's key is yours
         if(old&&old!==id&&!gpSongOf(old)) await gpDbDel(old).catch(()=>{}); // the file it replaced, unless another song keeps it
         r.status='linked'; r.msg=opt.into?'its file is now this one':`linked to your song ${o.name}`;
       }else{
@@ -9670,7 +9778,8 @@ function tuSongFacts(g,tr){
   const mk=B.map((h,i)=>({n:h.marker,i})).filter(x=>x.n), sections=mk.map((x,j)=>`${x.n}: bars ${x.i+1}–${j+1<mk.length?mk[j+1].i:B.length}`);
   const order=[]; let r=null; for(const b of g.bars){ if(r&&b.bi===r[1]+1) r[1]=b.bi; else {r=[b.bi,b.bi]; order.push(r);} }
   const times=order.length>1?order.map(([a,b])=>a===b?`${a+1}`:`${a+1}–${b+1}`).join(', '):'';
-  return {key:`The key signature has ${sig} (${noteName(K.maj,K.maj)} major or ${noteName(K.min,K.min)} minor), and the notes center on ${noteName(K.key,K.key)}, so fretmap reads it as ${noteName(K.key,K.key)} ${K.minor?'minor':'major'}. That is a guess from the notes; the key at the top (focus) is what every drill plays in, whatever the song is in.`,
+  const KD=K.det||K, kc=(KD.secs||[]).filter(x=>x.key!==K.key||x.minor!==K.minor);
+  return {key:`${K.by==='you'?`The player set the song's key to ${keyText(K.key,K.minor)}; fretmap worked out ${keySay(KD)}.`:`Fretmap works the key out from the notes and chords: ${keySay(KD)}.`} The file's key signature has ${sig}${K.ks?'':' (often just left empty)'}.${kc.length?` Key changes: ${kc.map(x=>`${x.name} (bars ${x.a+1}–${x.b+1}) in ${keyText(x.key,x.minor)}`).join('; ')}.`:''} The key at the top (focus) is what every drill plays in, whatever the song is in.`,
     tuning:gpTuneName(tr)+(tr.capo?`, capo on fret ${tr.capo}: frets here count from the capo, and it sounds ${tr.capo} half step${tr.capo>1?'s':''} higher than the shapes`:', no capo'),
     tempo:`${s.tempo} bpm${tempos.length>1?`; changes: ${tempos.slice(1).join(', ')}`:''}`, meter:meters.join(', '),
     sections:sections.length?sections:'The file has no section markers, so fretmap doesn’t know where a verse or chorus is. Ask the player which bars they mean before building on a section; don’t guess.',
@@ -10378,7 +10487,7 @@ const TU_ROLE={maj:['home (tonic)','away (predominant)','close to home (tonic fa
 const TU_COLOR={maj:{1:'♭2, the note of Phrygian',3:'♭3, borrowed from the parallel minor',6:'♯4, the note that makes Lydian',8:'♭6, borrowed from the parallel minor',10:'♭7, the note that makes Mixolydian'},
   min:{1:'♭2, the note that makes Phrygian',4:'3, borrowed from the parallel major',6:'♯4 (or ♭5)',9:'6, the note that makes Dorian',11:'7, the raised 7th of harmonic minor'}};
 const TU_MOVE=['stays put','moves up a half step','moves up a whole step','moves up a minor 3rd','moves up a major 3rd','moves up a 4th (or down a 5th)','moves a tritone','moves down a 4th (or up a 5th)','moves down a major 3rd','moves down a minor 3rd','moves down a whole step','moves down a half step'];
-function tuTheory(a0,b0){ const g=st.gp, q=tuSongSeq(a0,b0); return tuTheoryOf(g.guess||gpKeyGuess(g.song),q.seq,q.a,q.b); }
+function tuTheory(a0,b0){ const g=st.gp, q=tuSongSeq(a0,b0), K=g.guess||gpKeyGuess(g.song), S=(K.secs||[]).find(x=>q.a-1>=x.a&&q.b-1<=x.b&&(x.key!==K.key||x.minor!==K.minor)); return tuTheoryOf(S||K,q.seq,q.a,q.b); } // bars inside a key change are read in its key
 function tuTheoryOf(K,seq,a,b){ // K: {key, minor}; seq: [{name, bar}] in song order
   const key=K.key, minor=!!K.minor, A=minor?TU_NATMIN:MAJ, tl=tonicLetter(key,A), sp=spellIn(key,A);
   const inKey=new Set(A.map(i=>(key+i)%12)), par=new Set((minor?MAJ:TU_NATMIN).map(i=>(key+i)%12)), kn=`${sp(key)} ${minor?'minor':'major'}`, R=TU_ROLE[minor?'min':'maj'];
@@ -11021,7 +11130,7 @@ function tabOpen(s){ // the tab on the highway; a song file that was open waits 
   const prev=st.gp&&!st.gp.tab?{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}:st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()};
   st.gpErr=''; st.gp={song,name:tabName(s),ti:0,prev,cur:0,playing:false,loop:null,win:0,lap:null,tab:true,keep};
   if(saved.gpSpeed==null) saved.gpSpeed=0.7;
-  gpBuild(); st.gp.guess=gpKeyGuess(song); gpSetTune();
+  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); gpSetTune();
   if(s.key!=null&&s.fam&&FAMS[s.fam]&&FAMS[s.fam].modes[+s.mode]){Object.assign(F,{key:+s.key,fam:s.fam,mode:+s.mode}); refresh(); st.visible=new Set(cur.allowed); fillSelects();}
   save(); return true;
 }
@@ -11312,7 +11421,7 @@ try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>l
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
 window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
