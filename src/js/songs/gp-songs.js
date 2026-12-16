@@ -2,10 +2,7 @@
 // The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
 // practice log, Gist sync, a backup or the repo. A song made from a file keeps a small summary in sk.gp (which file, its tuning,
 // tracks, sections and where its chords came from), which does sync; the bytes stay here.
-function gpDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store files'));
-  const q=indexedDB.open('fretmap-gp',1); q.onupgradeneeded=()=>q.result.createObjectStore('files',{keyPath:'id'}); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const db=q.result, tx=db.transaction('files',mode); let r; try{r=f(tx.objectStore('files'));}catch(e){db.close(); return rej(e);}
-    tx.oncomplete=()=>{db.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{db.close(); rej(tx.error||new Error('the file store failed'));};};});}
+function gpDb(mode,f){return idbDo('fretmap-gp','files','id',mode,f,'this browser can’t store files');}
 const gpDbPut=rec=>gpDb('readwrite',o=>o.put(rec)), gpDbGet=id=>gpDb('readonly',o=>o.get(id)), gpDbDel=id=>gpDb('readwrite',o=>o.delete(id)), gpDbClear=()=>gpDb('readwrite',o=>o.clear());
 function gpDbList(){ // each stored file's name, size and date, without its bytes
   return gpDb('readonly',o=>{const out=[]; o.openCursor().onsuccess=e=>{const c=e.target.result; if(!c) return; const {id,name,size,added}=c.value; out.push({id,name,size,added}); c.continue();}; return out;});}

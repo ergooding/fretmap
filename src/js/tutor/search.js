@@ -4,9 +4,7 @@
 // IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
 const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
 const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
-function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-tutor-vec',1);
-  q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const tx=q.result.transaction('v',mode), r=f(tx.objectStore('v')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+function tuVDb(mode,f){return idbDo('fretmap-tutor-vec','v','id',mode,f);}
 async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
 const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRender(); };
 async function tuVEmbedFn(){ // texts → unit vectors

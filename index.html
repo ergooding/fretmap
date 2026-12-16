@@ -1815,6 +1815,13 @@ const ivOf=(p,key)=>(pc(p.s,p.f)-key+12)%12;
 
 /* src/js/core/persistence.js */
 // ---------- persistence ----------
+function idbDo(db,store,key,mode,f,none){ // one transaction on the one store of a small IndexedDB database (made on first use): f gets the store and
+  // returns a request, whose result is what's resolved, or a value; the database is closed after. Guitar Pro files, the tutor's file handles and its vectors use it.
+  return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error(none||'no IndexedDB'));
+    const q=indexedDB.open(db,1); q.onupgradeneeded=()=>q.result.createObjectStore(store,key?{keyPath:key}:undefined); q.onerror=()=>rej(q.error);
+    q.onsuccess=()=>{const d=q.result, tx=d.transaction(store,mode); let r; try{r=f(tx.objectStore(store));}catch(e){d.close(); return rej(e);}
+      tx.oncomplete=()=>{d.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{d.close(); rej(tx.error||new Error('the browser’s store failed'));};};});
+}
 const KEY='fret-iv-v1';
 const DRILL_DEF={pattern:'updown',guide:'full',ref:'key',sev:true,sub:2,ramp:0,click:true,notes:true,pad:false,chord:0,resolve:'key',line:'scale',prog:'one',plan:'line',sbg:'',pick:'arp',tech:'any',over:'through',where:'focus',b2:1};
 let saved={hits:0,total:0,streak:0,best:0,weights:Array(12).fill(1),sound:true,labels:'iv',bpm:80,
@@ -9755,10 +9762,7 @@ jmBtn();
 // The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
 // practice log, Gist sync, a backup or the repo. A song made from a file keeps a small summary in sk.gp (which file, its tuning,
 // tracks, sections and where its chords came from), which does sync; the bytes stay here.
-function gpDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store files'));
-  const q=indexedDB.open('fretmap-gp',1); q.onupgradeneeded=()=>q.result.createObjectStore('files',{keyPath:'id'}); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const db=q.result, tx=db.transaction('files',mode); let r; try{r=f(tx.objectStore('files'));}catch(e){db.close(); return rej(e);}
-    tx.oncomplete=()=>{db.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{db.close(); rej(tx.error||new Error('the file store failed'));};};});}
+function gpDb(mode,f){return idbDo('fretmap-gp','files','id',mode,f,'this browser can’t store files');}
 const gpDbPut=rec=>gpDb('readwrite',o=>o.put(rec)), gpDbGet=id=>gpDb('readonly',o=>o.get(id)), gpDbDel=id=>gpDb('readwrite',o=>o.delete(id)), gpDbClear=()=>gpDb('readwrite',o=>o.clear());
 function gpDbList(){ // each stored file's name, size and date, without its bytes
   return gpDb('readonly',o=>{const out=[]; o.openCursor().onsuccess=e=>{const c=e.target.result; if(!c) return; const {id,name,size,added}=c.value; out.push({id,name,size,added}); c.continue();}; return out;});}
@@ -10381,9 +10385,7 @@ function tuHMerge(o){ if(!o||!Array.isArray(o.items)) return; for(const x of o.i
   if(i<0) TUH.items.push(x); else if((x.t||0)>(TUH.items[i].t||0)) TUH.items[i]=x; }
   if(o.links) TUH.links={...o.links,...(TUH.links||{})}; }
 const tuF={h:null,ok:false,err:'',t:0}, tuFCan=()=>typeof window.showSaveFilePicker==='function';
-function tuIdb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-files',1);
-  q.onupgradeneeded=()=>q.result.createObjectStore('h'); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const tx=q.result.transaction('h',mode), r=f(tx.objectStore('h')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+function tuIdb(mode,f){return idbDo('fretmap-files','h',null,mode,f);}
 async function tuFileRead(){const f=await tuF.h.getFile(), t=await f.text(); if(t.trim()) tuHMerge(JSON.parse(t));}
 async function tuFileWrite(){ if(!tuF.h||!tuF.ok) return; const w=await tuF.h.createWritable(); await w.write(JSON.stringify(TUH,null,1)); await w.close(); }
 function tuFileSoon(){ if(!tuF.h||!tuF.ok) return; clearTimeout(tuF.t); tuF.t=setTimeout(()=>tuFileWrite().then(()=>{tuF.err='';},e=>{tuF.err=`Couldn’t write ${tuF.h.name}: ${e.message}`; tuRender();}),300); }
@@ -10713,9 +10715,7 @@ function tuNotesHere(){ // takeaways from earlier conversations about what's ope
 // IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
 const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
 const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
-function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-tutor-vec',1);
-  q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const tx=q.result.transaction('v',mode), r=f(tx.objectStore('v')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+function tuVDb(mode,f){return idbDo('fretmap-tutor-vec','v','id',mode,f);}
 async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
 const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRender(); };
 async function tuVEmbedFn(){ // texts → unit vectors

@@ -1,4 +1,11 @@
 // ---------- persistence ----------
+function idbDo(db,store,key,mode,f,none){ // one transaction on the one store of a small IndexedDB database (made on first use): f gets the store and
+  // returns a request, whose result is what's resolved, or a value; the database is closed after. Guitar Pro files, the tutor's file handles and its vectors use it.
+  return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error(none||'no IndexedDB'));
+    const q=indexedDB.open(db,1); q.onupgradeneeded=()=>q.result.createObjectStore(store,key?{keyPath:key}:undefined); q.onerror=()=>rej(q.error);
+    q.onsuccess=()=>{const d=q.result, tx=d.transaction(store,mode); let r; try{r=f(tx.objectStore(store));}catch(e){d.close(); return rej(e);}
+      tx.oncomplete=()=>{d.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{d.close(); rej(tx.error||new Error('the browser’s store failed'));};};});
+}
 const KEY='fret-iv-v1';
 const DRILL_DEF={pattern:'updown',guide:'full',ref:'key',sev:true,sub:2,ramp:0,click:true,notes:true,pad:false,chord:0,resolve:'key',line:'scale',prog:'one',plan:'line',sbg:'',pick:'arp',tech:'any',over:'through',where:'focus',b2:1};
 let saved={hits:0,total:0,streak:0,best:0,weights:Array(12).fill(1),sound:true,labels:'iv',bpm:80,

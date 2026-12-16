@@ -245,13 +245,16 @@ function extract() {
       (w ? e.write : e.read).add(who);
     }
   });
-  // storage: string constants named like fret-..., and the names indexedDB.open / caches.open get
+  // storage: string constants named like fret-..., and the names indexedDB.open / caches.open get (and idbDo, which opens one)
   const storage = {};
   const constStr = {};
   for (const c of Object.values(comps)) if (c.kind === 'const' && c.node && strOf(c.node) !== undefined) constStr[c.name] = strOf(c.node);
   const argStr = a => strOf(a) ?? (a && a.type === 'Identifier' ? constStr[a.name] : undefined);
   walk(ast, n => {
-    if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return;
+    if (n.type !== 'CallExpression') return;
+    if (n.callee.type === 'Identifier' && n.callee.name === 'idbDo') n = { ...n, callee: { type: 'MemberExpression', object: { type: 'Identifier', name: 'indexedDB' }, property: { name: 'open' } } };
+    else if (n.callee.type !== 'MemberExpression') return;
+    else if (ownerAt(n.start) === 'idbDo') return; // its own open() takes the name its callers give
     const o = n.callee.object, m = n.callee.property.name;
     const on = o.type === 'Identifier' ? o.name : null;
     let kind = null;

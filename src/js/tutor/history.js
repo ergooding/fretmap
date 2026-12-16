@@ -11,9 +11,7 @@ function tuHMerge(o){ if(!o||!Array.isArray(o.items)) return; for(const x of o.i
   if(i<0) TUH.items.push(x); else if((x.t||0)>(TUH.items[i].t||0)) TUH.items[i]=x; }
   if(o.links) TUH.links={...o.links,...(TUH.links||{})}; }
 const tuF={h:null,ok:false,err:'',t:0}, tuFCan=()=>typeof window.showSaveFilePicker==='function';
-function tuIdb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-files',1);
-  q.onupgradeneeded=()=>q.result.createObjectStore('h'); q.onerror=()=>rej(q.error);
-  q.onsuccess=()=>{const tx=q.result.transaction('h',mode), r=f(tx.objectStore('h')); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error);};});}
+function tuIdb(mode,f){return idbDo('fretmap-files','h',null,mode,f);}
 async function tuFileRead(){const f=await tuF.h.getFile(), t=await f.text(); if(t.trim()) tuHMerge(JSON.parse(t));}
 async function tuFileWrite(){ if(!tuF.h||!tuF.ok) return; const w=await tuF.h.createWritable(); await w.write(JSON.stringify(TUH,null,1)); await w.close(); }
 function tuFileSoon(){ if(!tuF.h||!tuF.ok) return; clearTimeout(tuF.t); tuF.t=setTimeout(()=>tuFileWrite().then(()=>{tuF.err='';},e=>{tuF.err=`Couldn’t write ${tuF.h.name}: ${e.message}`; tuRender();}),300); }
