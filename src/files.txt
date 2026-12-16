@@ -1,0 +1,3 @@
+# The files tools/build.js joins into index.html, in this order (CSS into <style>, scripts into <script>).
+css/app.css
+js/app.js

@@ -9,8 +9,20 @@ highway. `README.md` describes every feature from the player's side; keep it in 
 - Repo: github.com/ergooding/fretmap, branch `main`. Local copy on Evan's Windows machine: `C:\code\fretmap`.
 - Hosting: GitHub Pages serves the repo as-is (`.nojekyll`). Live at https://ergooding.github.io/fretmap/.
   A push to `main` redeploys in about a minute.
-- The whole app is one self-contained `index.html` (about 560 KB, about 6,600 lines, some very long): inline CSS and
-  JS, no build step, no framework. The only outside resource is the Sora font from Google Fonts. Keep it that way.
+- The browser gets one self-contained `index.html` (about 1.1 MB, about 12,000 lines, some very long): inline CSS and
+  JS, no framework. The only outside resource is the Sora font from Google Fonts. Keep it that way.
+- **index.html is built from `src/`** (Evan, 2026-12-16, plan https://claude.ai/artifact/GzjYZqjfEbzfmF71mvNdr9).
+  Edit the files in `src/`, run `npm run build`, and commit `src/` and `index.html` together. **Never hand-edit
+  index.html**: `npm test` starts with `node tools/build.js --check`, which fails with "index.html is out of date, run npm
+  run build" or "index.html was edited by hand". `tools/build.js` (Node, no packages) reads `src/page.html` and puts the
+  CSS files in place of its `/*@build:css@*/` line and the script files in place of its `//@build:js@` line, joined in
+  the order `src/files.txt` lists them. The build is byte for byte: moving code between src files must leave
+  `git diff --stat index.html` empty. `npm start` builds first. `node tools/where.js "text"` prints which src file and
+  line hold some text (`--line N` maps an index.html line number back). `.gitattributes` keeps both LF.
+- Map of `src/` (Step 0 of the split: further files come in later steps, cut along the section headers):
+  `page.html` (head, body markup, the two markers), `files.txt` (join order), `css/app.css` (all the CSS),
+  `js/app.js` (the whole script, including the `(function(){` … `})();` wrapper, so every top-level name stays private
+  to it and order matters only for start-up code). The tests still load the built `index.html`.
 - `package.json` is for the tests (dev dependency: jsdom) and `npm start`, which runs `serve.js`: a dependency-free static
   server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git` and `node_modules`).
   `node_modules/` is ignored by git.
@@ -39,7 +51,7 @@ highway. `README.md` describes every feature from the player's side; keep it in 
 - The path or position a drill uses follows the Position picked in the top bar (the focus bar). Whole neck means the
   five CAGED positions plus a connecting run, boxes low to high starting from the open strings.
 - Before a long step (for example the regression suite), say what is running and roughly how long it takes.
-- Make targeted edits to `index.html`; do not rewrite it.
+- Make targeted edits to the files in `src/`, then `npm run build`; do not rewrite them, and never hand-edit `index.html`.
 
 ## Tests
 
@@ -73,15 +85,15 @@ checkout as of this writing, so confirm it exists before relying on it.
 
 ## Finding things in index.html
 
-Do not read the whole file. Line numbers drift; grep instead. Layout: `<style>` (about the first 1,070 lines),
-a short `<body>` (header, focus bar `#goal`, tab bar `#modes`, side column, `#neck`, `#panel`, hidden `#gpFile`
-input), then one `<script>`.
+The code lives in `src/` (see the map above); grep there and edit there. Do not read whole files. Line numbers drift;
+grep instead. Built layout: `<style>` (about the first 1,440 lines, from `src/css/`), a short `<body>` (`src/page.html`) (header, focus bar `#goal`, tab bar `#modes`, side column, `#neck`, `#panel`, hidden `#gpFile`
+input), then one `<script>` (from `src/js/`).
 
 Section headers in the script look like `// ---------- name ----------` (sub-sections use `// ---- name`). List
 them with:
 
 ```
-grep -n -E '^// -{4,}' index.html
+grep -n -E '^// -{4,}' src/js/app.js
 ```
 
 Main sections, in file order: typed chords · spelling · strum patterns for a song · persistence · scale logic ·
@@ -523,7 +535,7 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
 
 ## Commits
 
-- Run `npm test` first. Stage only the files you changed.
+- Run `npm run build`, then `npm test` first. Stage only the files you changed (the src/ files and the rebuilt index.html).
 - Message style: a short subject naming the area and the change (for example `Drill: loop a section of the tab`),
   then a body in plain words saying what the player now sees.
 - Do not push.

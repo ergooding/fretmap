@@ -11,7 +11,8 @@ to say it worked (or run the command yourself when you can), then move on. Skip 
 
 Facts to rely on (check `CLAUDE.md` and `README.md` if anything here seems out of date):
 
-- fretmap is one file, `index.html`. There is no build and no server-side code. Everything it keeps (settings,
+- The browser loads one file, `index.html`, built from the source in `src/` (players never need to build it: it
+  is committed ready to use). There is no server-side code. Everything it keeps (settings,
   practice log, Guitar Pro files, the tutor's key and history) stays in the browser, separately for each address it
   is opened from.
 - Guitar Pro files are read in the browser and never uploaded.
@@ -124,6 +125,8 @@ and let them click along.
 
 - `npm install` once, then `npm test` (a few seconds) before every commit. `npm run test:regression` is the full
   suite (about 15 minutes).
-- `CLAUDE.md` is the developer guide: rules, where things are in `index.html`, and how the tests work.
+- Edit the files in `src/`, then `npm run build` to remake `index.html` (never edit `index.html` by hand; `npm test`
+  checks). `node tools/where.js "text"` finds which file holds a line.
+- `CLAUDE.md` is the developer guide: rules, where things are in `src/`, and how the tests work.
 
 End by asking what they'd like to practice first, and point them at the matching tab.
