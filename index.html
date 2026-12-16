@@ -8673,6 +8673,19 @@ const LS_OK=35, LS_WIN=120, LS_STRUM=80, LS_ON=0.3, LS_WRONG=0.5, LS_XTRA=0.5; /
 const LS_GATE=30;
 // Basic Pitch's onset peaks sit about 5 ms before the real attack on plucked test notes (tests/listen-model.js measures it); put back
 const LS_BP_OFF=-5;
+// No latency for this input (never checked; callers pass null): the take's own steady offset, found the way Check latency finds it: for each
+// written note, the strongest onset of its pitch within -60..400 ms of it; the busiest 10 ms bin (±20 ms); the median near it.
+// Needs at least 6 such notes and a third of the take's. Without it an unchecked input marks most notes late, or misses them.
+function lsLatGuess(meta){
+  const by={}; (meta.cand||[]).forEach(c=>{ if(!c[3]&&c[2]>=LS_ON*100) (by[c[0]]=by[c[0]]||[]).push(c); });
+  const d=[], hist=new Map(); let n=0;
+  (meta.exp||[]).forEach(x=>{ if(x[7]&7) return; n++; let top=null; for(const c of by[x[4]]||[]){ const v=c[1]-LS_BP_OFF-x[0]; if(v>=-60&&v<=400&&(!top||c[2]>top[0])) top=[c[2],v]; }
+    if(top){ d.push(top[1]); const b=Math.round(top[1]/10); hist.set(b,(hist.get(b)||0)+1); } });
+  let best=null, bc=0; hist.forEach((_,b)=>{ let c=0; for(let k=b-2;k<=b+2;k++) c+=hist.get(k)||0; if(c>bc){bc=c; best=b;} });
+  if(best==null) return null; const near=d.filter(v=>Math.abs(v-best*10)<=40).sort((a,b)=>a-b);
+  if(near.length<6||near.length<n/3) return null;
+  return Math.max(0,Math.min(400,Math.round(near[Math.floor(near.length/2)])));
+}
 const LS={rec:null, take:null, w:null, wState:'', wPct:0, wErr:'', view:null, pass:0, pb:null, metas:[], byE:new Map(), used:0, lvl:[0,0], cal:null, devs:null, inErr:''};
 // ---- Basic Pitch on a stream (shared with the worker and the tests through toString, so they run the same code)
 function lsResampler(from,to){ // windowed sinc, a stream in, a stream out
@@ -8932,12 +8945,13 @@ async function lsEnd(){
   let bytes=null; try{ const r=T.enc?await T.enc.end():null; if(r){bytes=r.bytes; meta.mime=r.mime; meta.size=bytes.length;} }catch(e){ meta.encErr=String(e.message||e); }
   try{ if(T.started){ LS.w.postMessage({cmd:'end',id:T.id}); const r=await T.job; meta.cand=r.cand; meta.lvl=r.lvl; meta.an={ms:r.ms,backend:LS.backend}; }
     else meta.an={none:LS.wState==='error'?LS.wErr:'the note reader wasn’t ready'}; }catch(e){ meta.an={none:String(e.message||e)}; }
-  if(meta.cand) meta.sum=lsSum(lsMatch(meta,meta.lat));
+  if(meta.cand) meta.sum=lsSum(lsMatch(meta,meta.lat||null));
   try{ await lsPut(meta,bytes); await lsTidy(); }catch(e){ LS.inErr=`The take couldn’t be kept: ${e.message||e}`; }
   LS.busy=null; if(gpOn()&&st.gp===g) lsView(meta.id,true); else lsShow();
 }
 // ---- matching what was heard to what the highway played (pure: the take's record in, a mark for every note out)
 function lsMatch(meta,lat){
+  const guess=lat==null?lsLatGuess(meta):null; if(guess!=null) lat=guess; // lat null = the input has none: the take's own offset
   const exp=meta.exp.map((x,i)=>({i,t:x[0],q:x[1],s:x[2],f:x[3],m:x[4],ch:x[5],d:x[6],fl:x[7],bt:x[8],p:x[9],u:x[10]})), off=(lat||0)+LS_BP_OFF;
   const gate=meta.lvl==null?-1e9:meta.lvl-LS_GATE, C=(meta.cand||[]).filter(c=>c[4]==null||c[4]>=gate).map((c,j)=>({j,m:c[0],t:c[1]-off,s:c[2]/100,k:c[3],used:false}));
   const secs=(meta.secs||0)*1000;
@@ -8971,6 +8985,9 @@ function lsMatch(meta,lat){
     if(near.length&&!own&&solo){ const c=near.sort((a,b)=>Math.abs(a.t-x.t)-Math.abs(b.t-x.t))[0]; c.used=true; mk[x.i]={k:'wrong',dt:c.t-x.t,heard:c.m}; return; }
     if(x.fl&6) {mk[x.i]={k:'unsure',why:x.fl&2?'a ghost note is quiet':'a hammer-on, pull-off or slide isn’t picked'}; return;}
     mk[x.i]={k:'miss'}; });
+  const raw=meta.cand||[]; exp.forEach(x=>{ const M=mk[x.i]; if(M.k!=='miss') return; // why: heard too far off in time, an octave off, too weakly, under the hiss gate, or not at all
+    const near=(m,a,b,w)=>C.some(c=>!c.used&&c.m===m&&c.t-x.t>=a&&c.t-x.t<=b&&(w?c.s<LS_ON&&!c.k:c.s>=LS_ON||c.k));
+    M.why=near(x.m,-400,400)?'off':near(x.m+12,-LS_WIN,LS_WIN)||near(x.m-12,-LS_WIN,LS_WIN)?'oct':near(x.m,-LS_WIN,LS_WIN,1)?'weak':raw.some(c=>c[0]===x.m&&Math.abs(c[1]-off-x.t)<=LS_WIN)?'quiet':'none'; });
   exp.forEach(x=>{ const M=mk[x.i]; if(M.k==='hit') M.k=Math.abs(M.dt)<=LS_OK?'ok':M.dt<0?'early':'late'; });
   // extra notes: strong onsets nothing explains (not an overtone, a neighbour or a re-strike of a note that's ringing)
   const ring=exp.filter(x=>!(x.fl&1)), X=[];
@@ -8984,7 +9001,7 @@ function lsMatch(meta,lat){
     if(M.k==='unsure'){B.unsure++; return;} B.n++; if(M.k==='miss') B.miss++; else if(M.k==='wrong') B.wrong++; else {B.ok++; B.off.push(Math.abs(M.dt));} });
   Object.values(bars).forEach(B=>{ if(!B.n){B.grade=''; return;} const bad=B.miss+B.wrong, over=x=>B.off.filter(d=>d>x).length;
     B.grade=!bad&&over(LS_OK)<=1&&!over(50)?'clean':bad<=1&&!over(60)?'mostly':'notyet'; });
-  return {mk,exp,X,bars};
+  return {mk,exp,X,bars,guess,lat:lat||0};
 }
 function lsSum(R,pass){ // counts for the whole take, or one pass of it
   const xs=R.exp.filter(x=>pass==null||x.p===pass), c={total:0,heard:0,ok:0,early:0,late:0,miss:0,wrong:0,unsure:0,none:0,extra:0};
@@ -8992,9 +9009,12 @@ function lsSum(R,pass){ // counts for the whole take, or one pass of it
   c.extra=R.X.filter(x=>pass==null||lsPassAt(R,x.t)===pass).length;
   const B=Object.values(R.bars).filter(b=>b.grade&&(pass==null||b.p===pass)), nb=B.filter(b=>b.grade==='notyet').length;
   c.bars=B.length; c.sug=!B.length?'':B.every(b=>b.grade==='clean')?'clean':nb>B.length/4?'notyet':'mostly';
-  c.passes=Math.max(0,...R.exp.map(x=>x.p)); return c; }
+  c.passes=Math.max(0,...R.exp.map(x=>x.p));
+  c.why={}; xs.forEach(x=>{ const M=R.mk[x.i]; if(M.k==='miss'&&M.why) c.why[M.why]=(c.why[M.why]||0)+1; }); if(R.guess!=null) c.guess=R.guess; return c; }
 function lsPassAt(R,t){ let p=1; for(const x of R.exp){ if(x.t>t) break; p=x.p; } return p; }
-const lsSumText=c=>!c?'':!c.total?'No notes to check in this take.':`Heard ${c.heard} of ${c.total}${c.early?` · ${c.early} early`:''}${c.late?` · ${c.late} late`:''}${c.miss?` · ${c.miss} missed`:''}${c.wrong?` · ${c.wrong} wrong`:''}`;
+const lsSumText=c=>!c?'':!c.total?'No notes to check in this take.':`Heard ${c.heard} of ${c.total}${c.early?` · ${c.early} early`:''}${c.late?` · ${c.late} late`:''}${c.miss?` · ${c.miss} missed${lsWhyText(c)}`:''}${c.wrong?` · ${c.wrong} wrong`:''}${c.guess!=null?` · latency ${c.guess} ms, guessed from this take`:''}`;
+const LS_WHY=[['off','heard over '+LS_WIN+' ms off'],['oct','heard an octave off'],['weak','heard faintly'],['quiet','lost in the hiss'],['none','not heard']];
+const lsWhyText=c=>{ const w=c&&c.why||{}, ps=LS_WHY.filter(([k])=>w[k]).map(([k,t])=>`${w[k]} ${t}`); return ps.length?` (${ps.join(', ')})`:''; };
 // ---- timing: how early or late the heard notes landed against the click, latency already taken off (ms, + = late). A chord counts once, at its first string.
 function lsTiming(R){
   const seen=new Set(), N=[];
@@ -9046,7 +9066,7 @@ function lsLatFrom(blocks,clicks,rate){ // the recorded blocks and the clicks' a
 async function lsView(id,fresh){ // id null hides the marks
   if(!id){ LS.view=null; LS.R=null; lsShow(); return; }
   const m=LS.metas.find(x=>x.id===id)||(await lsLoad()).find(x=>x.id===id); if(!m){LS.view=null; lsShow(); return;}
-  LS.view=m; LS.R=m.cand?lsMatch(m,m.lat||lsLat()):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
+  LS.view=m; LS.R=m.cand?lsMatch(m,m.lat||lsLat()||null):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
   if(LS.R&&fresh){ const full=lsFullPass(m); if(full) LS.pass=full; } // the last whole pass
   lsShow(); if(gpOn()) gpDraw();
 }
@@ -9080,6 +9100,11 @@ function lsTabMark(x,q,n,Xi,ty,L){ // in the tab under the highway: the same col
 function lsQAt(m,t){ const M=m.map; if(!M||!M.length) return null; let lo=0, hi=M.length-1; if(t<=M[0][0]) return M[0][1];
   while(hi-lo>1){ const mid=(lo+hi)>>1; if(M[mid][0]<=t) lo=mid; else hi=mid; } const a=M[lo], b=M[hi];
   if(b[1]<a[1]||b[2]!==a[2]||t>=b[0]) return t>=b[0]?b[1]:a[1]; return a[1]+(b[1]-a[1])*(t-a[0])/Math.max(1,b[0]-a[0]); }
+async function lsSaveTake(id){ // one JSON file: the take's record (notes expected, what was heard) and its audio, base64
+  const m=LS.metas.find(x=>x.id===id); if(!m) return; let b=null; try{ b=await lsAudio(id); }catch(e){}
+  let s=''; if(b) for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  const blob=new Blob([JSON.stringify({fretmapTake:1,meta:m,mime:m.mime||null,audio:b?btoa(s):null})],{type:'application/json'}), a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=`fretmap-take-${new Date(m.at).toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); }
 async function lsPlayTake(id){ // the take, with the highway following it; You ◐ File fades in the track's notes as fretmap plays them
   if(LS.pb){ const same=LS.pb.id===id; lsPbStop(); if(same) return; }
   const m=LS.metas.find(x=>x.id===id); if(!m) return; ensureAC(); if(st.gp&&st.gp.playing) gpPause();
@@ -9130,7 +9155,7 @@ function lsPanelHTML(){
     ${on?`<div class="gprow lsline"><span class="blab">Input</span><span class="sval">${esc((LS.rec&&LS.rec.label)||(saved.lsIn&&saved.lsIn.label)||'Default')} · ${esc(lsChText())} · ${lsGainText()} · ${lsLat()} ms</span><button class="chip" data-act="gplsset" data-tip="The input, its channel, input gain, the signal monitor and latency are in Settings › Audio input.">Settings ›</button></div>
     <div class="gprow lslv"><span class="blab">Level</span>${lsMono()?bar(0,'M'):bar(0,'L')+bar(1,'R')}</div>
     ${LS.inErr?`<p class="gperr" role="alert">${esc(LS.inErr)}</p>`:''}
-    ${saved.lsLat&&saved.lsLat[lsInKey()]?'':'<p class="hint">Latency isn’t checked for this input yet: marks need it (Settings ›).</p>'}`:''}`)+`
+    ${saved.lsLat&&saved.lsLat[lsInKey()]?'':'<p class="hint">Latency isn’t checked for this input yet: each take guesses it from your playing until you check it (Settings ›).</p>'}`:''}`)+`
     ${takes.length?`<p class="st-lab">Takes of ${esc(where)}</p>${shown.map(row).join('')}${takes.length>6?`<p class="hint">And ${takes.length-6} older.</p>`:''}`:on?`<p class="hint">Press Play: each run is recorded and checked when you stop.</p>`:''}
     ${LS.metas.length?`<p class="hint">${mb(LS.used)} of takes in this browser. The newest ${LS_KEEP} of each loop and starred ones are kept, up to ${(saved.lsCap||LS_CAP_MB)/1024} GB. Audio never leaves this computer.</p>`:''}`;
   return `<div id="lspanel">${fold('listen','Listen',body)}</div>`;
@@ -9143,8 +9168,9 @@ function lsBarHTML(){ // in the play bar: recording, checking, or the take on sh
   const takes=lsTakesHere(), i=takes.indexOf(m)+1, R=LS.R, ps=R?Math.max(...m.exp.map(x=>x[9]),1):0, c=R&&lsSum(R,LS.pass), pl=LS.pb&&LS.pb.id===m.id;
   return `<span class="lsbar" id="lsbar"><button class="chip" data-act="gplsplay" data-id="${m.id}" data-tip="${pl?'Stop playing the take.':'Play the take back with the highway following it. You ◐ File mixes in the track’s notes.'}">${pl?'❚❚ Stop take':'▶ Play take'}</button>${pl?'<span class="rtime" id="lsPbT">0:00</span>':''}
     <label class="lsmix"><small>You</small><input type="range" id="gpLsMix" min="0" max="100" step="5" value="${lsMix()}" aria-label="You or the file" data-tip="Fade between your take (left) and the track’s notes as fretmap plays them (right): ${lsMix()}% file."><small>File</small></label>
-    <span class="lshd"><b>Take ${i||''}</b>${ps>1?` <button class="icon sm" data-act="gplspass" data-v="-1" aria-label="Pass before" data-tip="Show the marks of the pass before."${LS.pass<=1?' disabled':''}>‹</button><span>pass ${LS.pass} of ${ps}</span><button class="icon sm" data-act="gplspass" data-v="1" aria-label="Pass after" data-tip="Show the marks of the next pass."${LS.pass>=ps?' disabled':''}>›</button>`:''}
+    <span class="lshd" data-tip="${m.lvl!=null?`The note reader heard this take at ${m.lvl} dB (loud parts), peak ${m.peak}.`:'Take on show.'}"><b>Take ${i||''}</b>${ps>1?` <button class="icon sm" data-act="gplspass" data-v="-1" aria-label="Pass before" data-tip="Show the marks of the pass before."${LS.pass<=1?' disabled':''}>‹</button><span>pass ${LS.pass} of ${ps}</span><button class="icon sm" data-act="gplspass" data-v="1" aria-label="Pass after" data-tip="Show the marks of the next pass."${LS.pass>=ps?' disabled':''}>›</button>`:''}
     · ${R?esc(lsSumText(c))+(c.extra?` · ${c.extra} extra`:''):esc(m.an&&m.an.none?`not checked: ${m.an.none}`:'not checked')}</span>
+    <button class="icon sm" data-act="gplssave" data-id="${m.id}" aria-label="Save take for checking" data-tip="Download this take (audio and what the note reader heard) as one file, to check the note reader with.">⤓</button>
     <button class="icon sm" data-act="gplsview" data-id="" aria-label="Hide the marks" data-tip="Hide the take’s marks.">✕</button></span>`;
 }
 function lsSug(r){ // the result fretmap would give the stretch, when the take on show is this stretch's
@@ -9170,6 +9196,7 @@ function lsAct(act,b){
     case 'gplsset': setOpen('audio'); return true;
     case 'gplsview': lsView(id&&(!LS.view||LS.view.id!==id)?id:null,true); return true;
     case 'gplsplay': lsPlayTake(id); return true;
+    case 'gplssave': lsSaveTake(id); return true;
     case 'gplspass': { const ps=LS.R?Math.max(...LS.view.exp.map(x=>x[9])):1; LS.pass=Math.max(1,Math.min(ps,LS.pass+(+b.dataset.v))); lsShowBar(); gpDraw(); return true; }
     case 'gplsstar': { const m=LS.metas.find(x=>x.id===id); if(m){m.star=!m.star; lsPut(m).then(lsShow);} return true; }
     case 'gplsdel': if(LS.del!==id){LS.del=id; lsShow(); return true;} LS.del=null; if(LS.view&&LS.view.id===id) lsView(null); if(LS.pb&&LS.pb.id===id) lsPbStop(); lsDel([id]).then(lsLoad).then(()=>{lsShow(); if(st.mode==='practice') render();}); return true;
@@ -10027,7 +10054,7 @@ const tuGradeText=e=>e.clean?`marked clean at ${e.cleanPct!=null?e.cleanPct+'%':
 const tuNoteText=e=>e.note&&String(e.note).trim()?`player's comment: “${String(e.note).trim()}”`:'no comment';
 const LS_TU=new Map();
 function lsRFor(m){ // a take's marks, cached for the tutor's text
-  if(!m.cand) return null; const k=m.id+':'+m.lat; let R=LS_TU.get(k); if(!R){ try{R=lsMatch(m,m.lat||lsLat());}catch(err){return null;} if(LS_TU.size>40) LS_TU.clear(); LS_TU.set(k,R); } return R; }
+  if(!m.cand) return null; const k=m.id+':'+m.lat; let R=LS_TU.get(k); if(!R){ try{R=lsMatch(m,m.lat||lsLat()||null);}catch(err){return null;} if(LS_TU.size>40) LS_TU.clear(); LS_TU.set(k,R); } return R; }
 const tuMs=v=>v>0?`+${v}`:v<0?`-${-v}`:'0';
 function tuTiming(m){ // how early or late the take was, for the tutor: whole take, per pass, drift, per bar, the furthest-off notes with bar and beat
   const R=lsRFor(m); if(!R) return ''; let T; try{ T=lsTiming(R); }catch(err){ return ''; } if(!T) return '';
@@ -11455,7 +11482,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document
 try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); }).catch(()=>{}); }catch(e){} // allowed or blocked: list the inputs again
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
-window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

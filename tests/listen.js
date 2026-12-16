@@ -56,7 +56,19 @@ function mk(opts={}){
   const B=Object.values(R.bars).sort((a,b)=>a.u-b.u).map(b=>b.grade);
   ok(B.join()==='notyet,mostly,clean','match: bar results (70 ms late and one missed: not yet; one wrong: mostly; the chord: clean)',B.join());
   let S=X.lsSum(R); ok(S.total===10&&S.heard===8&&S.miss===1&&S.wrong===1&&S.unsure===1&&S.late===1&&S.early===1&&S.extra===1&&S.sug==='notyet','sum',JSON.stringify(S));
-  ok(X.lsSumText(S)==='Heard 8 of 10 · 1 early · 1 late · 1 missed · 1 wrong','sum text',X.lsSumText(S));
+  ok(X.lsSumText(S)==='Heard 8 of 10 · 1 early · 1 late · 1 missed (1 not heard) · 1 wrong','sum text',X.lsSumText(S));
+  // no latency for the input: the take's own steady offset is used (Evan, 2026-12-16: notes missed on an input never checked)
+  { const E4=[...Array(12)].map((_,i)=>[i*300,i*.5,1,5,57+(i%5)*2,1,280,0,0,1,Math.floor(i/4)]), J=[3,-8,12,-4,0,7,-10,5,2,-6,9,-2];
+    const M4={secs:5,exp:E4,cand:E4.map((x,i)=>[x[4],x[0]+85+J[i]+X.LS_BP_OFF,90,0])};
+    let R4=X.lsMatch(M4,null); ok(R4.guess!=null&&Math.abs(R4.guess-85)<=6&&R4.mk.every(m=>m.k==='ok'),'latency guess: an unchecked input uses the take\'s offset',JSON.stringify([R4.guess,R4.mk.map(m=>m.k)]));
+    ok(/latency \d+ ms, guessed from this take/.test(X.lsSumText(X.lsSum(R4))),'latency guess: said in the summary',X.lsSumText(X.lsSum(R4)));
+    R4=X.lsMatch(M4,20); ok(R4.guess==null&&R4.mk.every(m=>m.k==='late'),'latency guess: a checked latency is kept',JSON.stringify(R4.mk.map(m=>m.k)));
+    ok(X.lsMatch(M4,0).guess==null,'latency guess: an explicit 0 stays 0'); ok(X.lsLatGuess({exp:E4.slice(0,4),cand:M4.cand.slice(0,4)})==null,'latency guess: not from a handful of notes');
+    // why a note was missed: too far off, an octave off, faint, under the hiss gate, nothing
+    const E5=[0,600,1200,1800,2400].map((t,i)=>[t,i,1,5,60+i*2,1,500,0,0,1,0]), C5=[[60,250,90,0,-20],[74,610,90,0,-20],[64,1205,20,0,-20],[66,1800,90,0,-70],[50,2600,90,0,-20]];
+    const R5=X.lsMatch({secs:4,lvl:-20,exp:E5,cand:C5.map(c=>[c[0],c[1]+X.LS_BP_OFF,c[2],c[3],c[4]])},10), w=R5.mk.map(m=>m.why).join();
+    ok(w==='off,oct,weak,quiet,none','missed: why each one',w+' '+R5.mk.map(m=>m.k).join());
+    ok(/5 missed \(1 heard over 120 ms off, 1 heard an octave off, 1 heard faintly, 1 lost in the hiss, 1 not heard\)/.test(X.lsSumText(X.lsSum(R5))),'missed: why, in the summary',X.lsSumText(X.lsSum(R5))); }
   {const T=X.lsTiming(R); // timing for the tutor: hits only (not the wrong or unsure notes), a chord once
     ok(T&&T.n===6&&T.early===1&&T.late===1&&Math.abs(T.mean-8)<=1&&T.worst.length===2&&Math.round(T.worst[0].dt)===70&&T.passes.length===1&&!T.drift,'timing: whole take',JSON.stringify(T&&{n:T.n,mean:T.mean,sd:T.sd,e:T.early,l:T.late,w:T.worst.map(z=>z.dt)}));}
   {const E4=[], C4=[]; for(let i=0;i<24;i++){ E4.push([i*500,i,1,0,64,1,450,0,0,1+(i>=12),i%4]); C4.push([64,i*500+Math.round(i*60/23)+X.LS_BP_OFF,90,0]); }

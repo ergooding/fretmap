@@ -380,6 +380,15 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   notes and quiet hiss (`LS_GATE` dB under the take's loud level; Basic Pitch invents notes in hiss). `lsSum`/`lsSumText`
   give the bars' grades and the one-line summary; `lsSug` outlines the suggested Clean/Mostly/Not yet (class `.rg.sug`)
   in `resultHTML`, never picks it.
+- Latency guess and why notes were missed (Evan, 2026-12-16: many notes missed with a fine-looking level; the input gain does
+  reach the recorder and the model, and Basic Pitch is level-blind, so the gain wasn't it). `lsMatch(meta, lat)` with `lat` null
+  (callers pass `m.lat||lsLat()||null`: the input's latency was never checked) uses `lsLatGuess`: per written note the strongest
+  onset of its pitch in -60..400 ms, the busiest 10 ms bin, the median near it (needs 6 notes and a third of the take); an
+  explicit 0 stays 0. `R.guess`/`c.guess` → the summary says "latency N ms, guessed from this take". Each missed note gets
+  `why` (`off` heard but outside the window, `oct` an octave off, `weak` under `LS_ON`, `quiet` under the hiss gate, `none`);
+  `lsSum` counts them in `c.why`, `lsWhyText` adds "(…)" after "N missed". The take bar's ⤓ (`gplssave`, `lsSaveTake`) downloads
+  one JSON file (meta with expected notes and candidates, audio base64) so a real take can be run through the model offline;
+  its tooltip shows the playing level the reader saw (`m.lvl`, `m.peak`).
 - Showing a take: `lsView` sets `LS.R`; `lsMarks` (in `gpHighway`) rings notes and labels ms, `lsTabMark` (in `gpSheetDraw`)
   colours tab frets; `lsBarHTML` (in `gpPanelHTML`) has the summary, the pass stepper and Play take (`lsPlayTake`, which drives
   the highway from the take's clock). Exercise history rows get ▶ (`gplsopen`) when `LS.byE` has a take for that entry.
