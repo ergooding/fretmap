@@ -21,7 +21,6 @@ const tunCaged=()=>tunKind()!=='other';
 const tunSame=(a,b)=>!!a&&!!b&&a.length===6&&a.every((x,i)=>x===b[i]);
 const tunFind=m=>TUNINGS.find(t=>tunSame(t[2],m))||null;
 const tunNotes=(m=MIDI)=>m.map(x=>NOTES[x%12]).join(' ');
-const tunName=(m=MIDI)=>{const t=tunFind(m); return t?t[1]:'Custom';};
 const tunLabel=(m=MIDI)=>{const t=tunFind(m), n=t?t[1]:'custom'; return t&&t[0]==='std'?'standard':`${/^[A-Z][a-z]/.test(n)?n[0].toLowerCase()+n.slice(1):n} (${tunNotes(m)})`;}; // "drop D (D A D G B E)", "DADGAD (D A D G A D)"
 const tunLH=()=>`${STR_NAME[0]} to ${STR_NAME[5]}`; // the order frets are written in: "low E to high E"
 const tunOK=m=>Array.isArray(m)&&m.length===6&&m.every(x=>Number.isInteger(x)&&x>=24&&x<=76)&&m.every((x,i)=>!i||x>m[i-1]-12);
@@ -2819,7 +2818,6 @@ function setupRun(s,e){ // is this logged run a run of setup s, in any key and b
     if(p[0]!=='prog'||p[5]!==pid) return false; if(isLinePlan(s.plan)) return p[6]===s.plan&&p[7]===lineId(s);
     const x=skillPlay(p); return x.plan===s.plan&&(!strums(s)||x.strum===(s.sbg==='boom'?'boom':s.rpat))&&(!picks(s)||x.pick===s.pick);
 }
-const setupDone=s=>LOG.sessions.some(x=>x.entries.some(e=>e.clean>=s.goal&&setupRun(s,e))); // a setup is clean when a run of it is, at the goal
 function stepProgress(E,s){ // where one exercise step stands, for its header and the session list: {done, frac (0-1), text}
   // a Drill step is the setup it plays (any key and box): best clean tempo against the goal, else the last result.
   // A song loop or tab: its speed against the top. The interval quiz: its best score. Your songs: how many are clean.
@@ -2855,7 +2853,6 @@ function dayText(t){
   const d=Math.round((startOfDay(now())-startOfDay(t))/864e5);
   return d<=0?'today':d===1?'yesterday':d<7?new Date(t).toLocaleDateString('en-US',{weekday:'long'}):new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 }
-const items=r=>r.items.filter(it=>exOf(it.ex)); // a saved setup you deleted drops out of its sessions
 function itemLabel(r,it){ // a step's name: your own progression or song by its name, a loop by its bars, else the exercise's name plus its main choice when the session has it more than once
   const E=exOf(it.ex); if(!E) return '';
   const s=fillSet(it.ex,it.set), own=mineProg(s.prog)||/^song:/.test(s.prog||'')&&LOG.skills[s.prog]?choiceProg(s.prog):'';
@@ -5048,12 +5045,6 @@ function cbXShown(){ // the built chord as Explore's neck shows it
   return {ch:cbCh(x.b.root,x.b.suf),v:{frets:x.b.fr},cb:true};
 }
 function cbXRing(s,f){const x=cbX(); return cbXOn()&&x.on&&x.ui.step===1&&s<=2&&f<=12&&pc(s,f)===x.b.root;}
-function cbXCard(){
-  if(!cbXOn()) return '';
-  const x=cbX();
-  const tip=x.on?(x.b.fr&&x.ui.step>1?' It shows on the neck.':''):(x.b.fr?` ${wide?'Click':'Tap'} any step to show ${esc(cbName(x.b.root,x.b.suf))} on the neck again.`:'');
-  return `<div class="cb-card" id="cbX"><div class="xch-top"><div><b>Chord builder</b><p class="hint">Pick where the root sits, then a chord on that root, then a voicing.${tip}</p></div>${x.b.fr?'<button class="chip" data-cb="clear" data-tip="Take the chord off the neck and start again from where the root sits.">Clear the chord</button>':''}</div>${cbHTML(x.b,x.ui,{id:'explore',big:true,on:x.on})}</div>`;
-}
 function cbXAct(el){
   const x=cbX();
   if(el.dataset.cb==='clear'){x.b.spot=null; x.b.fr=null; x.ui.step=1; x.rootSet=false;}
@@ -7866,7 +7857,6 @@ function lsAct(act,b){
   const id=b.dataset.id;
   switch(act){
     case 'gplsrec': lsRecSet(!saved.lsRec); return true;
-    case 'gplslat': lsLatCheck(); return true;
     case 'gplsset': setOpen('audio'); return true;
     case 'gplsview': lsView(id&&(!LS.view||LS.view.id!==id)?id:null,true); return true;
     case 'gplsplay': lsPlayTake(id); return true;
@@ -8367,7 +8357,6 @@ const tuNum=n=>Math.round(n).toLocaleString('en-US');
 const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
 
 // ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
-const TU_STD=[64,59,55,50,45,40];
 function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
 const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
 const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
