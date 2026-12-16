@@ -7217,7 +7217,7 @@ const KEY_SURE=.3, KEY_FAIR=.12, KEY_SEC_GAP=.25; // score gaps: sure, fairly su
 function keyFits(c,k,m){ // a chord belongs to a key when all its notes are in the scale; in minor the V and vii° may take the raised 7th
   const rel=c.pcs.map(p=>((p-k)%12+12)%12);
   if(rel.every(r=>(m?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).includes(r))) return true;
-  const d=((c.root-k)%12+12)%12; return !!m&&(d===7||d===11)&&rel.every(r=>[0,2,3,5,7,8,11].includes(r));
+  const d=((c.root-k)%12+12)%12; return !!m&&(d===7||d===11)&&rel.every(r=>(d===7?[7,11,2,5]:[11,2,5,8]).includes(r)); // V or V7, vii° or vii°7 of the harmonic minor: not G+ in C minor, whose D♯ isn't the key's E♭
 }
 function keyPearson(x,y){ const n=x.length, mx=x.reduce((a,b)=>a+b,0)/n, my=y.reduce((a,b)=>a+b,0)/n; let s=0, sx=0, sy=0;
   for(let i=0;i<n;i++){const a=x[i]-mx, b=y[i]-my; s+=a*b; sx+=a*a; sy+=b*b;} return sx&&sy?s/Math.sqrt(sx*sy):0; }
