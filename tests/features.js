@@ -973,6 +973,41 @@ S.check('what each store keeps: the tutor\'s key, usage, history and log stay in
   await wait(30); G.close(); H.close(); O.close();
 });
 
+// ---- batch 9: the builder's rows. For every plan, every chip of every row Drill shows is picked in turn: the setting it
+// names takes its value, the chip shows picked, the line is made again and plays its first step, with no errors.
+const ROW_COVERS = ['c:bchoose', 'c:setPlan', 'c:setPlay', 'c:setStrum', 'c:setWhere', 'c:regen', 'a:act:bchip'];
+S.check('every chip of every builder row, in every plan: the setting takes the value, the chip shows picked, a new line plays', ROW_COVERS, async ok => {
+  const field = {
+    prog: 'D.prog', chord: 'D.chord', plan: 'D.plan', pick: 'D.pick', tstr: 'D.tstr', tinv: 'D.tinv', tplay: 'D.tplay', lpat: 'D.pattern', tpat: 'D.pattern',
+    tech: 'D.tech', over: 'D.over', where: 'D.where', pos: 'F.pos', rpat: "(D.sbg==='boom'?'boom':R.pat)", spart: '(saved.spart||{})[D.prog]' };
+  const seen = new Set();
+  for (const plan of ['strum', 'arp', 'both', 'mix', 'triads', 'line', 'tones', 'scale']) {
+    const L = page({ seed: 12 }); await wait(40);
+    const setup = () => L.in(`setMode('drill'); ${plan === 'scale' ? "D.prog='one'; D.plan='line';" : `D.prog='pop'; setPlan(${JSON.stringify(plan)});`} fixLine(); refresh(); st.seq=genSeq(); render();`);
+    setup();
+    const chips = [...new Map([...L.d.querySelectorAll('[data-act=bchip]')].map(b => [b.dataset.row + '=' + b.dataset.v, [b.dataset.row, b.dataset.v]])).values()];
+    ok(chips.length > 5, `${plan}: the rows have chips`, chips.length);
+    for (const [row, v] of chips) {
+      setup();
+      const b = [...L.d.querySelectorAll('[data-act=bchip]')].find(x => x.dataset.row === row && x.dataset.v === v);
+      if (!b) continue;
+      const e0 = L.errs.length;
+      L.click(b);
+      const where = `${plan}: ${row} ${v}`;
+      ok(L.errs.length === e0, where + ': no error', L.errs.slice(e0));
+      if (field[row]) ok(String(L.in(field[row])) === v, where + ': the setting', L.in(field[row]));
+      const on = [...L.d.querySelectorAll('[data-act=bchip]')].find(x => x.dataset.row === row && x.dataset.v === v);
+      ok(!on || on.getAttribute('aria-pressed') === 'true' || on.getAttribute('aria-checked') === 'true' || row === 'quiz', where + ': shown as picked', on && on.outerHTML.slice(0, 120)); // menus mark the pick checked, segments pressed
+      ok(L.in('st.seq.length') > 0 || row === 'quiz', where + ': a line to play', L.in('st.seq.length'));
+      if (L.in('st.mode') === 'drill' && L.in('st.seq.length')) { L.click(L.d.querySelector('[data-act=play]')); L.in('clearInterval(met.timer); cancelAnimationFrame(met.raf);'); for (let i = 0; i < 300; i++) { L.tick(20); L.in('schedule()'); } const q = L.in('met.queue.splice(0)'); L.in('if(st.playing) stopMet();'); ok(L.errs.length === e0, where + ': plays without error', L.errs.slice(e0)); }
+      seen.add(row);
+    }
+    await wait(30); L.close();
+  }
+  const kinds = Object.keys(JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8')).surfaces.rows); // chord and over are chips inside the Chords and Over rows
+  for (const r of seen) if (kinds.includes(r)) ROW_COVERS.push('r:' + r);
+});
+
 async function main() {
   P = page();
   await wait(200);
