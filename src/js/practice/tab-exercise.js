@@ -75,14 +75,18 @@ function tabAscii(T){ // the tab as text, high e on top, for the card and the bu
 const tabName=s=>`Tab: ${s.tab&&s.tab.name||'untitled'}`;
 function tabOpen(s){ // the tab on the highway; a song file that was open waits and comes back after
   const T=s.tab, P=tabParse(T); if(P.errs.length){st.gpErr=`This tab doesn’t check out: ${P.errs[0]}`; return false;}
-  const song=tabSong(T), keep=st.gp&&!st.gp.tab?st.gp:st.gp&&st.gp.keep||null;
-  gpStop(); stopMet(); st.paused=false;
-  const prev=st.gp&&!st.gp.tab?{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}:st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()};
-  st.gpErr=''; st.gp={song,name:tabName(s),ti:0,prev,cur:0,playing:false,loop:null,win:0,lap:null,tab:true,keep};
-  if(saved.gpSpeed==null) saved.gpSpeed=0.7;
-  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); gpSetTune();
+  tabMount(tabSong(T),tabName(s),{},0.7);
   if(s.key!=null&&s.fam&&FAMS[s.fam]&&FAMS[s.fam].modes[+s.mode]){Object.assign(F,{key:+s.key,fam:s.fam,mode:+s.mode}); refresh(); st.visible=new Set(cur.allowed); fillSelects();}
   save(); return true;
+}
+function tabMount(song,name,more,speed){ // a tab-shaped song (a tab exercise, a jam) on the highway; the song file that was open waits in
+  // keep, and prev holds the key and tuning from before the first of them, for tabPutBack
+  const keep=st.gp&&!st.gp.tab?st.gp:st.gp&&st.gp.keep||null;
+  gpStop(); stopMet(); st.paused=false;
+  const was={key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}, prev=st.gp&&!st.gp.tab?was:st.gp&&st.gp.prev||was;
+  st.gpErr=''; st.gp={song,name,ti:0,prev,cur:0,playing:false,loop:null,win:0,lap:null,tab:true,...more,keep};
+  if(saved.gpSpeed==null) saved.gpSpeed=speed;
+  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); gpSetTune();
 }
 function tabPutBack(){ // leaving a tab: the key and tuning from before, and the song file if one was open
   const g=st.gp; if(!g||!g.tab) return; gpStop(); const p=g.prev, k=g.keep; st.gp=k||null; st.gpErr='';

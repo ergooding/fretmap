@@ -24,12 +24,7 @@ async function jmDone(meta){ // lsEnd hands a finished jam here: read it, keep w
 function jmOpen(id){ // the jam on the highway, like a tab: the song file that was open waits and comes back on ✕
   const m=LS.metas.find(x=>x.id===id); if(!m||!m.jn||m.jn.err) return false;
   if(st.ex) exEnd();
-  const song=jmSong(m), keep=st.gp&&!st.gp.tab?st.gp:st.gp&&st.gp.keep||null;
-  gpStop(); stopMet(); st.paused=false;
-  const prev=st.gp&&!st.gp.tab?{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}:st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()};
-  st.gpErr=''; st.gp={song,name:m.file,ti:0,prev,cur:0,playing:false,loop:null,win:0,lap:null,tab:true,jam:id,keep};
-  if(saved.gpSpeed==null) saved.gpSpeed=1;
-  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); gpSetTune();
+  tabMount(jmSong(m),m.file,{jam:id},1);
   const K=m.jn.key; Object.assign(F,{key:K.root,fam:'major',mode:K.mode}); refresh(); st.visible=new Set(cur.allowed); fillSelects();
   JM.pop=false; JM.kept=null; JM.del=null; if(st.mode!=='drill') setMode('drill'); save(); render(); jmShow(); lsView(id); return true;
 }
