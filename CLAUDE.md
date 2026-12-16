@@ -95,6 +95,26 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 | `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 3 min | with any change to what they cover |
 | `npm run test:reach` | the same with coverage, writing each entry's mark into features.json | about 15 min | after adding checks |
 
+**Which tests to run** (Evan, 2026-12-16: the fewest tests for the most confidence). Three tiers:
+
+- **Smoke**, `npm test` (under a minute): always, before every commit. Build check, inventory, tags check and the six quick files.
+- **Affected**, `npm run test:changed` (smoke plus what the change reaches, usually a few minutes): after a change, before
+  committing it. `tools/changed.js` reads `git diff` (`--base main` for commits too, `--dry` to see the plan), works out
+  which components the changed lines are in (a changed table counts as the components that use it), and runs the feature
+  checks that ran one of them and the regression files that ran a changed file. Wider: a component every page runs at
+  start-up, lines outside any component, features.js itself, or a shared file (`page.html`, `files.txt`, `start.js`,
+  `boot.js`, `tools/build.js`, `tests/env.js`, package.json) runs every feature check; a shared file also says to run the
+  full suite before pushing. CSS changes run smoke and need a browser look.
+- **Full**, `npm run test:regression` (about 15 min) plus `npm test`: after a deploy, after a wide refactor, or when
+  test:changed names nearly everything anyway.
+
+`tests/tags.json` comes from coverage, not guesses: `npm run test:tags` (about 75 min) runs every test file under
+`tests/cover.js` (tagging it with the src files whose functions ran) and each feature check under env.js's reacher
+(tagging it with the components it ran beyond start-up, `boot`), and writes features.json's proved/reached marks in the
+same pass. `node tools/tags.js --write checks` redoes only the feature checks (about 32 min), `--write tests/log.js` one file. `node tools/tags.js` (in `npm test`) fails when a check or test file has no
+tags, a tag names a file that's gone, or a src script is reached by nothing; after adding a check, rerun `npm run test:tags` or
+add its title with its src files to `checks` by hand.
+
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 
 - `tests/boot.js`: start-up with saved Drill settings, including an unsaved sketch and a deleted custom progression.

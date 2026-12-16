@@ -123,8 +123,8 @@ and let them click along.
 
 ## 6. If they want to change the code
 
-- `npm install` once, then `npm test` (a few seconds) before every commit. `npm run test:regression` is the full
-  suite (about 15 minutes).
+- `npm install` once, then `npm test` (a few seconds) before every commit. `npm run test:changed` runs only the tests
+  that reach what changed; `npm run test:regression` is the full suite (about 15 minutes).
 - Edit the files in `src/`, then `npm run build` to remake `index.html` (never edit `index.html` by hand; `npm test`
   checks). The script is split into folders by area (`src/js/gp/`, `src/js/tutor/`, …); `node tools/where.js "text"`
   finds which file holds a line.
