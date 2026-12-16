@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+/* src/css/base.css */
 :root{
   --bg:#E4E9E2; --surface:#F5F7F2; --ink:#1B2620; --muted:#5D6B63; --line:#C9D1C7;
   --wood:#4A2C1D; --wood2:#3A2116; --fret:#C8C1B1; --pearl:#EFE7D6; --gold:#E9A93A;
@@ -55,6 +56,7 @@ h1{font-size:1.05rem;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
 
 .neck-box{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .neck-wrap{flex:1;min-height:0;display:flex;justify-content:center}
+/* src/css/phone-portrait.css */
 /* phone portrait: the neck keeps a usable height and a long panel scrolls instead of squashing it */
 .app:not(.wide):not(.land) .neck-box{flex:0 0 auto}
 .app:not(.wide):not(.land) .neck-wrap{flex:0 0 auto;display:block;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
@@ -189,6 +191,7 @@ h1{font-size:1.05rem;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
 .row select{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 8px;flex:none}
 
 .side{display:contents}
+/* src/css/wide.css */
 /* horizontal neck (wide screens) */
 .neck.h .wood{border-radius:0 6px 6px 0;background:linear-gradient(180deg,var(--wood2),var(--wood) 22%,var(--wood) 78%,var(--wood2))}
 .neck.h .fret::after{left:auto;right:-1px;top:0;bottom:0;width:2px;height:auto}
@@ -407,6 +410,7 @@ html.wide{font-size:19px}
 .tcol.strumcol.acc .dg{color:var(--gold)}
 .app.wide .tcol.strumcol .dg{font-size:16px}
 
+/* src/css/tab-loop.css */
 /* loop a section of the tab: two gold edges you drag, the rest of the tab fades */
 .tabin{position:relative}
 .lp{position:absolute;top:0;bottom:0;left:0;width:100%;pointer-events:none;z-index:2}
@@ -451,6 +455,7 @@ html.wide{font-size:19px}
 .gl-row.hl{background:color-mix(in srgb,var(--gold) 22%,transparent)}
 .gl-hs{font-size:.75rem;color:var(--muted)}
 
+/* src/css/strum-grid.css */
 /* strum grid with counting under each step (Drill progressions) */
 .rgrid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px 0;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 4px;flex:none}
 .rstep{border:0;background:none;padding:2px 0 3px;margin:0 1px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
@@ -480,6 +485,7 @@ html.wide{font-size:19px}
 .app.wide .stats{flex:1}
 .modes button{white-space:nowrap}
 .app:not(.wide) .modes button{font-size:.8rem;padding:8px 3px}
+/* src/css/practice.css */
 /* practice mode: the log takes the neck's place */
 .app.m-practice .neck-box{display:none!important}
 .app.m-practice .panel{flex:1;min-height:0;overflow:auto}
@@ -527,6 +533,7 @@ html.wide{font-size:19px}
 .lg-steps{margin:0;padding-left:1.3em;font-size:.88rem;line-height:1.45}
 .app.wide .rstep b{font-size:1.7rem}
 
+/* src/css/phone-landscape.css */
 /* landscape phone: horizontal neck on the left, controls in a scrolling column on the right */
 html.land{font-size:15px}
 .app.land{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,40%);
@@ -553,6 +560,7 @@ html.land{font-size:15px}
 .app.land .btn{padding:8px}
 .app.land .ans{padding:7px 0}
 
+/* src/css/drill.css */
 /* Drill: the song sheet (what you play), the strum card under the neck, and the practice bar */
 .song-sheet{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px;flex:none;min-width:0}
 .song-sheet[hidden]{display:none}
@@ -627,6 +635,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .app.wide.m-drill .panel{display:flex;flex-direction:column}
 .app.land .song-sheet{grid-area:prompt;padding:6px 8px;gap:5px}
 .app.land button.bar{padding:3px 7px}
+/* src/css/songs.css */
 /* Songs tab */
 .app.wide.m-songs{grid-template-areas:"head head" "goal goal" "panel panel" "panel panel"}
 .app.wide.m-songs .side{display:none}
@@ -718,6 +727,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .psong{display:flex;gap:8px;align-items:center}
 .psong .pstep{flex:1;min-width:0}
 .pstars{color:var(--gold);letter-spacing:.05em;white-space:nowrap}
+/* src/css/drill-sheet.css */
 /* Drill settings sheet */
 .sets-wrap{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px)}
 .sets{background:var(--surface);color:var(--ink);border-radius:16px;width:min(460px,100%);max-height:calc(100% - 24px);overflow:auto;padding:12px 16px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -734,6 +744,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .seglab:empty{display:none}
 .song-sheet .segw{flex-wrap:wrap;flex:1 1 auto;min-width:0}
 .gl-keys{margin:0 10px;font-size:.88rem;line-height:1.45}
+/* src/css/exercises.css */
 /* Exercises: the exercise panel at the top of Drill's side column, the session strip, the Exercises tab, Customize */
 .sp{flex:1}
 .lab{font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -753,6 +764,7 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .chip.done::before{content:"✓ ";color:var(--good);font-weight:700}
 .chip.done[aria-pressed="true"]::before{color:inherit}
 .exh-goal{display:flex;align-items:center;justify-content:flex-end}
+/* src/css/builder.css */
 /* the builder: one row per choice, each folding to show only what's picked */
 .exhead.free{border:1px solid var(--line)}
 .brow{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -925,6 +937,7 @@ span.blab::before{content:none}
 .sumc{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
 .chip.sm{padding:2px 9px;font-size:.74rem;cursor:default;background:color-mix(in srgb,var(--ink) 5%,var(--surface));white-space:normal}
 .exi.open{grid-template-columns:auto minmax(0,1fr);border:2px solid var(--gold);align-items:start}
+/* src/css/chord-tile.css */
 /* one chord tile: Songs, Drill with a song, and Explore with a song */
 .ctile,.app.wide button.bar.ctile{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px 8px 7px;text-align:left;min-width:0}
 .ctile svg{display:block;width:100%;height:auto}
@@ -956,6 +969,7 @@ span.blab::before{content:none}
 .ex-side .ex-play{align-items:center;gap:10px}
 .ex-side .ex-tag{margin:0}
 .exi .tx.ed{gap:10px}
+/* src/css/chord-builder.css */
 /* the chord builder: three steps, steps 2 and 3 slide shut like drawers and show their choices as pills */
 .cb{display:flex;flex-direction:column;gap:8px;min-width:0}
 .cb h3{font-size:.95rem;margin:0;font-weight:700}
@@ -1033,6 +1047,7 @@ span.blab::before{content:none}
 .dot.rpick{background:rgba(233,169,58,.3);border:3px dashed var(--gold);color:var(--pearl);cursor:pointer}
 .dot.rpick:hover{background:rgba(233,169,58,.6)}
 @media (prefers-reduced-motion:reduce){.cb-dbody,.cb-chev{transition:none}.cb-track{scroll-behavior:auto}}
+/* src/css/progression-popup.css */
 /* the progression builder pop-up */
 #cpm{position:fixed;inset:0;z-index:850;background:rgba(10,14,12,.5);display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(16px,env(safe-area-inset-top,0px)) 12px max(16px,env(safe-area-inset-bottom,0px))}
 #cpm[hidden]{display:none}
@@ -1079,6 +1094,7 @@ span.blab::before{content:none}
 button.bar:hover .bar-ed,button.bar:focus-visible .bar-ed,button.bar[aria-pressed="true"] .bar-ed{display:inline-block}
 .bar-ed:hover{color:var(--ink);border-color:var(--gold)}
 @media (max-width:860px){.cpm-body{grid-template-columns:1fr}.cpm-side{position:static}.cb-ph .hint{margin-left:0}}
+/* src/css/phone.css */
 /* phone upright: the page scrolls as one, the tabs sit in a bar at the bottom and Drill's play bar stays just above them */
 html.port,html.port body{height:auto}
 .app.port{height:auto;min-height:100vh;min-height:100dvh;--tabh:calc(52px + env(safe-area-inset-bottom,0px));padding-bottom:calc(var(--tabh) + var(--pbarh,0px) + 14px)}
@@ -1135,6 +1151,7 @@ html.land,html.land body{height:auto}
 /* nothing may widen an upright phone's page: a wide row would shrink the whole page and push the tab bar off the bottom */
 .app.port{overflow-x:clip}
 .cb-dh{flex-wrap:wrap;row-gap:6px}
+/* src/css/highway.css */
 /* Guitar Pro files: the note highway above the neck, the bar strip, the file rows */
 .hw{display:block;width:100%;height:clamp(180px,30vh,330px);border-radius:10px;cursor:grab;touch-action:none;margin:0 0 10px;flex:none}
 .hw[hidden]{display:none}
@@ -1172,6 +1189,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gplocal{margin:0 0 6px}
 .gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
 .gperr{color:#C2413A;font-size:.85rem;margin:6px 0}
+/* src/css/listen.css */
 /* Listen: recording takes and their marks */
 .rg.sug{outline:2px dashed var(--gold);outline-offset:-3px}
 .lslv{grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr)}
@@ -1213,6 +1231,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpfl{display:inline-flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:.85rem;font-weight:600}.gpfl i{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:-2px}.gpfl i.o{box-shadow:inset 0 0 0 2px #14110d}
 .gphead .gpk2{display:inline-flex;align-items:center;gap:8px}.gphead .gpk2 .lab{margin:0}.gphead select{max-width:16em}
 .neck-box.gp .hw{height:clamp(170px,27vh,320px)}.neck-box.gp .neck-wrap{height:clamp(170px,25vh,280px)}
+/* src/css/highway-desktop.css */
 /* desktop: a tighter top (strip, bar line, highway) so two lines of notation fit above the play bar on a ~1300px tall window (Evan, 2026-12-14) */
 .app.wide .neck-box.gp .hw{height:clamp(170px,21vh,260px)}.app.wide .gpov{padding:5px 10px 4px;margin-bottom:6px}.app.wide .gpov .ovh{margin-bottom:2px}.app.wide #ov{height:50px}.app.wide .hwh{padding:3px 10px}
 .gpsel{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1232,6 +1251,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
 .gpspd small{white-space:nowrap}
 .exh-top.gptop{margin-top:10px}
+/* src/css/tutor.css */
 /* the tutor: a column on the right on a desktop, the whole screen on a phone */
 .tutor{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:2px solid var(--wood);border-radius:14px;overflow:hidden;font-size:.9rem}
 .tutor[hidden]{display:none}
@@ -1337,6 +1357,7 @@ html:not(.wide) .tu-grip{display:none}
 .tu-shok{color:var(--good);font-size:.85em;font-weight:600}
 .tu-msg.ai p.tu-shx{font-size:.82em;margin:0 0 9px;color:var(--muted);font-weight:400}
 .tu-shape svg{user-select:none;-webkit-user-select:none} /* copying a reply copies its words, not the diagram's labels */
+/* src/css/settings.css */
 /* the Settings page (#setpage): one section at a time beside its links */
 .app.m-set>*:not(header):not(.modes):not(#setpage){display:none!important}
 .app.wide.m-set{grid-template-areas:"head head" "set set" "set set" "set set";grid-template-rows:auto minmax(0,1fr) 0 0}
@@ -1426,6 +1447,7 @@ html:not(.wide) .tu-grip{display:none}
 .stutor .fold{border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
 .lsline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lsline .sval{font-size:.82rem}
+/* src/css/jam.css */
 /* Jam (2026-12-16) */
 #jamBtn{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 #jamBtn i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
@@ -1493,6 +1515,7 @@ html:not(.wide) .tu-grip{display:none}
 <div id="cpm" hidden></div>
 <div id="tip" role="tooltip" aria-hidden="true"></div>
 <script>
+/* src/js/start.js */
 (function(){
 const OPEN=[4,9,2,7,11,4];
 const NF=15; // the neck runs to fret 15, so every key has all five CAGED boxes
@@ -1625,6 +1648,7 @@ function progChords(id,k,sev){ // a common progression's chords, bar by bar, in 
 }
 function progRomans(id){const M=mineProg(id); if(M){const tl=letterOf(spellIn(cur.key,cur.A7)(cur.key)); return mineBars(M).map(x=>chordIn(x.name,cur.key,tl).roman);} const P=PROG_BY[id]||PROG_BY.pop; if(P.id==='one'&&cur.pchords) return [overList()[D.chord].roman]; return PROG_FIX[P.id]?progChords(P.id,followKey(),D.sev).map(c=>c.roman):P.degs.map(d=>cur.pchords?cur.pchords[d].roman:ROMAN[d]);}
 function progLabel(id){const M=mineProg(id); if(M){const n=mineBars(M).map(x=>x.name); return `${esc(M.name)}: ${n.length>8?n.slice(0,8).join(' ')+' …':n.join(' ')}`;} const S=songProg(id); if(S) return `${esc(S.name)}: ${S.chords.length>8?S.chords.slice(0,8).join(' ')+' …':S.chords.join(' ')}`; const P=PROG_BY[id]||PROG_BY.pop; return P.degs.length>6?P.name:`${P.name}: ${progRomans(P.id).join(' ')}`;}
+/* src/js/core/typed-chords.js */
 // ---------- typed chords (a song's own progression) ----------
 // Chord symbols as people write them: A, E6, Dmaj7, F#m7, Bb, Gsus4, C/G (a slash chord: the note after the slash is the lowest).
 // "(A, E6, Dmaj7) x2" repeats a group; each chord gets one bar, so write a chord twice to hold it for two.
@@ -1639,6 +1663,7 @@ const CHORD_SUF={'':[0,4,7],'maj':[0,4,7],'M':[0,4,7],'m':[0,3,7],'min':[0,3,7],
  '6sus2':[0,2,7,9],'7sus2':[0,2,7,10],'maj7sus2':[0,2,7,11],'maj7add11':[0,4,5,7,11],
  '+maj7':[0,4,8,11],'7♭5':[0,4,6,10],'maj7♭5':[0,4,6,11],'°(maj7)':[0,3,6,11]}; // every name QUAL gives a chord reads back
 const LETTER={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+/* src/js/core/spelling.js */
 // ---------- spelling ----------
 // A note's name depends on its key: each scale uses every letter once, so E major has G♯ (not A♭) and D♭ major has G♭.
 const LET='CDEFGAB', LETPC=[0,2,4,5,7,9,11];
@@ -1745,6 +1770,7 @@ function songProg(id){ // a song with typed chords, used as a progression in Dri
   const B=bars.slice(0,64);
   return {id,name:sk.name,chords:B.flatMap(b=>b.segs.map(x=>x.name)),bars:B,part:k>=0?sk.parts[k].name:null,voicings:sk.voicings||{}};
 }
+/* src/js/core/song-strums.js */
 // ---------- strum patterns for a song and its parts ----------
 // A song has one strum pattern; any part can have its own instead. Drill's live pattern belongs to the song,
 // or to the part being practiced when that part has its own.
@@ -1787,6 +1813,7 @@ const pc=(s,f)=>(OPEN[s]+f)%12;
 const rnd=n=>Math.floor(Math.random()*n);
 const ivOf=(p,key)=>(pc(p.s,p.f)-key+12)%12;
 
+/* src/js/core/persistence.js */
 // ---------- persistence ----------
 const KEY='fret-iv-v1';
 const DRILL_DEF={pattern:'updown',guide:'full',ref:'key',sev:true,sub:2,ramp:0,click:true,notes:true,pad:false,chord:0,resolve:'key',line:'scale',prog:'one',plan:'line',sbg:'',pick:'arp',tech:'any',over:'through',where:'focus',b2:1};
@@ -1840,6 +1867,7 @@ function fixLine(){ // the engine follows the builder; a pattern always fits the
   D.line=isLinePlan(D.plan)&&D.prog==='one'?'scale':'prog';
 }
 
+/* src/js/core/scales.js */
 // ---------- scale logic ----------
 function scaleSet(){
   const fam=FAMS[F.fam], rot=fam.modes[F.mode][1], s=fam.steps, n=s.length;
@@ -1896,6 +1924,7 @@ function boxShape(p){
   const s0=fr.findIndex(f=>f!==null);
   return {frets:fr,shape:p.shape,root:{s:s0,f:fr[s0]},name:spellIn(cur.key,cur.A7)(cur.key)+(minor?'m':'')};
 }
+/* src/js/core/triads.js */
 // ---------- triads: the chord's three notes, one on each of three neighbouring strings ----------
 const INV_NAME=['Root position','1st inversion','2nd inversion'];
 const tStrings=k=>(TSTR.find(x=>x[0]===k)||TSTR[0])[2];
@@ -2078,6 +2107,7 @@ function setProgChord(i){const p=cur.prog[i]; cur.pci=i; cur.chord=p.ch; cur.cho
 refresh();
 const st={mode:'explore',visible:new Set(cur.allowed),q:null,timer:null,picking:false,playing:false,idx:-1,count:0,seq:[]};
 
+/* src/js/core/audio.js */
 // ---------- audio ----------
 let ac=null;
 function ensureAC(){ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac;}
@@ -2166,6 +2196,7 @@ function findVoicing(){
 }
 function strum(t,vol=0.16){const v=cur.voicing; if(!v) return; let j=0; v.frets.forEach((f,s)=>{if(f!==null) toneAt(MIDI[s]+capo()+f,t+(j++)*0.03,vol);});}
 
+/* src/js/neck/build-neck.js */
 // ---------- build neck ----------
 const neck=document.getElementById('neck');
 const cells=[], fnums=[], frets=[], inlays=[];
@@ -2275,6 +2306,7 @@ function rollNeck(){
   w.classList.toggle('roll',!!mw);
   if(mw!==neck.style.minWidth){neck.style.minWidth=mw; sizeDots();}
 }
+/* src/js/neck/layout.js */
 // ---------- layout detection ----------
 const appEl=document.querySelector('.app'), layoutBtn=document.getElementById('layoutBtn');
 // the header's icons, drawn as line icons of one weight
@@ -2318,6 +2350,7 @@ function dot(cell,d){
 }
 const inWin=f=>f>=cur.lo&&f<=cur.hi;
 
+/* src/js/neck/focus.js */
 // ---------- focus controls ----------
 const selKey=document.getElementById('selKey'),selFam=document.getElementById('selFam'),selMode=document.getElementById('selMode'),selPos=document.getElementById('selPos');
 function fillSelects(){
@@ -2412,6 +2445,7 @@ document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
   st.picking=false; focusPosChanged(); focusChanged();
 });
 
+/* src/js/neck/quiz.js */
 // ---------- quiz ----------
 function pickIv(){
   const a=cur.allowed, w=a.map(i=>saved.weights[i]), tot=w.reduce((x,y)=>x+y,0);
@@ -2452,6 +2486,7 @@ function record(ok){
   if(ok) st.timer=setTimeout(newQuestion,1100);
 }
 
+/* src/js/drill/generate.js */
 // ---------- drill generation ----------
 function boxNotes(){
   if(cur.whole&&(D.line!=='prog'||isLinePlan(D.plan))&&cur.pos.length) return climbNotes();
@@ -2822,6 +2857,7 @@ function regen(){
   render();
 }
 
+/* src/js/drill/metronome.js */
 // ---------- metronome ----------
 const met={timer:null,next:0,step:0,k:0,queue:[],raf:0,taps:[],tlen:0,endAt:0,ending:false,done:false};
 // the drill timer: once time is up, a scale line finishes its run up and down, which ends on the root, and chords finish
@@ -2969,6 +3005,7 @@ function draw(){
   met.raf=requestAnimationFrame(draw);
 }
 
+/* src/js/drill/strums.js */
 // ---------- strum patterns ----------
 // Strum patterns on a grid of 8ths or 16ths. The strumming hand moves in constant motion: even steps are downstrokes, odd steps upstrokes.
 // x strum, > accented strum, m muted strum (chuck), . the hand moves past without touching the strings (ghost).
@@ -3034,6 +3071,7 @@ function rstrum(t,ch,down,c,dur){
   const vol=c==='>'?0.2:0.12, len=Math.min(1.2,dur*2+0.15), gap=Math.min(0.012,dur/10);
   let j=0; (down?[0,1,2,3,4,5]:[5,4,3,2]).forEach(s=>{const f=ch.frets[s]; if(f!==null) toneAt(MIDI[s]+capo()+f,t+(j++)*gap,down?vol:vol*0.8,len);});
 }
+/* src/js/log/log.js */
 // ---------- practice log ----------
 // Kept under its own key so a settings reset never touches it. With a GitHub token saved in this browser,
 // it also syncs to a private gist, so every device that has the token shares one log.
@@ -3130,6 +3168,7 @@ function bestOf(id){ // fastest run marked clean, in notes per minute (in bpm wh
   LOG.sessions.forEach(s=>s.entries.forEach(e=>{ if(e.skill===id&&e.clean){const x={bpm:e.clean,sub:e.sub,t:e.t}; if(score(x,per)>score(b,per)) b=x;} }));
   return b;
 }
+/* src/js/log/results.js */
 // ---- how a run went: one result for every exercise (Evan, 2026-12-14). A Drill run and a highway stretch both show resultHTML and
 // record it with gradeEntry; e.clean (the bpm it was clean at) stays what every ✓, best tempo and goal reads. stepProgress is
 // what a session step shows. See "Exercise results" in CLAUDE.md for adding an exercise type.
@@ -3176,6 +3215,7 @@ function songDelete(id){ // a marker stays, so a sync doesn't bring the song bac
   render();
 }
 function setSong(id,patch){const sk=LOG.skills[id]; if(!sk) return; Object.assign(sk,patch,{updated:now()}); saveLog();}
+/* src/js/log/merge.js */
 // ---- merging two copies of the log (another device's, or an imported file): nothing is ever dropped
 function mergeLogs(a,b){
   const sessions={};
@@ -3221,6 +3261,7 @@ function importLog(text){
   if(!o||o.v!==1||!Array.isArray(o.sessions)) return 'That file isn’t a Fretmap log.';
   LOG=mergeLogs(LOG,o); relink(); saveLog(); return '';
 }
+/* src/js/log/gist-sync.js */
 // ---- gist sync
 const sync={state:'',msg:'',timer:null,busy:false,at:0};
 function token(){try{return localStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
@@ -3260,11 +3301,13 @@ async function syncNow(){
 }
 function syncSoon(){ if(!token()) return; clearTimeout(sync.timer); sync.timer=setTimeout(syncNow,4000); }
 function renderSyncState(){ renderStats(); if(st.setOn) setShow(); else if(st.mode==='practice'){renderPrompt(); renderPanel();} }
+/* src/js/log/totals.js */
 // ---- totals for the views
 const entriesSince=t=>LOG.sessions.flatMap(s=>s.entries).filter(e=>e.t>=t);
 const startOfDay=t=>{const d=new Date(t); d.setHours(0,0,0,0); return d.getTime();};
 const mins=list=>Math.round(list.reduce((a,e)=>a+(e.secs||0),0)/60);
 
+/* src/js/render.js */
 // ---------- render ----------
 const nextTagEl=document.getElementById('nextTag');
 nextTagEl.addEventListener('click',()=>{st.showNext=!st.showNext; renderBoard();});
@@ -3834,6 +3877,7 @@ function transportHTML(){
         <button class="bpm" data-act="tap" aria-label="Tap tempo"><span id="bpmVal">${saved.bpm}</span><small>bpm, tap</small></button>
         <button class="icon" data-act="faster" aria-label="Faster">+</button>`;
 }
+/* src/js/exercises/exercises.js */
 // ---------- exercises and practice sessions ----------
 // Seven exercises, each a family of Drill setups. An exercise's main choices show as chips in Drill's exercise panel,
 // so you switch between them without leaving it, and a chip gets a ✓ once a run of it is marked clean at the goal tempo.
@@ -3913,6 +3957,7 @@ function fingKey(){ // the key for a strummed or picked chord with Fingers on, f
     ${nxOn?`<div class="nk"><span class="nk-d"><span class="dot nextv" style="--c:var(--pearl)">${nfin}</span><span class="dot blank nexto"></span></span><span>${esc(nx.ch.name)}, the next chord: dark dots show ${fingLab()?'its fingers':'its notes'} and dark rings its open strings. They show in the last beat before the change, while ${ch.name} fades back. Show next in the neck’s corner holds them.</span></div>`:''}
     </div><p class="hint">${D.ref==='chord'?`Colors count from each chord’s root.`:`Colors count from ${keyName()}, the key.`}${D.plan==='mix'&&fingLab()?' In the scale-run bar the dots show degrees instead of fingers.':''}</p>`);
 }
+/* src/js/explore/lock.js */
 // ---------- Explore, locked: a click explains the note against the key's root and lists the chords of the key that use it ----------
 function lkLocked(){return st.mode==='explore'&&!exSong()&&saved.lkLock!==false;}
 // Click a note › Change the chord: a click sets the note its string plays (or mutes it), and the card names what you fretted
@@ -4340,6 +4385,7 @@ function exProgress(E,s){ // how much of a library exercise's chips are ✓ (for
   let n=0,m=0; E.rows.forEach(r=>rowAll(r).forEach(([v])=>{m++; if(chipDone(E,r.k,v,s.goal,s)) n++;}));
   return {n,m};
 }
+/* src/js/exercises/sessions.js */
 // ---- practice sessions
 const STARTER={id:'weeknight',name:'Weeknight',created:0,updated:0,items:[{uid:'w1',ex:'box',set:{}},{uid:'w2',ex:'tech',set:{}},{uid:'w3',ex:'prog',set:{}},{uid:'w4',ex:'songs',set:{}}]};
 ['routines','runs','exprefs','exuser'].forEach(k=>{if(!LOG[k]) LOG[k]={};});
@@ -4387,6 +4433,7 @@ function exSummary(E,s){
   if(isQuiz(E)) return `${rowLabel(E.rows[0],s.quiz)} · ${goal} right`;
   return `${key}${buildText(s)} · ${goal}${+s.timer?` · ${timeLabel(s.timer)} timer`:''}`;
 }
+/* src/js/exercises/start.js */
 // ---- starting and leaving an exercise
 function leaveSongFocus(){ // an exercise that isn't a song puts the focus back on the key you had
   if(saved.fmode!=='song') return; saved.fmode='key'; const k=saved.fkey;
@@ -4523,6 +4570,7 @@ function saveNewEx(name){
   if(songNow()) set.prog=songNow();
   LOG.exuser[id]={id,name,set,created:t,updated:t}; saveLog(); return id;
 }
+/* src/js/exercises/builder.js */
 // ---- the builder: one set of rows for every exercise and for Drill's own tab. Each row folds to show only what's picked.
 const exHeadEl=document.getElementById('exhead'), exStripEl=document.getElementById('exstrip');
 const BROW={prog:'prog',plan:'plan',rpat:'rpat',tech:'tech',pos:'pos',lpat:'pattern',tpat:'pattern'};
@@ -4807,6 +4855,7 @@ function renderEx(){
   exStripEl.hidden=!strip; exStripEl.innerHTML=strip?exStripHTML():'';
   appEl.classList.toggle('has-ex',show); appEl.classList.toggle('has-strip',strip);
 }
+/* src/js/exercises/exercises-tab.js */
 // ---- the Exercises tab (Evan approved layout A, 2026-12-14; mockup https://claude.ai/artifact/8LT9VpMCuauqQ8Ha6ok7vj): pick up where
 // you stopped and your sessions grouped by song on the left, the open session in the middle (steps under the tutor's kinds, with
 // Focus and Move on when), this session's practice and the library, folded as Add an exercise, on the right
@@ -4941,6 +4990,7 @@ function exMove(r,from,to){
   if(from===to||from<0||to<0||from>=r.items.length||to>r.items.length) return;
   const [it]=r.items.splice(from,1); r.items.splice(to>from?to-1:to,0,it); touch(r);
 }
+/* src/js/exercises/customize.js */
 // ---- Customize: where an exercise starts and its goal, for one session item, as your default, or your own setup's.
 // In Drill the exercise's own rows switch to editing in place and the neck plays what you pick; Cancel puts Drill back.
 // In the Exercises tab a session's exercise opens the same rows right in the list.
@@ -5051,9 +5101,11 @@ document.addEventListener('click',e=>{ if(st.spm!=null&&!e.target.closest('.sbp'
 document.addEventListener('click',e=>{ if(st.pmenu&&!e.target.closest('.smenu,[data-act="pmenu"]')&&!e.target.closest('button')){st.pmenu=null; if(st.mode==='practice') render(); else renderEx();} });
 exHeadEl.addEventListener('input',e=>{ if(e.target.id==='edName'&&st.edit) st.edit.name=e.target.value; });
 exHeadEl.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='bName'){e.preventDefault(); const b=exHeadEl.querySelector('[data-act="bnewok"]'); if(b) b.click();} });
+/* src/js/songs/songs-tab.js */
 // ---------- songs tab ----------
 // A list of your songs, and the open song: its details, its chords split into parts, a voicing for each chord, and its strum pattern.
 function songParts(sk){ return sk.parts&&sk.parts.length?sk.parts:[{name:'Verse',text:sk.chordText||''}]; }
+/* src/js/explore/song.js */
 // ---------- explore a song ----------
 // In Song mode, Explore explains the song: what key it's in, what each chord does there, and what to play over it.
 const MODE_COLOR={Dorian:[9,'6'],Phrygian:[1,'♭2'],Lydian:[6,'♯4'],Mixolydian:[10,'♭7'],Aeolian:[8,'♭6'],Locrian:[6,'♭5']}; // the note that gives each mode its sound
@@ -5303,6 +5355,7 @@ function newSongHTML(){
     <div class="actions">${any?'<button class="btn" data-act="songcancel">Cancel</button>':''}<button class="btn primary" data-act="songadd">Add song</button></div>
     <p class="hint" id="sgMsg" role="status" style="color:var(--bad)"></p></div>`;
 }
+/* src/js/songs/songs-page.js */
 function songsPage(){
   const list=songSteps();
   if(st.song&&!(LOG.skills[st.song]&&!LOG.skills[st.song].gone)) st.song=null;
@@ -5536,6 +5589,7 @@ function renderPanel(){
   }
 }
 
+/* src/js/events.js */
 // ---------- events ----------
 function setMode(m){
   if(m==='quiz') m=saved.quiz==='find'?'find':'name'; // Name it and Find it share the Quiz tab, which remembers the last one
@@ -5885,6 +5939,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.playing
 
 // ---------- glossary ----------
 const IVKEY=['root','m2','M2','m3','M3','P4','TT','P5','m6','M6','m7','M7'];
+/* src/js/ui/glossary.js */
 const GLOSS_GROUPS=[
  ['Intervals',[
   ['half','Half step','The smallest step in Western music: one fret on the guitar. Also called a semitone. Two half steps make a whole step.'],
@@ -5990,6 +6045,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 
 // ---------- browser history ----------
 // The app stays one page, but each tab, the song open in Songs, the settings sheet and the glossary get an entry in the browser's history, so Back returns to the previous screen.
+/* src/js/ui/history.js */
 const exKey=()=>st.ex?`${st.ex.rid||''}/${st.ex.uid||st.ex.ex}`:null;
 function navNow(){return {mode:st.mode,song:st.mode==='songs'?(st.newSong?'+':st.song||null):null,sheet:!!st.sheet&&st.mode==='drill',gloss:!document.getElementById('gloss').hidden,ex:exKey(),set:!!st.setOn};}
 const navKey=s=>s?[s.mode,s.song,s.sheet,s.gloss,s.ex||'',!!s.set].join('|'):'';
@@ -6026,6 +6082,7 @@ addEventListener('popstate',e=>{
 
 // ---------- tooltips (mouse hover and keyboard focus) ----------
 const PAT_TIP={updown:'Every scale note in the box: from the root up to the top, down to the bottom, and back up to the root.',
+/* src/js/ui/tooltips.js */
  strings:'Two strings at a time, up and back, so each string pair locks in on its own.',
  thirds:'Skip every other note (1–3, 2–4, 3–5…) to hear the scale in 3rds.',
  thirdsX:'Skip every other note of the scale. Only a 7-note scale makes every skip a 3rd: here some skips are bigger or smaller, such as the 3rds and 4ths of a pentatonic.',
@@ -6250,6 +6307,7 @@ addEventListener('resize',hideTip);
 // The loop belongs to the tab it was drawn on: a new line (a new key, pattern or box) clears it.
 const loopOn=()=>!!(st.loop&&st.loop.seq===st.seq&&st.loop.b<st.seq.length);
 const loopEnd=()=>loopOn()?st.loop.b+1:st.seq.length;
+/* src/js/ui/tab-loop.js */
 const tabCols=()=>{const el=document.getElementById('tab'); return el?[...el.querySelectorAll('.tcol')]:[];};
 function colEdges(){ // the left edge of each column, and of the end of the tab, measured inside .tabin; edges sit midway in the gaps
   const C=tabCols(); if(!C.length) return [];
@@ -6331,6 +6389,7 @@ function logReady(){try{return !!LOG;}catch(e){return false;}}
 const CB_TYPES=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['maj7',[0,4,7,11]],['m7',[0,3,7,10]],['sus2',[0,2,7]],['sus4',[0,5,7]],['add9',[0,2,4,7]],
  ['6',[0,4,7,9]],['m6',[0,3,7,9]],['9',[0,2,4,7,10]],['7sus4',[0,5,7,10]],['m7♭5',[0,3,6,10]],['°7',[0,3,6,9]],['°',[0,3,6]],['+',[0,4,8]],['5',[0,7]]];
 // the names a shape is checked against, so a shape is only offered when it reads as the chord picked (a G6 that is really Em7/G isn't)
+/* src/js/chords/chord-builder.js */
 const CB_NAMING=CB_TYPES.concat([['m(add9)',[0,2,3,7]],['m(maj7)',[0,3,7,11]],['+7',[0,4,8,10]],['maj9',[0,2,4,7,11]],['m9',[0,2,3,7,10]],['6/9',[0,2,4,7,9]],['add11',[0,4,5,7]]]);
 const CB_SN=['6th','5th','4th','3rd','2nd','1st'];
 const cbIv=suf=>(CB_TYPES.find(t=>t[0]===suf)||[0,[0,4,7]])[1];
@@ -6425,6 +6484,7 @@ function cbBox(fr,root,suf,mode){
   const fg=cbFing(fr), fz=fr.filter(f=>f>0), mx=fz.length?Math.max(...fz):0, mn=fz.length?Math.min(...fz):1;
   const base=mx<=5?1:mn, W=136, H=140, x0=30, dx=19, y0=26, dy=22, rows=5, ch=cbCh(root,suf);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.name)} chord box, ${cbFt(fr)}">`;
+/* src/js/chords/chord-box.js */
   g+=base===1?`<rect x="${x0-1}" y="${y0-4}" width="${dx*5+2}" height="5" style="fill:var(--ink)"/>`:`<text x="${x0-11}" y="${y0+dy*0.65}" text-anchor="end" font-size="11" font-weight="600" style="fill:var(--ink)">${base}fr</text>`;
   for(let r=0;r<=rows;r++) g+=`<line x1="${x0}" x2="${x0+dx*5}" y1="${y0+r*dy}" y2="${y0+r*dy}" style="stroke:var(--ink)" stroke-width="${r?1:1.2}" opacity=".7"/>`;
   for(let s=0;s<6;s++) g+=`<line x1="${x0+s*dx}" x2="${x0+s*dx}" y1="${y0}" y2="${y0+rows*dy}" style="stroke:var(--ink)" stroke-width="${1.6-s*0.15}" opacity=".8"/>`;
@@ -6442,6 +6502,7 @@ function cbNeckSVG(b,step){
   const O=34, G=44, RH=24, P=16, N=12, W=O+G*N+6, H=P+RH*5+RH/2+22, sy=s=>P+(5-s)*RH, fx=f=>f===0?O/2:O+(f-0.5)*G;
   let o=`<svg class="cb-nsvg" viewBox="0 0 ${W} ${H}" role="group" aria-label="The neck, frets 0 to 12">`;
   o+=`<rect x="${O}" y="${P-RH/2}" width="${G*N}" height="${RH*6}" rx="5" style="fill:var(--wood)"/>`;
+/* src/js/chords/small-neck.js */
   if(b.spot&&b.fr){const fz=b.fr.filter(f=>f>0); if(fz.length){const a=Math.min(...fz), z=Math.max(...fz); o+=`<rect x="${O+(a-1)*G}" y="${P-RH/2}" width="${(z-a+1)*G}" height="${RH*6}" fill="#F5E6C4" opacity=".1"/>`;}}
   for(let k=1;k<=N;k++) o+=`<line x1="${O+k*G}" y1="${P-RH/2}" x2="${O+k*G}" y2="${P+RH*5.5}" style="stroke:var(--fret)" stroke-width="2"/>`;
   o+=`<line x1="${O}" y1="${P-RH/2}" x2="${O}" y2="${P+RH*5.5}" style="stroke:var(--pearl)" stroke-width="7"/>`;
@@ -6471,6 +6532,7 @@ const cbFolds=id=>(saved.cbFold=saved.cbFold||{})[id]||(saved.cbFold[id]={});
 const CB_STEP_TIP=['<b>Root</b>: where the chord’s root sits, on the 6th, 5th or 4th string. It’s the lowest note.','<b>Chord</b>: the chords on this root that fit in this spot.','<b>Voicing</b>: the ways to play the chord with its root in this spot.'];
 function cbTip(root,suf,n){const ch=cbCh(root,suf); return `<b>${ch.name}</b> (${ch.roman}): ${formulaText(ch)}. ${n} voicing${n>1?'s':''} here.`;}
 function cbHTML(b,ui,o){
+/* src/js/chords/builder-steps.js */
   const fold=cbFolds(o.id), rn=(r,s)=>esc(cbCh(r,s).roman), tap=wide?'Click':'Tap', R=esc(cbSp(b.root));
   const isOn=v=>!!b.fr&&v.fr.join()===b.fr.join();
   const steps=[[1,'Root',b.spot?cbSpotName(b.spot):'not picked',!!b.spot],[2,'Chord',b.spot?esc(cbName(b.root,b.suf)):'—',!!b.fr],[3,'Voicing',b.fr?cbFt(b.fr):'—',!!b.fr]]
@@ -6531,6 +6593,7 @@ function cbRedraw(host,draw){ // redraw, keeping the strips where they were scro
 st.cbx={b:{root:null,suf:'',spot:null,fr:null},ui:{step:1,mode:'fing'},on:false,rootSet:false};
 function cbX(){const x=st.cbx; if(x.b.root==null||(!x.b.spot&&!x.rootSet)) x.b.root=cur.key; return x;} // until you pick, the root is the key's
 const cbXOn=()=>st.mode==='explore'&&!exSong();
+/* src/js/chords/explore-builder.js */
 function cbXShown(){ // the built chord as Explore's neck shows it
   const x=cbX(); if(!cbXOn()||!x.on||!x.b.fr||x.ui.step===1) return null;
   return {ch:cbCh(x.b.root,x.b.suf),v:{frets:x.b.fr},cb:true};
@@ -6553,6 +6616,7 @@ const mineList=()=>!logReady()?[]:Object.values(LOG.progs||{}).filter(p=>p&&!p.g
 function mineProg(id){if(id==='mine-sketch'){try{return st.sketch||null;}catch(e){return null;}} /* before start-up finishes there's no sketch yet */ if(!/^mine-/.test(id||'')||!logReady()) return null; const p=LOG.progs&&LOG.progs[id]; return p&&!p.gone?p:null;}
 function mineBars(p,key=cur.key){ // its chords in a key, one per bar or two in a split bar: each chord's root and shape move by the same distance
   let d=((key-p.key)%12+12)%12; if(d>6) d-=12;
+/* src/js/chords/progressions.js */
   const sp=key===cur.key?spellIn(cur.key,cur.A7):spellIn(key,MAJ); // the same spelling as cbSp, which isn't defined yet when the page first loads
   const one=x=>{const c=parseChord(x.name), suf=x.name.replace(/^[A-G][♯♭]?/,'').replace(/\/.*/,''), root=((c?c.root:0)+d+12)%12, fr=parseFrets(x.frets);
     return {name:sp(root)+suf,frets:fr?cbMove(fr,d):null};};
@@ -6566,6 +6630,7 @@ let CP=null; // {id, name, from, bars:[{root,suf,spot,fr}], sel, ui, ctx, msg}
 const cpEl=document.getElementById('cpm');
 const cpOpen_=()=>!cpEl.hidden;
 function cpBarsOf(id){ // a progression's bars as the builder's, voiced the way Drill voices them when it's the one playing
+/* src/js/chords/progression-popup.js */
   if(id===D.prog&&cur.prog&&D.line==='prog') return cur.prog.map(p=>({...cbFrom(p.ch.name,p.voicing?p.voicing.frets:null),join:p.from>0}));
   const M=mineProg(id); if(M) return mineBars(M).map(x=>({...cbFrom(x.name,x.frets),join:x.from>0}));
   const names=id==='one'?[cur.chord.name]:progNames(followKey(),id); let near=null;
@@ -6775,6 +6840,7 @@ cpEl.addEventListener('dragend',()=>{if(CP) CP.drag=null;});
 // changes, and each beat's notes with their techniques. GP3-5 details follow PyGuitarPro (LGPL) and TuxGuitar's readers.
 (function(root){
 // ---- Guitar Pro 6 (.gpx) and 7/8 (.gp): one XML score (GPIF) in two containers. A .gpx is BCFZ, Guitar Pro's own
+/* src/js/gp/reader.js */
 // compression, around BCFS, a small file system of 4 KB sectors; a .gp is a zip. gpReadGpif reads the XML into the same
 // song gpRead makes from a .gp5, so everything after it works unchanged. Format details follow alphaTab's readers (MPL).
 function gpBcfz(u8){ // BCFZ: after "BCFZ" and the unpacked length, bit flags: 0 = up to 3 bytes as they are, 1 = copy from earlier
@@ -7178,6 +7244,7 @@ function gpView(){return gpOn()&&(st.gp.tab?(st.gp.jam?!st.ex:!!st.ex&&st.ex.ex=
 function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} {const o=document.getElementById('gpov'); if(o) o.hidden=!v||dhOn();} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; if(!v) document.getElementById('gpsheet2').hidden=true; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
 // A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is
+/* src/js/gp/highway.js */
 // read as standard shapes, as tabs for those songs are written (Evan chose this, 2026-12-13): a G shape is named G, the key
 // and degrees follow the shapes, and the header says how it really sounds. t.shift (semitones, -2 for a whole step down)
 // keeps the real pitch for the sound, so playback still matches the recording; t.realTuning is the file's own.
@@ -7200,6 +7267,7 @@ const gpSix=t=>!t.perc&&t.tuning.length===6;
 // 1. Notes: a 12-bin pitch-class count over every pitched track (drums out), each note weighted by its length, more on
 //    beat 1 and on the beat, more for the lowest note of a beat and for low notes; correlated (Pearson) with the
 //    Krumhansl-Kessler major and minor profiles turned to all 24 keys (Krumhansl-Schmuckler).
+/* src/js/gp/song-key.js */
 // 2. Chords: the chords the chord guitar plays (as the chord lane names them from the notes), counted by how many bars
 //    each lasts; the share that belongs to a key is added. A key none of the chords belong to loses.
 // 3. Home note (it decides between a major key and its relative minor, which share their notes): the bass of the first
@@ -7352,6 +7420,7 @@ function gpBuild(){
 // fret, so fret p is 1 (index), p+1 is 2, p+2 is 3, p+3 is 4 (pinky). A note one fret past the pinky or one below the index is a
 // stretch. Through the whole track the hand takes the positions that need the fewest and shortest shifts (a shortest path over every
 // beat), preferring the index on the lowest note it plays. A beat of three or more fretted notes is a chord: it takes the fingers
+/* src/js/gp/fingers.js */
 // Explore's chord diagrams give it (fingering(), barres included), so the two agree. Open strings take no finger; dead notes none.
 // Frets count from the capo. A tied note keeps the finger it started with.
 const GP_FC=['#EFE7D6','#4C9AF0','#46C277','#B585F0','#F0707E'], GP_FN=['open string','1 index','2 middle','3 ring','4 pinky'];
@@ -7395,6 +7464,7 @@ function gpFingLegend(){return `<span class="gpfl" role="note" aria-label="Finge
 // as Explore names them and spelled in the key at the top, so the names agree with the neck. Pitches are what sounds
 // (tuning and capo included), put on the neck's current strings, so any tuning names right. Two notes a 5th apart with the
 // root lowest are a power chord (A5). A bar of single notes that together spell a chord is an arpeggio of it.
+/* src/js/gp/chord-lane.js */
 function gpChordFr(tr,notes){ // a beat's sounding pitches as frets on the neck's strings, same string order
   const fr=[null,null,null,null,null,null];
   for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s, m=tr.tuning[n.s-1]+tr.capo+n.f; fr[i]=((m-MIDI[i])%12+12)%12; }
@@ -7437,6 +7507,7 @@ function gpChords(){
 // one a tone of that chord, together 3 different tones of it, across at least 3 strings, with at most one half or whole
 // step between neighbours (arpeggios skip, runs step). A rest, a note outside the chord, a second step, two notes at once
 // or the chord changing ends it.
+/* src/js/gp/arpeggios.js */
 function gpArpFind(ev,chords,end,midiOf){ // ev: {q0, q1, notes}; chords: {q, name} or {q, none}, in order
   const out=[];
   chords.forEach((c,i)=>{ if(c.none) return; const P=parseChord(c.name); if(!P) return;
@@ -7461,6 +7532,7 @@ function gpArpFind(ev,chords,end,midiOf){ // ev: {q0, q1, notes}; chords: {q, na
 // octave where it fits; a chord with a ♭5 or ♯5 keeps it) or strummed chords (a full shape with the bass note lowest, every
 // tone in it; a 7th, 6th or 9th chord may leave out its perfect 5th). One strike on every beat (a dotted quarter in 6/8),
 // and on each chord change. The song's bars, repeats and tempo changes are the file's own, so it follows the recording.
+/* src/js/gp/accompaniment.js */
 // Frets are in the chord guitar's tuning, counted from its capo. The same chord keeps the same shape all through.
 const GP_ACC=[['','As written','The track as the file writes it.'],['roots','Roots','One note a beat: each chord’s bass note (its root, or the note after the slash), on the low strings.'],['power','Power chords','Each chord’s root and 5th (and the octave where it fits), a strike a beat.'],['strum','Strummed chords','Each chord as a full shape near the last one, strummed once a beat.']];
 function gpAccVoice(M,P,kind,near){ // M: the open strings, low to high, as sounding MIDI with the capo in; frets low to high (null = not played)
@@ -7545,6 +7617,7 @@ function gpWinFor(q,win){
 function gpTimeOf0(L,q){ // the audio time a point of the song plays, within a lap
   const T=st.gp.tempos; let t=L.t0, x=L.q0;
   for(const c of T){ if(c.q<=x) continue; if(c.q>=q) break; t+=(c.q-x)/gpRate(x); x=c.q; }
+/* src/js/gp/playback.js */
   return t+(q-x)/gpRate(x);
 }
 function gpQAt0(L,t){ // where in the song an audio time falls, within a lap
@@ -7557,6 +7630,7 @@ function gpQAt0(L,t){ // where in the song an audio time falls, within a lap
 // player presses play in the other app; fretmap's bar starts at Go plus the song's offset (the recording's lead-in and the
 // app's delay). Tap to align: with the recording already playing, tap beat 1 of four bars in a row; the taps' average sets
 // where the song is, and fretmap joins on the next bar. A nudge from a bar on (a section's start, or the bar when the song
+/* src/js/gp/play-along.js */
 // has no sections) moves everything after it, for drift. Offsets are milliseconds, kept per file in saved.gpSync. Speed
 // is held at 100% while playing along; the file's tempo and tempo changes are the recording's.
 const gpSyncOn=()=>!!(st.gp&&st.gp.sync&&!st.gp.tab);
@@ -7639,6 +7713,7 @@ const gpToggle=()=>st.gp.playing?gpPause():gpPlay();
 // same entry. A pass counts only when the now line went from the loop's first bar to its end without a jump (g.passOk);
 // a speed change keeps it. Without a loop, playing the song from the top to the end is a pass. Clean is the player's mark.
 const GP_RESUME=2*60e3, GP_MIN_SECS=3, GP_RUNS=20; // a highway run of 3 s or more is logged (a short loop's run counts too, Evan 2026-12-15); a stretch keeps its last 20 runs
+/* src/js/gp/practice-log.js */
 const gpBarNo=q=>{const g=st.gp; return g.bars[gpBarAt(Math.max(0,Math.min(q,g.total-1e-6)))].bi+1;}; // the file's bar number at a spot
 const gpLoopKey=()=>{const g=st.gp; return g.loop?g.loop.join('-')+(gpLoopBeats()?'@'+gpLQ().map(q=>Math.round(q*1000)/1000).join('-'):''):'all';};
 const gpAtStart=q=>Math.abs(q-gpStart())<1e-6;
@@ -7765,6 +7840,7 @@ function gpQueue(L,a,b){
 // on a small built-in kit (GM drum numbers); a bass gets a rounder tone. One bus per run (g.bus: volume, then a compressor so
 // many tracks don't clip); pause, stop and seek fade it, so nothing rings on. saved.gpBack (on/off) and saved.gpBackVol (0-100).
 const gpBackOn=()=>!!(saved.gpBack&&st.gp&&!st.gp.tab);
+/* src/js/gp/others.js */
 const gpBackVol=()=>saved.gpBackVol==null?60:saved.gpBackVol;
 // Spotlight (Evan, 2026-12-14): 0 = the others as loud and bright as your track; 100 = much softer (a third) and dull (a low-pass at 700 Hz)
 const gpSpot=()=>saved.gpSpot==null?35:saved.gpSpot;
@@ -7871,6 +7947,7 @@ function gpSeek(q){ // jump while playing or stopped
 // highway's own code with st.gp pointed at it for the draw (dhDraw). Drill's clock (met, draw) still plays it: the place comes from
 // the step playing (st.dhAt), so the rows, tab loop, tempo ramp, timer, log and takes are Drill's, unchanged. Two passes are laid
 // out when the next pass plays the same notes (dhSameNext), so what's coming shows past the end. Clicks and drags on the highway do
+/* src/js/drill/on-highway.js */
 // nothing here (they'd move a file); Ctrl and the wheel zoom. Dots are degrees in the key, note names, or fingers (gpFingers: chords by their diagram).
 function viewSeg(label='View'){ return seg(label,'dview',[['neck','Fretboard'],['hw','Highway']],saved.dView==='hw'?'hw':'neck'); }
 function dhOn(){ return st.mode==='drill'&&!gpView()&&saved.dView==='hw'&&!picking()&&!(D.line==='prog'&&!cur.prog)&&!!st.seq&&st.seq.length>0; }
@@ -7935,6 +8012,7 @@ document.getElementById('hwh').addEventListener('click',e=>{ const b=e.target.cl
 // notes in; about 7 frets follow them. The strip, the bar line, the notation and tab (with a take's marks), the play bar, Listen
 // and the left panel are the highway's own. Drawn only when what sounds changes (g.gvKey); clicks on the neck do nothing here.
 function gvNeck(){ return st.mode==='drill'&&gpView()&&saved.gView==='neck'&&!!(st.gp&&st.gp.song); }
+/* src/js/gp/fretboard-view.js */
 function gvDraw(){
   const g=st.gp; if(!g||!g.ev) return; gpSheet();
   const now=[], nx=[]; let nq=null;
@@ -7957,6 +8035,7 @@ function gpDraw(){ if(!gpOn()) return; drawBoard(); gpHighway(); gpMarkBars(); }
 // zoom: the highway shows 1, 2, 4, 8 or 16 bars after the now line (saved.gpZoom)
 const GP_ZS=[1,2,4,8,16], gpZoom=()=>GP_ZS.includes(saved.gpZoom)?saved.gpZoom:4;
 function gpGeom(W){const g=st.gp, NOW=Math.min(220,W*.2), PX=(W-NOW)/(gpZoom()*(g.barQ||4)); return {NOW,PX,q0:g.cur-NOW/PX,q1:g.cur+(W-NOW)/PX};}
+/* src/js/gp/drawing.js */
 const gpHwW=()=>{const c=document.getElementById('hw'); return c&&c.getBoundingClientRect().width||900;};
 function gpZoomTo(z){saved.gpZoom=z; save(); render();}
 function gpHighway(){
@@ -8044,6 +8123,7 @@ function gpHighway(){
 // the key signature of the key at the top, the time signature, then staff and tab with the count under every note. Each bar gets the
 // same width and every beat in it the same share, so 16ths and triplets sit where they fall in the count. Pitches are what the
 // track's frets sound with its capo (the chord names above count the capo too); a track tuned evenly down is written as its
+/* src/js/gp/notation.js */
 // shapes, as the chord names are (gpShapeTune), with how it really sounds over the clef. Drop and open tunings are written as
 // they sound, their strings named beside the tab. The model (gpSheetModel) is worked out once a page; gpSheet draws it each frame.
 const GP_VALS=[1,2,4,8,16,32,64], GP_TUPT={3:2,5:4,6:4,7:4,9:8,10:8,11:8,12:8,13:8};
@@ -8362,6 +8442,7 @@ function gpSheetQAt(clientX,c){ // the beat nearest a click on a line of the not
 // diagram: fingers on the dots, each note's degree in the band's chord under its string, the fret number when off the nut.
 // A second note on one string is a dot of its own.
 function gpArpShape(A){
+/* src/js/gp/arpeggio-shape.js */
   const tr=gpTr(), P=parseChord(A.name), fr=[null,null,null,null,null,null], more=[];
   for(const n of A.notes||[]){ const i=6-n.s; if(i<0||i>5) continue; if(fr[i]==null) fr[i]=n.f; else if(fr[i]!==n.f&&!more.some(m=>m.i===i&&m.f===n.f)) more.push({i,f:n.f}); }
   const deg=(s,f)=>{const iv=((tr.tuning[s-1]+tr.capo+f-P.root)%12+12)%12; return chordIv(P,iv)[0];};
@@ -8373,6 +8454,7 @@ function gpArpShape(A){
 // track where that is silent; a tab's names use the tab's notes there). Degrees under the strings, in the named chord.
 function gpChordShape(C){
   const g=st.gp, tr=C.tri!=null&&!g.tab?g.song.tracks[C.tri]:gpTr(), P=parseChord(C.name); let fr=C.fr&&C.fr.slice();
+/* src/js/gp/chord-shape.js */
   if(!fr||fr.every(f=>f==null)){ fr=[null,null,null,null,null,null]; const i=g.chords.indexOf(C), q1=i>=0&&i+1<g.chords.length?g.chords[i+1].q:g.total; // no beat of its own: the notes under the name
     for(const e of g.ev||[]){ if(e.q0<C.q-1e-6) continue; if(e.q0>=q1-1e-6) break; for(const n of e.notes) if(!n.dead&&n.s>=1&&n.s<=6&&fr[6-n.s]==null) fr[6-n.s]=n.f; } }
   const pc=(i,f)=>(tr.tuning[5-i]+tr.capo+f)%12;
@@ -8486,6 +8568,7 @@ function gpTuneName(t){ // "standard", "drop D (D A D G B E)", "DADGAD (D A D G 
   if(t.shift&&t.realTuning) return `standard shapes, tuned ${tunLabel(t.realTuning.slice().reverse())}: it sounds ${gpShiftWords(t.shift)} than the shapes`;
   if(t.tuning.length!==6) return t.tuning.map(m=>NOTES[m%12]).reverse().join(' ');
   return tunLabel(t.tuning.slice().reverse());
+/* src/js/gp/builder-panel.js */
 }
 function gpTuneOpts(){const fileT=gpSix(gpTr())?gpTr().tuning.slice().reverse():null, tf=tunFind(MIDI);
   return TUNINGS.map(t=>`<option value="${t[0]}"${tf===t?' selected':''}>${t[1]}${fileT&&tunSame(fileT,t[2])?' (from the file)':''}</option>`).join('')
@@ -8662,6 +8745,7 @@ document.getElementById('gparp').addEventListener('click',e=>{ if(e.target.close
 // the notation picks whole beats (gpBeatQ: quarters, dotted quarters in 6/8), drawn blue there and on the strip, kept in
 // st.gp.sel {a, b} in quarters. A click picks one beat. Its chip: Loop this (whole bars = a bar loop; else a beat range, g.loopQ)
 // and Ask the tutor (st.tu.sel: a Selection pill whose context has exactly those beats' notes and the chords over them). Off, a drag
+/* src/js/gp/select.js */
 // scrubs and a click jumps or opens a shape, as before; the selection stays until ✕.
 function gpCell(q){ // the beat a place falls in: [start, end] in quarters
   const g=st.gp; q=Math.max(0,Math.min(g.total-1e-6,q)); const B=g.bars[gpBarAt(q)], bq=gpBeatQ(B), s=B.q0+Math.floor((q-B.q0)/bq+1e-9)*bq;
@@ -8758,6 +8842,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.gp) gpK
 // kept in this browser only (IndexedDB fretmap-takes) as Opus, encoded by the browser's own AudioEncoder in an Ogg file of our
 // own making. While it records, Spotify's Basic Pitch (Apache-2.0, 0.9 MB) runs in a worker on 2-second windows; when you stop,
 // its onsets are matched to the notes the highway queued (gpQueue → lsExpect, on the audio clock), and each note gets a mark:
+/* src/js/listen/listen.js */
 // on time, early, late, missed, a wrong note, or not sure. Bars get Clean / Mostly / Not yet by the plan's rules and the stretch
 // a suggestion (a dashed outline on the play bar's result button; the player still presses it). Audio never leaves the machine.
 // The model and TensorFlow.js come from jsDelivr, pinned, checked by SHA-256 and kept in Cache Storage, only once Record takes
@@ -8769,6 +8854,7 @@ const LS_CDN='https://cdn.jsdelivr.net/npm/', LS_CACHE='fretmap-listen-v1';
 const LS_FILES={
   core:['@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js','0924438788ff7da57b14d0f7c45a05d81611a5a4b52653da6d065e86d348757c'],
   conv:['@tensorflow/tfjs-converter@4.22.0/dist/tf-converter.min.js','0cf35a2982b637997e8cae097c991c0123b7d5393b3d45730aa732b907c6cd1b'],
+/* src/js/listen/model.js */
   wasm:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js','691bbec0ef8b5a7f17f212e9c5d85832030f90d030b46e99acb4dea1fb16f009'],
   simd:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tfjs-backend-wasm-simd.wasm','77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b'],
   plain:['@tensorflow/tfjs-backend-wasm@4.22.0/dist/tfjs-backend-wasm.wasm','70a5d516060464e5269f01c74bac1772d6b8ab6cb612acf16b5cdaf61f78d892'],
@@ -8800,6 +8886,7 @@ function lsResampler(from,to){ // windowed sinc, a stream in, a stream out
   const r=from/to, cut=Math.min(1,to/from)*0.94, Z=12; let buf=new Float32Array(0), base=0, pos=0;
   return {push(x,last){ if(from===to) return Float32Array.from(x);
     const nb=new Float32Array(buf.length+x.length); nb.set(buf); nb.set(x,buf.length); buf=nb;
+/* src/js/listen/analyzer.js */
     const end=base+buf.length-(last?0:Z+1), out=[];
     while(pos<end){ const c=Math.floor(pos), fr=pos-c; let s=0, ws=0;
       for(let k=-Z;k<=Z;k++){ const i=c+k-base; if(i<0||i>=buf.length) continue; const d=k-fr, xx=d*cut, w=(xx===0?1:Math.sin(Math.PI*xx)/(Math.PI*xx))*(0.5+0.5*Math.cos(Math.PI*d/(Z+1))); s+=buf[i]*w; ws+=w; }
@@ -8868,6 +8955,7 @@ async function lsHex(buf){ const h=await crypto.subtle.digest('SHA-256',buf); re
 async function lsFetch(k,onBytes){
   const [path,sha]=LS_FILES[k], url=LS_CDN+path; let cache=null; try{cache=await caches.open(LS_CACHE);}catch(e){}
   let res=cache&&await cache.match(url), buf=res&&await res.arrayBuffer();
+/* src/js/listen/model-cache.js */
   if(buf&&await lsHex(buf)===sha){onBytes(buf.byteLength,true); return buf;}
   res=await fetch(url,{mode:'cors',cache:'no-cache'}); if(!res.ok) throw new Error(`couldn’t fetch ${path.split('/').pop()} (${res.status})`);
   buf=await res.arrayBuffer(); if(await lsHex(buf)!==sha) throw new Error(`${path.split('/').pop()} isn’t the file fretmap expects, so it wasn’t used`);
@@ -8899,6 +8987,7 @@ const LS_WORKLET=`class FretmapTap extends AudioWorkletProcessor{
   constructor(){super(); this.on=false; this.ch=0; this.b=new Float32Array(2048); this.n=0; this.f0=0; this.pk=[0,0]; this.k=0; this.w=new Float32Array(16);
     this.port.onmessage=e=>{ const d=e.data; if('ch' in d) this.ch=d.ch; if('on' in d){ if(!d.on&&this.n) this.flush(); this.on=d.on; } }; }
   flush(){ this.port.postMessage({f0:this.f0,pcm:this.b.slice(0,this.n)}); this.n=0; }
+/* src/js/listen/input.js */
   process(inputs){ const I=inputs[0]; if(!I||!I.length) return true; const L=I[0], R=I[1]||I[0], N=L.length;
     let w=0; for(let i=0;i<N;i++){ const a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>this.pk[0]) this.pk[0]=a; if(b>this.pk[1]) this.pk[1]=b; const c=this.ch===0?a:this.ch===1?b:Math.abs(L[i]+R[i])*.5; if(c>w) w=c; } this.w[this.k]=w;
     if(this.on){ if(!this.n) this.f0=currentFrame; for(let i=0;i<N;i++) this.b[this.n++]=this.ch===0?L[i]:this.ch===1?R[i]:(L[i]+R[i])*.5; if(this.n>this.b.length-N) this.flush(); }
@@ -8961,6 +9050,7 @@ function lsCrc(){ if(lsCrc.t) return lsCrc.t; const t=new Uint32Array(256); for(
 function lsOgg(packets,preSkip,inRate){ // packets: [{data:Uint8Array, n: samples at 48 kHz}] → Uint8Array
   const serial=(Math.random()*0xffffffff)>>>0, pages=[], T=lsCrc(); let seq=0;
   const page=(segs,granule,flags)=>{ const lac=[]; segs.forEach(s=>{let n=s.length; while(n>=255){lac.push(255); n-=255;} lac.push(n);});
+/* src/js/listen/ogg.js */
     const len=segs.reduce((a,s)=>a+s.length,0), p=new Uint8Array(27+lac.length+len), v=new DataView(p.buffer);
     p.set([79,103,103,83],0); p[5]=flags; v.setUint32(6,granule%4294967296,true); v.setUint32(10,Math.floor(granule/4294967296),true); v.setUint32(14,serial,true); v.setUint32(18,seq++,true);
     p[26]=lac.length; p.set(lac,27); let o=27+lac.length; segs.forEach(s=>{p.set(s,o); o+=s.length;});
@@ -8997,6 +9087,7 @@ function lsDb(stores,mode,f){ return new Promise((res,rej)=>{ if(!window.indexed
   const o=indexedDB.open('fretmap-takes',1); o.onupgradeneeded=()=>{const d=o.result; if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta',{keyPath:'id'}); if(!d.objectStoreNames.contains('audio')) d.createObjectStore('audio',{keyPath:'id'});};
   o.onerror=()=>rej(o.error); o.onsuccess=()=>{ const d=o.result, tx=d.transaction(stores,mode); let out; Promise.resolve(f(tx,v=>{out=v;})).catch(rej); tx.oncomplete=()=>{d.close(); res(out);}; tx.onerror=()=>{d.close(); rej(tx.error);}; }; }); }
 const lsReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});
+/* src/js/listen/store.js */
 async function lsLoad(){ // every take's record (no audio): the lists, the history's ▶ and the space used
   try{ LS.metas=await lsDb(['meta'],'readonly',async(tx,set)=>set(await lsReq(tx.objectStore('meta').getAll())))||[]; }catch(e){ LS.metas=[]; }
   if(LS.view){ const v=LS.metas.find(x=>x.id===LS.view.id); LS.view=v||null; if(!v) LS.R=null; }
@@ -9015,6 +9106,7 @@ function lsNewTake(g){ // what a take keeps while it records
   return {id:rid('k'),g,at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:0,u0:null,
     fid:g.fid||null,file:g.name,ti:g.ti,track:(gpTr()||{}).name||'',acc:g.acc||'',tab:!!g.tab,skill:gpSkill().id,lk:gpLoopKey(),loop:g.loop?g.loop.slice():null,lq:gpLoopBeats()?{a:g.loopQ.a,b:g.loopQ.b}:null,bars:gpSkill().a?[gpSkill().a,gpSkill().b]:null,pct:gpPct(),bpm:gpBpmNow(),lat:lsLat(),inp:lsInKey()};
 }
+/* src/js/listen/record.js */
 function lsBegin(){
   const g=st.gp; if(!saved.lsRec||!g||g.jam||LS.take) return; lsBeginT(lsNewTake(g));
 }
@@ -9032,6 +9124,7 @@ function lsBeginT(T0){ // the highway's take or Drill's
 // Strings are kept as the highway counts them (1 = high e), so the matcher, the marks and the tutor read Drill's takes the same way.
 function lsDrillOn(){return st.mode==='drill'&&!gpView();}
 function lsDrillTake(){try{ return LS.take&&LS.take.src==='drill'?LS.take:null; }catch(e){ return null; }} // safe before LS exists
+/* src/js/listen/drill-takes.js */
 function lsNewTakeD(){ const sk=skillNow();
   return {id:rid('k'),g:null,src:'drill',at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:1,u0:null,
     fid:null,file:sk.name,ti:0,track:'',acc:'',tab:false,skill:sk.id,lk:'drill:'+sk.id+(loopOn()?`:${st.loop.a}-${st.loop.b}`:''),loop:null,lq:null,bars:null,pct:100,bpm:saved.bpm,lat:lsLat(),inp:lsInKey(),eidsD:[]};
@@ -9108,6 +9201,7 @@ function lsMatch(meta,lat){
   const guess=lat==null?lsLatGuess(meta):null; if(guess!=null) lat=guess; // lat null = the input has none: the take's own offset
   const exp=meta.exp.map((x,i)=>({i,t:x[0],q:x[1],s:x[2],f:x[3],m:x[4],ch:x[5],d:x[6],fl:x[7],bt:x[8],p:x[9],u:x[10]})), off=(lat||0)+LS_BP_OFF;
   const gate=meta.lvl==null?-1e9:meta.lvl-LS_GATE, C=(meta.cand||[]).filter(c=>c[4]==null||c[4]>=gate).map((c,j)=>({j,m:c[0],t:c[1]-off,s:c[2]/100,k:c[3],used:false}));
+/* src/js/listen/match.js */
   const secs=(meta.secs||0)*1000;
   const mk=exp.map(x=>({k:x.t<0||x.t>secs-30?'none':null,dt:0}));
   const chordOf={}; exp.forEach(x=>{ if(x.ch>1&&!(x.fl&1)){ const key=x.p+':'+x.q; (chordOf[key]=chordOf[key]||[]).push(x); } });
@@ -9174,6 +9268,7 @@ function lsTiming(R){
   const seen=new Set(), N=[];
   R.exp.forEach(x=>{ const M=R.mk[x.i]; if(!['ok','early','late'].includes(M.k)) return; const key=x.ch>1?x.p+':'+x.q:'n'+x.i; if(seen.has(key)) return; seen.add(key);
     N.push({t:x.t,q:x.q,p:x.p,u:x.u,dt:M.dt,ch:x.ch>1}); });
+/* src/js/listen/timing.js */
   if(!N.length) return null; N.sort((a,b)=>a.t-b.t);
   const sum=a=>{ const n=a.length, m=a.reduce((s,v)=>s+v,0)/n, sd=Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/n), ab=a.map(Math.abs).sort((x,y)=>x-y);
     return {n,mean:Math.round(m),sd:Math.round(sd),med:Math.round(ab[(n-1)>>1]),early:a.filter(v=>v<-LS_OK).length,late:a.filter(v=>v>LS_OK).length}; };
@@ -9191,6 +9286,7 @@ const lsLat=()=>lsLatOf(lsInKey()); // measured, or set by hand in Settings
 function lsOnsets(pcm,rate){ // attacks in a recording, in seconds: the high-passed level jumping well above what was there just before
   const hop=Math.round(rate*0.002), n=Math.floor(pcm.length/hop), E=new Float32Array(n); let prev=0;
   for(let k=0;k<n;k++){ let s=0; for(let i=k*hop;i<(k+1)*hop;i++){ const d=pcm[i]-prev; prev=pcm[i]; s+=d*d; } E[k]=Math.sqrt(s/hop); }
+/* src/js/listen/latency.js */
   const sorted=Float32Array.from(E).sort(), floor=sorted[Math.floor(n*0.3)]||0, peak=sorted[n-1]||0, th=Math.max(floor*6,peak*0.12,1e-4), out=[];
   let last=-1e9; for(let k=8;k<n;k++){ if(E[k]<th) continue; let bg=0; for(let i=k-8;i<k-2;i++) bg=Math.max(bg,E[i]); if(E[k]<bg*3||k-last<40) continue;
     let s0=k*hop; const thr=th*0.5; for(let i=Math.max(1,(k-2)*hop);i<(k+1)*hop;i++){ if(Math.abs(pcm[i]-pcm[i-1])>=thr){s0=i; break;} } out.push(s0/rate); last=k; }
@@ -9221,6 +9317,7 @@ async function lsView(id,fresh){ // id null hides the marks
   if(!id){ LS.view=null; LS.R=null; lsShow(); return; }
   const m=LS.metas.find(x=>x.id===id)||(await lsLoad()).find(x=>x.id===id); if(!m){LS.view=null; lsShow(); return;}
   LS.view=m; LS.R=m.cand&&m.src!=='jam'?lsMatch(m,m.lat||lsLat()||null):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
+/* src/js/listen/review.js */
   if(LS.R&&fresh){ const full=lsFullPass(m); if(full) LS.pass=full; } // the last whole pass
   lsShow(); if(gpOn()) gpDraw(); if(lsDrillOn()) lsTabMarksD(); if(dhOn()) dhDraw();
 }
@@ -9288,6 +9385,7 @@ function lsStatus(){ // the note reader's state, in words
   if(LS.wState==='ready') return `Ready${LS.backend?` (${LS.backend==='wasm'?'WebAssembly':LS.backend})`:''}. Runs in this browser.`;
   if(LS.wState==='loading') return `Getting the note reader: ${LS.wPct}% of about 2.4 MB, once.`;
   if(LS.wState==='error') return `The note reader didn’t load: ${LS.wErr}. Takes are still recorded; they’ll be checked when it loads.`;
+/* src/js/listen/panel.js */
   return 'Basic Pitch (2.4 MB with what runs it) loads the first time you record, then works offline.'; }
 function lsTakesHere(){ if(lsDrillOn()){ const k=skillNow().id; return LS.metas.filter(m=>m.src==='drill'&&m.skill===k).sort((a,b)=>a.at-b.at); } const g=st.gp; if(!g) return []; const k=gpSkill().id; return LS.metas.filter(m=>m.skill===k).sort((a,b)=>a.at-b.at); }
 function lsPanelHTML(){
@@ -9381,6 +9479,7 @@ lsLoad().then(()=>{ if(LS.metas.length) render(); });
 // only with Send to tutor, kept as a tab exercise. Plan: https://claude.ai/artifact/DL1y8eVkub94pg8eW6PwFu. Coupling: lsAnalyzer's
 // notes (r.notes → meta.notes), lsEnd (src 'jam' → jmDone; ends only with lsEnd('jam')), lsMeta, lsView, lsHere, lsBarHTML, lsShow,
 // gpView, the builder (jmBuilderHTML), gpLogBegin, lsBegin, gpAct (gpjm*), tuContext/tuPills/tuCtxSend (jam), take_info.
+/* src/js/jam/jam.js */
 // The pure part (jmClean … jmTempo) was tested on Evan's five test takes (tests/jam.js keeps the numbers).
 const JM_AMP=50, JM_DBL=40, JM_LOW=40, JM_TOG=40;
 function jmClean(N){ // the reader's notes, cleaned (2026-12-16 test takes: about half of the raw notes were octave-up doubles and ringing strings,
@@ -9448,6 +9547,7 @@ const JM_STD=[3840,2880,1920,1440,960,720,480,360,240,180,120], JM_TOK={3840:'1'
 const JM_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],mixo:[0,2,4,5,7,9,10]};
 function jmChordName(ms,sp){ // pitches struck together (low first) → a chord name, the way Explore names them (lowest note the root when it can be), or null
   const pcs=[...new Set(ms.map(m=>m%12))], bass=ms[0]%12; if(pcs.length<2) return null; let best=null;
+/* src/js/jam/read.js */
   for(const r of pcs){ const rel=pcs.map(p=>(p-r+12)%12).sort((a,b)=>a-b), j=rel.join();
     CB_NAMING.forEach(([suf,iv],i)=>{ const no5=iv.includes(7)&&iv.length>3&&!rel.includes(7)&&rel.concat(7).sort((a,b)=>a-b).join()===iv.join();
       if(j!==iv.join()&&!no5) return; const sc=(no5?1:0)+(r!==bass?2:0)+i*0.01; if(!best||sc<best.sc) best={sc,root:r,suf}; }); }
@@ -9536,6 +9636,7 @@ var JM={pop:false,err:'',tick:null,t0:0,del:null,kept:null};
 const jmTake=()=>{ try{ return LS.take&&LS.take.src==='jam'?LS.take:null; }catch(e){ return null; } };
 const jmBusy=()=>{ try{ return !!(LS.busy&&LS.busy.src==='jam'); }catch(e){ return false; } };
 const jmList=()=>LS.metas.filter(m=>m.src==='jam').sort((a,b)=>b.at-a.at);
+/* src/js/jam/record.js */
 function jmStart(){
   JM.err=''; if(!lsCan()){ JM.err='This browser can’t record from an input. Chrome or Edge can.'; jmShow(); return; }
   ensureAC(); if(st.gp&&st.gp.playing) gpPause(); if(st.playing) pauseMet(); lsPbStop(); if(LS.take) lsEnd();
@@ -9603,6 +9704,7 @@ function jmBtn(){ if(!JM) return;
   const b=document.getElementById('jamBtn'); if(!b) return; const T=jmTake(), busy=jmBusy();
   b.classList.toggle('rec',!!T); b.setAttribute('aria-pressed',!!T||JM.pop);
   b.innerHTML=T?`<i></i>${minSec((Date.now()-JM.t0)/1000)} Stop`:busy?'Reading…':'<i></i>Jam';
+/* src/js/jam/panel.js */
   b.dataset.tip=T?'Stop recording: fretmap reads the jam and shows it on the highway.':'<b>Jam</b>: record yourself playing anything, at any tempo, with no click. fretmap works out the beat, key, chords and frets and shows it as notation and tab. Audio stays in this browser.';
   if(JM.pop){ const p=document.getElementById('jamPop'); if(p&&!p.contains(document.activeElement)) p.innerHTML=jmPopHTML(); }
 }
@@ -9652,6 +9754,7 @@ jmBtn();
 // practice log, Gist sync, a backup or the repo. A song made from a file keeps a small summary in sk.gp (which file, its tuning,
 // tracks, sections and where its chords came from), which does sync; the bytes stay here.
 function gpDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('this browser can’t store files'));
+/* src/js/songs/gp-songs.js */
   const q=indexedDB.open('fretmap-gp',1); q.onupgradeneeded=()=>q.result.createObjectStore('files',{keyPath:'id'}); q.onerror=()=>rej(q.error);
   q.onsuccess=()=>{const db=q.result, tx=db.transaction('files',mode); let r; try{r=f(tx.objectStore('files'));}catch(e){db.close(); return rej(e);}
     tx.oncomplete=()=>{db.close(); res(r&&typeof r==='object'&&'readyState' in r?r.result:r);}; tx.onerror=tx.onabort=()=>{db.close(); rej(tx.error||new Error('the file store failed'));};};});}
@@ -9792,6 +9895,7 @@ document.addEventListener('drop',e=>{ if(st.mode!=='songs'||!e.dataTransfer||!e.
 // bars in the same playing order (unrolled bars u, as the highway counts them). A song's part k is the file's part k when the
 // song still has the file's parts by name; otherwise the nth part of the same name in the file, if there is one. No match:
 // Drill plays the part's typed chords instead.
+/* src/js/songs/drill-this-part.js */
 function gpPartBars(s){
   const order=gpOrder(s), marked=s.bars.some(h=>h.marker), parts=[]; let p=null;
   order.forEach((bi,u)=>{const h=s.bars[bi]; if(!p||h.marker){ const name=h.marker||(marked?'Intro':'Song'); if(!(p&&p.name===name)){p={name,us:[]}; parts.push(p);} } p.us.push(u);});
@@ -9823,6 +9927,7 @@ gpRestore().then(ok=>{if(ok) render();}); // after the file store's functions ar
 // browser's localStorage under its own name and is never synced, exported or written to the repo. What it sends: the
 // bars you're looping on one track (or 8 bars around where you are), the other guitar track's chord shapes, the key and
 // positions at the top, Drill's setup, the exercise list and how many of each exercise's chips are clean. A proposal is
+/* src/js/tutor/tutor.js */
 // data, checked here (every choice is one the builder offers; every note, interval and chord it claims is recomputed)
 // before you see it, and nothing is saved until you press Accept.
 const TU_KEY='fret-claude-key', TU_USE='fret-claude-usage', TU_URL='https://api.anthropic.com/v1/messages';
@@ -9852,6 +9957,7 @@ function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length==
 const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
 const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
 function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
+/* src/js/tutor/neck-notes.js */
   return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
 // a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply);
@@ -9915,6 +10021,7 @@ function tuParas(t,live){
 // ties, the count under every note, tuning letters, chord names) as pictures in the reply. The bars use the tab exercise's beat
 // text (tabParse checks it: playable frets, one note a string, a hold-able span, every bar adding up to its time signature).
 // fretmap spells the notes itself in the line's key (or the page's), and refuses a line whose "notes" or "degrees" claim
+/* src/js/tutor/staff.js */
 // doesn't match what is written. The neck's tuning; an optional capo. Up to 8 bars.
 const TU_ST_F=['time','tempo','bars','chord_names','key','notes','degrees','capo'];
 function tuStaffSig(key){ // a key like "A minor", "D Dorian" or "F♯" → the key signature, speller and name, as gpSig gives them
@@ -9986,6 +10093,7 @@ function tuStaffHTML(spec){ const k=tuStaff(spec);
 // chord, one Drill exercise (opened, not saved) and the open song's zoom and Simplify. tuPg checks it in a sandbox (the page
 // is put back as it was), writes the button's label itself from what the page will then show, and refuses a caption whose
 // key, mode or degrees disagree with it. tuPgGo applies it; the first link keeps the player's setup for "Back to where you were".
+/* src/js/tutor/page-links.js */
 const TU_PG_TAB={explore:'explore',quiz_name:'name',quiz_find:'find',drill:'drill',exercises:'practice',songs:'songs'};
 const TU_PG_TABN={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'};
 const TU_PG_WORDY=['Chromatic','Suspended','Altered']; // common words: they name a mode only when capitalized
@@ -10149,6 +10257,7 @@ const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, fr
 // ---- the beat grid: where each note and rest of a bar falls in the count, worked out here so the tutor never adds up lengths
 const TU_VAL={1:'whole',2:'half',4:'quarter',8:'8th',16:'16th',32:'32nd',64:'64th'};
 function tuDur(b){ // the written value, e.g. "dotted quarter", "8th triplet"
+/* src/js/tutor/beat-grid.js */
   const v=TU_VAL[b.v]; if(!v) return `${+(b.d/GP_TPQ).toFixed(3)} quarter notes`;
   return `${['','dotted ','double-dotted ','triple-dotted '][+b.dot||0]}${v}${b.tup===3?' triplet':b.tup?` (${b.tup}-tuplet)`:''}`;
 }
@@ -10185,6 +10294,7 @@ function tuChordName(fr){ // frets low E to high e (null = not played), named as
   const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
   const nm=cbNameIt(fr); if(!nm) return null;
   const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+/* src/js/tutor/song-facts.js */
   return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
@@ -10213,6 +10323,7 @@ function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar:
 function tuChangeCost(a,b){
   const fa=fingering(a.fr), fb=fingering(b.fr), on=fr=>fr.map((f,s)=>f>0?s:-1).filter(s=>s>=0);
   const anchors=on(b.fr).filter(s=>a.fr[s]===b.fr[s]&&fa&&fb&&fa.fing[s]===fb.fing[s]).length, moved=on(b.fr).length-anchors;
+/* src/js/tutor/chord-plan.js */
   const mean=fr=>{const z=fr.filter(f=>f>0); return z.length?z.reduce((x,y)=>x+y,0)/z.length:0;}, dist=Math.abs(mean(a.fr)-mean(b.fr));
   const barre=!!(fa&&fa.barre)!==!!(fb&&fb.barre)?2:0;
   return {score:moved*2+dist*1.5+barre-anchors*2,anchors,moved,dist:Math.round(dist),barre:!!barre};
@@ -10260,6 +10371,7 @@ function tuSongFacts(g,tr){
 // file on this computer that the browser keeps writing (File System Access; its handle is kept in IndexedDB)
 const TU_HKEY='fret-tutor-history-v1', TU_HMAX=1500;
 let TUH=(()=>{try{const o=JSON.parse(localStorage.getItem(TU_HKEY)||'null'); if(o&&Array.isArray(o.items)) return o;}catch(e){} return {v:1,items:[]};})(); TUH.links=TUH.links||{};
+/* src/js/tutor/history.js */
 function tuHist(){return TUH.items.slice().sort((a,b)=>a.t0-b.t0);}
 function tuHSave(){TUH.items=tuHist().slice(-TU_HMAX); try{localStorage.setItem(TU_HKEY,JSON.stringify(TUH));}catch(e){} tuFileSoon();}
 function tuHAdd(h){const t=now(); TUH.items.push({...h,t0:t,t}); tuHSave();}
@@ -10300,6 +10412,7 @@ function tuHLine(h){
 const TU_TABS={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'}, TU_SMAX=3600;
 const tuPlain=h=>{const e=document.createElement('div'); e.innerHTML=String(h||''); return e.textContent.replace(/\s+/g,' ').trim();};
 const tuSeen=e=>!!e&&!e.closest('[hidden]');
+/* src/js/tutor/screen.js */
 function tuLabels(){
   if(st.mode==='drill'&&gpView()) return {key:'Key degrees',notes:'Notes',fret:'Fret numbers'}[gpLab()];
   if(st.mode==='drill') return chordPlay()&&saved.fing!==false?'Fingers':saved.labels==='notes'?'Notes':D.ref==='chord'?'Chord degrees':'Key degrees';
@@ -10440,6 +10553,7 @@ function tuContext0(){
 // All of it lives in the tutor's own local history (TUH), never in the practice log, so never in Gist sync or the repo.
 function tuAbout(){ // what the player has open as they write: the tags a later recall or progress query matches on
   const a={}, safe=f=>{try{f();}catch(e){}};
+/* src/js/tutor/memory.js */
   safe(()=>{ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; if(!(g&&g.song&&!g.off)) return; const g1=st.gp; st.gp=g; try{ // the song file, even while a tab plays
     a.file=g.name; const sid=gpSongOf(g.fid); if(sid){a.song=sid; a.songName=LOG.skills[sid].name;} else a.songName=g.song.title||g.name;
     let a0, b0; if(g.loop){a0=g.bars[g.loop[0]].bi+1; b0=g.bars[g.loop[1]].bi+1;} else {const bi=g.bars[gpBarAt(Math.max(0,g.cur))].bi; a0=bi+1; b0=Math.min(g.song.bars.length,bi+8);}
@@ -10535,6 +10649,7 @@ const tuToks=s=>String(s||'').toLowerCase().replace(/♭/g,'b').replace(/♯/g,'
 const TU_STOP=new Set('the a an and or of to in on at is it i my me you your for with this that be are was can how what do does not no so but just its im ive dont'.split(' '));
 function tuDocText(h){const a=h.about||{}; return [h.x,h.a,h.note,h.note,a.songName,a.chords&&a.chords.join(' '),a.bars&&`bar ${a.bars[0]} bar ${a.bars[1]}`,a.skillName,a.session&&a.session.name].filter(Boolean).join(' ');}
 function tuRecall(x,qv){ // qv: the query's vector, when search by meaning is on
+/* src/js/tutor/recall.js */
   x=x||{}; const q=tuToks(x.query).filter(w=>!TU_STOP.has(w)), lim=Math.max(1,Math.min(10,+x.limit||6));
   let docs=tuHist().filter(h=>h.k==='said'&&h.c!==st.tu.cid); // this conversation is already in front of the tutor
   if(x.song){const s=String(x.song).toLowerCase(); docs=docs.filter(h=>h.about&&[h.about.songName,h.about.file].some(v=>v&&v.toLowerCase().includes(s)));}
@@ -10552,6 +10667,7 @@ function tuSkillMatch(id,f){ if(!f) return true; const sk=LOG.skills[id]; f=Stri
 function tuPractice(x){
   x=x||{}; const what=x.what, days=Math.max(1,+x.days||(what==='stale'?14:60)), since=now()-days*864e5, E=tuEntries().filter(e=>tuSkillMatch(e.skill,x.about));
   const nm=id=>(LOG.skills[id]||{}).name||id;
+/* src/js/tutor/progress.js */
   if(what==='recent'){ const L=TUH.links||{};
     const conv=c=>{const h=tuHist().filter(h=>h.c===c&&h.k==='said'); const n=h.filter(h=>h.note).map(h=>h.note); return n.length?n.slice(-2).join('; '):h.length?`talked about: ${h[h.length-1].x.slice(0,80)}`:'';};
     return {entries:E.slice(-15).reverse().map(e=>({id:e.id,result:tuEntryText(e),...(L[e.id]?{conversation:L[e.id],talk:conv(L[e.id])}:{})})),
@@ -10594,6 +10710,7 @@ function tuNotesHere(){ // takeaways from earlier conversations about what's ope
 // and run here; nothing the player writes leaves the browser for this. Each exchange's text becomes a vector kept in
 // IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
 const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
+/* src/js/tutor/search.js */
 const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
 function tuVDb(mode,f){return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no IndexedDB')); const q=indexedDB.open('fretmap-tutor-vec',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'}); q.onerror=()=>rej(q.error);
@@ -10635,6 +10752,7 @@ const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
 const tuPats=list=>list.map(v=>[v,patLabel(v)]);
 const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
 const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};
+/* src/js/tutor/exercises.js */
 function tuAllowed(ex,k,it){
   const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
   switch(k){
@@ -10759,6 +10877,7 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
 // doesn't, fretmap offers its own names for those frets so the tutor can retry with one
 const TU_SUFS=['','m','5','6','m6','7','maj7','m7','mmaj7','sus2','sus4','7sus4','7sus2','6sus2','maj7sus2','add9','madd9','add11','madd11','9','m9','maj9','11','m11','m7add11','maj7add11','69','dim','dim7','m7♭5','aug','+7'];
 function tuChordNames(fr){
+/* src/js/tutor/check.js */
   const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null), N=M.map(m=>m%12), have=new Set(N), bass=Math.min(...M)%12, out=[]; // the bass is the lowest note sounding, not always the lowest string
   for(const r of have) for(const suf of TU_SUFS){ const rel=CHORD_SUF[suf], want=new Set(rel.map(x=>(r+x)%12));
     if([...have].some(p=>!want.has(p))) continue; const miss=rel.filter(x=>!have.has((r+x)%12)); if(miss.some(x=>x!==7)) continue;
@@ -10878,6 +10997,7 @@ const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',br
 function tuKind(it){
   if(!it) return '';
   if(it.ex==='gploop') return 'song';
+/* src/js/tutor/kinds.js */
   if(it.ex==='box'||it.ex==='tech') return 'lead';
   if(it.ex==='tones') return 'bridge';
   if(it.ex==='tab'){ const B=tabParse(tuSetOf(it).tab).bars.flatMap(b=>b.beats).filter(x=>!x.rest&&x.notes.length); // chord shapes when most struck beats hold 3 or more notes
@@ -10896,6 +11016,7 @@ function tuItems(P){
   const t=now(), key=cur.key, fam=F.fam, mode=F.mode, g=tuSongGp();
   return P.items.map((it,i)=>{
     const talk={kind:tuKind(it),focus:it.focus||'',moveOn:it.move_on||''};
+/* src/js/tutor/items.js */
     if(it.ex==='gploop'){const tr=g?(g.acc&&g.accTr?g.accTr:g.song.tracks[g.ti]):{}; return {uid:'t'+i,ex:'gploop',why:it.why,...talk,set:{file:g?g.name:'',track:tr.name||'',ti:g?g.ti:0,a:it.a,b:it.b,from:it.from,to:it.to,step:it.step,now:it.from}};}
     return {uid:'t'+i,ex:it.ex,why:it.why,...talk,set:tuSetOf(it,key,fam,mode)};
   });
@@ -10912,6 +11033,7 @@ function tuSetOf(it,key=cur.key,fam=F.fam,mode=F.mode){
   if(it.ex==='tab'){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; // a tab is in the tuning the neck is in now (a song's track sets it), with that track's capo
     return {key,fam,mode,tab:{name:String(it.title||'Tab').slice(0,60),tempo:it.tempo,time:it.time||'4/4',bars:Array.isArray(it.bars)?it.bars.map(String):[],...(Array.isArray(it.chord_names)&&it.chord_names.length?{chords:it.chord_names.map(x=>String(x==null?'':x))}:{}),tuning:(st.gp&&st.gp.tab&&st.gp.prev?st.gp.prev.tune:MIDI).slice(),capo:g&&g.song?(g.song.tracks[g.ti]||{}).capo||0:0},from:it.from,to:it.to,step:it.step,now:it.from}; }
   const set={key,fam,mode}; TU_FIELDS[it.ex].forEach(k=>{if(it[k]!=null) set[k]=it[k];});
+/* src/js/tutor/set-of.js */
   if(it.ex==='tech'&&!set.pattern) set.pattern='updown';
   if(it.ex==='prog'&&(set.plan==='line'||set.plan==='tones')&&!set.pattern) set.pattern=set.plan==='tones'?'arp':'updown';
   if(it.ex==='prog'){ if(set.rpat==='boom'){set.sbg='boom'; delete set.rpat;} else if(set.rpat!=null) set.sbg=''; } // boom-chuck is Drill's bluegrass strum, not a pattern
@@ -10930,6 +11052,7 @@ function tuStrumText(s){ // what a strummed item's hand does, from the pattern f
 const TU_RANGE={type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT}};
 const TU_TOOLS_MORE=[
   {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones), theory (the song\'s key and scale, the key\'s own chords with numerals and textbook roles, each chord of those bars with its numeral, notes, notes outside the key and a reading of them, chords that are one root with added notes, each change\'s root motion and shared notes, and the song order in numerals: the facts for explaining why the song works).',
+/* src/js/tutor/tools.js */
     input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab','lead_over_chords','theory']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
   {name:'exercise_options',description:'Every field of one exercise type with each value fretmap accepts and its label (strum patterns with their steps), and the positions of the key at the top.',
     input_schema:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']}},required:['ex']}},
@@ -10980,6 +11103,7 @@ function tuSongInfo(x){
 const TU_NATMIN=[0,2,3,5,7,8,10], TU_TRI={'4,7':'','3,7':'m','3,6':'dim','4,8':'aug'}, TU_SEV={'4,7,11':'maj7','4,7,10':'7','3,7,10':'m7','3,6,10':'m7♭5','3,6,9':'dim7'};
 const TU_ROLE={maj:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with I)','away (predominant)','tension (dominant: pulls to I)','close to home (tonic family: two notes shared with I)','tension (dominant: pulls to I)'],
   min:['home (tonic)','away (predominant)','close to home (tonic family: two notes shared with i)','away (predominant)','tension (dominant; the minor v pulls less than a major V)','away (predominant)','tension (subtonic: leads back to i in rock and folk)']};
+/* src/js/tutor/theory.js */
 const TU_COLOR={maj:{1:'♭2, the note of Phrygian',3:'♭3, borrowed from the parallel minor',6:'♯4, the note that makes Lydian',8:'♭6, borrowed from the parallel minor',10:'♭7, the note that makes Mixolydian'},
   min:{1:'♭2, the note that makes Phrygian',4:'3, borrowed from the parallel major',6:'♯4 (or ♭5)',9:'6, the note that makes Dorian',11:'7, the raised 7th of harmonic minor'}};
 const TU_MOVE=['stays put','moves up a half step','moves up a whole step','moves up a minor 3rd','moves up a major 3rd','moves up a 4th (or down a 5th)','moves a tritone','moves down a 4th (or up a 5th)','moves down a major 3rd','moves down a minor 3rd','moves down a whole step','moves down a half step'];
@@ -11110,6 +11234,7 @@ function tuDraftOps(ops){
 const TAB_PIECES=[[3840,'1'],[2880,'2.'],[1920,'2'],[1440,'4.'],[1280,'2t'],[960,'4'],[720,'8.'],[640,'4t'],[480,'8'],[360,'16.'],[320,'8t'],[240,'16'],[180,'32.'],[160,'16t'],[120,'32']];
 function tabLen(d){ // ticks as lengths that add up to it, greedy, or null
   const out=[]; let r=Math.round(d), guard=0; while(r>0&&guard++<20){const p=TAB_PIECES.find(([v])=>v<=r+1&&(r-v===0||r-v>=120||Math.abs(r-v)<=1)); if(!p) return null; out.push(p[1]); r-=p[0]; if(Math.abs(r)<=1) r=0;} return r===0?out:null;
+/* src/js/tutor/tabs.js */
 }
 function tabNoteText(n){ const b=n.bend?Math.round(Math.max(...n.bend.map(p=>p.val))*2)/2:0;
   return `${n.s}/${n.dead?'x':n.f}${n.hammer?'h':''}${n.slide?'s':''}${b>=0.5?`b${b}`:''}${n.vib?'~':''}${n.pm?'pm':''}${n.tie?'=':''}`; }
@@ -11147,6 +11272,7 @@ function tabFromSong(a,b,simplify){
 // play bar's − and + do. The column shows the change with Undo (st.tu.tempo) for as long as the same thing is open.
 function tuTempoNow(){ // what Play plays now, and its tempo
   if(gpView()){ const g=st.gp; return {k:'gp',file:g.name,tab:!!g.tab,base:gpBpm(Math.max(0,g.cur||gpStart())),speed:saved.gpSpeed,pct:gpPct(),sync:gpSyncOn()}; }
+/* src/js/tutor/tempo.js */
   return {k:'drill',bpm:saved.bpm,ramp:D.ramp||0};
 }
 function tuTempoText(n){ return n.k==='gp'?`${n.pct}% of ${n.base} bpm (${Math.round(n.base*n.pct/100)} bpm)`:`${n.bpm} bpm${n.ramp?`, +${n.ramp} bpm a pass`:''}`; }
@@ -11211,6 +11337,7 @@ async function tuPost(body){
   const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
   const h={'content-type':'application/json','x-api-key':tuKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
   if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';
+/* src/js/tutor/api.js */
   const r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b)});
   let j=null; try{j=await r.json();}catch(e){}
   if(!r.ok){
@@ -11228,6 +11355,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
 const TU_PROMPT_V=24, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
+/* src/js/tutor/dev-log.js */
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
 function tuLogMem(){try{return localStorage.getItem(TU_LKEY)||'';}catch(e){return '';}}
@@ -11366,6 +11494,7 @@ function tuPropHTML(){
   const p=st.tu.prop, ed=st.tu.edit;
   const items=p.items.map((it,i)=>{const E=exOf(it.ex), s=it.set, lp=it.ex==='gploop'||it.ex==='tab', grp=it.kind&&(!i||p.items[i-1].kind!==it.kind)?`<div class="tu-grp">${esc(TU_KIND[it.kind])}</div>`:'';
     const step=(act,v,tip)=>`<button class="icon sm" data-tu="${act}" data-i="${i}" data-v="${v}" aria-label="${tip}" data-tip="${tip}.">${v<0?'−':'+'}</button>`;
+/* src/js/tutor/column.js */
     const adj=!ed?'':lp?`<span class="tu-adj">Start ${step('from',-5,'Start 5% slower')}<b>${s.from}%</b>${step('from',5,'Start 5% faster')} Up to ${step('to',-5,'Stop 5% lower')}<b>${s.to}%</b>${step('to',5,'Go 5% higher')}</span>`
       :`<span class="tu-adj">Goal ${step('goal',-5,'Lower the goal by 5 bpm')}<b>${fillSet(it.ex,s).goal} bpm</b>${step('goal',5,'Raise the goal by 5 bpm')}</span>`;
     return `${grp}<div class="tu-item"><div class="tu-ih"><span class="tu-n">${i+1}</span><b>${esc(E?E.name:it.ex)}</b>${ed?`<button class="icon sm" data-tu="rm" data-i="${i}" aria-label="Remove" data-tip="Remove this exercise from the session.">✕</button>`:''}</div>
@@ -11381,6 +11510,7 @@ function tuPropHTML(){
 // your practice. ✕ takes a pill out (a parent takes its children with it) and ↺ puts it back; a pin keeps the song's or the
 // key's group as it was while you look around. Both last for the conversation. A pill is known by what it shows (another file,
 // track or loop is a new pill, so it comes in); the screen and your practice stay out once taken out.
+/* src/js/tutor/pills.js */
 function tuCtxRaw(){ // the context, with the pinned groups in place of the live ones
   const c=tuContext(), P=st.tu.pins||{};
   if(P.song) c.song=JSON.parse(JSON.stringify(P.song.v));
@@ -11566,6 +11696,7 @@ function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.b
 function gpLoopReady(s){return gpOn()&&(s.tab?st.gp.tab&&st.gp.name===tabName(s):!st.gp.tab&&st.gp.name===s.file);}
 function gpLoopSum(s){if(s.tab) return `${esc(s.tab.name||'Tab')} · ${(s.tab.bars||[]).length} bars at ${s.tab.tempo} bpm · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`; return `${esc(s.file)}${s.track?`, ${esc(s.track)}`:''} · bars ${s.a}–${s.b} · ${s.from}% → ${s.to}%, +${s.step}% a clean stretch`;}
 function gpLoopChips(s){if(s.tab) return [s.tab.name||'Tab',`${(s.tab.bars||[]).length} bar${(s.tab.bars||[]).length===1?'':'s'} of ${s.tab.time||'4/4'}, ${s.tab.tempo} bpm at 100%`,`${s.from}% → ${s.to}%`]; return [`${s.file}${s.track?`, ${s.track}`:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%`];}
+/* src/js/practice/song-loop.js */
 function gpLoopApply(){ // the file is open: its track, the bars, the speed
   const s=gpLoopS(); if(!s||!gpLoopReady(s)) {render(); return;}
   const g=st.gp; if(g.off) gpSwap(true);
@@ -11603,6 +11734,7 @@ function gpLoopOpened(){ // after a file is picked during a song loop
 // length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes are r (a rest) or string/fret joined by +, string 1 the high e;
 // after a fret: h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b.5 (bend, semitones),
 // ~ (vibrato), pm (palm mute), = (tied from the note before); x for a fret is a dead note.
+/* src/js/practice/tab-exercise.js */
 const TAB_EX={id:'tab',name:'Tab',grp:'',unit:'tabs',rows:[],def:{from:60,to:100,step:5},loop:true,tab:true};
 const TAB_LENS={1:3840,2:1920,4:960,8:480,16:240,32:120};
 function tabBeat(tok){ // one beat's text: {d, notes, rest} or {err}
@@ -11716,6 +11848,7 @@ if(saved.tutor){tuEl.hidden=false; document.documentElement.classList.add('tu-on
 // (#setBtn) opens it in place of the tab (class m-set on .app); the links on its left show one section at a time, in place
 // (saved.setSec), never scrolling. Back, Esc or a tab button closes it. Things you touch while playing stay where they are and
 // show here too ("Also …" tags); what moved here left a one-line pointer behind (Listen's input line, Exercises' sync line, the
+/* src/js/settings/page.js */
 // tutor's ⚙). Settings text is generic: it must not assume anyone's rig (Evan).
 const setEl=document.getElementById('setpage'), setBtn=document.getElementById('setBtn');
 const SET_SECS=[['audio','Audio input','Input, channel, monitor, latency'],['sound','Sound and backing','Click, notes, other tracks'],
@@ -11758,6 +11891,7 @@ function LS_CHN(){ return saved.lsChN||(saved.lsChN={}); } // channels each inpu
 function lsMono(){ return LS.rec?LS.rec.chs===1:LS_CHN()[lsInKey()]===1; }
 const lsChText=()=>lsMono()?'mono':{L:'left',R:'right',B:'both channels'}[lsCh()];
 function setAudioHTML(){
+/* src/js/settings/audio-input.js */
   if(!lsCan()) return `<div class="scard"><p class="hint">This browser can’t use an audio input. Chrome or Edge can.</p></div>`;
   return `<div class="sgrid"><div class="scard" id="setInCard">${setInHTML()}</div><div class="smon" id="setMon">${setMonHTML()}</div></div>
     <div class="scard" id="setLatCard"><h3>Latency compensation</h3>
@@ -11897,6 +12031,7 @@ function setSoundHTML(){
   const nud=Object.entries(saved.gpSync||{}).filter(([,S])=>S&&((+S.off||0)||Object.values(S.from||{}).some(v=>+v)));
   const nm=k=>{const sid=gpSongOf(k), sk=sid&&LOG.skills[sid]; return sk?sk.name:k;};
   const ms=v=>`${v>0?'+':''}${v} ms`;
+/* src/js/settings/sound.js */
   return `<div class="scard">
     ${setRow('Sound',setSw('sound',saved.sound,'Sound'),setTag('Also the speaker in the top bar'))}
     ${setRow('Click',setSw('dtog',D.click,'Click','click'),setTag('Also in Drill ⚙'))}
@@ -11913,6 +12048,7 @@ function setDataHTML(){
   if(st.gpFiles===undefined) gpFilesLoad().then(()=>{ if(st.setOn&&setSec()==='data') setRender(); });
   const F=st.gpFiles||[], mb=x=>x>=1048576?`${(x/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(x/1024))} KB`, cap=(saved.lsCap||LS_CAP_MB)*1048576;
   return `<div class="scard"><h3>Gist sync and backup</h3>${syncHTML()}</div>
+/* src/js/settings/sync.js */
     <div class="scard"><h3>Kept in this browser</h3>
       ${setRow('Guitar Pro files',`<span class="sval">${st.gpFiles?F.length?`${F.length} file${F.length===1?'':'s'}, ${mb(F.reduce((a,f)=>a+(f.size||0),0))}`:'None':'…'}</span><button class="btn sm" data-sa="gpfiles" data-tip="Open the stored files on the Songs tab.">Manage in Songs</button>`)}
       ${setRow('Takes',`<span class="sbar"><i style="width:${Math.min(100,LS.used/cap*100).toFixed(1)}%"></i></span><span class="sval">${LS.used?mb(LS.used):'None'} of ${(cap/1073741824).toFixed(cap%1073741824?1:0)} GB</span>`)}
@@ -11923,6 +12059,7 @@ function setDisplayHTML(){
   return `<div class="scard">
     ${setRow('Layout',setSeg('layout',[['auto','Automatic','From the window’s shape.'],['wide','Desktop'],['compact','Phone']],saved.layout,'Layout'),setTag('Also the top bar’s layout button'))}
     ${setRow('Highway dots show',setSeg('gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab(),'Highway dots show'),setTag('Also in the song header'))}
+/* src/js/settings/display.js */
     ${setRow('Finger colors',setSw('gpfing',gpFingOn(),'Finger colors'),setTag('Also in the song header'))}
     <p class="hint">Key, tuning and position stay in the focus bar; zoom, speed and Select stay on the highway.</p></div>`;
 }
@@ -11975,6 +12112,7 @@ Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gp
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
 Object.assign(window.__fretDebug,{tuTempo,tuTempoNow,tuTempoUndo,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+/* src/js/boot.js */
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

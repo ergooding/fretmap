@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { files } = require('./build.js');
+const { files, MARK } = require('./build.js');
 
 const SRC = path.join(__dirname, '..', 'src');
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const read = f => fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\r\n/g, '\
 const all = ['page.html', ...files()];
 
 if (args[0] === '--line') {
-  // Walk the built page: page.html lines, with each marker line standing for its joined files.
+  // Walk the built page: page.html lines, with each marker line standing for its joined files (each after its own name line).
   const want = +args[1];
   const page = read('page.html').split('\n');
   let n = 0;
@@ -23,6 +23,7 @@ if (args[0] === '--line') {
     const mark = page[i] === '/*@build:css@*/' ? '.css' : page[i] === '//@build:js@' ? '.js' : null;
     if (!mark) { if (++n === want) { console.log('src/page.html:' + (i + 1) + '  ' + page[i].slice(0, 160)); return; } continue; }
     for (const f of files().filter(f => f.endsWith(mark))) {
+      if (++n === want) { console.log('src/' + f + ' (the line naming it: ' + MARK(f).trim() + ')'); return; }
       const lines = read(f).split('\n'); lines.pop();
       if (want <= n + lines.length) { const k = want - n; console.log('src/' + f + ':' + k + '  ' + lines[k - 1].slice(0, 160)); return; }
       n += lines.length;

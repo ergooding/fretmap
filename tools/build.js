@@ -3,7 +3,8 @@
 //   node tools/build.js          write index.html
 //   node tools/build.js --check  build in memory and compare with index.html (npm test runs this first)
 // src/page.html is the page with two marker lines: the CSS files go in place of CSS_MARK and the
-// script files in place of JS_MARK, each joined in the order src/files.txt lists them.
+// script files in place of JS_MARK, each joined in the order src/files.txt lists them. Each file starts with a
+// comment line naming it (MARK), so a line in the browser's error or devtools leads back to its src/ file.
 // Never edit index.html by hand: edit src/ and run npm run build.
 'use strict';
 const fs = require('fs');
@@ -14,6 +15,7 @@ const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'index.html');
 const CSS_MARK = '/*@build:css@*/\n';
 const JS_MARK = '//@build:js@\n';
+const MARK = f => '/* src/' + f + ' */\n'; // the line each file starts with in index.html (CSS and JS comments alike)
 
 // Git on Windows may check text files out with CRLF; the app is written with LF only.
 const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -35,7 +37,7 @@ function build() {
   const join = ext => list.filter(f => f.endsWith(ext)).map(f => {
     const t = read(path.join(SRC, f));
     if (t && !t.endsWith('\n')) throw new Error('src/' + f + ' must end with a newline');
-    return t;
+    return MARK(f) + t;
   }).join('');
   const page = read(path.join(SRC, 'page.html'));
   for (const m of [CSS_MARK, JS_MARK]) {
@@ -69,4 +71,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { build, files };
+module.exports = { build, files, MARK };
