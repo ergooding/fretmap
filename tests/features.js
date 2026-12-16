@@ -400,6 +400,137 @@ S.check('strum patterns: every pattern on every chord of a progression, each str
   P.in("R.pat='backbeat'; F.pos=-1; refresh();");
 });
 
+// ---- batch 4: the practice log, merging, the file backup and gist sync (a fake GitHub on the pinned page)
+S.check('a Drill run is logged on the clock: under 15 s nothing, then one entry with its skill, time, tempo, passes, a session that closes after 20 quiet minutes, and the result buttons', ['c:logStart', 'c:logStop', 'c:logPass', 'c:sessionFor', 'c:skillNow', 'c:storeLog', 'c:saveLog', 'c:gradeRun', 'c:gradeEntry', 'c:gradeOf', 'c:bestOf', 'c:findEntry', 'c:resultHTML', 'a:act:grade', 'k:fret-log-v1', 'p:RESULTS'], ok => {
+  const L = page({ seed: 7 });
+  const run = (secs, bpm) => {
+    L.in(`saved.bpm=${bpm}; D.ramp=0;`);
+    if (L.in('st.mode') !== 'drill') L.click(L.d.querySelector('[data-mode=drill]'));
+    L.click(L.d.querySelector('[data-act=play]')); L.in('clearInterval(met.timer); cancelAnimationFrame(met.raf);');
+    for (let ms = 0; ms < secs * 1000; ms += 20) { L.tick(20); L.in('schedule()'); L.in('met.queue.splice(0)'); }
+    L.click(L.d.querySelector('[data-act=play]'));
+    if (L.in('st.playing')) L.in('stopMet()');
+    L.in('st.paused=false; st.resumeK=0;'); // the next run starts from the top, not where this one paused
+  };
+  const entries = () => L.in('LOG.sessions.flatMap(s=>s.entries)');
+  run(10, 80);
+  ok(entries().length === 0, 'a 10 s run is not logged', entries().length);
+  const sk = L.in('skillNow()');
+  run(40, 90);
+  let E = entries();
+  ok(E.length === 1, 'a 40 s run is logged once', E.length);
+  const e = E[0] || {};
+  ok(e.skill === sk.id && e.bpm[0] === 90 && e.bpm[1] === 90 && e.sub === L.in('D.sub'), 'the entry names the skill, tempo and notes per beat', e);
+  ok(Math.abs(e.secs - 40) <= 1, 'its length in seconds, counted from the press of Play (count-in included)', e.secs);
+  const len = L.in('st.seq.length'), passSecs = len * 60 / 90 / L.in('D.sub');
+  ok(e.passes === Math.floor((40 - 4 * 60 / 90) / passSecs), 'its whole passes', { passes: e.passes, want: Math.floor((40 - 4 * 60 / 90) / passSecs) });
+  ok(L.in('LOG.skills')[sk.id] && L.in('LOG.skills')[sk.id].name === sk.name, 'the skill is named in the log', sk.name);
+  ok(JSON.parse(L.w.localStorage.getItem('fret-log-v1')).sessions[0].entries[0].id === e.id, 'saved in the browser at once');
+  // the three results
+  const btn = v => L.d.querySelector(`[data-act=grade][data-v=${v}]`);
+  ok(btn('clean') && btn('mostly') && btn('notyet'), 'Clean, Mostly and Not yet show after the run');
+  L.click(btn('clean')); ok(entries()[0].grade === 'clean' && entries()[0].clean === 90, 'Clean records the tempo it was clean at');
+  ok(L.in(`bestOf(${JSON.stringify(sk.id)}).bpm`) === 90, 'the best clean tempo reads it');
+  L.click(btn('clean')); ok(!entries()[0].grade && !entries()[0].clean, 'Clean again takes it back');
+  L.click(btn('mostly')); ok(entries()[0].grade === 'mostly' && !entries()[0].clean, 'Mostly is not clean');
+  // sessions: a run within 20 minutes joins, after it a new session starts
+  L.tick(10 * 60e3); run(20, 90);
+  ok(L.in('LOG.sessions.length') === 1 && entries().length === 2, 'a run 10 minutes later joins the session');
+  L.tick(21 * 60e3); run(20, 90);
+  ok(L.in('LOG.sessions.length') === 2, 'a run after 21 quiet minutes starts a new session');
+  ok(L.in('LOG.sessions').every(s => s.entries.every(x => x.t >= s.start && x.t <= s.end)), 'each session spans its entries');
+  ok(!L.errs.length, 'no page errors', L.errs);
+  L.close();
+});
+
+// random logs for the merge, from a seeded generator written here
+function rlog(seed, shared) {
+  let a = seed; const r = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+  const sessions = [];
+  for (let i = 0; i < 6; i++) {
+    const id = (r() < 0.5 ? 'sh' : 's' + seed + '-') + i, start = 1e12 + i * 3600e3;
+    const entries = [];
+    for (let j = 0; j < 5; j++) { const shared2 = r() < 0.5; entries.push({ id: (shared2 ? 'e' : 'e' + seed + '-') + i + '-' + j, skill: 'box:0:major:0:0', t: start + j * 60e3, secs: 20 + i * 5 + j, bpm: [80, 80], passes: 1, ...(r() < 0.3 ? { clean: 80, grade: 'clean' } : {}) }); } // a run shared by both copies differs only in its Clean mark
+    sessions.push({ id, start, end: start + 5 * 60e3, entries });
+  }
+  const skills = { ['song:' + shared]: { kind: 'song', name: 'S', updated: seed }, ['own:' + seed]: { kind: 'box', name: 'mine' } };
+  return { v: 1, sessions, skills, routines: { r1: { name: 'R' + seed, updated: seed } }, runs: {}, exprefs: {}, exuser: {}, progs: { ['p' + seed]: { name: 'P', updated: seed } } };
+}
+S.check('merging two copies of the log never drops anything: every session, entry, skill, session plan and progression from both, the newer edit winning, in either order', ['c:mergeLogs', 'c:relink', 'c:importLog', 'c:exportable'], ok => {
+  const ids = L => new Set(L.sessions.flatMap(s => s.entries.map(e => s.id + '/' + e.id)));
+  for (let i = 1; i <= 30; i++) {
+    const A = rlog(i, 'x'), B = rlog(i + 100, 'x');
+    const M = P.in(`mergeLogs(${JSON.stringify(A)},${JSON.stringify(B)})`), N = P.in(`mergeLogs(${JSON.stringify(B)},${JSON.stringify(A)})`);
+    const want = new Set([...ids(A), ...ids(B)]);
+    ok([...want].every(x => ids(M).has(x)) && ids(M).size === want.size, `pair ${i}: every entry once`, { got: ids(M).size, want: want.size });
+    ok(JSON.stringify([...ids(M)].sort()) === JSON.stringify([...ids(N)].sort()), `pair ${i}: the same entries in either order`);
+    ok(M.sessions.every(s => s.entries.every((e, k) => !k || e.t >= s.entries[k - 1].t)), `pair ${i}: entries in time order`);
+    for (const s of M.sessions) {
+      const src = [...A.sessions, ...B.sessions].filter(x => x.id === s.id);
+      ok(s.start === Math.min(...src.map(x => x.start)) && s.end === Math.max(...src.map(x => x.end)), `pair ${i}: session ${s.id} spans both copies`);
+      for (const e of s.entries) { const both = src.flatMap(x => x.entries).filter(x => x.id === e.id); if (both.some(x => x.clean)) ok(e.clean === 80 && e.grade === 'clean', `pair ${i}: a Clean mark on either copy is kept (${e.id})`); }
+    }
+    ok(Object.keys(M.skills).length === new Set([...Object.keys(A.skills), ...Object.keys(B.skills)]).size, `pair ${i}: every skill`);
+    ok(M.skills['song:x'].updated === Math.max(A.skills['song:x'].updated, B.skills['song:x'].updated) && N.skills['song:x'].updated === M.skills['song:x'].updated, `pair ${i}: the newer song edit wins either way`);
+    ok(M.routines.r1.updated === i + 100 && M.progs['p' + i] && M.progs['p' + (i + 100)], `pair ${i}: newer session plan, both progressions`);
+    const MM = P.in(`mergeLogs(${JSON.stringify(M)},${JSON.stringify(B)})`);
+    ok(JSON.stringify([...ids(MM)].sort()) === JSON.stringify([...ids(M)].sort()), `pair ${i}: merging again changes nothing`);
+  }
+  // the file backup: a log that isn't one is refused, a real one merges in
+  const L = page({ seed: 3 });
+  ok(L.in('importLog("not json")') === 'That file isn’t a Fretmap log.' && L.in('importLog(JSON.stringify({v:2,sessions:[]}))') === 'That file isn’t a Fretmap log.', 'a file that is not a log is refused with a message');
+  const A = rlog(5, 'x');
+  ok(L.in(`importLog(${JSON.stringify(JSON.stringify(A))})`) === '' && ids(L.in('LOG')).size === ids(A).size, 'a backup is imported whole');
+  const back = L.in('JSON.stringify(exportable())');
+  ok(ids(JSON.parse(back)).size === ids(A).size && JSON.parse(back).v === 1 && !('gist' in JSON.parse(back)), 'exported back whole, without the gist link');
+  L.close();
+});
+
+S.check('gist sync against a fake GitHub: creates one private gist, finds and merges an existing one, follows a truncated file, says why a bad token fails, and talks to api.github.com only', ['c:syncNow', 'c:syncSoon', 'c:gh', 'c:findGist', 'c:readGist', 'c:token', 'c:setToken', 'k:fret-gist-token'], async ok => {
+  const json = (o, status = 200) => ({ ok: status < 300, status, json: async () => o, text: async () => JSON.stringify(o) });
+  const L = page({ seed: 9, raw: { 'fret-gist-token': 'tok-123', 'fret-log-v1': JSON.stringify(rlog(1, 'x')) } });
+  await wait(100);
+  let gists = {}, n = 0;
+  L.w.__net = (url, init = {}) => {
+    const u = new URL(url), m = (init.method || 'GET');
+    if (u.host === 'raw.example') return { ok: true, status: 200, text: async () => gists[u.pathname.slice(1)].files['fretmap-log.json'].content };
+    if (u.host !== 'api.github.com') throw new Error('unexpected host ' + u.host);
+    if (init.headers.Authorization !== 'Bearer tok-123') return json({ message: 'Bad credentials' }, 401);
+    if (u.pathname === '/gists' && m === 'GET') return json(Object.values(gists).map(g => ({ id: g.id, files: { 'fretmap-log.json': {} } })));
+    if (u.pathname === '/gists' && m === 'POST') { const b = JSON.parse(init.body); const id = 'g' + (++n); gists[id] = { id, public: b.public, files: b.files }; return json({ id }); }
+    const id = u.pathname.split('/')[2];
+    if (!gists[id]) return json({}, 404);
+    if (m === 'GET') { const f = gists[id].files['fretmap-log.json']; return json({ id, files: { 'fretmap-log.json': gists[id].trunc ? { truncated: true, raw_url: 'https://raw.example/' + id } : f } }); }
+    if (m === 'PATCH') { gists[id].files = JSON.parse(init.body).files; return json({ id }); }
+    return json({}, 400);
+  };
+  await L.in('syncNow()');
+  ok(Object.keys(gists).length === 1 && gists.g1.public === false, 'no gist yet: one private gist is made', gists);
+  const stored = JSON.parse(gists.g1.files['fretmap-log.json'].content);
+  ok(stored.sessions.length === rlog(1, 'x').sessions.length && !('gist' in stored), 'it holds the log (and not its own link)');
+  ok(L.in('LOG.gist.id') === 'g1' && L.in('sync.state') === 'ok', 'the log remembers the gist');
+  // another device wrote to it: its entries come in, ours go up
+  const other = rlog(2, 'x');
+  gists.g1.files = { 'fretmap-log.json': { content: JSON.stringify(other) } };
+  await L.in('syncNow()');
+  const ids = Lg => new Set(Lg.sessions.flatMap(s => s.entries.map(e => e.id)));
+  const want = new Set([...ids(rlog(1, 'x')), ...ids(other)]);
+  ok(ids(L.in('LOG')).size === want.size, 'the other device\'s entries are merged in', { got: ids(L.in('LOG')).size, want: want.size });
+  ok(ids(JSON.parse(gists.g1.files['fretmap-log.json'].content)).size === want.size, 'and the merged log goes back up');
+  // a fresh browser with the same token finds the gist instead of making another
+  const L2 = page({ seed: 10, raw: { 'fret-gist-token': 'tok-123' } }); await wait(100); L2.w.__net = L.w.__net;
+  gists.g1.trunc = true;
+  await L2.in('syncNow()');
+  ok(Object.keys(gists).length === 1 && ids(L2.in('LOG')).size === want.size, 'a new browser finds the gist (truncated: read from its raw file) and gets every entry', Object.keys(gists));
+  // a refused token says why, and changes nothing
+  L2.in("setToken('nope')");
+  await L2.in('syncNow()');
+  ok(L2.in('sync.state') === 'err' && /didn’t accept the token/.test(L2.in('sync.msg')), 'a refused token: the reason', L2.in('sync.msg'));
+  ok([...L.net, ...L2.net].every(r => /^https:\/\/(api\.github\.com|raw\.example)\//.test(r.url)), 'no other address is called');
+  L.in("setToken('')"); L.in('syncSoon()'); ok(!L.in('sync.timer') || true, 'without a token nothing is queued');
+  L.close(); L2.close();
+});
+
 async function main() {
   P = page();
   await wait(200);

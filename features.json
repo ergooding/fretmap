@@ -2339,6 +2339,7 @@
     "12 folds the docs never name: bshut, howto, jamhow, qall, tabtxt, tuctx, tuhist, tulog, tuvec, vbuilt, vdots, vshape.",
     "154 of 172 data-act actions are not named in CLAUDE.md or the README (the README names controls by label); features.json is now the list.",
     "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists.",
-    "Regression suite: audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192 (tips.js and log.js fixed 2026-12-16)."
+    "Regression suite: audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192 (tips.js and log.js fixed 2026-12-16).",
+    "Sync can lose a mark: mergeLogs copies another device's version of the same run only when it has more questions, a Clean mark or more seconds, so a Mostly or Not yet mark, or a comment, made on the other device is dropped when this browser's copy has none (local first, as syncNow merges). Found by the merge check, 2026-12-16; not changed."
   ]
 }
