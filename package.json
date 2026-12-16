@@ -4,8 +4,8 @@
   "description": "Guitar fretboard trainer: intervals, scales, modes, positions, and chord-aware drills.",
   "scripts": {
     "start": "node serve.js",
-    "test": "node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/hosted.js",
-    "test:smoke": "node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/hosted.js",
+    "test": "node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
+    "test:smoke": "node tests/smoke.js && node tests/tuning.js && node tests/key.js && node tests/listen.js && node tests/jam.js && node tests/hosted.js",
     "test:tuning": "node tests/tuning.js",
     "test:key": "node tests/key.js",
     "test:regression": "node tests/boot.js && node tests/tips.js && node tests/rhythm.js && node tests/log.js && node tests/audit.js && node tests/listen-model.js",
@@ -16,7 +16,8 @@
     "test:audit": "node tests/audit.js",
     "test:hosted": "node tests/hosted.js",
     "test:listen": "node tests/listen.js",
-    "test:listen-model": "node tests/listen-model.js"
+    "test:listen-model": "node tests/listen-model.js",
+    "test:jam": "node tests/jam.js"
   },
   "devDependencies": {
     "@tensorflow/tfjs-backend-cpu": "4.22.0",

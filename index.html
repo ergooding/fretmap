@@ -1426,6 +1426,16 @@ html:not(.wide) .tu-grip{display:none}
 .stutor .fold{border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
 .lsline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lsline .sval{font-size:.82rem}
+/* Jam (2026-12-16) */
+#jamBtn{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+#jamBtn i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
+#jamBtn.rec{background:var(--bad);color:#fff;border-color:var(--bad)}#jamBtn.rec i{background:#fff;animation:lsblink 1s infinite}
+.jampop{position:fixed;z-index:70;width:330px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.jampop .jmrec{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jmrow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px dashed var(--line);padding:6px 2px;cursor:pointer;color:inherit}
+.jmrow small{color:var(--muted)}.jmrow:hover b{text-decoration:underline}
+.jmsum p{margin:4px 0;font-size:.86rem;line-height:1.4}
+.jmacts{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 </head>
 <body>
@@ -1433,6 +1443,7 @@ html:not(.wide) .tu-grip{display:none}
   <header>
     <h1>Fretmap</h1>
     <div class="stats" id="stats"></div>
+    <button class="chip" id="jamBtn" aria-pressed="false"><i></i>Jam</button><div class="jampop" id="jamPop" hidden></div>
     <button class="icon hicon" id="tutorBtn" aria-label="Tutor" aria-pressed="false" data-tip="<b>Tutor</b>: tell Claude what you’re struggling with, and it suggests a practice session made of fretmap’s drills. Needs your own API key."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
     <button class="icon hicon" id="glossBtn" aria-label="Glossary"></button>
     <button class="icon hicon" id="layoutBtn"></button>
@@ -4709,7 +4720,7 @@ function editWhere(E,rid,uid){ // whose settings Customize changes
 }
 function builderHTML(){
   if(gpLoopS()&&!gpView()) return gpLoopNeedHTML(); // a song loop from a session, without its file
-  if(gpView()) return gpLoopHeadHTML()+(st.gp.tab?tabBuilderHTML():gpBuilderHTML()); // a Guitar Pro file has rows of its own; a tab shows itself
+  if(gpView()) return gpLoopHeadHTML()+(st.gp.jam?jmBuilderHTML():st.gp.tab?tabBuilderHTML():gpBuilderHTML()); // a Guitar Pro file has rows of its own; a tab shows itself
   const E=st.ex&&exOf(st.ex.ex), s=E?{...st.ex.base,goal:st.ex.goal}:null;
   const ctx={V:liveV(),live:true,act:'bchip',E,s,fold:true,edit:!!st.edit,pin:st.edit&&st.edit.pos};
   const rows=rowsHTML(ctx);
@@ -7171,7 +7182,7 @@ if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate};
 })(typeof window!=='undefined'?window:globalThis);
 
 function gpOn(){return !!(st.gp&&st.gp.song);}
-function gpView(){return gpOn()&&(st.gp.tab?!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
+function gpView(){return gpOn()&&(st.gp.tab?(st.gp.jam?!st.ex:!!st.ex&&st.ex.ex==='tab'&&st.gp.name===tabName(st.ex.base)):!st.ex||st.ex.ex==='gploop'&&st.gp.name===st.ex.base.file)&&!st.gp.off;} // an exercise from a session takes over Drill; the file waits
 function gpShow(v){if(!v){const p=document.getElementById('gparp'); if(p) p.hidden=true;} {const o=document.getElementById('gpov'); if(o) o.hidden=!v||dhOn();} const c=document.getElementById('hw'); if(!c||c.hidden===!v) return; c.hidden=!v; document.getElementById('hwh').hidden=!v; document.getElementById('gpsheet').hidden=!v; if(!v) document.getElementById('gpsheet2').hidden=true; c.closest('.neck-box').classList.toggle('gp',v); layoutNeck();}
 // ---------- Guitar Pro files: a note highway ----------
 // A track tuned evenly down (or up) from standard, every string by the same amount (half step down, whole step down…), is
@@ -7651,7 +7662,7 @@ function gpSkill(){ // what the log calls this: the song (or tab), the track and
   return {id:`gp:${g.fid||gpSlug(g.name)}:${g.ti}:${bars}`,name:`${title}${tr&&tr.name?` (${tr.name})`:''}, ${where}`,a,b,song:sid||null};
 }
 function gpLogBegin(){
-  const g=st.gp; if(!g||!g.playing) return; if(g.lg) gpLogEnd(g);
+  const g=st.gp; if(!g||!g.playing||g.jam) return; // playing a jam's transcript isn't practice to log if(g.lg) gpLogEnd(g);
   const sk=gpSkill(), p=gpPct(), b=gpBpmNow(), q0=g.lap?g.lap.q0:Math.max(0,g.cur||0);
   g.lg={skill:sk.id,name:sk.name,bars:[sk.a,sk.b],song:sk.song,lk:gpLoopKey(),t0:now(),passes:0,pct:[p,p],bpm:[b,b],q0,from:gpBarNo(q0),laps:0,part:0,...exTag()};
   if(g.noMerge){g.lg.fresh=true; g.noMerge=false;} // after a clean stretch sped up, the next one is its own
@@ -8553,6 +8564,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='gpKey'&&e.target.value!=='cur') gpKeyPick(e.target.value);
 });
 function gpAct(act,b){
+  if(act.startsWith('gpjm')) return jmAct(act,b);
   if(act.startsWith('gpls')) return lsAct(act,b);
   const g=st.gp;
   switch(act){
@@ -8808,6 +8820,13 @@ function lsAnalyzer(tf,model){ // 22,050 Hz in; Basic Pitch's onset peaks and no
   // 15 to 156. Their times are worked out per window (142 frames of 256 samples is a little more than the hop, so a running count drifts).
   const SR=22050, AN=43844, OVL=7680, HOP=AN-OVL, NP=88;
   let buf=new Float32Array(OVL/2), n=0, wi=0, pO=null, pO2=null, pT=0, pT2=0, pL=-120, pF=new Float32Array(NP); const cand=[], msA=[], lvs=[];
+  // notes with lengths (Jam, 2026-12-16): Basic Pitch's own note tracking as the frames come. A note starts at an onset peak of 0.5+,
+  // lasts while its frame stays 0.3+ (11 quiet frames allowed), and needs 8 frames (93 ms). [midi, start ms, length ms, loudness 0-100]
+  const NT=[], nAct=new Array(NP).fill(null), FMS=256/SR*1000;
+  const nFin=(p,s)=>{ const d=s.last-s.t0+FMS; if(s.n&&d>=8*FMS-0.5) NT.push([p+21,Math.round(s.t0),Math.round(d),Math.round(s.sum/s.n*100)]); nAct[p]=null; };
+  function nStep(a,b,c,fb,t){ for(let p=0;p<NP;p++){ let s=nAct[p]; const pk=b[p]>=0.5&&b[p]>=a[p]&&b[p]>c[p];
+    if(pk&&(!s||t-s.t0>=3*FMS)){ if(s) nFin(p,s); s=nAct[p]={t0:t,last:t,sum:0,n:0,low:0}; }
+    if(s){ if(fb[p]>=0.3){s.sum+=fb[p]; s.n++; s.last=t; s.low=0;} else if(++s.low>11) nFin(p,s); } } }
   let busy=Promise.resolve();
   function rows(O,F,t0,L){ // peak picking across window edges: an onset is a local peak at least 0.2 high; a start is a frame rising through 0.3.
     // L: each frame's input level in dB, so the matcher can drop what the model "hears" in hiss (it is level-blind: quiet noise reads as notes)
@@ -8815,6 +8834,7 @@ function lsAnalyzer(tf,model){ // 22,050 Hz in; Basic Pitch's onset peaks and no
       lvs.push(L[r]);
       if(pO&&pO2) for(let p=0;p<NP;p++){ const a=pO2[p], b=pO[p], c=o[p]; if(b>=0.2&&b>=a&&b>c){ const den=a-2*b+c, d=den?0.5*(a-c)/den:0; cand.push([p+21,Math.round(pT+d*(d<0?pT-pT2:t-pT)),Math.round(b*100),0,pL]); } }
       for(let p=0;p<NP;p++) if(f[p]>=0.3&&pF[p]<0.3) cand.push([p+21,Math.round(t),Math.round(f[p]*100),1,lv]);
+      if(pO&&pO2) nStep(pO2,pO,o,pF,pT);
       pO2=pO; pT2=pT; pO=o.slice(); pT=t; pF=f.slice(); pL=lv; }
   }
   async function win(seg,i){ const t=Date.now(), inp=tf.tensor(seg,[1,AN,1]); const [F,O]=model.execute(inp,['Identity_1','Identity_2']);
@@ -8827,7 +8847,8 @@ function lsAnalyzer(tf,model){ // 22,050 Hz in; Basic Pitch's onset peaks and no
     return busy; }
   return {push(x){ const nb=new Float32Array(buf.length+x.length); nb.set(buf); nb.set(x,buf.length); buf=nb; n+=x.length; return take(false); },
     async end(){ await take(true); const T=n/SR*1000, sl=lvs.slice(0,Math.ceil(T/1000*SR/256)).sort((a,b)=>a-b), lvl=sl.length?sl[Math.floor(sl.length*0.95)]:-120; // the playing level: loud frames, not the peak
-      return {cand:cand.filter(c=>c[1]<=T+30).sort((a,b)=>a[1]-b[1]||a[0]-b[0]),lvl,secs:n/SR,ms:msA.length?Math.round(msA.reduce((a,b)=>a+b,0)/msA.length):0}; }};
+      nAct.forEach((s,p)=>{if(s) nFin(p,s);}); const notes=NT.filter(x=>x[1]<=T+30).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+      return {cand:cand.filter(c=>c[1]<=T+30).sort((a,b)=>a[1]-b[1]||a[0]-b[0]),notes,lvl,secs:n/SR,ms:msA.length?Math.round(msA.reduce((a,b)=>a+b,0)/msA.length):0}; }};
 }
 function lsWorkerMain(self){ // the analysis worker: TensorFlow.js from the files the page fetched and checked, then one analyser per take
   let tf=null, model=null; const J={}; const q=[]; let busy=false;
@@ -9003,7 +9024,7 @@ function lsNewTake(g){ // what a take keeps while it records
     fid:g.fid||null,file:g.name,ti:g.ti,track:(gpTr()||{}).name||'',acc:g.acc||'',tab:!!g.tab,skill:gpSkill().id,lk:gpLoopKey(),loop:g.loop?g.loop.slice():null,lq:gpLoopBeats()?{a:g.loopQ.a,b:g.loopQ.b}:null,bars:gpSkill().a?[gpSkill().a,gpSkill().b]:null,pct:gpPct(),bpm:gpBpmNow(),lat:lsLat(),inp:lsInKey()};
 }
 function lsBegin(){
-  const g=st.gp; if(!saved.lsRec||!g||LS.take) return; lsBeginT(lsNewTake(g));
+  const g=st.gp; if(!saved.lsRec||!g||g.jam||LS.take) return; lsBeginT(lsNewTake(g));
 }
 function lsBeginT(T0){ // the highway's take or Drill's
   if(!lsCan()){ LS.inErr='This browser can’t record from an input.'; return; }
@@ -9067,12 +9088,13 @@ function lsSeekCut(){ const T=LS.take; if(!T) return; const t=ac.currentTime*100
 function lsMeta(T){ // a finished take's record: times in ms from its first sample; exp = [ms, q, string, fret, midi, notes in the chord, length ms, flags, bend, pass, bar]
   const rel=ms=>Math.round(ms-T.t0*1000);
   return {id:T.id,at:T.at,fid:T.fid,file:T.file,ti:T.ti,track:T.track,acc:T.acc,tab:T.tab,skill:T.skill,lk:T.lk,loop:T.loop,lq:T.lq,bars:T.bars,pct:T.pct,bpm:T.bpm,lat:T.lat,inp:T.inp,secs:Math.round(T.secs*10)/10,
-    eids:T.eidsD?T.eidsD.slice():T.eid?[T.eid]:[],star:false,...(T.src?{src:T.src}:{}),peak:Math.round(T.peak*100)/100,
+    eids:T.eidsD?T.eidsD.slice():T.eid?[T.eid]:[],star:false,...(T.src?{src:T.src}:{}),...(T.src==='jam'?{tune:T.tune,capo:T.capo,hint:T.hint}:{}),peak:Math.round(T.peak*100)/100,
     exp:T.exp.map(x=>{const r=[rel(x.t),Math.round(x.q*1e4)/1e4,x.s,x.f,x.m,x.ch,x.d,x.fl,x.bt,x.p,x.u]; if(x.k!=null) r.push(x.k); return r;}).filter(x=>x[0]>=0&&x[0]<=T.secs*1000+50),
     map:T.map.map(([t,q,p])=>[rel(t),q,p]).filter(x=>x[0]>=0)};
 }
-async function lsEnd(){
-  const T=LS.take; if(!T) return; LS.take=null;
+async function lsEnd(who){
+  const T=LS.take; if(!T) return; if(T.src==='jam'&&who!=='jam') return; // a jam ends only with its own Stop, not when the highway stops
+  LS.take=null;
   if(LS.rec) LS.rec.node.port.postMessage({on:false});
   const g=T.g; T.eid=g&&g.lgEnd>=T.at?g.lgLast:null; // the log entry this run went into (none when it was too short to log)
   T.secs=T.f0==null?0:T.n/T.rate;
@@ -9082,11 +9104,12 @@ async function lsEnd(){
   T.state='saving'; LS.busy=T; lsShow();
   const meta=lsMeta(T);
   let bytes=null; try{ const r=T.enc?await T.enc.end():null; if(r){bytes=r.bytes; meta.mime=r.mime; meta.size=bytes.length;} }catch(e){ meta.encErr=String(e.message||e); }
-  try{ if(T.started){ LS.w.postMessage({cmd:'end',id:T.id}); const r=await T.job; meta.cand=r.cand; meta.lvl=r.lvl; meta.an={ms:r.ms,backend:LS.backend}; }
+  try{ if(T.started){ LS.w.postMessage({cmd:'end',id:T.id}); const r=await T.job; meta.cand=r.cand; meta.lvl=r.lvl; if(r.notes) meta.notes=r.notes; meta.an={ms:r.ms,backend:LS.backend}; }
     else meta.an={none:LS.wState==='error'?LS.wErr:'the note reader wasn’t ready'}; }catch(e){ meta.an={none:String(e.message||e)}; }
-  if(meta.cand) meta.sum=lsSum(lsMatch(meta,meta.lat||null));
+  if(meta.cand&&T.src!=='jam') meta.sum=lsSum(lsMatch(meta,meta.lat||null)); // a jam has nothing to match against
   try{ await lsPut(meta,bytes); await lsTidy(); }catch(e){ LS.inErr=`The take couldn’t be kept: ${e.message||e}`; }
-  LS.busy=null; if(T.src==='drill'?lsDrillOn()&&meta.skill===skillNow().id:gpOn()&&st.gp===g) lsView(meta.id,true); else lsShow();
+  LS.busy=null; if(T.src==='jam'){ jmDone(meta); return; }
+  if(T.src==='drill'?lsDrillOn()&&meta.skill===skillNow().id:gpOn()&&st.gp===g) lsView(meta.id,true); else lsShow();
 }
 // ---- matching what was heard to what the highway played (pure: the take's record in, a mark for every note out)
 function lsMatch(meta,lat){
@@ -9205,12 +9228,12 @@ function lsLatFrom(blocks,clicks,rate){ // the recorded blocks and the clicks' a
 async function lsView(id,fresh){ // id null hides the marks
   if(!id){ LS.view=null; LS.R=null; lsShow(); return; }
   const m=LS.metas.find(x=>x.id===id)||(await lsLoad()).find(x=>x.id===id); if(!m){LS.view=null; lsShow(); return;}
-  LS.view=m; LS.R=m.cand?lsMatch(m,m.lat||lsLat()||null):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
+  LS.view=m; LS.R=m.cand&&m.src!=='jam'?lsMatch(m,m.lat||lsLat()||null):null; if(LS.R) m.sum=lsSum(LS.R); // a take recorded before the latency was checked uses today's LS.pass=LS.R?Math.max(1,...m.exp.map(x=>x[9])):0;
   if(LS.R&&fresh){ const full=lsFullPass(m); if(full) LS.pass=full; } // the last whole pass
   lsShow(); if(gpOn()) gpDraw(); if(lsDrillOn()) lsTabMarksD(); if(dhOn()) dhDraw();
 }
 function lsFullPass(m){ const ps=[...new Set(m.exp.map(x=>x[9]))]; return ps.length>1?ps[ps.length-2]:ps[0]||1; }
-const lsHere=()=>{ const m=LS.view, g=st.gp; if(m&&m.src==='drill') return lsDrillOn()&&m.skill===skillNow().id; return !!(m&&g&&g.song&&(m.fid?m.fid===g.fid:m.tab&&g.tab&&m.file===g.name)&&m.ti===g.ti&&(m.acc||'')===(g.acc||'')); };
+const lsHere=()=>{ const m=LS.view, g=st.gp; if(m&&m.src==='drill') return lsDrillOn()&&m.skill===skillNow().id; if(m&&m.src==='jam') return !!(g&&g.jam===m.id); return !!(m&&g&&g.song&&(m.fid?m.fid===g.fid:m.tab&&g.tab&&m.file===g.name)&&m.ti===g.ti&&(m.acc||'')===(g.acc||'')); };
 const LS_COL={ok:'#2F9E6B',early:'#4C8FD6',late:'#E07B39',miss:'#D1495B',wrong:'#D1495B',extra:'#9aa0a0'};
 function lsMarks(x,o){ // on the highway: a ring in the result's color around each note of the pass shown; a missed note's ring is dashed
   if(!lsHere()||!LS.R) return; const R=LS.R, P=LS.pass, g=st.gp;
@@ -9304,7 +9327,7 @@ function lsBarHTML(){ // in the play bar: recording, checking, or the take on sh
   const g=st.gp, DR=lsDrillOn(); if(!g&&!DR) return '';
   if(LS.take&&(DR?LS.take.src==='drill':LS.take.g===g)) return `<span class="lsbar" id="lsbar"><span class="lsrec"><i></i>Recording take</span></span>`;
   if(LS.busy) return `<span class="lsbar" id="lsbar"><span class="hint">Checking the take…</span></span>`;
-  const m=LS.view; if(!m||!lsHere()) return '<span id="lsbar"></span>';
+  const m=LS.view; if(!m||!lsHere()) return '<span id="lsbar"></span>'; if(m.src==='jam') return jmBarHTML(m);
   const takes=lsTakesHere(), i=takes.indexOf(m)+1, R=LS.R, ps=R?Math.max(...m.exp.map(x=>x[9]),1):0, c=R&&lsSum(R,LS.pass), pl=LS.pb&&LS.pb.id===m.id;
   return `<span class="lsbar" id="lsbar"><button class="chip" data-act="gplsplay" data-id="${m.id}" data-tip="${pl?'Stop playing the take.':'Play the take back with the highway following it. You ◐ File mixes in the track’s notes.'}">${pl?'❚❚ Stop take':'▶ Play take'}</button>${pl?'<span class="rtime" id="lsPbT">0:00</span>':''}
     <label class="lsmix"><small>You</small><input type="range" id="gpLsMix" min="0" max="100" step="5" value="${lsMix()}" aria-label="You or the file" data-tip="Fade between your take (left) and the track’s notes as fretmap plays them (right): ${lsMix()}% file."><small>File</small></label>
@@ -9317,6 +9340,7 @@ function lsSug(r){ // the result fretmap would give the stretch, when the take o
   const m=LS.view; if(!m||!m.sum||!lsHere()||!r) return ''; const ids=[r.prev&&r.prev.id,r.e&&r.e.id].filter(Boolean);
   return (m.eids||[]).some(id=>ids.includes(id))||!m.eids.length&&m.skill===gpSkill().id?m.sum.sug:''; }
 function lsShow(){ // redraw just the Listen parts (and Settings › Audio input)
+  jmBtn();
   if(st.setOn&&setSec()==='audio'){ setInRefresh(); setLatSync(); if(document.getElementById('setMon')&&!!document.querySelector('#setMon .slive.on')!==!!LS.rec) setMonRefresh(); }
   if(!(gpOn()&&gpView())&&!lsDrillOn()) return; const p=document.getElementById('lspanel'); if(p) p.outerHTML=lsPanelHTML(); lsShowBar(); }
 function lsShowBar(){ const b=document.getElementById('lsbar'); if(b) b.outerHTML=lsBarHTML(); renderGpPass(); if(lsDrillOn()){ const r=document.getElementById('runres'); if(r){const f=noteFocus(); r.outerHTML=cleanChip(); noteRefocus(f);} lsTabMarksD(); } }
@@ -9360,6 +9384,277 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{ if(e.target.id==='gpLsMix') lsMixSet(e.target.value); });
 lsLoad().then(()=>{ if(LS.metas.length) render(); });
+
+// ---------- Jam (Evan, 2026-12-16): free play with no file and no click, recorded with Jam at the top, read into notes, a grid,
+// a key, chords and frets, shown on the highway as a tab-like song (st.gp.tab and st.gp.jam = the take's id), sent to the tutor
+// only with Send to tutor, kept as a tab exercise. Plan: https://claude.ai/artifact/DL1y8eVkub94pg8eW6PwFu. Coupling: lsAnalyzer's
+// notes (r.notes → meta.notes), lsEnd (src 'jam' → jmDone; ends only with lsEnd('jam')), lsMeta, lsView, lsHere, lsBarHTML, lsShow,
+// gpView, the builder (jmBuilderHTML), gpLogBegin, lsBegin, gpAct (gpjm*), tuContext/tuPills/tuCtxSend (jam), take_info.
+// The pure part (jmClean … jmTempo) was tested on Evan's five test takes (tests/jam.js keeps the numbers).
+const JM_AMP=50, JM_DBL=40, JM_LOW=40, JM_TOG=40;
+function jmClean(N){ // the reader's notes, cleaned (2026-12-16 test takes: about half of the raw notes were octave-up doubles and ringing strings,
+  // always quieter than what was picked): a note an octave, a 12th or two octaves over a louder one that starts within 40 ms goes, then
+  // anything under half loudness, and anything under low E (mains hum reads as a low A♯)
+  const n=(N||[]).map(([m,t,d,a])=>({m,t,d,a}));
+  return n.filter(x=>x.m>=JM_LOW&&x.a>=JM_AMP&&!n.some(y=>y!==x&&[12,19,24].includes(x.m-y.m)&&Math.abs(x.t-y.t)<JM_DBL&&y.a>x.a)).sort((a,b)=>a.t-b.t||a.m-b.m);
+}
+function jmEvents(n){ // notes struck together (starts within 40 ms) as one event: {t, ms (pitches, low first), d, a}
+  const ev=[]; for(const x of n){ const l=ev[ev.length-1]; if(l&&x.t-l.t<JM_TOG){ if(!l.ms.includes(x.m)) l.ms.push(x.m); l.d=Math.max(l.d,x.d); l.a=Math.max(l.a,x.a); } else ev.push({t:x.t,ms:[x.m],d:x.d,a:x.a}); }
+  ev.forEach(e=>e.ms.sort((a,b)=>a-b)); return ev;
+}
+function jmFit(ms,h,tune){ // the cheapest way to play pitches ms with the first finger at fret h: one note a string, frets h-1..h+4, open strings
+  // cheap low on the neck. [{s (1 = high e), f}] and its cost, or null
+  let best=null; const per=ms.map(m=>tune.map((o,i)=>({s:6-i,f:m-o})).filter(c=>c.f>=0&&c.f<=22));
+  (function rec(i,used,acc,cost){ if(best&&cost>=best.cost) return; if(i===per.length){best={a:acc.slice(),cost}; return;}
+    for(const c of per[i]){ if(used&1<<c.s) continue; let k; if(c.f===0) k=h<=4?0:h<=5?0.2:1.5; else if(c.f>=h&&c.f<=h+3) k=0; else if(c.f===h+4||c.f===h-1) k=1; else continue;
+      acc.push(c); rec(i+1,used|1<<c.s,acc,cost+k); acc.pop(); } })(0,0,[],0);
+  return best;
+}
+function jmFrets(ev,tune,hint){ // string and fret for every event: the hand moves as little as it can (Viterbi over the first finger's fret).
+  // hint {lo, hi}: the position picked in the focus bar, a small pull towards it. Sets e.fr and e.h; a bend that lands on its note is read as that note.
+  let prev=null;
+  for(const e of ev){ let S=[]; for(let h=1;h<=17;h++){ const f=jmFit(e.ms,h,tune); if(f) S.push({h,f,c:f.cost+(hint&&(h<hint.lo-1||h>hint.hi)?0.6:0)}); }
+    if(!S.length){ const ms=e.ms.slice(0,1); for(let h=1;h<=17;h++){ const f=jmFit(ms,h,tune); if(f) S.push({h,f,c:f.cost+3}); } }
+    if(!S.length) S=[{h:null,f:{a:[],cost:9},c:9}];
+    for(const x of S){ if(!prev){x.tot=x.c+x.h*0.05; x.bp=null; continue;} let b=1e9, bp=null;
+      for(const p of prev){ const mv=p.h==null||x.h==null||p.h===x.h?0:1.5+Math.abs(p.h-x.h)*0.3, t=p.tot+mv+x.c; if(t<b){b=t; bp=p;} } x.tot=b; x.bp=bp; }
+    e.S=S; prev=S; }
+  if(!prev) return ev; let c=prev.reduce((a,b)=>a.tot<b.tot?a:b);
+  for(let i=ev.length-1;i>=0;i--){ ev[i].fr=c.f.a.slice().sort((a,b)=>b.s-a.s); ev[i].h=c.h; c=c.bp; delete ev[i].S; }
+  return ev;
+}
+function jmGridAt(A,u){ // how well attacks A ({t, w}) sit on a grid of unit u ms, at its best phase: closeness 10% of the unit wide
+  let best=null; const sg=0.1*u; for(let ph=0;ph<u;ph+=4){ let s=0; for(const e of A){ const d=((e.t-ph)%u+u)%u, x=Math.min(d,u-d); s+=e.w*Math.exp(-(x*x)/(2*sg*sg)); } if(!best||s>best.s) best={u,ph,s}; }
+  return best;
+}
+function jmLsq(T,u,ph){ // least squares t = a + k·b over each onset's grid step k; the deviations in ms
+  const K=T.map(t=>Math.round((t-ph)/u)), n=T.length, mk=K.reduce((a,b)=>a+b,0)/n, mt=T.reduce((a,b)=>a+b,0)/n; let sxy=0, sxx=0;
+  K.forEach((k,i)=>{sxy+=(k-mk)*(T[i]-mt); sxx+=(k-mk)**2;}); const b=sxx?sxy/sxx:u, a=mt-b*mk; return {u:b,a,K,dev:T.map((t,i)=>t-(a+b*K[i]))};
+}
+function jmAttacks(ev){ // what the hand struck: events within 70 ms are one strum, weighted by how many notes sounded (up to 4)
+  const A=[]; for(const e of ev){ const l=A[A.length-1]; if(l&&e.t-l.t<70){ l.n+=e.ms.length; continue; } A.push({t:e.t,n:e.ms.length}); }
+  A.forEach(a=>a.w=Math.min(a.n,4)); return A;
+}
+function jmTempo(ev){ // the take's own grid, with no click to go by (Evan's jams are unaccompanied): the grid unit the attacks fit best,
+  // read as 8ths (16ths if that would be over 200 bpm, quarters under 50), or as a shuffle's triplets (swung 8ths, beat = 3 units). Tested on Evan's five takes (2026-12-16): 79, 103.6, 103, 79 bpm.
+  // {u: ms a unit, unit, a: ms of the grid's first step, bpm, sd, max, drift (bpm, second half minus first), swing (0.5 straight), K}; null under 8 attacks
+  const A=jmAttacks(ev), T=A.map(a=>a.t); if(T.length<8) return null;
+  let g=null; for(let u=110;u<=1000;u+=2){ const x=jmGridAt(A,u); if(!g||x.s>g.s) g=x; }
+  let L=jmLsq(T,g.u,g.ph); L=jmLsq(T,L.u,((L.a%L.u)+L.u)%L.u);
+  const u=L.u;
+  // a shuffle: the best grid is then the triplet, with the middle one of each three nearly empty (the long-short of swung 8ths)
+  const cnt=[0,1,2].map(r=>L.K.filter(k=>((k%3)+3)%3===r).length), rot=cnt.indexOf(Math.max(...cnt)), c3=[0,1,2].map(i=>cnt[(rot+i)%3]);
+  const shuf=T.length>=16&&c3[2]>=0.2*T.length&&c3[1]<=0.35*c3[2]&&3*u>=300&&3*u<=1200;
+  const b8=30000/u, per=shuf?2:b8>200?4:b8<50?1:2, unit=shuf?'swung 8ths':per===4?'16ths':per===1?'quarters':'8ths', beat=shuf?3*u:u*per, bpm=60000/beat;
+  const dev=L.dev, sd=Math.sqrt(dev.reduce((a,v)=>a+v*v,0)/dev.length), half=Math.floor(T.length/2);
+  const rate=(a,b)=>b-a<6?null:jmLsq(T.slice(a,b),u,L.a).u, u1=rate(0,half), u2=rate(half,T.length);
+  let sw=null; if(per===2){ const B=beat, o=L.a+(shuf?rot*u:0), fr=T.map(t=>((((t-o)%B)+B)%B)/B).filter(f=>f>0.3&&f<0.8).sort((a,b)=>a-b); if(fr.length>=6) sw=fr[fr.length>>1]; }
+  return {u,unit,per,shuf,rot,beat,a:L.a,bpm:Math.round(bpm*10)/10,sd:Math.round(sd),max:Math.round(Math.max(...dev.map(Math.abs))),K:L.K,T,dev,
+    drift:u1&&u2?Math.round((60000/(u2*beat/u)-60000/(u1*beat/u))*10)/10:null,swing:sw==null?null:Math.round(sw*100)/100};
+}
+// ---- reading a jam: a grid, a key, chords, phrases; the transcript as a song the highway plays
+const JM_STD=[3840,2880,1920,1440,960,720,480,360,240,180,120], JM_TOK={3840:'1',2880:'2.',1920:'2',1440:'4.',960:'4',720:'8.',480:'8',360:'16.',240:'16',180:'32.',120:'32'};
+const JM_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],mixo:[0,2,4,5,7,9,10]};
+function jmChordName(ms,sp){ // pitches struck together (low first) → a chord name, the way Explore names them (lowest note the root when it can be), or null
+  const pcs=[...new Set(ms.map(m=>m%12))], bass=ms[0]%12; if(pcs.length<2) return null; let best=null;
+  for(const r of pcs){ const rel=pcs.map(p=>(p-r+12)%12).sort((a,b)=>a-b), j=rel.join();
+    CB_NAMING.forEach(([suf,iv],i)=>{ const no5=iv.includes(7)&&iv.length>3&&!rel.includes(7)&&rel.concat(7).sort((a,b)=>a-b).join()===iv.join();
+      if(j!==iv.join()&&!no5) return; const sc=(no5?1:0)+(r!==bass?2:0)+i*0.01; if(!best||sc<best.sc) best={sc,root:r,suf}; }); }
+  return best&&{root:best.root,suf:best.suf,name:sp(best.root)+best.suf+(best.root!==bass&&best.suf!=='5'?'/'+sp(bass):'')};
+}
+function jmSplit(pos,len){ // a length in ticks from pos (ticks into a 4/4 bar) as written values: halves and wholes on their beats, nothing across a beat off it
+  const out=[]; while(len>=120){ let v=JM_STD.find(x=>x<=len&&(x>=1920?pos%1920===0&&(x<3840||pos===0):x>=960?pos%960===0:x<=960-pos%960));
+    if(!v) v=120; out.push(v); pos+=v; len-=v; }
+  return out;
+}
+const jmCount=(i,per)=>{ const n=2*per, b=Math.floor(i/n)+1, r=i%n, f=r/n; return `${b}${f===0?'':f===.25?'e':f===.5?'&':f===.75?'a':`+${r}/${n}`}`; };
+const jmOct=m=>Math.floor(m/12)-1, jmOrd=n=>{const v=n%100; return n+(['th','st','nd','rd'][(v-20)%10]||['th','st','nd','rd'][v]||'th');};
+function jmHint(){ try{ if(!(F.pos>=0)) return null; const p=(cur.pos||[]).find(p=>p.lo===F.pos); return p?{lo:p.lo,hi:p.hi}:{lo:F.pos,hi:F.pos+4}; }catch(e){ return null; } }
+function jmAnalyse(meta){ // what fretmap keeps of a jam (meta.jn): the grid, the events on it with their frets, the key, chords per bar, phrases, and the summary
+  const capo=meta.capo||0, tune=(meta.tune||MIDI).map(m=>m+capo), ev=jmEvents(jmClean(meta.notes||[]));
+  if(ev.length<4) return {err:'fretmap heard fewer than 4 notes. Check the input and its level in Settings › Audio input, then try again.'};
+  jmFrets(ev,tune,meta.hint||null);
+  const tp=jmTempo(ev)||{u:375,unit:'8ths',per:2,a:ev[0].t,bpm:80,beat:750,sd:null,max:null,drift:null,swing:null,none:true};
+  // the grid in steps of a 16th (8ths: 2 steps a unit; 16ths: 32nds; quarters: 8ths). A shuffle is written as straight 8ths, as swing
+  // is: the first of each three triplets on the beat, the last on the "&" (the middle one, rare, on the "e")
+  const per=tp.per, beatMs=tp.beat, sub=beatMs/(2*per), BAR=8*per, E=[];
+  const stepOf=t=>{ if(!tp.shuf) return Math.round((t-tp.a)/sub); const k=Math.round((t-tp.a)/tp.u)-tp.rot, b=Math.floor(k/3), r=((k%3)+3)%3; return b*4+r; };
+  const j00=stepOf(ev[0].t), j0=tp.shuf?Math.floor(j00/4)*4:j00; // a shuffle keeps its beats where they are; otherwise the first note is beat 1
+  for(const e of ev){ let j=stepOf(e.t)-j0; const l=E[E.length-1]; const fr=(e.fr||[]).map(x=>[x.s,x.f]);
+    if(l&&j<=l.j){ if(e.t-l.t<70){ fr.forEach(x=>{ if(!l.fr.some(y=>y[0]===x[0])) l.fr.push(x); }); l.d=Math.max(l.d,e.d); continue; } j=l.j+1; }
+    E.push({j,t:Math.round(e.t),d:Math.round(e.d),a:e.a,fr,h:e.h}); }
+  E.forEach((e,i)=>{ const nx=E[i+1]; e.len=Math.max(1,Math.min(nx?nx.j-e.j:1e9,Math.round(e.d/sub))); e.fr.sort((a,b)=>b[0]-a[0]); });
+  const o0=tp.shuf?tp.a+(tp.rot+3*j0/4)*tp.u:tp.a+j0*sub, last=E[E.length-1], nb=Math.max(1,Math.ceil((last.j+last.len)/BAR)), midi=x=>tune[6-x[0]]+x[1];
+  // the key: the notes by how long they ring (more on the beat), the chords per bar; then a blues or Mixolydian check, which a
+  // major/minor ranking can't see (the E blues test take ranked as E major: its bent G reads as G♯)
+  const sp0=spellIn(0,JM_SCALES.major), bars=[];
+  for(let b=0;b<nb;b++){ const C={}; E.filter(e=>Math.floor(e.j/BAR)===b).forEach(e=>{ const ms=e.fr.map(midi).sort((x,y)=>x-y); if(ms.length<2) return; const c=jmChordName(ms,sp0); if(c&&(new Set(ms.map(m=>m%12)).size>=3||c.suf==='5')){ const k=c.root+'|'+c.suf; (C[k]=C[k]||{c,n:0}).n++; } });
+    const top=Object.values(C).sort((x,y)=>y.n-x.n)[0]; bars.push(top?{root:top.c.root,suf:top.c.suf,ms:top.c,n:top.n}:null); }
+  const W=Array(12).fill(0), D={notes:[],chords:[],first:midi(E[0].fr[E[0].fr.length-1]||[6,0])%12,last:null};
+  E.forEach(e=>e.fr.forEach(x=>{ const w=Math.min(e.d,2000)/1000+0.05, pc=midi(x)%12; W[pc]+=w; D.notes.push({pc,w,down:e.j%(2*per)===0}); }));
+  bars.forEach(c=>{ if(c){ const iv=(CB_NAMING.find(t=>t[0]===c.suf)||['',[0,7]])[1]; D.chords.push({root:c.root,pcs:iv.map(i=>(i+c.root)%12),minor:/^m(?!aj)/.test(c.suf),w:1}); D.last={root:c.root,minor:/^m(?!aj)/.test(c.suf)}; } });
+  let K=null; try{ K=keyRank(D); }catch(e){ K=null; }
+  const tot=W.reduce((a,b)=>a+b,0)||1; let root=K?K.key:W.indexOf(Math.max(...W)), minor=K?!!K.minor:false;
+  const s=i=>W[(root+i)%12]/tot; let kind=minor?'minor':'major';
+  if(!minor&&s(10)>=0.04&&s(10)>2*s(11)) kind=s(3)>=0.03||s(6)>=0.03?'blues':'mixo';
+  if(minor&&s(4)>=0.06&&s(10)>=0.04){ kind=s(4)>s(3)?'mixo':'blues'; } // a dominant sound with both 3rds: still the blues
+  const A=kind==='minor'?JM_SCALES.minor:kind==='major'?JM_SCALES.major:JM_SCALES.mixo, sp=spellIn(root,A), rn=sp(root);
+  const kname=kind==='blues'?`${rn} blues`:kind==='mixo'?`${rn} Mixolydian`:keyText(root,minor);
+  const deg=[...Array(12).keys()].map(i=>({i,v:s(i)})).filter(x=>x.v>=0.01).sort((a,b)=>b.v-a.v);
+  const share=S=>Math.round(S.reduce((a,i)=>a+s(i),0)*100);
+  const sh={scale:share(A),minPent:share([0,3,5,7,10]),majPent:share([0,2,4,7,9]),blues:share([0,3,5,6,7,10])};
+  const bend=(kind==='blues'||kind==='mixo')&&s(4)>=0.02&&(s(3)>=0.01||kind==='blues')?`${sp(root+4)} may be a bent ${sp(root+3)}: a quick bend reads as the note it reaches`:'';
+  const chords=bars.map(c=>c?sp(c.root)+c.suf:null);
+  // phrases: a gap of two beats or 0.7 s between notes starts a new one
+  const gap=Math.max(2*beatMs,700), ph=[]; E.forEach((e,i)=>{ if(!i||e.t-(E[i-1].t)>=gap) ph.push({i,j:e.j,n:0}); ph[ph.length-1].n++; });
+  const onOne=ph.filter(p=>p.j%BAR===0).length, starts=ph.map(p=>jmCount(p.j%BAR,per));
+  const pos={}; E.forEach(e=>{ const open=e.fr.some(x=>x[1]===0), k=e.h==null?'?':open&&e.h<=3?'open':String(e.h); pos[k]=(pos[k]||0)+1; });
+  const posL=Object.entries(pos).filter(([k])=>k!=='?').sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${k==='open'?'open position':`${jmOrd(+k)} position`} ${Math.round(n/E.length*100)}%`);
+  const all=E.flatMap(e=>e.fr.map(midi)), lo=Math.min(...all), hi=Math.max(...all), nm=m=>sp(m%12)+jmOct(m);
+  const onB=E.filter(e=>e.j%(2*per)===0).length, off8=E.filter(e=>e.j%(2*per)===per).length, fast=E.filter((e,i)=>i&&e.t-E[i-1].t<sub*1.2).length;
+  const secs=meta.secs||0, sw=tp.swing;
+  const sum=[
+    `${minSec(secs)} of playing, ${E.length} notes or chords, ${nb} bar${nb>1?'s':''} of 4/4 as fretmap counts it.`,
+    tp.none?'Too few notes to find a beat: shown at 80 bpm.':`Tempo about ${Math.round(tp.bpm)} bpm, from your playing (${tp.unit} fit best). Timing against that grid: spread ${tp.sd} ms, furthest ${tp.max} ms${tp.drift!=null&&Math.abs(tp.drift)>=2?`; it ${tp.drift>0?'sped up':'slowed down'} by about ${Math.abs(tp.drift)} bpm from the first half to the second`:''}.`,
+    tp.shuf?`A shuffle: swung 8ths, long-short about ${Math.round((sw||0.67)*100)}:${100-Math.round((sw||0.67)*100)} (written as straight 8ths).`:per===2&&sw!=null?(sw>=0.56?`Swung 8ths: long-short about ${Math.round(sw*100)}:${100-Math.round(sw*100)}.`:`Straight 8ths (off-beats at ${Math.round(sw*100)}% of the beat).`):'',
+    `Key: ${kname}${K?`, ${K.conf}`:''}. Notes by degree: ${deg.slice(0,7).map(x=>`${IV[x.i][0]} ${sp(root+x.i)} ${Math.round(x.v*100)}%`).join(', ')}.`,
+    `In ${rn} minor pentatonic: ${sh.minPent}%; major pentatonic: ${sh.majPent}%; blues scale: ${sh.blues}%${kind==='blues'?'':`; ${kname}: ${sh.scale}%`}.`,
+    bend?`${bend[0].toUpperCase()+bend.slice(1)}.`:'',
+    chords.some(Boolean)?`Chords fretmap heard (bar: chord): ${chords.map((c,i)=>c&&`${i+1} ${c}`).filter(Boolean).join(', ')}; the other bars are single notes.`:'No chords: single notes throughout.',
+    `${ph.length} phrase${ph.length>1?'s':''}; ${ph.length?Math.round(onOne/ph.length*100):0}% start on beat 1. Starts: ${starts.slice(0,12).join(', ')}${starts.length>12?'…':''}.`,
+    `Rhythm: ${Math.round(onB/E.length*100)}% of notes on the beat, ${Math.round(off8/E.length*100)}% on the “&”, the rest in between; ${fast} quick pairs (hammer-ons, pull-offs or fast picking).`,
+    `Range ${nm(lo)} to ${nm(hi)}. Hands: ${posL.join(', ')||'unclear'}.`].filter(Boolean);
+  return {v:1,bpm:Math.round(tp.bpm*10)/10,unit:tp.unit,per,shuf:!!tp.shuf,o0:Math.round(o0),sub:Math.round(sub*100)/100,sd:tp.sd,max:tp.max,drift:tp.drift,swing:sw,none:!!tp.none,
+    key:{root,minor,kind,name:kname,mode:kind==='minor'?5:kind==='mixo'||kind==='blues'?4:0,conf:K?K.conf:'unsure'},bend,share:sh,chords,phrases:ph.length,
+    ev:E.map(e=>[e.j,e.len,e.t,e.d,e.a,e.fr]),bars:nb,sum,
+    map:[[0,0,1],[Math.round(o0),0,1],[Math.round(o0+nb*BAR*sub),nb*4,1]]};
+}
+function jmSong(m){ // the jam as a song the highway plays: 4/4 bars on its own grid, notes held to the next note (or as long as they rang)
+  const J=m.jn, per=J.per, BAR=8*per, TPS=960/(2*per), beats=[], capo=m.capo||0;
+  for(let b=0;b<J.bars;b++){ let c=0; const put=(s0,s1,fr)=>{ let first=true, pos=s0*TPS; for(const d of jmSplit(s0*TPS,(s1-s0)*TPS)){
+        beats.push({bar:b,t:b*3840+pos,d,voice:0,notes:fr?fr.map(([s,f])=>({s,f,...(first?{}:{tie:true})})):[],...(fr?{}:{rest:true})}); pos+=d; first=false; } };
+    for(const [j,len,,,,fr] of J.ev.filter(x=>Math.floor(x[0]/BAR)===b)){ const s0=j-b*BAR, s1=Math.min(BAR,s0+len); if(s0>c) put(c,s0,null); put(s0,s1,fr); c=s1; }
+    if(c<BAR) put(c,BAR,null); }
+  const sp=spellIn(J.key.root,J.key.kind==='minor'?JM_SCALES.minor:J.key.kind==='major'?JM_SCALES.major:JM_SCALES.mixo);
+  return {format:'tab',title:m.file,artist:'',tempo:Math.max(30,Math.min(260,Math.round(J.bpm))),tempos:[],bars:[...Array(J.bars).keys()].map(b=>({num:4,den:4,start:b*3840,len:3840})),
+    tracks:[{name:'Jam',perc:false,beats,tuning:(m.tune||MIDI).slice().reverse(),frets:24,capo}],
+    tabChords:J.chords.map((c,b)=>c&&{bar:b,t:b*3840,name:c}).filter(Boolean)};
+}
+// ---- recording one: Jam at the top starts it, Stop ends it (Evan, 2026-12-16: starts on Record, not always armed)
+var JM={pop:false,err:'',tick:null,t0:0,del:null,kept:null};
+const jmTake=()=>{ try{ return LS.take&&LS.take.src==='jam'?LS.take:null; }catch(e){ return null; } };
+const jmBusy=()=>{ try{ return !!(LS.busy&&LS.busy.src==='jam'); }catch(e){ return false; } };
+const jmList=()=>LS.metas.filter(m=>m.src==='jam').sort((a,b)=>b.at-a.at);
+function jmStart(){
+  JM.err=''; if(!lsCan()){ JM.err='This browser can’t record from an input. Chrome or Edge can.'; jmShow(); return; }
+  ensureAC(); if(st.gp&&st.gp.playing) gpPause(); if(st.playing) pauseMet(); lsPbStop(); if(LS.take) lsEnd();
+  const id=rid('k');
+  lsBeginT({id,g:null,src:'jam',at:now(),n:0,peak:0,f0:null,t0:null,exp:[],laps:[],map:[],pend:[],cut:null,enc:null,anOn:true,started:false,lap:null,pass:1,u0:null,
+    fid:null,file:'Jam',ti:0,track:'',acc:'',tab:true,skill:'jam:'+id,lk:'jam',loop:null,lq:null,bars:null,pct:100,bpm:0,lat:lsLat(),inp:lsInKey(),tune:MIDI.slice(),capo:capo(),hint:jmHint()});
+  JM.t0=Date.now(); clearInterval(JM.tick); JM.tick=setInterval(jmBtn,500); JM.pop=false; jmShow();
+}
+function jmStop(){ clearInterval(JM.tick); JM.tick=null; if(jmTake()) lsEnd('jam'); jmShow(); }
+async function jmDone(meta){ // lsEnd hands a finished jam here: read it, keep what was read, show it
+  try{ meta.jn=jmAnalyse(meta); }catch(e){ meta.jn={err:`fretmap couldn’t read this jam: ${e.message||e}`}; }
+  if(!meta.notes&&meta.an&&meta.an.none) meta.jn={err:`The note reader didn’t run: ${meta.an.none}`};
+  if(!meta.jn.err) meta.file=`Jam ${new Date(meta.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
+  try{ await lsPut(meta,null); await lsLoad(); }catch(e){}
+  if(!saved.lsRec) lsClose(); // the input was opened for the jam only
+  if(meta.jn.err){ JM.err=meta.jn.err; JM.pop=true; jmShow(); return; }
+  jmOpen(meta.id);
+}
+function jmOpen(id){ // the jam on the highway, like a tab: the song file that was open waits and comes back on ✕
+  const m=LS.metas.find(x=>x.id===id); if(!m||!m.jn||m.jn.err) return false;
+  if(st.ex) exEnd();
+  const song=jmSong(m), keep=st.gp&&!st.gp.tab?st.gp:st.gp&&st.gp.keep||null;
+  gpStop(); stopMet(); st.paused=false;
+  const prev=st.gp&&!st.gp.tab?{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()}:st.gp&&st.gp.prev||{key:F.key,fam:F.fam,mode:F.mode,fmode:saved.fmode,tune:MIDI.slice()};
+  st.gpErr=''; st.gp={song,name:m.file,ti:0,prev,cur:0,playing:false,loop:null,win:0,lap:null,tab:true,jam:id,keep};
+  if(saved.gpSpeed==null) saved.gpSpeed=1;
+  gpBuild(); st.gp.det=gpKeyGuess(song); st.gp.guess=gpKeyOf(st.gp); gpSetTune();
+  const K=m.jn.key; Object.assign(F,{key:K.root,fam:'major',mode:K.mode}); refresh(); st.visible=new Set(cur.allowed); fillSelects();
+  JM.pop=false; JM.kept=null; JM.del=null; if(st.mode!=='drill') setMode('drill'); save(); render(); jmShow(); lsView(id); return true;
+}
+const jmOn=()=>!!(st.gp&&st.gp.jam);
+const jmMeta=()=>jmOn()&&LS.metas.find(x=>x.id===st.gp.jam)||null;
+function jmRange(){ // the bars Keep takes: the loop if there is one, else the first 8 (at most 16)
+  const g=st.gp, n=g.song.bars.length; if(g.loop){ const a=g.bars[g.loop[0]].bi+1, b=g.bars[g.loop[1]].bi+1; return [a,Math.min(b,a+15)]; } return [1,Math.min(n,8)]; }
+function jmKeep(){ // bars of the transcript as a tab exercise in a new session, checked as any tab is
+  const m=jmMeta(); if(!m) return; const song=jmSong(m), [a,b]=jmRange(), tr=song.tracks[0], bars=[];
+  for(let i=a-1;i<b;i++) bars.push(tr.beats.filter(x=>x.bar===i).map(x=>`${JM_TOK[x.d]}:${x.rest?'r':x.notes.map(n=>`${n.s}/${n.f}${n.tie?'=':''}`).join('+')}`).join(' '));
+  const ch=m.jn.chords.slice(a-1,b), tab={name:`${m.file}, bars ${a}–${b}`.slice(0,60),tempo:song.tempo,time:'4/4',bars,...(ch.some(Boolean)?{chords:ch.map(c=>c||'')}:{}),tuning:(m.tune||MIDI).slice(),capo:m.capo||0};
+  const P=tabParse(tab); if(P.errs.length){ JM.kept={err:`These bars don’t make a tab fretmap can play: ${P.errs[0]}`}; render(); return; }
+  const r=exNewRoutine(tab.name,[{uid:rid('i')+0,ex:'tab',set:{key:F.key,fam:F.fam,mode:F.mode,tab,from:60,to:100,step:5,now:60},tip:{kind:'',why:'Kept from a jam: fretmap’s transcription of what you played, frets guessed.',focus:'',moveOn:''}}]);
+  r.from='jam'; saveLog(); JM.kept={rid:r.id,name:r.name}; render();
+}
+function jmSend(){ // the jam goes to the tutor as a pill; only the ones sent with this button (Evan, 2026-12-16)
+  const m=jmMeta(); if(!m) return; st.tu.jam={id:m.id,label:m.file};
+  if(st.tu.off) [...st.tu.off].forEach(k=>{if(k.startsWith('jam:')) st.tu.off.delete(k);});
+  tuShow(true); tuRender(); setTimeout(()=>{const i=document.getElementById('tuIn'); if(i) i.focus();},0);
+}
+function jmCtx(){ // in the tutor's context while a jam is sent: its summary; the notes come from take_info
+  const J=st.tu&&st.tu.jam, m=J&&LS.metas.find(x=>x.id===J.id); if(!m||!m.jn||m.jn.err) return null;
+  return {id:m.id,label:m.file,about:'A jam the player recorded in fretmap on their own (no click, no backing) and chose to send. fretmap transcribed it from the audio: the tempo grid, bars, key, chords and frets are its guesses, and a quick bend reads as the note it reaches. No audio is sent.',
+    summary:m.jn.sum,bars:m.jn.bars,tempo:`${m.jn.bpm} bpm`,key:m.jn.key.name,howToGetNotes:'Call take_info with from_bar and to_bar (up to 16 bars a call) for the notes of bars.'};
+}
+function jmTakeInfo(x){ // the take_info tool: bars of the jam that was sent, note by note
+  const J=st.tu&&st.tu.jam, m=J&&LS.metas.find(y=>y.id===J.id); if(!m||!m.jn||m.jn.err) return {error:'No jam was sent. The player sends one with Send to tutor after recording it.'};
+  const N=m.jn.bars, a=Math.max(1,+x.from_bar||1), b=Math.min(N,+x.to_bar||a); if(a>N) return {error:`The jam has ${N} bars.`}; if(b<a) return {error:'to_bar comes before from_bar.'};
+  if(b-a>15) return {error:'At most 16 bars a call.'};
+  const J2=m.jn, per=J2.per, BAR=8*per, tune=(m.tune||MIDI).map(v=>v+(m.capo||0)), sp=spellIn(J2.key.root,J2.key.kind==='minor'?JM_SCALES.minor:J2.key.kind==='major'?JM_SCALES.major:JM_SCALES.mixo);
+  const len=n=>{ const q=n/(2*per); return q>=4?'whole':q>=3?'dotted half':q>=2?'half':q>=1.5?'dotted quarter':q>=1?'quarter':q>=.75?'dotted 8th':q>=.5?'8th':q>=.25?'16th':'32nd'; };
+  const bars={}; for(let i=a;i<=b;i++){ const E=J2.ev.filter(e=>Math.floor(e[0]/BAR)===i-1);
+    bars[`bar ${i}${J2.chords[i-1]?` (${J2.chords[i-1]})`:''}`]=E.length?E.map(([j,l,t,,,fr])=>`${jmCount(j%BAR,per)} = ${fr.map(([s,f])=>`${sp((tune[6-s]+f)%12)}${jmOct(tune[6-s]+f)} {${s},${f}}`).join(' + ')}, ${len(l)} (at ${minSec(t/1000)})`).join('; '):'rest'; }
+  return {jam:m.file,bars,noteFormat:'count in the bar (fretmap’s grid) = note {string,fret} (string 1 the highest; + joins notes struck together), how long it’s written, and when in the recording.'};
+}
+// ---- what you see: Jam at the top, its pop-up (Record, earlier jams), the jam's rows beside the highway
+function jmBtn(){ if(!JM) return;
+  const b=document.getElementById('jamBtn'); if(!b) return; const T=jmTake(), busy=jmBusy();
+  b.classList.toggle('rec',!!T); b.setAttribute('aria-pressed',!!T||JM.pop);
+  b.innerHTML=T?`<i></i>${minSec((Date.now()-JM.t0)/1000)} Stop`:busy?'Reading…':'<i></i>Jam';
+  b.dataset.tip=T?'Stop recording: fretmap reads the jam and shows it on the highway.':'<b>Jam</b>: record yourself playing anything, at any tempo, with no click. fretmap works out the beat, key, chords and frets and shows it as notation and tab. Audio stays in this browser.';
+  if(JM.pop){ const p=document.getElementById('jamPop'); if(p&&!p.contains(document.activeElement)) p.innerHTML=jmPopHTML(); }
+}
+function jmPopHTML(){
+  const T=jmTake(), busy=jmBusy(), L=jmList().slice(0,8), lab=(LS.rec&&LS.rec.label)||(saved.lsIn&&saved.lsIn.label)||'Default input';
+  return `<p class="st-lab">Jam</p>
+    ${T?`<p class="jmrec"><span class="lsrec"><i></i>Recording ${minSec((Date.now()-JM.t0)/1000)}</span><button class="btn primary" data-jm="stop">■ Stop</button></p>`:busy?'<p class="hint">Reading what you played…</p>'
+      :`<p><button class="btn primary" data-jm="rec">● Record</button></p><p class="hint">Play anything, at any tempo, with no click. Stop when you’re done: fretmap works out the beat, key, chords and frets and shows them on the highway. Audio stays in this browser.</p>`}
+    <p class="hint lsline"><span>Input: ${esc(lab)} · ${esc(lsChText())}</span><button class="chip sm" data-jm="set">Settings ›</button></p>
+    ${JM.err?`<p class="gperr" role="alert">${esc(JM.err)}</p>`:''}
+    ${L.length?`<p class="st-lab">Earlier jams</p>${L.map(m=>`<button class="jmrow" data-jm="open" data-id="${m.id}"${m.jn&&!m.jn.err?'':' disabled'}><b>${esc(m.file)}</b><small>${minSec(m.secs||0)}${m.jn&&!m.jn.err?` · ${esc(m.jn.key.name)} · ${Math.round(m.jn.bpm)} bpm`:' · not read'}</small></button>`).join('')}`:''}`;
+}
+function jmShow(){ jmBtn(); const p=document.getElementById('jamPop'), b=document.getElementById('jamBtn'); if(!p) return;
+  p.hidden=!JM.pop; if(!JM.pop) return; p.innerHTML=jmPopHTML();
+  if(b){ const r=b.getBoundingClientRect(); p.style.top=Math.round(r.bottom+6)+'px'; p.style.left=Math.max(8,Math.round(Math.min(r.left,innerWidth-p.offsetWidth-8)))+'px'; } }
+function jmBuilderHTML(){
+  const m=jmMeta(); if(!m) return ''; const J=m.jn, [a,b]=jmRange(), K=JM.kept, del=JM.del===m.id;
+  const how=`<p class="hint">Basic Pitch reads the notes in this browser. fretmap drops octave echoes and ringing strings, finds the grid that fits your attacks best, counts the first note as beat 1 of bar 1, and puts each note on the nearest ${J.per===2?'16th':J.per===1?'8th':'32nd'}. Frets are a guess: the hand moves as little as it can, near the position at the top when you recorded. The key is ranked from the notes and chords, then checked for a blues or Mixolydian sound. A quick bend reads as the note it reaches. Play ▶ Take to hear yourself with the highway following; ▶ Play plays fretmap’s transcription.</p>`;
+  return `<div class="gprow"><span class="blab">Jam</span><b class="gpname" title="${esc(m.file)}">${esc(m.file)}</b><span class="gpfile"><button class="icon sm" data-act="gpjmclose" aria-label="Close the jam" data-tip="Close the jam and go back to what was open before.">✕</button></span></div>
+    <div class="jmsum">${J.sum.map(x=>`<p>${esc(x)}</p>`).join('')}</div>
+    <div class="gprow jmacts"><button class="chip" data-act="gpjmsend" data-tip="Open the tutor with this jam’s summary attached. It can ask fretmap for the notes of any bars. No audio is sent.">Send to tutor</button>
+      <button class="chip" data-act="gpjmkeep" data-tip="Save bars ${a}–${b} as a tab exercise in a new session (Exercises tab). Loop other bars on the highway first to keep those.">Keep bars ${a}–${b} as a tab exercise</button>
+      <button class="${del?'btn danger sm':'chip'}" data-act="gpjmdel" data-tip="${del?'Delete this jam and its audio for good.':'Delete this jam. Click again to confirm.'}">${del?'Delete for good':'Delete'}</button></div>
+    ${K?K.err?`<p class="gperr" role="alert">${esc(K.err)}</p>`:`<p class="hint lsline"><span>Kept as “${esc(K.name)}” in Exercises.</span><button class="chip sm" data-act="gpjmgo" data-tip="Practice it now on the highway, from 60% of the jam’s tempo.">Practice it</button></p>`:''}
+    ${fold('jamhow','How fretmap read this',how+'<p class="hint">All of this is fretmap’s guess from the audio.</p>')}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+}
+function jmBarHTML(m){ const pl=LS.pb&&LS.pb.id===m.id; // in the play bar while a jam is open: your recording, with the highway following it
+  return `<span class="lsbar" id="lsbar"><button class="chip" data-act="gplsplay" data-id="${m.id}" data-tip="${pl?'Stop playing your recording.':'Play your recording, with the highway following it.'}">${pl?'❚❚ Stop take':'▶ Take'}</button>${pl?'<span class="rtime" id="lsPbT">0:00</span>':''}</span>`; }
+function jmAct(act,b){
+  if(act==='gpjmclose'){ exEnd(); render(); return true; }
+  if(act==='gpjmsend'){ jmSend(); return true; }
+  if(act==='gpjmkeep'){ jmKeep(); return true; }
+  if(act==='gpjmgo'){ const r=JM.kept&&LOG.routines[JM.kept.rid]; if(r){ exGo(r,0); render(); } return true; }
+  if(act==='gpjmdel'){ const m=jmMeta(); if(!m) return true; if(JM.del!==m.id){JM.del=m.id; render(); return true;}
+    JM.del=null; if(LS.pb&&LS.pb.id===m.id) lsPbStop(); lsView(null); exEnd(); lsDel([m.id]).then(lsLoad).then(()=>{render(); jmShow();}); render(); return true; }
+  return false;
+}
+document.getElementById('jamBtn').addEventListener('click',()=>{ if(jmTake()) jmStop(); else { JM.pop=!JM.pop; JM.err=''; jmShow(); } });
+document.getElementById('jamPop').addEventListener('click',e=>{ const b=e.target.closest('[data-jm]'); if(!b) return; const v=b.dataset.jm;
+  if(v==='rec') jmStart(); else if(v==='stop') jmStop(); else if(v==='set'){ JM.pop=false; jmShow(); setOpen('audio'); } else if(v==='open') jmOpen(b.dataset.id); });
+document.addEventListener('pointerdown',e=>{ if(!JM.pop||e.target.closest('#jamPop,#jamBtn')) return; JM.pop=false; jmShow(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&JM.pop){ JM.pop=false; jmShow(); } });
+jmBtn();
 
 // ---------- Guitar Pro files as songs (Evan, 2026-12-13) ----------
 // The files are kept in this browser only: IndexedDB 'fretmap-gp', store 'files' ({id, name, size, added, bytes}), never in the
@@ -10103,7 +10398,7 @@ function tuScreenText(){ // the block sent with a message: the screen, capped, a
 }
 function tuContext(){ // the song's facts come from the song file, even while a tab plays on the highway (the screen shows the tab)
   const g0=st.gp, sel=tuSelCtx(); if(g0&&g0.tab) st.gp=g0.keep||null; let c; try{c=tuContext0();}finally{st.gp=g0;}
-  if(sel) c.selection=sel; return c;
+  if(sel) c.selection=sel; const jm=jmCtx(); if(jm) c.jam=jm; return c;
 }
 const tuFx=n=>[n.hammer&&'slur to next',n.bend&&`bend +${Math.max(...n.bend.map(x=>x.val))} semitones`,n.slide&&'slide',n.vib&&'vibrato',n.pm&&'palm mute',n.tie&&'tied',n.dead&&'dead',n.ghost&&'ghost'].filter(Boolean);
 function tuSelCtx(){ // the beats picked with Select and sent with Ask the tutor: every note in them with its count, and the chords over them
@@ -10393,6 +10688,7 @@ How to write:
   - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
   - To change the tempo of what's open (Drill's line or progression, or the Guitar Pro file or tab on the highway), call set_tempo: bpm for Drill (30 to 260), and ramp (0, 2, 4 or 8 bpm added after each full pass) if it should climb; for a file or tab, percent of its tempo (30 to 150), or bpm, which fretmap turns into the percent at the bar it's on. It applies straight away, even while playing, and the player sees it with Undo. Do it when the player asks for a tempo, or agrees to one you suggested; then say the new tempo in your reply as set_tempo gave it. The screen's tempo or speed is what's open now.
+  - A jam in the context is a free-tempo recording the player made and sent, transcribed by fretmap: its tempo grid, bars, key, chords and frets are guesses from the audio, and a quick bend reads as the note it reaches. Talk about what its summary shows (timing, note choices, phrasing, habits, range), and call take_info for the notes of the bars you mean before you comment on particular bars or build a tab from them.
   - To write music out, add a line on its own: Staff: {"key":"A minor","time":"4/4","tempo":80,"bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"chord_names":["Am"],"notes":"A C D E G","degrees":["1","♭3","4","5","♭7"]} | <a few words>. fretmap draws it as standard notation with the tab under it (note values, beams, ties, the count under every note, chord names over the bars) in the neck's tuning. bars: 1 to 8, written as for a tab exercise ("<length>:<notes>", string 1 the highest; h, s, b1, ~, pm, =, x; a bar may start with its own time like "3/4 |"); every bar must add up to its time signature. key: a key like A minor, D Dorian or G; leave it out for the context's key. fretmap spells the notes in that key. notes (the note names written, each once) and degrees (in that key) are optional claims; give them when your text names notes or degrees, since fretmap refuses a line whose claim doesn't match what it writes. capo: 0 to 12. Use it to show a lick, a rhythm or how a line is counted; at most two a reply, and don't also write the tab as text.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
@@ -10659,7 +10955,9 @@ const TU_TOOLS_MORE=[
   {name:'check_theory',description:'Check theory facts before you state them, without proposing a session: the same claims as propose_session (inScale, inPosition, interval, chord). fretmap answers which hold, worked out from the neck in the key at the top; state only those.',
     input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}},
   {name:'set_tempo',description:'Change the tempo of what Play plays now, straight away (also while playing): Drill\'s tempo in bpm (30 to 260) and its ramp (bpm added after each full pass: 0, 2, 4 or 8), or, with a Guitar Pro file or tab on the highway, its speed as percent of the file\'s tempo (30 to 150; bpm is turned into the percent at the bar it\'s on). fretmap checks the value, shows the player the change with an Undo button, and answers with the tempo before and after. Use it when the player asks for a tempo or agrees to one you suggested.',
-    input_schema:{type:'object',properties:{bpm:TU_INT,percent:TU_INT,ramp:{type:'integer',enum:[0,2,4,8]},why:{type:'string',description:'A few words the player sees beside the change, like "slower until the F change is clean".'}},required:['why']}}];
+    input_schema:{type:'object',properties:{bpm:TU_INT,percent:TU_INT,ramp:{type:'integer',enum:[0,2,4,8]},why:{type:'string',description:'A few words the player sees beside the change, like "slower until the F change is clean".'}},required:['why']}},
+  {name:'take_info',description:'The notes of bars of the jam the player sent (jam in the context), as fretmap transcribed them from the audio: per bar the chord it heard, then each note as "count = note {string,fret}, written length (time in the recording)". from_bar and to_bar are the jam\'s bar numbers; at most 16 bars a call.',
+    input_schema:{type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT},required:['from_bar','to_bar']}}];
 function tuBarSpan(L){ const out=[]; for(const n of L){const r=out[out.length-1]; if(r&&n===r[1]+1) r[1]=n; else out.push([n,n]);} return out.map(([x,y])=>x===y?`${x}`:`${x}–${y}`).join(', '); } // [3,4,5,9] → 3–5, 9
 function tuChordTrack(other){ const g=st.gp, tr=gpTr(), c=gpChordTrack(other?{tracks:g.song.tracks.filter((t,i)=>i!==g.ti)}:g.song); return c?c.t:tr; } // the guitar that plays the chords (gpChordTrack, as the chord lane), other: never the open track
 function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name,fr,as,bar}]
@@ -10909,6 +11207,7 @@ function tuRunTool(b){
     if(b.name==='song_info') return tuSongInfo(x);
     if(b.name==='exercise_options') return tuOptions(x.ex);
     if(b.name==='edit_draft') return tuDraftOps(x.ops);
+    if(b.name==='take_info') return jmTakeInfo(x);
     if(b.name==='practice_history') return tuPractice(x);
     if(b.name==='recall') return tuRecallRun(x);
     if(b.name==='check_theory'){ const errs=[], checks=[]; tuClaims(x.claims,errs,checks,positions(cur.key)); return {holds:checks.map(c=>String(c).replace(/<[^>]+>/g,'')),wrong:errs,...(!(x.claims||[]).length?{error:'Give at least one claim.'}:{})}; }
@@ -10937,7 +11236,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=23, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=24, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -11107,6 +11406,7 @@ function tuPills(c){
   if(c.focus){ const f=c.focus, tn=String(f.tuning||'').split(':')[0];
     G.push({id:'focus',k:'Key',label:`${f.key} ${f.scale}${tn&&!/^standard/i.test(tn)?` · ${tn}`:''}`,sig:`${f.key} ${f.scale}`,pin:'focus',kids:f.positionAtTop?[{id:'pos',k:'Position',label:f.positionAtTop,sig:f.positionAtTop}]:[]}); }
   if(c.selection) G.push({id:'sel',k:'Selection',label:c.selection.where,sig:`${c.selection.file}|${c.selection.track}|${c.selection.where}`,tip:'The beats you picked on the highway: their notes, tab and the chords over them.'});
+  if(c.jam) G.push({id:'jam',k:'Jam',label:c.jam.label,sig:c.jam.id,tip:'The jam you sent: fretmap’s summary of it. The tutor can ask for the notes of any bars. No audio.'});
   G.push({id:'screen',k:'Screen',label:`${TU_TABS[st.mode]||st.mode}, as it is now`,sig:'screen',tip:'What your screen shows when you send: the tab, what’s playing, the dots on the neck, and what changed.'});
   const pr=[c.history&&'history',c.notesAboutWhatIsOpen&&'notes',c.progress&&'progress'].filter(Boolean);
   if(pr.length) G.push({id:'practice',k:'Your practice',label:pr.join(', '),sig:'practice',tip:'What you said before, earlier notes about what’s open, and your clean counts.'});
@@ -11137,6 +11437,7 @@ function tuCtxSend(){ // what this message would send: the context with the pill
       if(P.focus) c.focus.pinned=`kept as it was at ${P.focus.at} on ${P.focus.tab}; the page may show another key now`; } }
   if(off.practice){delete c.history; delete c.notesAboutWhatIsOpen; delete c.progress; gone.push('their practice and history');}
   if(c.selection&&off.sel){delete c.selection; gone.push('the selection');}
+  if(c.jam&&off.jam){delete c.jam; gone.push('the jam');}
   if(off.screen) gone.push('the screen');
   if(gone.length) c.notSent=`The player chose not to send ${gone.length>1?gone.slice(0,-1).join(', ')+' and '+gone[gone.length-1]:gone[0]}. Don't guess at what isn't here; ask if you need it.`;
   return {c,G,off,screen:!off.screen};
@@ -11682,6 +11983,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.me
 window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
+Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
 Object.assign(window.__fretDebug,{tuTempo,tuTempoNow,tuTempoUndo,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
