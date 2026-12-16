@@ -57,6 +57,11 @@ function mk(opts={}){
   ok(B.join()==='notyet,mostly,clean','match: bar results (70 ms late and one missed: not yet; one wrong: mostly; the chord: clean)',B.join());
   let S=X.lsSum(R); ok(S.total===10&&S.heard===8&&S.miss===1&&S.wrong===1&&S.unsure===1&&S.late===1&&S.early===1&&S.extra===1&&S.sug==='notyet','sum',JSON.stringify(S));
   ok(X.lsSumText(S)==='Heard 8 of 10 · 1 early · 1 late · 1 missed · 1 wrong','sum text',X.lsSumText(S));
+  {const T=X.lsTiming(R); // timing for the tutor: hits only (not the wrong or unsure notes), a chord once
+    ok(T&&T.n===6&&T.early===1&&T.late===1&&Math.abs(T.mean-8)<=1&&T.worst.length===2&&Math.round(T.worst[0].dt)===70&&T.passes.length===1&&!T.drift,'timing: whole take',JSON.stringify(T&&{n:T.n,mean:T.mean,sd:T.sd,e:T.early,l:T.late,w:T.worst.map(z=>z.dt)}));}
+  {const E4=[], C4=[]; for(let i=0;i<24;i++){ E4.push([i*500,i,1,0,64,1,450,0,0,1+(i>=12),i%4]); C4.push([64,i*500+Math.round(i*60/23)+X.LS_BP_OFF,90,0]); }
+    const T=X.lsTiming(X.lsMatch({secs:13,exp:E4,cand:C4},0));
+    ok(T&&T.drift&&T.drift.first<15&&T.drift.last>45&&T.drift.perMin>200&&T.passes.length===2&&T.passes[1].mean>T.passes[0].mean,'timing: drifting later over the take',JSON.stringify(T&&{d:T.drift,p:T.passes.map(o=>o.mean)}));}
   // latency taken off: the same take checked with latency 0 is late everywhere
   R=X.lsMatch(meta,0); ok(R.mk[0].k==='ok'&&R.mk[4].k==='ok'&&R.mk[1].k==='late'&&Math.abs(R.mk[1].dt-90)<=1,'match: latency matters',JSON.stringify(R.mk.slice(0,5)));
   // a clean take, and an octave-doubled chord note
@@ -136,6 +141,8 @@ function mk(opts={}){
   ok(X.LS.byE.get(g.lgLast)===m.id,'history: the run links to its take');
   { const e=X.findEntry(g.lgLast), tx=e?X.tuEntryText(e):''; // the tutor gets the take's counts and the bars that weren't clean (never the audio)
     ok(/Listen's check of the take recorded at \d+:\d\d:\d\d/.test(tx)&&new RegExp(`${m.sum.heard} of ${m.sum.total} notes heard`).test(tx)&&/1 late/.test(tx)&&/1 missed/.test(tx)&&/not clean: bar \d+ \(pass 1 /.test(tx)&&!/undefined|NaN/.test(tx),'tutor: a result carries its take\'s check',tx); }
+  { const e=X.findEntry(g.lgLast), tx=e?X.tuEntryText(e):''; // and how early or late it was, with bars and beats
+    ok(/timing of the heard notes against the click \(ms; \+ = late/.test(tx)&&/whole take avg [+-]?\d+ ms, spread ±\d+ ms/.test(tx)&&/furthest off: bar \d+ beat \d[^,;]* \+\d+ ms/.test(tx)&&/per bar: bar \d+ avg/.test(tx)&&!/undefined|NaN/.test(tx),'tutor: a result carries its take\'s timing',tx.slice(tx.indexOf('timing'))); }
   // tidy: the newest 20 of a loop are kept, starred ones always
   for(let i=0;i<22;i++) await X.lsPut({...m,id:'kx'+i,at:m.at+1000+i,star:false,eids:[],size:10},new Uint8Array(1));
   const gone=await X.lsTidy(); const left=(await X.lsLoad()).filter(x=>x.skill===m.skill);

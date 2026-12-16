@@ -365,6 +365,10 @@ tutor), drills and live marks are NOT built yet. Block `// ---------- Listen` (j
   if the browser has no Opus encoder. `lsTidy`: newest `LS_KEEP` (20) per loop plus starred, `LS_CAP_MB` (1 GB) total.
   Takes (audio) never leave the browser: not in LOG, Gist, backups or the tutor. Since 2026-12-15 the tutor gets a take's check
   (counts from `m.sum` and the bars not clean per pass, `tuListenOf`/`tuListenBars`) inside the text of the result it belongs to.
+  Since 2026-12-16 it also gets the take's timing (Evan: the tutor must see how early/late he was): `lsTiming(R)` (pure: hits only,
+  a chord once at its first string, ms after latency, + = late) gives avg, spread, early/late counts, per pass, per bar, drift
+  (first vs last third, ms per minute) and the furthest-off notes; `tuTiming(m)` words it with bar and beat (`tuCount`) when the
+  take's file is open. `lsRFor(m)` caches the marks. TU_PROMPT_V 22 says how to read it.
 - Model: Spotify Basic Pitch (Apache-2.0) graph model + TensorFlow.js 4.22.0 (core, converter, wasm backend), pinned on
   jsDelivr (`LS_CDN`, `LS_FILES` with SHA-256 each), fetched lazily the first time, kept in Cache Storage `fretmap-listen-v1`,
   run in a blob Worker (`lsWorker`, `lsWorkerMain`: `lsResampler` to 22050 Hz, `lsAnalyzer` windows of 43844 samples,
@@ -546,7 +550,7 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
 - Results as the tutor reads them (2026-12-15): `tuEntryText(e)` gives exact local start and stop times (`tuSpan`), length in seconds,
   start and stop bars, whole and partial passes, speed, the file's tempo changes, the mark, the comment, each run, and Listen's check
   or "no take recorded". `practice_history` recent lists them with their entry `id`; the context's `song.yourRecentResults` has the
-  open track's last 5. The prompt's run rules line says what's logged (TU_PROMPT_V 21).
+  open track's last 5, and each take's timing line (`tuTiming`). The prompt's run rules line says what's logged (TU_PROMPT_V 22).
 - Context (`tuContext`): the focus, the loop's bars as a beat grid (`tuBarGrid`: each note and rest with its count, "2 &",
   "3 e", "1 trip", and its written value; gpRead keeps each beat's `v`, `dot`, `tup` for it) as `{string,fret}` (string 1 = high e) on the open track, the other
   guitar track's chords per bar (`tuBarChords`: named with Explore's `cbNameIt`, changes inside a bar with their count,
