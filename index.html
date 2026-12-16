@@ -2951,6 +2951,7 @@ function draw(){
   if(changed){ if(newTab) renderTab(); renderBoard(); renderPrompt(); updateTab(); updateRGrid();
     if(newChord){renderVoice(); markProgChord();} }
   if(dhOn()) dhDraw(); // the highway scrolls every frame
+  {const el=document.getElementById('dtally'); if(el){const x=dTally(); if(el.innerHTML!==x) el.innerHTML=x;}}
   met.raf=requestAnimationFrame(draw);
 }
 
@@ -5313,7 +5314,8 @@ function syncHTML(){
     <p class="hint">Fretmap syncs when it opens, a few seconds after each run, and when you switch away from it.</p>
     <div class="actions"><button class="btn primary" data-act="lgsync"${sync.busy?' disabled':''}>Sync now</button><button class="btn" data-act="lgforget">Forget token</button></div>${backup}`;
 }
-const cleanChip=()=>canClean()?resultHTML({grade:gradeOf(lg.last),passes:lg.last.passes,secs:lg.last.secs,act:'grade',id:'runres',sug:lsSugD(),note:lg.last.note,nk:'run',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
+const dTally=()=>{const e=lg.cur; if(!e) return ''; const n=e.passes||0; return `<b>${n} pass${n===1?'':'es'}</b> · <span class="rtime">${minSec(Math.max(0,(now()-e.t0)/1000))}</span>`;}; // Drill's run so far, while it plays (the highway shows its stretch the same way)
+const cleanChip=()=>canClean()?resultHTML({grade:gradeOf(lg.last),passes:lg.last.passes,secs:lg.last.secs,act:'grade',id:'runres',sug:lsSugD(),note:lg.last.note,nk:'run',tip:v=>v==='clean'?`That run was ${term('clean','clean')}: logged clean at ${lg.last.bpm[1]} bpm. An exercise’s chip gets a ✓ when a run of it is clean at the goal tempo. Shortcut: C.`:v==='mostly'?'Nearly clean: a slip or two. Logged, not counted as clean.':'Not clean yet. Logged, not counted as clean.'}):'';
 const RAMPS=[[0,'Off'],[2,'+2 bpm a pass'],[4,'+4 bpm a pass'],[8,'+8 bpm a pass']];
 function renderSheet(){
   // what you play: the chord chips for scale lines, or one tile per bar for a progression or song
@@ -5427,7 +5429,7 @@ function pbarHTML(){
   return `<div class="pbar${wide?' pin':''}" id="pbar">${transportHTML()}
     <button class="btn primary play" data-act="play">${st.playing?'❚❚ Pause':st.paused?'▶ Resume':'▶ Play'}</button>
     ${st.paused?'<button class="icon" data-act="restart" aria-label="Restart from the top">⏮</button>':''}
-    ${xtra}<span class="pcount" id="pcount"></span>${cleanChip()}${lsBarHTML()}${wide?'<span class="sp"></span>':''}${timerHTML()}
+    ${xtra}<span class="pcount" id="pcount"></span>${st.playing&&lg.cur?`<span class="result"><span class="rtally" id="dtally">${dTally()}</span></span>`:''}${cleanChip()}${lsBarHTML()}${wide?'<span class="sp"></span>':''}${timerHTML()}
     ${wide?'':'<button class="icon gear" data-act="sheet" aria-label="Drill settings" aria-haspopup="dialog">⚙</button>'}</div>`;
 }
 function updateLive(){
@@ -5850,6 +5852,11 @@ document.addEventListener('keydown',e=>{
   if(e.key===' '||typingIn(e.target)||tag==='SELECT'||tag==='INPUT'||tag==='TEXTAREA'||e.metaKey||e.ctrlKey||e.altKey||cpOpen_()) return;
   else if((e.key==='ArrowRight'||e.key==='ArrowLeft')){ e.preventDefault(); document.querySelector(`[data-step="${e.key==='ArrowRight'?1:-1}"]`).click(); }
   else if('12345'.includes(e.key)&&e.key.length===1){ document.querySelectorAll('#modes button')[+e.key-1].click(); }
+});
+document.addEventListener('keydown',e=>{ // Drill's own (the highway's are in its block): C marks the run just played Clean; + − zoom Drill's highway
+  if(st.mode!=='drill'||gpView()||typingIn(e.target)||e.metaKey||e.ctrlKey||e.altKey||cpOpen_()||!document.getElementById('gloss').hidden) return; const k=e.key;
+  if((k==='c'||k==='C')&&canClean()){ e.preventDefault(); if(gradeOf(lg.last)!=='clean') gradeRun('clean'); return; }
+  if(dhOn()&&(k==='+'||k==='='||k==='-')){ e.preventDefault(); const i=GP_ZS.indexOf(gpZoom()); gpZoomTo(GP_ZS[Math.max(0,Math.min(4,i+(k==='-'?1:-1)))]); }
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.playing) pauseMet(); if(document.hidden&&st.gp&&st.gp.playing) gpPause(); if(document.hidden) syncNow();});
 
@@ -7911,9 +7918,9 @@ function dhDraw(){
 function dhHwhHTML(){
   const z=gpZoom(), i=GP_ZS.indexOf(z), ref=saved.labels!=='notes'&&D.ref==='chord';
   return `<span class="gpwhere" id="dhWhere" aria-live="off"></span>${ref?`<span class="hint" data-tip="Labels: Chord counts degrees from each chord's root on the fretboard. The highway's dots count from the key's root, ${esc(keyName())}.">Degrees from ${esc(keyName())}</span>`:''}<span class="sp"></span>
-    <span class="gpzoom"><span class="lab">Show</span><button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.min(4,i+1)]}" aria-label="Show more bars" data-tip="Zoom out: more bars on the highway. Shortcut: Ctrl and the wheel.">−</button>
+    <span class="gpzoom"><span class="lab">Show</span><button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.min(4,i+1)]}" aria-label="Show more bars" data-tip="Zoom out: more bars on the highway. Shortcut: −, or Ctrl and the wheel.">−</button>
     <div class="seg" role="group" aria-label="Bars shown">${GP_ZS.map(n=>`<button data-act="gpzoom" data-z="${n}" aria-pressed="${n===z}">${n} bar${n>1?'s':''}</button>`).join('')}</div>
-    <button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.max(0,i-1)]}" aria-label="Show fewer bars" data-tip="Zoom in: fewer bars, more room for each note. Shortcut: Ctrl and the wheel.">+</button></span>`;
+    <button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.max(0,i-1)]}" aria-label="Show fewer bars" data-tip="Zoom in: fewer bars, more room for each note. Shortcut: +, or Ctrl and the wheel.">+</button></span>`;
 }
 document.getElementById('hwh').addEventListener('click',e=>{ const b=e.target.closest('[data-act=gpzoom]'); if(b&&dhOn()&&!gpOn()) gpZoomTo(+b.dataset.z); }); // with a file open, the highway's own handler zooms
 {const nb=document.querySelector('.neck-box'); ['pointerdown','pointermove','pointerup','click','wheel'].forEach(t=>nb.addEventListener(t,e=>{ // Drill's line: the file's scrub, jump and select don't apply

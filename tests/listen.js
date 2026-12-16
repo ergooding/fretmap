@@ -200,6 +200,8 @@ function mk(opts={}){
     const sug=d.querySelector('#runres .rg.sug'); ok(sug&&sug.dataset.v===m.sum.sug,'drill suggestion: a dashed outline on the result button',sug&&sug.outerHTML);
     { const tx=X.tuEntryText(X.lg.last); ok(/Listen's check of the take/.test(tx)&&/1 late/.test(tx)&&/bar \d+ of the line/.test(tx)&&!/undefined|NaN/.test(tx),'drill tutor: the run carries its take\'s check',tx); }
     ok(X.LS.byE.get(X.lg.last.id)===m.id,'drill history: the run links to its take');
+    d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'c',bubbles:true})); ok(X.gradeOf(X.lg.last)==='clean','drill keys: C marks the run Clean'); X.gradeEntry(X.lg.last,'',X.lg.last.bpm[1]); X.render();
+    click(d.querySelector('[data-act=play]')); ok(/0 passes · 0:0\d/.test(d.getElementById('dtally')?.textContent||''),'drill tally: passes and time while it plays',d.getElementById('dtally')?.textContent); click(d.querySelector('[data-act=play]'));
     // ---- the same drill on the highway (View: Highway): Drill's rows, play bar and take stay; the line scrolls on the highway
     {const vb=d.querySelector('.toolbar [data-act=dview][data-v=hw]'); ok(vb&&vb.getAttribute('aria-pressed')==='false','view: the toggle under the neck, Fretboard first'); click(vb);}
     ok(X.dhOn()&&!d.getElementById('hw').hidden&&d.getElementById('gpov').hidden&&!d.getElementById('hwh').hidden&&d.querySelector('.neck-box').classList.contains('gp'),'view: Highway shows the highway, not the whole-song strip');
