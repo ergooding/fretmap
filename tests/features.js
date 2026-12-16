@@ -456,7 +456,7 @@ function rlog(seed, shared) {
   const skills = { ['song:' + shared]: { kind: 'song', name: 'S', updated: seed }, ['own:' + seed]: { kind: 'box', name: 'mine' } };
   return { v: 1, sessions, skills, routines: { r1: { name: 'R' + seed, updated: seed } }, runs: {}, exprefs: {}, exuser: {}, progs: { ['p' + seed]: { name: 'P', updated: seed } } };
 }
-S.check('merging two copies of the log never drops anything: every session, entry, skill, session plan and progression from both, the newer edit winning, in either order', ['c:mergeLogs', 'c:relink', 'c:importLog', 'c:exportable'], ok => {
+S.check('merging two copies of the log never drops anything: every session, entry, skill, session plan and progression from both, the newer edit winning, in either order', ['c:mergeLogs', 'c:mergeEntry', 'c:relink', 'c:importLog', 'c:exportable'], ok => {
   const ids = L => new Set(L.sessions.flatMap(s => s.entries.map(e => s.id + '/' + e.id)));
   for (let i = 1; i <= 30; i++) {
     const A = rlog(i, 'x'), B = rlog(i + 100, 'x');
@@ -476,6 +476,19 @@ S.check('merging two copies of the log never drops anything: every session, entr
     const MM = P.in(`mergeLogs(${JSON.stringify(M)},${JSON.stringify(B)})`);
     ok(JSON.stringify([...ids(MM)].sort()) === JSON.stringify([...ids(M)].sort()), `pair ${i}: merging again changes nothing`);
   }
+  // the same run marked or commented on one device only: the mark and the comment survive, whichever copy is fuller
+  const run = o => ({ id: 'e1', skill: 'x', t: 1, secs: 30, bpm: [80, 80], passes: 2, ...o });
+  const one = (a, b) => P.in(`mergeLogs(${JSON.stringify({ v: 1, sessions: [{ id: 's', start: 1, end: 2, entries: [run(a)] }], skills: {} })},${JSON.stringify({ v: 1, sessions: [{ id: 's', start: 1, end: 2, entries: [run(b)] }], skills: {} })}).sessions[0].entries`);
+  const marks = [[{}, { grade: 'mostly' }, 'mostly'], [{}, { grade: 'notyet' }, 'notyet'], [{ secs: 90 }, { grade: 'mostly' }, 'mostly'], [{ grade: 'notyet', secs: 90 }, { grade: 'clean', clean: 80 }, 'clean'],
+    [{ grade: 'mostly' }, { grade: 'clean', clean: 80, cleanPct: 90 }, 'clean'], [{ clean: 80 }, { secs: 90 }, 'clean'], [{ grade: 'mostly', secs: 90 }, { grade: 'notyet' }, 'mostly']];
+  for (const [a, b, want] of marks) for (const [x, y] of [[a, b], [b, a]]) {
+    const E = one(x, y), e = E[0], g = e.grade || (e.clean ? 'clean' : '');
+    ok(E.length === 1 && g === want && (want === 'clean') === !!e.clean && (want !== 'clean' || e.clean === 80), `${JSON.stringify(x)} + ${JSON.stringify(y)}: one run marked ${want}`, e);
+    ok(e.secs === Math.max(x.secs || 30, y.secs || 30), `${JSON.stringify(x)} + ${JSON.stringify(y)}: the longer time`, e.secs);
+  }
+  for (const [x, y] of [[{}, { note: 'bar 3 sloppy' }], [{ note: 'bar 3 sloppy' }, { secs: 90 }]]) for (const [p, q] of [[x, y], [y, x]])
+    ok(one(p, q)[0].note === 'bar 3 sloppy', `${JSON.stringify(p)} + ${JSON.stringify(q)}: the comment is kept`, one(p, q)[0]);
+  ok(one({ note: 'mine', secs: 90 }, { note: 'theirs' })[0].note === 'mine', 'two comments: the fuller copy\'s');
   // the file backup: a log that isn't one is refused, a real one merges in
   const L = page({ seed: 3 });
   ok(L.in('importLog("not json")') === 'That file isn’t a Fretmap log.' && L.in('importLog(JSON.stringify({v:2,sessions:[]}))') === 'That file isn’t a Fretmap log.', 'a file that is not a log is refused with a message');

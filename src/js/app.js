@@ -1690,7 +1690,7 @@ function mergeLogs(a,b){
     x.start=Math.min(x.start,s.start); x.end=Math.max(x.end,s.end);
     s.entries.forEach(e=>{const o=x.entries.find(o=>o.id===e.id);
       if(!o) x.entries.push({...e});
-      else if((e.asked||0)>(o.asked||0)||(e.clean&&!o.clean)||(e.secs||0)>(o.secs||0)) Object.assign(o,e);});
+      else mergeEntry(o,e);});
     x.entries.sort((p,q)=>p.t-q.t);
   });
   const skills={...(a.skills||{})};
@@ -1702,6 +1702,17 @@ function mergeLogs(a,b){
   const newer=(x,y,f)=>{const o={...(x||{})}; Object.entries(y||{}).forEach(([id,v])=>{const u=o[id]; if(!u||(v[f]||0)>(u[f]||0)) o[id]=v;}); return o;};
   return {v:1,sessions:Object.values(sessions).sort((p,q)=>p.start-q.start),skills,gist:a.gist||null,
     routines:newer(a.routines,b.routines,'updated'),runs:newer(a.runs,b.runs,'t'),exprefs:newer(a.exprefs,b.exprefs,'updated'),exuser:newer(a.exuser,b.exuser,'updated'),progs:newer(a.progs,b.progs,'updated')};
+}
+function mergeEntry(o,e){ // the same run in two copies: the fuller one wins, and no mark or comment from either is lost
+  const ec=e.grade==='clean'||(!e.grade&&e.clean), oc=o.grade==='clean'||(!o.grade&&o.clean);
+  const win=(e.asked||0)>(o.asked||0)||(ec&&!oc)||(e.secs||0)>(o.secs||0)?e:o, lose=win===e?o:e;
+  const cl=(ec||oc)?(win===e?ec:oc)?win:lose:null; // a Clean mark on either copy is kept
+  const grade=cl?'clean':win.grade||lose.grade, note=win.note||lose.note, m={...lose,...win};
+  delete m.grade; delete m.clean; delete m.cleanPct; delete m.note;
+  if(grade) m.grade=grade; if(cl){ if(cl.clean!=null) m.clean=cl.clean; if(cl.cleanPct!=null) m.cleanPct=cl.cleanPct; }
+  if(note) m.note=note;
+  ['secs','passes'].forEach(k=>{const v=Math.max(o[k]||0,e[k]||0); if(v||k in m) m[k]=v;}); // one copy may have seen more of it
+  Object.keys(o).forEach(k=>delete o[k]); Object.assign(o,m);
 }
 function relink(){ if(lg.last) lg.last=findEntry(lg.last.id)||lg.last; } // merging copies entries; keep pointing at the live one
 const exportable=()=>({v:1,sessions:LOG.sessions,skills:LOG.skills,routines:LOG.routines,runs:LOG.runs,exprefs:LOG.exprefs,exuser:LOG.exuser,progs:LOG.progs||{}});
