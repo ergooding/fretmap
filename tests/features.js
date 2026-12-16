@@ -1008,6 +1008,51 @@ S.check('every chip of every builder row, in every plan: the setting takes the v
   for (const r of seen) if (kinds.includes(r)) ROW_COVERS.push('r:' + r);
 });
 
+// ---- batch 10: the tutor's tools, run as the tutor runs them (tuRunTool), on the highway demo (A minor) and in Drill
+S.check('every tutor tool answers good input and refuses bad input with a reason; the facts it gives agree with the file and the theory', ['t:song_info', 't:exercise_options', 't:edit_draft', 't:practice_history', 't:recall', 't:check_theory', 't:set_tempo', 't:take_info', 't:propose_session', 'c:tuRunTool', 'c:tuSongInfo', 'c:tuOptions', 'c:tuDraftOps', 'c:tuPractice', 'c:tuRecallRun', 'c:tuTempo', 'c:jmTakeInfo', 'c:tuCheck', 'p:TU_EXAMPLES'], async ok => {
+  const L = page({ seed: 14 }); await wait(40);
+  const run = (name, input) => L.in(`tuRunTool(${JSON.stringify({ name, input })})`);
+  const isErr = r => r && typeof r === 'object' && 'error' in r;
+  // Drill first: tempo, options, drafts, history, theory claims
+  L.in("setMode('drill'); F.key=0; F.fam='major'; F.mode=0; refresh(); render();");
+  let r = run('set_tempo', { bpm: 100, why: 'x' });
+  ok(!isErr(r) && L.in('saved.bpm') === 100, 'set_tempo sets Drill to 100 bpm', r);
+  ok(isErr(run('set_tempo', { bpm: 400, why: 'x' })) && L.in('saved.bpm') === 100, 'set_tempo refuses 400 bpm and keeps the tempo', run('set_tempo', { bpm: 400 }));
+  r = run('set_tempo', { ramp: 4, why: 'x' }); ok(!isErr(r) && L.in('D.ramp') === 4, 'set_tempo sets the ramp', r);
+  ok(isErr(run('set_tempo', { ramp: 5, why: 'x' })), 'a ramp fretmap lacks is refused');
+  // the exercises the tutor may propose
+  for (const ex of ['box', 'tech', 'tones', 'prog', 'gploop', 'tab']) { r = run('exercise_options', { ex }); ok(!isErr(r) && JSON.stringify(r).length > 40, `exercise_options ${ex}`, r); }
+  ok(isErr(run('exercise_options', { ex: 'nonsense' })) && /\btab\b/.test(run('exercise_options', { ex: 'nonsense' }).error), 'exercise_options refuses an unknown exercise, naming every one it takes', run('exercise_options', { ex: 'nonsense' }));
+  const good = L.in('TU_EXAMPLES.ok[0]');
+  r = run('edit_draft', { ops: [{ op: 'name', name: 'Warm-up' }, { op: 'add', ex: good.ex, fields: good }] });
+  ok(!isErr(r) && L.in('st.tu.draft.items.length') === 1, 'edit_draft adds a good item', r);
+  r = run('edit_draft', { ops: [{ op: 'add', ex: 'box', fields: { pos: 99, why: 'x' } }] });
+  ok(L.in('st.tu.draft.items.length') === 1 && /error|refus|not|isn/i.test(JSON.stringify(r)), 'edit_draft refuses a bad item and leaves the draft', r);
+  r = run('edit_draft', { ops: [{ op: 'remove', item: 1 }] }); ok(L.in('(st.tu.draft.items||[]).length') === 0, 'edit_draft removes it', r);
+  for (const what of ['recent', 'tempo_trend', 'stale', 'hardest_changes', 'known']) { r = run('practice_history', { what }); ok(!isErr(r), `practice_history ${what} on an empty log`, r); }
+  r = run('recall', { query: 'the solo in bar 5' }); ok(!isErr(r), 'recall with no history', r);
+  r = run('check_theory', { claims: [{ kind: 'interval', from: [6, 3], semitones: 4, to: [5, 2] }, { kind: 'interval', from: [6, 3], semitones: 5, to: [5, 2] }] });
+  ok(r.holds.length === 1 && r.wrong.length === 1, 'check_theory: G to B is 4 semitones, not 5', r); // G (string 6 fret 3) to B (string 5 fret 2)
+  ok(isErr(run('check_theory', { claims: [] })), 'check_theory wants a claim');
+  ok(isErr(run('take_info', { from_bar: 1, to_bar: 4 })), 'take_info without a jam sent says so', run('take_info', { from_bar: 1, to_bar: 4 }));
+  ok(isErr(run('song_info', { what: 'chords', from_bar: 1, to_bar: 4 })), 'song_info without a file says so');
+  ok(isErr(run('no_such_tool', {})), 'an unknown tool is refused');
+  // propose_session: the prompt's own good examples pass, its bad ones are refused
+  const ex = L.in('TU_EXAMPLES');
+  ok(ex.ok.every(it => !L.in(`tuCheck(${JSON.stringify({ name: 'x', items: [it], claims: [] })}).errs`).length || it.ex === 'gploop'), 'the good examples pass tuCheck');
+  ok((ex.bad || ex.no || []).every(it => L.in(`tuCheck(${JSON.stringify({ name: 'x', items: [it.item || it], claims: [] })}).errs`).length), 'the bad examples are refused');
+  // a file on the highway: song_info for every what, and the key it gives
+  L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5')"); await wait(20);
+  for (const what of ['chords', 'changes', 'feel', 'tab', 'lead_over_chords', 'theory']) { r = run('song_info', { what, from_bar: 1, to_bar: 8 }); ok(!isErr(r) && JSON.stringify(r).length > 40, `song_info ${what}`, JSON.stringify(r).slice(0, 200)); }
+  const th = JSON.stringify(run('song_info', { what: 'theory', from_bar: 1, to_bar: 8 }));
+  ok(/A minor/.test(th), 'the theory names A minor, the demo\'s key', th.slice(0, 200));
+  r = run('song_info', { what: 'chords', from_bar: 50, to_bar: 60 }); ok(isErr(r) || /^\d+–\d+$/.test(r.bars) && +r.bars.split('–')[1] <= 8, 'bars past the song: kept inside it, and the answer says which', r && r.bars);
+  r = run('set_tempo', { percent: 80, why: 'x' }); ok(!isErr(r) && Math.abs(L.in('saved.gpSpeed') - 0.8) < 1e-9, 'set_tempo on the highway sets 80%', r);
+  ok(isErr(run('set_tempo', { percent: 200, why: 'x' })), 'and refuses 200%');
+  ok(!L.errs.length, 'no errors', L.errs);
+  await wait(30); L.close();
+});
+
 async function main() {
   P = page();
   await wait(200);
