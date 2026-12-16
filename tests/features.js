@@ -825,6 +825,8 @@ const SCREENS = [
   ['Songs, a song with a file', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane=''; st.newSong=false; st.song=Object.keys(LOG.skills).find(k=>LOG.skills[k].kind==='song'&&!LOG.skills[k].gone); render();"); }],
   ['Songs, the stored files', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane='files'; gpFilesLoad&&gpFilesLoad(); render();"); await wait(20); }],
   ['Drill, a Guitar Pro file, Play along', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); if(!st.gp.sync) gpAct&&0; render();"); const b = L.d.querySelector('[data-act=gpsync]'); if (b && !L.in('!!st.gp.sync')) L.click(b); }],
+  ['Drill, a Guitar Pro file, a take recorded', takeScreen],
+  ['Jam, a jam open', jamScreen],
   ['Settings › data, with a sync token', L => L.in("setToken('tok-1'); setOpen('data')"), 'https://api.github.com/'],
   ['Tutor, a proposal shown', async L => {
     if (!L.w.__tuSent) {
@@ -839,13 +841,96 @@ const SCREENS = [
     } else L.in('tuShow(true);');
   }, 'https://api.anthropic.com/'],
 ];
+// a recorded take of the highway demo's second part: the notes the highway queued while it "recorded", every one heard on time
+// but one late, kept in this page's take store and shown (the audio is three bytes: playing it back fails quietly, as a lost file would)
+async function takeScreen(L) {
+  L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); gpLoopPart(1); render();");
+  if (!L.w.__take) {
+    L.in("saved.sound=true; LS.take=lsNewTake(st.gp);");
+    L.click(L.d.querySelector('[data-act=play]')); L.in('clearInterval(st.gp.timer); LS.take.t0=st.gp.count.t0-0.05; LS.take.f0=1;');
+    for (let i = 0; i < 1200; i++) { L.tick(20); L.in('gpSchedule(); gpFrame();'); }
+    L.in('const T=LS.take; T.f0=null; window.__T=T;'); L.click(L.d.querySelector('[data-act=play]'));
+    const id = await L.in(`(async()=>{const T=window.__T; T.n=Math.round((ac.currentTime-T.t0)*48000); T.secs=T.n/48000; const m=lsMeta(T);
+      m.cand=m.exp.map((x,i)=>[x[4],x[0]+(i===3?70:3)+LS_BP_OFF,90,0]); m.lat=0; m.size=3; m.sum=lsSum(lsMatch(m,0));
+      await lsPut(m,new Uint8Array([1,2,3])); await lsLoad(); return m.id;})()`);
+    L.w.__take = id;
+  }
+  await L.in(`lsView(${JSON.stringify(L.w.__take)},true)`); L.in('render()');
+}
+// a jam: an E boogie at 120 bpm, read and kept as jmDone keeps one, then open on the highway
+async function jamScreen(L) {
+  if (!L.w.__jam) {
+    const notes = []; let t = 500; const riff = [[40, 47], [40, 49], [40, 47], [40, 49], [50], [55], [56], [52]];
+    for (let bar = 0; bar < 8; bar++) for (const r of riff) { for (const m of r) notes.push([m, t, 230, 80]); t += 250; }
+    const meta = { id: 'kjamtest', at: Date.now(), src: 'jam', skill: 'jam:kjamtest', file: 'Jam', secs: t / 1000 + 1, notes, tune: [40, 45, 50, 55, 59, 64], capo: 0, hint: null, exp: [], map: [], eids: [], star: false, ti: 0, acc: '', tab: true };
+    L.w.__jm = meta; L.in('saved.lsRec=false'); await L.in('jmDone(window.__jm)'); await wait(20); L.w.__jam = true;
+  } else { await L.in("jmOpen('kjamtest')"); }
+  L.in('render()');
+}
+// a song from the demo file, imported once per page; its id
+async function demoSong(L) {
+  if (!L.w.__imported) { L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; await L.in('gpImport(window.__fz)'); L.w.__imported = true; }
+  return L.in("Object.keys(LOG.skills).find(k=>LOG.skills[k].gp)");
+}
+const MORE_SCREENS = [
+  ['Exercises, two sessions played, your own exercise, a song', async L => {
+    const sid = await demoSong(L);
+    if (!L.w.__two) { L.in(`setMode('drill'); saveNewEx('My scale run'); const r0=openRoutine(); exNewRoutine('Second', r0.items.map(it=>({uid:newUid(),ex:it.ex,set:JSON.parse(JSON.stringify(it.set||{}))})));
+      exGo(routines().find(x=>x.id!==r0.id),0); exEnd(); exGo(r0,0); exEnd(); r0.song=${JSON.stringify(sid)}; saveLog();`); L.w.__two = true; }
+    L.in("st.exEdit=false; st.exConfirm=false; setMode('practice'); render();"); }],
+  ['Exercises, editing a session, a step removed, one customized', L => { L.in("setMode('practice'); st.exEdit=true; const r=openRoutine(); if(!st.exUndo&&r.items.length>2){st.exUndo={rid:r.id,k:0,it:r.items[0]}; r.items.splice(0,1);} render(); ceditStart(r,r.items[0]); render();"); }],
+  ['Exercises, deleting a session', L => { L.in("setMode('practice'); st.exEdit=true; st.exConfirm=true; render();"); }],
+  ['Explore, a fretted chord card', L => { L.in("saved.lkChg=true; setMode('explore'); render();"); }],
+  ['Explore, a song', async L => { const id = await demoSong(L); L.in(`saved.fmode='song'; saved.fsong=${JSON.stringify(id)}; setMode('explore'); refresh(); render();`); }],
+  ['Drill, a song', async L => { const id = await demoSong(L); L.in(`setMode('drill'); bsong(${JSON.stringify(id)}); refresh(); render();`); }],
+  ['Drill, a custom strum', L => { L.in("setMode('drill'); D.prog='pop'; setPlan('strum'); setStrum('custom'); fixLine(); refresh(); st.seq=genSeq(); render();"); }],
+  ['Drill, picking a box', L => { L.in("setMode('drill'); st.picking=true; render();"); }],
+  ['Drill, the settings sheet', L => { L.in("setMode('drill'); D.prog='pop'; setPlan('strum'); fixLine(); refresh(); st.seq=genSeq(); st.sheet=true; render();"); }],
+  ['Songs, a song open, its voicings', async L => { const id = await demoSong(L); L.in(`setMode('songs'); st.song=${JSON.stringify(id)}; st.songPane=null; const sk=LOG.skills[st.song], p=songParts(sk)[0]; sk.keyBy='you'; sk.key=((sk.key||0)+2)%12; const ch=(p.chords||[])[0]||(p.text||'').split(/\\s+/)[0]; st.vpick={part:0,n:ch}; render();`); }],
+  ['Songs, a new song', L => { L.in("setMode('songs'); st.newSong=true; render();"); }],
+];
+MORE_SCREENS.push(
+  ['Exercises, a song loop whose file isn\'t open', L => { L.in("if(!window.__loopR){window.__loopR=exNewRoutine('Loop',[{uid:newUid(),ex:'gploop',set:{file:'highway-demo.gp5',track:'',ti:0,a:1,b:4,from:60,to:100,step:10,now:60}}]);} const r=routines().find(x=>x.name==='Loop'); exGo(r,0); render();"); }],
+  ['Exercises, a song loop, its file set aside', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); if(!window.__loopR){window.__loopR=exNewRoutine('Loop',[{uid:newUid(),ex:'gploop',set:{file:'highway-demo.gp5',track:'',ti:0,a:1,b:4,from:60,to:100,step:10,now:60}}]);} const r=routines().find(x=>x.name==='Loop'); exGo(r,0); gpSwap(false); render();"); }],
+  ['Tutor, a reply with a link and an offer, the tempo set', async L => {
+    if (!L.w.__tuSent2) {
+      L.w.localStorage.setItem('fret-claude-key', 'sk-ant-test'); let n = 0;
+      const reply = 'Slow it down and work the box.\n- Play it at 90.\nView: {"tab":"explore"} | Explore the key\nOffer: Set up a box drill at 90 bpm.';
+      L.w.__net = () => ({ ok: true, status: 200, json: async () => ({ usage: { input_tokens: 1, output_tokens: 1 }, ...(n++ ? { content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' } : { content: [{ type: 'tool_use', id: 'tt1', name: 'set_tempo', input: { bpm: 90, why: 'slower' } }], stop_reason: 'tool_use' }) }) });
+      L.in("setMode('drill'); tuShow(true);");
+      const box = L.d.getElementById('tuIn'); if (box) { box.value = 'Too fast, help'; L.click(L.d.querySelector('[data-tu=send]')); }
+      for (let i = 0; i < 40 && !L.d.querySelector('[data-tu=view]'); i++) await wait(10);
+      L.w.__tuSent2 = true;
+    } else L.in('tuShow(true);');
+  }, 'https://api.anthropic.com/'],
+);
+// your own progression, saved as the progression builder saves one: C, G, Am, F, each with a shape
+const MINE = "LOG.progs=LOG.progs||{}; LOG.progs['mine-t1']={id:'mine-t1',created:1,updated:1,name:'Mine',key:0,from:'test',gone:false,bars:[{name:'C',frets:'x32010'},{name:'G',frets:'320003'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'}]}; saveLog();";
+MORE_SCREENS.push(
+  ['Drill, your own progression', L => { L.in(MINE + " setMode('drill'); bchoose('prog','mine-t1'); render();"); }],
+  ['Drill, your own progression in the builder', L => { L.in(MINE + " setMode('drill'); bchoose('prog','mine-t1'); render(); cpOpen('drill',0); render();"); }],
+  ['Explore, a chord pinned', L => { L.in("setMode('explore'); saved.lkLock=true; refresh(); render(); const x=lkChords()[0]; if(x) st.lkPin=x.ch.name; render();"); }],
+  ['Explore, a chord pinned, as triads', L => { L.in("setMode('explore'); saved.lkLock=true; saved.lkTri=true; refresh(); render(); const x=lkChords()[0]; if(x) st.lkPin=x.ch.name; render();"); }],
+  ['Drill, a tab loop set', L => { L.in("setMode('drill'); D.prog='one'; D.plan='line'; fixLine(); refresh(); st.seq=genSeq(); st.loop={a:1,b:Math.min(5,st.seq.length-1)}; render();"); }],
+  ['Drill, a file playing along with nudges', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); st.gp.sync=true; saved.gpSync=saved.gpSync||{}; saved.gpSync[st.gp.fid]={off:120,from:{2:40}}; render();"); }],
+  ['Settings › sound, with nudges kept', L => { L.in("saved.gpSync={'gpx':{off:120,from:{2:40}}}; setOpen('sound')"); }],
+  ['Settings › audio, latency measured and set by hand', L => { L.in("saved.lsLat={'Interface 1-2':{ms:14,sd:1,n:16,offs:[13,14,15],at:1,set:30}}; saved.lsIn={id:'d1',label:'Interface 1-2'}; setOpen('audio')"); }],
+  ['Jam, recording', async L => { const b = L.d.getElementById('jamBtn'); if (b) L.click(b); const r = L.d.querySelector('[data-jm=rec]'); if (r) L.click(r); await wait(20); L.in('render()'); }],
+  ['Jam, earlier jams', async L => { await jamScreen(L); L.in("exEnd(); render();"); const b = L.d.getElementById('jamBtn'); if (b) L.click(b); }],
+  ['Songs, the stored files, removing all', async L => { await demoSong(L); L.in("setMode('songs'); st.songPane='files'; st.gpfConfirm=true; render();"); await L.in('gpFilesLoad&&gpFilesLoad()'); L.in('render()'); const b = L.d.querySelector('[data-act=gpfclear]'); if (b) L.click(b); }],
+  ['Songs, an import that clashes', async L => { L.in("addSong('Highway Demo','','',0,false,'pop');"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }, { name: 'test-riff.gp5', buf: fixBuf('test-riff.gp5') }]; L.in("setMode('songs')"); await L.in('gpRunImport?gpRunImport(window.__fz):gpImport(window.__fz)'); await wait(20); L.in("st.songPane='imp'; render();"); }],
+  ['Exercises, the interval quiz tried', L => { L.in("setMode('practice'); render();"); const id = L.in('(EXS.find(isQuiz)||{}).id'); const b = L.d.querySelector(`[data-act=extry][data-ex="${id}"]`); if (b) L.click(b); }],
+  ['Drill, a file with an arpeggio band open', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); render(); gpHighway(); const h=(st.gp.arpHits||[])[0], c=document.getElementById('hw'); if(h&&c) gpArpOpen(h.A,c,h,false); else if(!h) throw new Error('no arpeggio band drawn');"); }],
+);
+SCREENS.push(...MORE_SCREENS);
 const OPENERS = [['Drill, a scale line', 'bnew'], ['Drill, a strummed progression', 'cpnew'], ['Exercises', 'exedit'], ['Exercises', 'exrm'], ['Exercises', 'exnew'], ['Exercises, a step open in Drill', 'excust'], ['Exercises, a step open in Drill', 'exgoal'],
   ['Songs, a song with a file', 'songdel'], ['Songs', 'songform'], ['Explore', 'show'], ['Drill, a strummed progression', 'pmenu']];
 OPENERS.push(['Tutor, a proposal shown', 'edit'], ['Tutor, a proposal shown', 'accept']);
 for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + '],[data-tu=' + act + ']'); if (b) L.click(b); }, B[2]]); }
 const HARVEST = {}; // every saved setting the sweep left behind, for the reload check below
+const REACHED = new Set(); // actions some screen has clicked without error, so far
 const actionsOn = L => { const out = new Map(); for (const a of ACT_ATTRS) for (const el of L.d.querySelectorAll(`[data-${a}]`)) { const v = el.getAttribute('data-' + a); const k = `a:${a}:${v}`; if (!out.has(k) && el.tagName !== 'OPTION') out.set(k, [a, v]); } return out; };
-const fresh = (wide) => { const L = page({ wide, seed: 21 }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
+const fresh = (wide) => { const L = page({ wide, seed: 21, canvas: true, input: true, fsa: true }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
 
 for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
   const covers = [];
@@ -856,7 +941,7 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
     const acts = [...actionsOn(L)];
     ok(acts.length > 0, 'the screen has actions');
     ok(!L.errs.length, 'setting it up throws nothing', L.errs);
-    const missed = [];
+    const missed = [], later = new Map(); // later: an action that showed only after another click, and that click
     const tryOne = async (L, k, a, v, last) => {
       const el = [...L.d.querySelectorAll(`[data-${a}]`)].find(x => x.getAttribute('data-' + a) === v && x.tagName !== 'OPTION');
       if (!el) { if (!last) missed.push([k, [a, v]]); return; } // an earlier click left another screen: tried again below on a fresh page
@@ -865,8 +950,8 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
       const errs = L.errs.slice(e0);
       ok(!errs.length, `${k}: no error`, errs.join(' | ').slice(0, 300));
       ok(L.d.getElementById('modes') && L.d.getElementById('panel'), `${k}: the app is still drawn`);
-      ok(L.net.slice(n0).every(r => gh && r.url.startsWith(gh)), `${k}: nothing sent${gh ? ' but to ' + gh : ''}`, L.net.slice(n0).map(r => r.url));
-      if (!errs.length) covers.push(k);
+      ok(L.net.slice(n0).every(r => gh && r.url.startsWith(gh) || r.url.startsWith(L.in('LS_CDN'))), `${k}: nothing sent${gh ? ' but to ' + gh : ''} (or Listen's pinned note reader, fetched when recording starts)`, L.net.slice(n0).map(r => r.url));
+      if (!errs.length) { covers.push(k); REACHED.add(k); if (!last) for (const [k2, av2] of actionsOn(L)) if (!REACHED.has(k2) && !acts.some(x => x[0] === k2) && !later.has(k2)) later.set(k2, [[a, v], av2]); }
     };
     for (const [k, [a, v]] of acts) {
       // the same screen each time: set it up again on the page, which also undoes most of what the last click did
@@ -878,7 +963,14 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
       const M = fresh(wide); await wait(30); if (gh) M.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); await setup(M); await wait(5);
       await tryOne(M, k, a, v, true); M.in('if(st.playing) stopMet();'); await wait(50); M.close();
     } // let the page's own promises settle before closing it
-  });
+    for (const [k2, [[a, v], [a2, v2]]] of later) { // one level deeper: the screen, the click that shows it, then it
+      if (REACHED.has(k2)) continue;
+      const M = fresh(wide); await wait(30); if (gh) M.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); await setup(M); await wait(5);
+      const el = [...M.d.querySelectorAll(`[data-${a}]`)].find(x => x.getAttribute('data-' + a) === v && x.tagName !== 'OPTION');
+      if (el) { try { M.click(el); M.tick(50); await wait(1); } catch (e) { } if (!M.errs.length) await tryOne(M, k2, a2, v2, true); }
+      M.in('if(st.playing) stopMet();'); await wait(50); M.close();
+    }
+  }, { reach: true }); // a click that runs without error reaches its action; it proves nothing about what the action should do
 }
 
 const SAVED_COVERS = [];
@@ -1053,21 +1145,211 @@ S.check('every tutor tool answers good input and refuses bad input with a reason
   await wait(30); L.close();
 });
 
+// ---- batch 11: spelling, chord degrees, chord naming, keys: proved against the textbook truth above
+const CB_TRUTH = { ...SUFFIX, 'sus2': [0, 2, 7], 'sus4': [0, 5, 7], 'add9': [0, 2, 4, 7], '6': [0, 4, 7, 9], 'm6': [0, 3, 7, 9], '9': [0, 2, 4, 7, 10], '7sus4': [0, 5, 7, 10],
+  '5': [0, 7], 'm(add9)': [0, 2, 3, 7], '+7': [0, 4, 8, 10], 'maj9': [0, 2, 4, 7, 11], 'm9': [0, 2, 3, 7, 10], '6/9': [0, 2, 4, 7, 9], 'add11': [0, 4, 5, 7] };
+const ROOT_NAMES = ['C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B'];
+const letterIx = n => LETTERS.indexOf(n[0]);
+const NOTE_SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const seededT = seed => { let a = seed; return () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; }; };
+
+S.check('every 7-note mode in every key is spelled with each letter once, in order from the tonic, each name sounding its note, at most a double accidental', ['c:spellIn', 'c:speller', 'c:SPELL', 'c:spellAt', 'c:letterOf'], ok => {
+  for (const [name, steps] of Object.entries(MODE_TRUTH)) {
+    if (steps.length !== 7) continue;
+    for (let key = 0; key < 12; key++) {
+      const names = P.in(`(()=>{const f=spellIn(${key},${JSON.stringify(steps)}); return ${JSON.stringify(steps)}.map(x=>f((${key}+x)%12));})()`);
+      const where = `${NOTE_SHARP[key]} ${name}`;
+      ok(names.every((n, i) => pcOf(n) === (key + steps[i]) % 12), where + ': each name sounds its note', names);
+      ok(names.every((n, i) => letterIx(n) === (letterIx(names[0]) + i) % 7), where + ': letters in order, each once', names);
+      ok(names.every(n => /^[A-G](♯♯|♭♭|♯|♭)?$/.test(n)), where + ': at most a double accidental', names);
+      ok(P.in(`letterOf(${JSON.stringify(names[0])})`) === letterIx(names[0]), where + ': letterOf reads the tonic\'s letter');
+    }
+  }
+});
+
+S.check('each chord, on every root, names its notes from the root\'s letter and its degrees as the formula says (♯5 in an augmented chord, ♭♭7 in a diminished 7th)', ['c:parseChord', 'c:chordSpell', 'c:chordDeg', 'c:degSym', 'c:chordIv', 'c:IV', 'c:IV_ALT'], ok => {
+  const SYM = { '': ['R', '3', '5'], 'm': ['R', '♭3', '5'], '°': ['R', '♭3', '♭5'], '+': ['R', '3', '♯5'], '7': ['R', '3', '5', '♭7'], 'maj7': ['R', '3', '5', '7'], 'm7': ['R', '♭3', '5', '♭7'],
+    'm7♭5': ['R', '♭3', '♭5', '♭7'], 'm(maj7)': ['R', '♭3', '5', '7'], '+maj7': ['R', '3', '♯5', '7'], '°7': ['R', '♭3', '♭5', '♭♭7'] };
+  const STEP = { R: 0, 3: 2, 5: 4, 7: 6 }; // letters above the root
+  for (const rn of ROOT_NAMES) for (const [suf, syms] of Object.entries(SYM)) {
+    const name = rn + suf, root = pcOf(rn);
+    const sp = P.in(`(()=>{const c=parseChord(${JSON.stringify(name)}); return c&&{sp:chordSpell(c), iv:c.rel.map(r=>chordIv(c,r)[0])};})()`);
+    if (!ok(sp, name + ': parsed')) continue;
+    const got = sp.sp.map(x => x.sym), want = syms;
+    ok(got.join() === want.join(), name + ': degrees', got);
+    ok(sp.sp.every((x, i) => pcOf(x.name) === (root + SUFFIX[suf][i]) % 12), name + ': each note sounds its interval', sp.sp.map(x => x.name));
+    ok(sp.sp.every((x, i) => letterIx(x.name) === (letterIx(rn) + STEP[want[i].replace(/[♯♭]/g, '')]) % 7), name + ': each note spelled from the root\'s letter', sp.sp.map(x => x.name));
+    ok(sp.iv.slice(1).join() === want.slice(1).join(), name + ': chordIv gives the same degrees', sp.iv);
+  }
+});
+
+S.check('the chord builder names any shape by a chord whose notes are exactly what sounds (only a 7th, 6th or 9th chord may drop its 5th), with the bass as the root whenever such a name exists', ['c:cbNameIt', 'c:cbNamePcs', 'c:jmChordName', 'c:CB_NAMING', 'c:CB_TYPES', 'c:cbIv', 'c:cbSuf', 'c:pc'], ok => {
+  const rnd = seededT(11);
+  for (const [suf, iv] of P.in('CB_NAMING')) ok(CB_TRUTH[suf] && CB_TRUTH[suf].slice().sort((a, b) => a - b).join() === iv.slice().sort((a, b) => a - b).join(), `the builder's ${suf || 'major'} is ${CB_TRUTH[suf]}`, iv);
+  for (const [suf, iv] of P.in('CB_TYPES')) { ok(P.in(`cbIv(${JSON.stringify(suf)})`).join() === iv.join(), `cbIv ${suf}`); ok(P.in(`cbSuf(${JSON.stringify('D' + suf)})`) === suf || suf === '°' && P.in(`cbSuf('D°')`) === '°', `cbSuf reads D${suf}`, P.in(`cbSuf(${JSON.stringify('D' + suf)})`)); }
+  const OPEN = [40, 45, 50, 55, 59, 64];
+  for (let t = 0; t < 1500; t++) {
+    const fr = OPEN.map(() => rnd() < .25 ? null : Math.floor(rnd() * 6));
+    if (fr.filter(x => x != null).length < 2) continue;
+    const sound = fr.map((f, s) => f == null ? null : (OPEN[s] + f) % 12).filter(x => x != null), pcs = new Set(sound), bass = sound[0];
+    const fits = (root, suf) => { const iv = CB_TRUTH[suf], want = new Set(iv.map(x => (root + x) % 12)); if ([...pcs].some(p => !want.has(p))) return false; return iv.every(x => pcs.has((root + x) % 12) || x === 7 && iv.length > 3); };
+    const names = []; for (let r = 0; r < 12; r++) for (const [suf] of P.in('CB_NAMING')) if (pcs.has(r) && fits(r, suf)) names.push([r, suf]);
+    const got = P.in(`cbNameIt(${JSON.stringify(fr)})`);
+    if (!names.length) { ok(!got, `${fr}: no name when nothing fits`, got); continue; }
+    if (!ok(got && fits(got.root, got.suf), `${fr}: the name spells what sounds`, got)) continue;
+    if (names.some(([r]) => r === bass)) ok(got.root === bass, `${fr}: the bass is the root when it can be`, { got, names });
+    // Jam names the same pitches the same way, with the bass after a slash when it isn't the root (not on a power chord)
+    const ms = fr.map((f, s) => f == null ? null : OPEN[s] + f).filter(x => x != null).sort((a, b) => a - b), jb = ms[0] % 12, jg = P.in(`jmChordName(${JSON.stringify(ms)},noteName)`), jw = P.in(`cbNamePcs(${JSON.stringify(ms.map(m => m % 12))})`);
+    if (new Set(ms.map(m => m % 12)).size < 2) { ok(jg === null, `${ms}: Jam names no chord from one pitch`, jg); continue; }
+    ok(jw ? jg && jg.root === jw.root && jg.suf === jw.suf && jg.name === P.in(`noteName(${jw.root})`) + jw.suf + (jw.root !== jb && jw.suf !== '5' ? '/' + P.in(`noteName(${jb})`) : '') : jg === null, `${ms}: Jam's name`, { jg, jw });
+  }
+});
+
+S.check('the small IndexedDB stores (Guitar Pro files, the tutor\'s file handles, its vectors) keep, list, get and delete through one helper, which closes each database and says plainly when the browser has none', ['c:idbDo', 'c:gpDb', 'c:gpDbPut', 'c:gpDbGet', 'c:gpDbDel', 'c:gpDbList', 'c:gpDbClear', 'c:tuIdb', 'c:tuVDb', 'k:fretmap-gp', 'k:fretmap-files', 'k:fretmap-tutor-vec'], async ok => {
+  const P = page({ seed: 3 });
+  await P.in("gpDbPut({id:'f1',name:'a.gp5',size:3,added:1,bytes:new Uint8Array([1,2,3])})"); await P.in("gpDbPut({id:'f2',name:'b.gp5',size:1,added:2,bytes:new Uint8Array([9])})");
+  const L = await P.in('gpDbList()'); ok(L.length === 2 && L.every(x => !('bytes' in x)) && L.map(x => x.name).sort().join() === 'a.gp5,b.gp5', 'files listed without bytes', L);
+  const g = await P.in("gpDbGet('f1')"); ok(g && g.name === 'a.gp5' && Array.from(g.bytes).join() === '1,2,3', 'a file read back', g && g.name);
+  await P.in("gpDbDel('f1')"); ok((await P.in('gpDbList()')).map(x => x.id).join() === 'f2', 'a file deleted');
+  await P.in('gpDbClear()'); ok((await P.in('gpDbList()')).length === 0, 'all files cleared');
+  await P.in("tuIdb('readwrite',s=>s.put({name:'h.json'},'tuhist'))"); ok((await P.in("tuIdb('readonly',s=>s.get('tuhist'))")).name === 'h.json', 'a file handle kept by key');
+  await P.in("tuIdb('readwrite',s=>s.delete('tuhist'))"); ok((await P.in("tuIdb('readonly',s=>s.get('tuhist'))")) === undefined, 'a file handle forgotten');
+  await P.in("tuVDb('readwrite',s=>{s.put({id:'a',v:[1,0],m:'x'}); s.put({id:'b',v:[0,1],m:'x'});})"); ok((await P.in("tuVDb('readonly',s=>s.getAll())")).length === 2, 'vectors kept');
+  await P.in("tuVDb('readwrite',s=>s.clear())"); ok((await P.in("tuVDb('readonly',s=>s.getAll())")).length === 0, 'vectors cleared');
+  const saved = P.w.indexedDB; P.w.indexedDB = undefined; let err = '';
+  try { await P.in("gpDbList()"); } catch (e) { err = String(e && e.message || e); }
+  ok(/can’t store files/.test(err), 'no IndexedDB: Guitar Pro says it can\'t store files', err);
+  err = ''; try { await P.in("tuIdb('readonly',s=>s.get('x'))"); } catch (e) { err = String(e && e.message || e); }
+  ok(/no IndexedDB/.test(err), 'no IndexedDB: the tutor\'s store says so', err); P.w.indexedDB = saved;
+});
+
+S.check('keys: each key\'s name has the fewest sharps or flats, a chord fits a key when its notes are in the scale (in minor the V and vii° may take the raised 7th), and the key ranking finds every key from its own music', ['c:KEY_MAJ_N', 'c:KEY_MIN_N', 'c:keyText', 'c:keyFits', 'c:keyPearson', 'c:keyRank', 'c:KEY_SURE', 'c:KEY_FAIR'], ok => {
+  // key signatures, by the circle of fifths: sharps positive, flats negative
+  const SIG_MAJ = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F♯': 6, 'C♯': 7, F: -1, 'B♭': -2, 'E♭': -3, 'A♭': -4, 'D♭': -5, 'G♭': -6, 'C♭': -7 };
+  const SIG_MIN = { A: 0, E: 1, B: 2, 'F♯': 3, 'C♯': 4, 'G♯': 5, 'D♯': 6, 'A♯': 7, D: -1, G: -2, C: -3, F: -4, 'B♭': -5, 'E♭': -6, 'A♭': -7 };
+  for (const [minor, SIG, N] of [[0, SIG_MAJ, 'KEY_MAJ_N'], [1, SIG_MIN, 'KEY_MIN_N']]) {
+    const names = P.in(N);
+    for (let k = 0; k < 12; k++) {
+      const opts = Object.keys(SIG).filter(n => pcOf(n) === k), best = Math.min(...opts.map(n => Math.abs(SIG[n])));
+      ok(opts.includes(names[k]) && Math.abs(SIG[names[k]]) === best, `${minor ? 'minor' : 'major'} key ${k}: ${names[k]} has the fewest accidentals`, opts);
+      ok(P.in(`keyText(${k},${minor})`) === names[k] + (minor ? ' minor' : ' major'), `keyText ${k}`);
+    }
+  }
+  // stack thirds on the scale: the chords a key holds (and the harmonic minor's V and vii°)
+  const stack = (sc, i, n) => Array.from({ length: n }, (_, j) => sc[(i + 2 * j) % 7]);
+  const NAT = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10]], HARM = [0, 2, 3, 5, 7, 8, 11];
+  for (let k = 0; k < 12; k++) for (const m of [0, 1]) {
+    const inKey = new Set(); const id = c => c[0] + '|' + c.slice().sort((a, b) => a - b).join(); // the root and the notes: D°7 has B°7's notes but isn't the vii°7
+    for (let i = 0; i < 7; i++) for (const n of [3, 4]) inKey.add(id(stack(NAT[m], i, n).map(x => (x + k) % 12)));
+    if (m) for (const i of [4, 6]) for (const n of [3, 4]) inKey.add(id(stack(HARM, i, n).map(x => (x + k) % 12)));
+    for (let r = 0; r < 12; r++) for (const suf of ['', 'm', '°', '+', '7', 'maj7', 'm7', 'm7♭5', '°7']) {
+      const pcs = SUFFIX[suf].map(x => (r + x) % 12), want = inKey.has(r + '|' + pcs.slice().sort((a, b) => a - b).join());
+      const got = P.in(`keyFits(${JSON.stringify({ root: r, pcs })},${k},${m})`);
+      ok(got === want, `${NOTE_SHARP[r]}${suf} in ${NOTE_SHARP[k]} ${m ? 'minor' : 'major'}`, { got, want });
+    }
+  }
+  // Pearson's r, written out
+  const rnd = seededT(12);
+  for (let t = 0; t < 50; t++) {
+    const x = Array.from({ length: 12 }, rnd), y = Array.from({ length: 12 }, rnd), mx = x.reduce((a, b) => a + b) / 12, my = y.reduce((a, b) => a + b) / 12;
+    const r = x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / Math.sqrt(x.reduce((s, v) => s + (v - mx) ** 2, 0) * y.reduce((s, v) => s + (v - my) ** 2, 0));
+    ok(Math.abs(P.in(`keyPearson(${JSON.stringify(x)},${JSON.stringify(y)})`) - r) < 1e-12, 'keyPearson');
+  }
+  // the music of each key: its scale, the tonic weighted, I IV V I (i iv V i), first and last on the tonic
+  for (let k = 0; k < 12; k++) for (const m of [0, 1]) {
+    const sc = NAT[m].map(x => (x + k) % 12), w = [3, 1, 2, 1, 2, 1, 1];
+    const tri = (i, sc2 = NAT[m]) => stack(sc2, i, 3).map(x => (x + k) % 12);
+    const ch = (i, sc2) => ({ root: tri(i, sc2)[0], pcs: tri(i, sc2), minor: (tri(i, sc2)[1] - tri(i, sc2)[0] + 12) % 12 === 3, w: 2 });
+    const D = { notes: sc.map((pc, i) => ({ pc, w: w[i], down: i === 0 })), chords: [ch(0), ch(3), ch(4, m ? HARM : NAT[0]), ch(0)], first: k, last: { root: k, minor: !!m } };
+    const R = P.in(`keyRank(${JSON.stringify(D)},0)`);
+    ok(R && R.key === k && !!R.minor === !!m, `${NOTE_SHARP[k]} ${m ? 'minor' : 'major'} is found`, R && { key: R.key, minor: R.minor });
+    ok(R && R.conf === (R.margin >= P.in('KEY_SURE') ? 'sure' : R.margin >= P.in('KEY_FAIR') ? 'fairly sure' : 'not sure'), 'how sure follows the margin');
+  }
+});
+
+// ---- batch 12: the notation's building blocks: key signatures, where a pitch sits on the staff, written values
+S.check('the notation: each key and mode has its parent major\'s key signature, every pitch sits on the staff line or space its letter and octave say, and lengths are written as the values they are', ['c:gpSig', 'c:gpWritten', 'c:gpVal', 'c:gpPieces', 'c:gpBeatQ', 'c:GP_VALS', 'c:gpBeams'], ok => {
+  const SIG_MAJ = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F♯': 6, 'C♯': 7, F: -1, 'B♭': -2, 'E♭': -3, 'A♭': -4, 'D♭': -5, 'G♭': -6, 'C♭': -7 };
+  const SHARP_ORDER = 'FCGDAEB', FLAT_ORDER = 'BEADGCF';
+  for (const M of allModes()) {
+    const steps = MODE_TRUTH[M.name]; if (!steps || steps.length !== 7) continue;
+    const isMaj = M.fam === 'major', minorish = steps.includes(3);
+    for (let key = 0; key < 12; key++) {
+      setFocus(key, M.fam, M.mode);
+      const g = P.in('(()=>{const s=gpSig(); return {acc:s.acc, n:s.n, ton:s.sp(cur.key)};})()');
+      // the parent major: the mode's own for the major family, else the relative major of the minor (or the major) on this key
+      const parent = isMaj ? (key - steps[M.mode === undefined ? 0 : 0] - MAJOR[M.mode] + 24) % 12 : minorish ? (key + 3) % 12 : key;
+      const opts = Object.entries(SIG_MAJ).filter(([n]) => pcOf(n) === parent).map(([, v]) => v);
+      const where = `${NOTE_SHARP[key]} ${M.name}`;
+      if (g.n === 0 && g.acc.every(a => a === 0) && !opts.includes(0)) continue; // a spelling that would need double sharps or flats: written with accidentals, no signature
+      ok(opts.includes(g.n), where + ': its parent major\'s signature', { n: g.n, opts });
+      const order = g.n > 0 ? SHARP_ORDER : FLAT_ORDER, k = Math.abs(g.n);
+      ok(g.acc.every((a, L) => a === (order.slice(0, k).includes(LETTERS[L]) ? Math.sign(g.n) : 0)), where + ': the sharps or flats are the first ' + k + ' in circle order', g.acc);
+    }
+  }
+  setFocus(0, 'major', 0);
+  // staff positions, with spellers that need B♯ and C♭ (octave numbers change at C, not at the pitch)
+  for (const [key, fam, mode] of [[0, 'major', 0], [1, 'major', 0], [11, 'major', 0], [6, 'major', 0], [8, 'minor', 0]]) {
+    if (!P.in(`!!FAMS[${JSON.stringify(fam)}]`)) continue;
+    setFocus(key, fam, mode);
+    for (let m = 36; m <= 96; m++) {
+      const w = P.in(`(()=>{const s=gpSig(); return gpWritten(${m},s.sp);})()`);
+      const mm = /^([A-G])([♯♭]*)(-?\d+)$/.exec(w.name), acc = [...mm[2]].reduce((a, c) => a + (c === '♯' ? 1 : -1), 0), oct = +mm[3];
+      ok(12 * (oct + 1) + NAT[mm[1]] + acc === m, `${w.name} is MIDI ${m}`);
+      ok(w.pos === 7 * oct + LETTERS.indexOf(mm[1]) - 30 && w.L === LETTERS.indexOf(mm[1]) && w.acc === acc, `${w.name}: staff step from E4`, w);
+    }
+  }
+  ok(P.in('gpWritten(64,p=>NOTES[p]).pos') === 0 && P.in('gpWritten(77,p=>NOTES[p]).pos') === 8, 'E4 is the bottom line, F5 the top');
+  // written values
+  const Q = P.in('GP_TPQ');
+  for (const v of [1, 2, 4, 8, 16, 32, 64]) {
+    const d = Q * 4 / v;
+    ok(JSON.stringify(P.in(`gpVal(${d})`)) === JSON.stringify({ v }), `a 1/${v} note`);
+    ok(JSON.stringify(P.in(`gpVal(${d * 1.5})`)) === JSON.stringify({ v, dot: true }), `a dotted 1/${v}`);
+    ok(JSON.stringify(P.in(`gpVal(${d * 2 / 3})`)) === JSON.stringify({ v, tup: 3 }) || P.in(`gpVal(${d * 2 / 3})`).v !== v, `a triplet 1/${v}`, P.in(`gpVal(${d * 2 / 3})`));
+    ok(P.in(`gpBeams(${v})`) === (v >= 8 ? Math.log2(v) - 2 : 0), `1/${v} has ${v >= 8 ? Math.log2(v) - 2 : 0} beams`);
+  }
+  for (let q16 = 1; q16 <= 64; q16++) { // every length in 16ths up to a whole bar of 4/4 ×4: tied pieces, longest first, adding up
+    const d = q16 * Q / 4, ps = P.in(`gpPieces(${d})`);
+    ok(Math.abs(ps.reduce((a, p) => a + p.d, 0) - d) < 1e-9, `${q16} 16ths: the pieces add up`, ps);
+    ok(ps.every((p, i) => !i || p.d <= ps[i - 1].d) && ps.every(p => Math.abs(p.d - Q * 4 / p.v * (p.dot ? 1.5 : 1)) < 1e-9), `${q16} 16ths: values, longest first`, ps);
+  }
+  for (const [num, den, q] of [[4, 4, 1], [3, 4, 1], [2, 2, 2], [6, 8, 1.5], [9, 8, 1.5], [12, 8, 1.5], [3, 8, .5], [7, 8, .5], [5, 4, 1]]) ok(P.in(`gpBeatQ({num:${num},den:${den}})`) === q, `${num}/${den} counts ${q} quarters a beat`);
+});
+
 async function main() {
   P = page();
   await wait(200);
   if (P.errs.length) console.log('page errors at start: ' + P.errs.join(' | '));
-  const { bad, n, covered } = await S.run();
+  const cov = !process.env.NOREACH && (['--reach', '--mark'].some(a => process.argv.includes(a)) || process.argv.some(a => a.startsWith('--gaps'))); // NOREACH=1: gaps of the named entries only, fast // V8 coverage makes the run about 4 times slower
+  const { bad, n, covered, reached } = await S.run({ reach: cov });
   P.close();
   // coverage against the catalog
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8'));
   const ids = [...Object.keys(cat.components).map(k => 'c:' + k), ...Object.entries(cat.surfaces.actions).flatMap(([a, v]) => Object.keys(v).map(x => 'a:' + a + ':' + x)),
     ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t), ...Object.keys(cat.surfaces.rows).map(k => 'r:' + k), ...Object.keys(cat.surfaces.tools).map(k => 't:' + k)];
-  const unknown = [...covered].filter(c => !c.startsWith('p:') && !ids.includes(c));
+  const unknown = [...covered, ...reached].filter(c => !c.startsWith('p:') && !ids.includes(c));
   if (unknown.length) { console.log('FAIL checks name entries the catalog lacks: ' + unknown.join(', ')); }
-  const have = ids.filter(i => covered.has(i)).length;
-  if (process.argv.includes('--gaps')) console.log(ids.filter(i => !covered.has(i)).join('\n'));
-  console.log(`features: ${n} assertions, bad ${bad + unknown.length}; ${have} of ${ids.length} catalog entries have a check`);
+  // two marks: proved = a check states the entry's rules and they hold (against theory written here, or what the control
+  // must do); reached = it ran inside a passing check without error. A table or state value is reached when a component
+  // that uses it was reached, or the start-up code that every page runs uses it.
+  const ran = new Set([...covered, ...reached].filter(i => i.startsWith('c:')).map(i => i.slice(2)));
+  for (const [k, c] of Object.entries(cat.components)) if (c.kind !== 'fn' && c.callers.some(x => x === '(start-up)' || ran.has(x))) reached.add('c:' + k);
+  const mark = i => covered.has(i) ? 'proved' : reached.has(i) ? 'reached' : null;
+  const proved = ids.filter(i => mark(i) === 'proved').length, any = ids.filter(i => mark(i)).length;
+  const gap = process.argv.find(a => a.startsWith('--gaps'));
+  if (gap) console.log(ids.filter(i => gap === '--gaps=proved' ? mark(i) !== 'proved' : !mark(i)).join('\n')); // --gaps: not even reached; --gaps=proved: not proved
+  if (process.argv.includes('--mark') && !bad && !unknown.length) { // write the marks into features.json (each entry's "check")
+    const { stringify } = require('../tools/inventory.js');
+    const put = (o, i) => { const m = mark(i); if (m) o.check = m; else delete o.check; };
+    for (const k of Object.keys(cat.components)) put(cat.components[k], 'c:' + k);
+    for (const [a, v] of Object.entries(cat.surfaces.actions)) for (const x of Object.keys(v)) put(v[x], 'a:' + a + ':' + x);
+    for (const k of Object.keys(cat.surfaces.saved)) put(cat.surfaces.saved[k], 's:' + k);
+    for (const k of Object.keys(cat.surfaces.storage)) put(cat.surfaces.storage[k], 'k:' + k);
+    for (const k of Object.keys(cat.surfaces.tools)) put(cat.surfaces.tools[k], 't:' + k);
+    fs.writeFileSync(path.join(__dirname, '..', 'features.json'), stringify(cat));
+  }
+  console.log(`features: ${n} assertions, bad ${bad + unknown.length}; of ${ids.length} catalog entries ${proved} proved, ${any} at least reached (${ids.length - any} not reached)${cov ? '' : '; components reached are counted with --reach (about 11 min)'}`);
   process.exit(bad + unknown.length ? 1 : 0);
 }
 main();
