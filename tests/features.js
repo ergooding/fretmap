@@ -775,6 +775,70 @@ S.check('a question about why or how is answered, not turned into a session; ask
     ok(!P.in(`tuJustAsking(${JSON.stringify(t)})`), `“${t}” is not just a question`);
 });
 
+// ---- batch 7: every action. Each screen below is set up on a fresh pinned page; every control on it that carries an
+// action (data-act, data-sa, data-tu …) is clicked in turn, from the same screen each time, and must not throw, must leave the
+// app drawn (the tab bar and the panel), and must not reach the network. An action is covered once some screen reaches it.
+const ACT_ATTRS = ['act', 'sa', 'tu', 'mode', 'fm', 'jm', 'set', 'sf', 'cp', 'cb', 'gl', 'lp', 'sg', 'how'];
+const fixBuf = f => { const b = require('fs').readFileSync(FIX + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const SCREENS = [
+  ['Explore', L => L.in("setMode('explore')")],
+  ['Explore, a chord picked', L => { L.in("setMode('explore')"); const c = L.d.querySelector('[data-act=xchord],[data-act=exchord],.ex-chord,[data-ch]'); if (c) L.click(c); }],
+  ['Quiz, Name it', L => L.in("setMode('quiz')")],
+  ['Quiz, Find it', L => { L.in("setMode('quiz')"); const b = L.d.querySelector('[data-act=quiz][data-v=find]'); if (b) L.click(b); }],
+  ['Drill, a scale line', L => { L.in("setMode('drill'); D.line='scale'; D.prog='one'; D.plan='line'; fixLine(); refresh(); render();"); }],
+  ['Drill, a strummed progression', L => { L.in("setMode('drill'); D.plan='strum'; D.prog='pop'; fixLine(); refresh(); st.seq=genSeq(); render();"); }],
+  ['Drill, after a run', L => { L.in("setMode('drill'); refresh(); render();"); L.click(L.d.querySelector('[data-act=play]')); L.in('clearInterval(met.timer); cancelAnimationFrame(met.raf);'); for (let i = 0; i < 1000; i++) { L.tick(20); L.in('schedule()'); L.in('met.queue.splice(0)'); } L.click(L.d.querySelector('[data-act=play]')); L.in('if(st.playing) stopMet(); render();'); }],
+  ['Drill, the highway view', L => { L.in("setMode('drill'); saved.dView='hw'; refresh(); render();"); }],
+  ['Drill, a Guitar Pro file', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); render();"); }],
+  ['Drill, a Guitar Pro file, Select on', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); st.gpSelOn=true; st.gp.sel={a:4,b:8}; render();"); }],
+  ['Exercises', L => L.in("setMode('practice')")],
+  ['Exercises, a session open', L => { L.in("setMode('practice')"); const b = L.d.querySelector('[data-act=exstart],[data-act=exgo]'); if (b) L.click(b); L.in("render()"); }],
+  ['Songs', L => L.in("setMode('songs')")],
+  ['Songs, a song open', L => { L.in("setMode('songs')"); const b = L.d.querySelector('[data-act=songnew],[data-act=newsong]'); if (b) L.click(b); }],
+  ['Glossary', L => { const b = L.d.getElementById('glossBtn'); if (b) L.click(b); }],
+  ['Tutor, no key', L => { L.in("saved.tutor=true; render();"); }],
+  ...['audio', 'sound', 'tutor', 'data', 'display'].map(sec => ['Settings › ' + sec, L => L.in(`setOpen(${JSON.stringify(sec)})`)]),
+  ['Jam', L => { const b = L.d.getElementById('jamBtn'); if (b) L.click(b); }],
+  ['Exercises, a step open in Drill', L => L.in("setMode('practice'); exGo(openRoutine(),0); render();")],
+  ['Exercises, the second step', L => L.in("setMode('practice'); exGo(openRoutine(),1); render();")],
+  ['Songs, imported files', async L => { L.in("setMode('songs')"); L.w.__fz = ['highway-demo.gp5', 'test-riff.gp4'].map(f => ({ name: f, buf: fixBuf(f) })); if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane='imp'; render();"); }],
+  ['Songs, a song with a file', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane=''; st.newSong=false; st.song=Object.keys(LOG.skills).find(k=>LOG.skills[k].kind==='song'&&!LOG.skills[k].gone); render();"); }],
+  ['Songs, the stored files', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane='files'; gpFilesLoad&&gpFilesLoad(); render();"); await wait(20); }],
+  ['Drill, a Guitar Pro file, Play along', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); if(!st.gp.sync) gpAct&&0; render();"); const b = L.d.querySelector('[data-act=gpsync]'); if (b && !L.in('!!st.gp.sync')) L.click(b); }],
+  ['Settings › data, with a sync token', L => L.in("setToken('tok-1'); setOpen('data')"), true],
+];
+const OPENERS = [['Drill, a scale line', 'bnew'], ['Drill, a strummed progression', 'cpnew'], ['Exercises', 'exedit'], ['Exercises', 'exrm'], ['Exercises', 'exnew'], ['Exercises, a step open in Drill', 'excust'], ['Exercises, a step open in Drill', 'exgoal'],
+  ['Songs, a song with a file', 'songdel'], ['Songs', 'songform'], ['Explore', 'show'], ['Drill, a strummed progression', 'pmenu']];
+for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + ']'); if (b) L.click(b); }, B[2]]); }
+const actionsOn = L => { const out = new Map(); for (const a of ACT_ATTRS) for (const el of L.d.querySelectorAll(`[data-${a}]`)) { const v = el.getAttribute('data-' + a); const k = `a:${a}:${v}`; if (!out.has(k) && el.tagName !== 'OPTION') out.set(k, [a, v]); } return out; };
+const fresh = (wide) => { const L = page({ wide, seed: 21 }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
+
+for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
+  const covers = [];
+  S.check(`every action on ${name} (${wide ? 'desktop' : 'phone'}) runs: no error, the app still drawn, nothing sent`, covers, async ok => {
+    const L = fresh(wide); await wait(30);
+    if (gh) L.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); // a GitHub that refuses: sync may be tried, nothing else
+    await setup(L); await wait(5);
+    const acts = [...actionsOn(L)];
+    ok(acts.length > 0, 'the screen has actions');
+    ok(!L.errs.length, 'setting it up throws nothing', L.errs);
+    for (const [k, [a, v]] of acts) {
+      // the same screen each time: set it up again on the page, which also undoes most of what the last click did
+      try { L.in('if(st.playing) stopMet(); if(st.gp&&st.gp.playing&&typeof gpStop==="function") gpStop(); if(st.setOn) setClose(true);'); await setup(L); } catch (e) { }
+      const el = [...L.d.querySelectorAll(`[data-${a}]`)].find(x => x.getAttribute('data-' + a) === v && x.tagName !== 'OPTION');
+      if (!el) continue; // the last click moved on (a tab, a pop-up): reached on its own screen if anywhere
+      const e0 = L.errs.length, n0 = L.net.length;
+      try { L.click(el); L.tick(50); await wait(1); } catch (e) { L.errs.push(String(e && e.stack || e)); }
+      const errs = L.errs.slice(e0);
+      ok(!errs.length, `${k}: no error`, errs.join(' | ').slice(0, 300));
+      ok(L.d.getElementById('modes') && L.d.getElementById('panel'), `${k}: the app is still drawn`);
+      ok(L.net.slice(n0).every(r => gh && r.url.startsWith('https://api.github.com/')), `${k}: nothing sent${gh ? ' but to GitHub' : ''}`, L.net.slice(n0).map(r => r.url));
+      if (!errs.length) covers.push(k);
+    }
+    L.in('if(st.playing) stopMet();'); await wait(50); L.close(); // let the page's own promises settle before closing it
+  });
+}
+
 async function main() {
   P = page();
   await wait(200);
