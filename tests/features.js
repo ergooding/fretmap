@@ -189,6 +189,36 @@ S.check('Explore: the neck shows every note of the scale and nothing else, each 
   P.in("saved.labels='iv'"); pick('selFam', 'major'); pick('selKey', 0);
 });
 
+S.check('every chord name the Drill shows reads back (parseChord) as the same notes, double sharps and flats and +maj7 included', ['c:parseChord', 'c:parseChords', 'p:CHORD_SUF', 'p:QUAL'], ok => {
+  // more textbook symbols than SUFFIX: the rest of what QUAL can name
+  const MORE = { '7♭5': [0, 4, 6, 10], 'maj7♭5': [0, 4, 6, 11], '°(maj7)': [0, 3, 6, 11], '+7': [0, 4, 8, 10], 'sus4': [0, 5, 7], 'sus2': [0, 2, 7], '6': [0, 4, 7, 9], 'm6': [0, 3, 7, 9] };
+  const read = name => { const m = /^([A-G][♯♭]*)(.*)$/.exec(name), rel = SUFFIX[m[2]] || MORE[m[2]]; return rel && { root: pcOf(m[1]), pcs: rel.map(r => (pcOf(m[1]) + r) % 12).sort((a, b) => a - b).join() }; };
+  const back = name => P.in(`(()=>{const c=parseChord(${JSON.stringify(name)}); return c&&{root:c.root,name:c.name,pcs:c.rel.map(r=>(c.root+r)%12).sort((a,b)=>a-b).join()};})()`);
+  for (const sev of [false, true]) {
+    P.in(`D.sev=${sev}`);
+    for (const M of allModes().filter(m => m.n === 7)) for (let k = 0; k < 12; k++) {
+      setFocus(k, M.fam, M.mode);
+      for (const c of P.in('cur.chords')) {
+        const want = read(c.name), got = back(c.name), where = `${M.name} in ${P.in('keyName()')}: ${c.name}`;
+        ok(want, where + ': a textbook reading');
+        ok(got && want && got.root === want.root && got.pcs === want.pcs && got.name === c.name, where + ': reads back', got);
+      }
+    }
+  }
+  P.in('D.sev=true');
+  // every QUAL name on roots with single and double accidentals, as typed (## and bb too)
+  const quals = Object.values(P.in('QUAL'));
+  for (const L of 'CDEFGAB') for (const a of ['', '♯', '♭', '♯♯', '♭♭']) for (const q of quals) {
+    const name = L + a + q, want = read(name);
+    for (const typed of [name, L + a.replace(/♯/g, '#').replace(/♭/g, 'b') + q]) {
+      const got = back(typed);
+      ok(want && got && got.root === want.root && got.pcs === want.pcs && got.name === name, `${typed} reads as ${name}`, got);
+    }
+    const slash = back(name + '/' + L + a);
+    ok(slash && slash.name === name, `${name}/${L + a}: a bass on the root is the plain chord`, slash);
+  }
+});
+
 // ---- batch 2: drill lines and voicings
 const LINE_P = ['updown', 'thirds', 'g3', 'g4', 'strings'], TONE_P = ['arp', 'enclose', 'walk'];
 function drillSet(o) { P.in(Object.entries(o).map(([k, v]) => `D.${k}=${JSON.stringify(v)};`).join('') + 'fixLine(); refresh();'); }

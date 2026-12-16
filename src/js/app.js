@@ -142,7 +142,8 @@ const CHORD_SUF={'':[0,4,7],'maj':[0,4,7],'M':[0,4,7],'m':[0,3,7],'min':[0,3,7],
  'dim7':[0,3,6,9],'°7':[0,3,6,9],'o7':[0,3,6,9],'m7♭5':[0,3,6,10],'ø':[0,3,6,10],'ø7':[0,3,6,10],'aug':[0,4,8],'+':[0,4,8],
  '+7':[0,4,8,10],'add11':[0,4,5,7],'69':[0,2,4,7,9],'m(add9)':[0,2,3,7],
  'madd11':[0,3,5,7],'m(add11)':[0,3,5,7],'m7add11':[0,3,5,7,10],'m7(add11)':[0,3,5,7,10],'m11':[0,2,3,5,7,10],'11':[0,2,4,5,7,10],
- '6sus2':[0,2,7,9],'7sus2':[0,2,7,10],'maj7sus2':[0,2,7,11],'maj7add11':[0,4,5,7,11]};
+ '6sus2':[0,2,7,9],'7sus2':[0,2,7,10],'maj7sus2':[0,2,7,11],'maj7add11':[0,4,5,7,11],
+ '+maj7':[0,4,8,11],'7♭5':[0,4,6,10],'maj7♭5':[0,4,6,11],'°(maj7)':[0,3,6,11]}; // every name QUAL gives a chord reads back
 const LETTER={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 // ---------- spelling ----------
 // A note's name depends on its key: each scale uses every letter once, so E major has G♯ (not A♭) and D♭ major has G♭.
@@ -199,9 +200,9 @@ function chordSpell(c){ // each note of a chord with its name and degree, spelle
   });
 }
 function parseChord(t){
-  const m=/^([A-Ga-g])([#♯b♭]?)([^/]*)(?:\/([A-Ga-g])([#♯b♭]?))?$/.exec(String(t).trim()); if(!m) return null;
+  const m=/^([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?)([^/]*)(?:\/([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?))?$/.exec(String(t).trim()); if(!m) return null; // a double sharp or flat too (F♯♯° in G♯ harmonic minor)
   const suf=m[3].replace(/b(?=5)/,'♭').replace(/#(?=5)/,'♯'), rel=CHORD_SUF[suf]; if(!rel) return null;
-  const note=(l,a)=>(LETTER[l.toUpperCase()]+(/[#♯]/.test(a)?1:/[b♭]/.test(a)?-1:0)+12)%12, acc=a=>a?(/[#♯]/.test(a)?'♯':'♭'):'';
+  const note=(l,a)=>(LETTER[l.toUpperCase()]+(/[#♯]/.test(a)?a.length:/[b♭]/.test(a)?-a.length:0)+24)%12, acc=a=>a?(/[#♯]/.test(a)?'♯':'♭').repeat(a.length):'';
   const root=note(m[1],m[2]), name=m[1].toUpperCase()+acc(m[2])+suf;
   if(!m[4]||note(m[4],m[5])===root) return {root,rel,name};
   return {root,rel,name:`${name}/${m[4].toUpperCase()}${acc(m[5])}`,bass:note(m[4],m[5])}; // a slash chord: the note after the slash is the lowest
