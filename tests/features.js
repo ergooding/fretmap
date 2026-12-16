@@ -843,6 +843,7 @@ const OPENERS = [['Drill, a scale line', 'bnew'], ['Drill, a strummed progressio
   ['Songs, a song with a file', 'songdel'], ['Songs', 'songform'], ['Explore', 'show'], ['Drill, a strummed progression', 'pmenu']];
 OPENERS.push(['Tutor, a proposal shown', 'edit'], ['Tutor, a proposal shown', 'accept']);
 for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + '],[data-tu=' + act + ']'); if (b) L.click(b); }, B[2]]); }
+const HARVEST = {}; // every saved setting the sweep left behind, for the reload check below
 const actionsOn = L => { const out = new Map(); for (const a of ACT_ATTRS) for (const el of L.d.querySelectorAll(`[data-${a}]`)) { const v = el.getAttribute('data-' + a); const k = `a:${a}:${v}`; if (!out.has(k) && el.tagName !== 'OPTION') out.set(k, [a, v]); } return out; };
 const fresh = (wide) => { const L = page({ wide, seed: 21 }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
 
@@ -872,13 +873,40 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
       try { L.in('if(st.playing) stopMet(); if(st.gp&&st.gp.playing&&typeof gpStop==="function") gpStop(); if(st.setOn) setClose(true);'); await setup(L); } catch (e) { }
       await tryOne(L, k, a, v, false);
     }
-    L.in('if(st.playing) stopMet();'); await wait(50); L.close();
+    L.in('if(st.playing) stopMet(); save();'); Object.assign(HARVEST, JSON.parse(L.w.localStorage.getItem('fret-iv-v1') || '{}')); await wait(50); L.close();
     for (const [k, [a, v]] of missed) { // what an earlier click hid: a fresh page, the screen, the one click
       const M = fresh(wide); await wait(30); if (gh) M.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); await setup(M); await wait(5);
       await tryOne(M, k, a, v, true); M.in('if(st.playing) stopMet();'); await wait(50); M.close();
     } // let the page's own promises settle before closing it
   });
 }
+
+const SAVED_COVERS = [];
+S.check('every saved setting the screens above leave behind is read back as it was after a reload, in both layouts, and saving again changes nothing', SAVED_COVERS, async ok => {
+  ok(Object.keys(HARVEST).length > 20, 'the sweep left many settings', Object.keys(HARVEST).length);
+  // the settings no screen above writes (an audio input, the tutor's width, a song's part…): values of the shape the code writes
+  Object.assign(HARVEST, { exlab: 'notes', fcFr: [null, 3, 2, 0, 1, 0], gpAcc: 'roots', gpBackVol: 40, gpSpot: 70, lkTri: true, lkTstr: 'dgb', lsCap: 500,
+    lsCh: 'R', lsChs: { Interface: 'R' }, lsGain: { Interface: 12 }, lsIn: { id: 'dev1', label: 'Interface' }, lsLat: { Interface: { ms: 14, sd: 1.5, n: 16, offs: [13, 14, 15], at: 1 } },
+    lsMix: 40, lsRec: false, spart: { 'song:x': 1 }, tuW: 420 });
+  const keys = Object.keys(HARVEST);
+  for (const wide of [true, false]) {
+    const L = page({ wide, seed: 3, store: HARVEST }); await wait(60);
+    const got = L.in('JSON.parse(JSON.stringify(saved))');
+    for (const k of keys) {
+      const a = JSON.stringify(HARVEST[k]), b = JSON.stringify(got[k]);
+      ok(a === b, `saved.${k} survives a reload (${wide ? 'desktop' : 'phone'})`, a === b ? '' : { saved: a.slice(0, 160), read: (b || '').slice(0, 160) });
+    }
+    L.in('save()'); const again = JSON.parse(L.w.localStorage.getItem('fret-iv-v1'));
+    ok(keys.every(k => JSON.stringify(again[k]) === JSON.stringify(got[k])), 'saving again keeps every value', keys.filter(k => JSON.stringify(again[k]) !== JSON.stringify(got[k])));
+    ok(!L.errs.length, 'boots without errors', L.errs);
+    await wait(30); L.close();
+  }
+  // Add 7ths in Explore's lock row is Drill's 7ths switch: not a setting of its own, never stored apart
+  { const L = page({ seed: 4 }); await wait(60); L.in('saved.lkSev=true;'); ok(L.in('D.sev') === true && !('lkSev' in JSON.parse(JSON.stringify(L.in('saved')))), 'lkSev is D.sev, not stored apart');
+    L.in('save()'); const L2 = page({ seed: 4, raw: { 'fret-iv-v1': L.w.localStorage.getItem('fret-iv-v1') } }); await wait(60);
+    ok(L2.in('saved.lkSev') === true, 'and comes back with Drill\'s setting'); await wait(30); L.close(); L2.close(); }
+  keys.forEach(k => SAVED_COVERS.push('s:' + k)); SAVED_COVERS.push('s:lkSev');
+});
 
 async function main() {
   P = page();
