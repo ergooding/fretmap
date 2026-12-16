@@ -189,6 +189,101 @@ S.check('Explore: the neck shows every note of the scale and nothing else, each 
   P.in("saved.labels='iv'"); pick('selFam', 'major'); pick('selKey', 0);
 });
 
+// ---- batch 2: drill lines and voicings
+const LINE_P = ['updown', 'thirds', 'g3', 'g4', 'strings'], TONE_P = ['arp', 'enclose', 'walk'];
+function drillSet(o) { P.in(Object.entries(o).map(([k, v]) => `D.${k}=${JSON.stringify(v)};`).join('') + 'fixLine(); refresh();'); }
+const seqNotes = () => P.in('genSeq()');
+
+S.check('scale and chord-tone drills: every note in the scale (or the chord), starting and ending on the root, inside the position, in every key, mode, pattern and position', ['c:genSeq', 'c:genLine', 'c:genRaw', 'c:fixLine', 'c:climbNotes', 'c:isLinePlan', 'p:LINE_PATS', 'p:TONE_PATS', 'p:DRILL_DEF'], ok => {
+  const open = P.in('MIDI');
+  for (const M of allModes().filter(m => m.fam !== 'chrom')) {
+    const truth = MODE_TRUTH[M.name];
+    for (let k = 0; k < 12; k++) {
+      setFocus(k, M.fam, M.mode);
+      const pos = P.in('cur.pos').map(p => p.lo).concat([-1]);
+      for (const plan of ['line', 'tones']) for (const pattern of plan === 'line' ? LINE_P : TONE_P) for (const lo of pos) {
+        drillSet({ plan, prog: 'one', pattern, sub: 2, pad: false, resolve: 'key', where: 'focus', chord: 0 });
+        P.in(`F.pos=${lo}; refresh();`);
+        const seq = seqNotes(), notes = seq.filter(n => !n.rest && !n.chord);
+        const where = `${M.name} in ${P.in('keyName()')}, ${pattern}, ${lo < 0 ? 'whole neck' : 'frets ' + lo}`;
+        const chordPcs = new Set(P.in('[...cur.chordPcs]'));
+        ok(P.in('D.line') === 'scale', where + ': a line, not a progression');
+        ok(notes.length > 0, where + ': notes');
+        if (!notes.length) continue;
+        ok(notes.every(n => n.m === open[n.s] + n.f && truth.includes(((open[n.s] + n.f) % 12 - k + 120) % 12)), where + ': every note in the scale');
+        const ends = [notes[0], notes[notes.length - 1]].map(n => (open[n.s] + n.f) % 12);
+        ok(ends.every(p => p === k), where + ': starts and ends on the root', ends);
+        ok(seq.length % (4 * 2) === 0, where + ': fills whole bars', seq.length);
+        if (lo >= 0) { const hi = lo + 4; ok(notes.every(n => n.f >= lo - 1 && n.f <= hi + 1), where + ': inside the position'); }
+        if (pattern === 'arp') ok(notes.every(n => chordPcs.has((open[n.s] + n.f) % 12)), where + ': arpeggio = chord tones only');
+        if (pattern === 'updown' && lo >= 0) {
+          const box = P.in('boxNotes()'), ms = box.map(n => n.m), top = Math.max(...notes.map(n => n.m)), bot = Math.min(...notes.map(n => n.m));
+          ok(top === Math.max(...ms) && bot === Math.min(...ms), where + ': runs from the bottom of the box to the top');
+          ok(notes.every((n, i) => !i || Math.abs(ms.indexOf(n.m) - ms.indexOf(notes[i - 1].m)) === 1), where + ': one scale step at a time');
+        }
+        if (pattern === 'thirds' && lo >= 0) {
+          const ms = P.in('boxNotes()').map(n => n.m), body = notes.filter((n, i) => i % 1 === 0);
+          ok(body.some((n, i) => i && Math.abs(ms.indexOf(n.m) - ms.indexOf(body[i - 1].m)) === 2), where + ': skips a scale note (thirds)');
+        }
+      }
+    }
+  }
+  drillSet({ plan: 'line', pattern: 'updown' }); P.in('F.pos=-1; refresh();');
+});
+
+S.check('drill subdivisions and the chord on beat 1: every bar is whole, and with the chord on each bar opens with it', ['c:genSeq', 'p:SUBS', 's:drill'], ok => {
+  setFocus(0, 'major', 0); P.in('F.pos=0; refresh();');
+  for (const sub of [1, 2, 3, 4]) for (const pad of [false, true]) for (const pattern of LINE_P) {
+    drillSet({ plan: 'line', prog: 'one', pattern, sub, pad });
+    const seq = seqNotes(), bar = 4 * sub, where = `${pattern}, ${sub} a beat, chord ${pad}`;
+    ok(seq.length && seq.length % bar === 0, where + ': whole bars', seq.length);
+    if (pad) for (let b = 0; b < seq.length; b += bar) ok(seq[b].chord && seq.slice(b + 1, b + bar).every(n => !n.chord), where + ': bar ' + (b / bar + 1) + ' opens with the chord, once');
+    else ok(seq.every(n => !n.chord), where + ': no chord without the chord row');
+  }
+  drillSet({ sub: 2, pad: false, pattern: 'updown' }); P.in('F.pos=-1; refresh();');
+});
+
+S.check('resolve to the chord: lines over any chord of the key start and end on that chord\'s root', ['c:genLine', 's:drill'], ok => {
+  const open = P.in('MIDI');
+  for (let k = 0; k < 12; k++) for (let ch = 0; ch < 7; ch++) {
+    setFocus(k, 'major', 0); P.in(`F.pos=${P.in('cur.pos')[0].lo};`);
+    drillSet({ plan: 'line', prog: 'one', pattern: 'updown', sub: 2, pad: false, resolve: 'chord', chord: ch });
+    const root = P.in('cur.chord.root'), notes = seqNotes().filter(n => !n.rest && !n.chord);
+    ok(root === (k + MODE_TRUTH['Ionian (major)'][ch]) % 12, `key ${k} chord ${ch + 1}: the chord's root`);
+    ok([notes[0], notes[notes.length - 1]].every(n => (open[n.s] + n.f) % 12 === root), `key ${k} chord ${ch + 1}: starts and ends on ${P.in('noteName(cur.chord.root)')}`);
+  }
+  drillSet({ resolve: 'key', chord: 0 }); P.in('F.pos=-1; refresh();');
+});
+
+S.check('voicings: every chord of every key and 7-note mode, in every position, plays exactly its notes with the root in the bass, inside the box, playable', ['c:findVoicing', 'c:neckVoicing', 'c:fingering', 'c:chordBox', 'p:SHAPES'], ok => {
+  const open = P.in('MIDI');
+  for (const M of allModes().filter(m => m.n === 7)) for (let k = 0; k < 12; k++) {
+    setFocus(k, M.fam, M.mode);
+    const pos = P.in('cur.pos').map(p => p.lo).concat([-1]);
+    for (const sev of [false, true]) for (let ch = 0; ch < 7; ch++) for (const lo of pos) {
+      P.in(`D.sev=${sev}; D.chord=${ch}; F.pos=${lo}; refresh();`);
+      const v = P.in('cur.voicing'), c = P.in('cur.chord');
+      const where = `${M.name} in ${P.in('keyName()')}, ${c.name}${lo < 0 ? ' whole neck' : ' frets ' + lo}`;
+      if (!v || !v.frets) { ok(false, where + ': a voicing'); continue; }
+      const played = v.frets.map((f, s) => f == null ? null : open[s] + f).filter(x => x != null);
+      const pcs = new Set(played.map(m => m % 12)), want = new Set(c.tones.map(t => (k + t) % 12));
+      ok([...pcs].every(p => want.has(p)), where + ': only chord notes', v.frets.join(' '));
+      const fifth = (c.root + 7) % 12;
+      ok([...want].every(p => pcs.has(p) || (p === fifth && want.size > 3)), where + ': every chord note (the 5th may go in a 7th chord)', v.frets.join(' '));
+      ok(Math.min(...played) % 12 === c.root, where + ': root in the bass', v.frets.join(' '));
+      ok(played.length >= 3, where + ': at least three strings', v.frets.join(' '));
+      const fr = v.frets.filter(f => f != null && f > 0);
+      ok(!fr.length || Math.max(...fr) - Math.min(...fr) <= 4, where + ': a span the hand can hold', v.frets.join(' '));
+      if (lo >= 0) ok(fr.every(f => f >= lo - 1 && f <= lo + 5), where + ': inside the box', v.frets.join(' '));
+      const fg = P.in(`fingering(${JSON.stringify(v.frets)})`);
+      const fingers = new Set(fg.fing.filter(f => f > 0));
+      ok(fg.fing.every((f, s) => (v.frets[s] == null) === (f == null) && (v.frets[s] === 0) === (f === 0)), where + ': a finger for each fretted string', fg.fing.join(' '));
+      ok(fingers.size <= 4, where + ': four fingers at most', fg.fing.join(' '));
+    }
+  }
+  P.in('D.sev=true; D.chord=0; F.pos=-1; refresh();');
+});
+
 async function main() {
   P = page();
   await wait(200);
