@@ -1,0 +1,29 @@
+// data, checked here (every choice is one the builder offers; every note, interval and chord it claims is recomputed)
+// before you see it, and nothing is saved until you press Accept.
+const TU_KEY='fret-claude-key', TU_USE='fret-claude-usage', TU_URL='https://api.anthropic.com/v1/messages';
+const TU_MODELS=[['claude-opus-5-5','Claude Opus 5.5','best answers, about 4–7¢ a message'],['claude-sonnet-5-5','Claude Sonnet 5.5','about 2–4¢ a message']];
+const TU_PRICE={'claude-opus-5-5':[4,20,0.2],'claude-sonnet-5-5':[2,10,0.1]}; // $ per million tokens: in, out, cache read. A cache write costs 2× in for an hour's cache, 1.25× for 5 minutes
+const tuEl=document.getElementById('tutor');
+const tuKey=()=>{try{return localStorage.getItem(TU_KEY)||'';}catch(e){return '';}};
+const tuModel=()=>TU_MODELS.some(m=>m[0]===saved.tuModel)?saved.tuModel:TU_MODELS[0][0];
+if(saved.fold.tuctx===undefined) saved.fold.tuctx=true; if(saved.fold.tuhist===undefined) saved.fold.tuhist=true; // the explainer starts folded, as the others do
+st.tu={cid:rid('c'),turn:0,calls:0,t0:now(),view:'chat',msgs:[],api:[],busy:false,pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,noFb:false};
+function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'), m=dayKey(now()).slice(0,7); return u&&u.month===m?{cr:0,cw:0,inp:0,out:0,...u}:{month:m,n:0,usd:0,cr:0,cw:0,inp:0,out:0};}catch(e){return {month:'',n:0,usd:0,cr:0,cw:0,inp:0,out:0};}}
+function tuAddUsage(u){
+  // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
+  // what's new this turn is written to the cache for an hour, at twice the input price, so the next message reads it
+  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
+  const w1=c.ephemeral_1h_input_tokens??(c.ephemeral_5m_input_tokens==null?u.cache_creation_input_tokens||0:0), w5=c.ephemeral_5m_input_tokens||0;
+  const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
+  L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;
+  o.n++; o.usd+=L.usd; o.cr+=L.cr; o.cw+=L.cw; o.inp+=L.inp; o.out+=L.out; st.tu.last=L;
+  try{localStorage.setItem(TU_USE,JSON.stringify(o));}catch(e){}
+}
+const tuNum=n=>Math.round(n).toLocaleString('en-US');
+const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
+
+// ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
+function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
+const tuNoteOk=n=>Array.isArray(n)&&n.length===2&&Number.isInteger(n[0])&&n[0]>=1&&n[0]<=6&&Number.isInteger(n[1])&&n[1]>=0&&n[1]<=24;
+const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
+function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;

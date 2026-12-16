@@ -1,0 +1,63 @@
+  return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
+const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
+// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply);
+// "Shape: " lines are drawn as chord diagrams and "View: " lines become page links
+const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+// a "Shape:" line: frets low E to high e, an optional bar and a caption. fretmap draws it only if it checks out: playable
+// (four frets, four fingers), named from its notes, and, with a bar, every fretted note is one the open track plays there
+// the six frets in a Shape line, wherever they sit: "x-x-11-10-9-x", "x 0 2 2 1 0" or "x02210" (two-digit frets need
+// separators). Nothing is guessed: no pattern, an all-x placeholder, two patterns or a run of more than six values is refused
+function tuFindFrets(spec){
+  const T='(?<![A-Za-z0-9])(?:[xX]|\\d{1,2})(?![A-Za-z0-9])', runs=[...spec.matchAll(new RegExp(`${T}(?:(?:\\s*-\\s*|\\s+)${T})+`,'g'))].map(m=>m[0]);
+  const cand=[];
+  for(const r of runs){ const n=r.split(/\s*-\s*|\s+/).length; if(n>6) return {why:`“${r}” has ${n} values, not six`}; if(n===6) cand.push(r); }
+  for(const m of spec.matchAll(/(?<![A-Za-z0-9-])[xX0-9]{6}(?![A-Za-z0-9-])/g)) cand.push(m[0]);
+  const ph=cand.filter(c=>/^[xX\s-]+$/.test(c)), real=cand.filter(c=>!ph.includes(c));
+  if(ph.length&&!real.length) return {why:'the frets were all x, a placeholder', rest:spec.replace(ph[0],'')};
+  const frs=[...new Map(real.map(c=>{const fr=parseFrets(c); return fr?[fretText(fr),{c,fr}]:null;}).filter(Boolean)).values()];
+  if(!frs.length) return {why:`the line has no six frets (${tunLH()})`};
+  if(frs.length>1) return {why:`the line has more than one set of frets (${frs.map(x=>x.c).join(' and ')})`};
+  return {fr:frs[0].fr,rest:spec.replace(frs[0].c,'')};
+}
+function tuShape(spec){
+  const F=tuFindFrets(spec), parts=(F.rest==null?spec:F.rest).split('|').map(x=>x.trim()).filter(Boolean), isBar=x=>/^bar\s+\d+$/i.test(x);
+  const bar=+((parts.find(isBar)||'').replace(/\D/g,''))||0, cap=parts.filter(x=>!isBar(x)).join(' · ').replace(/^[\s,.;:–—-]+/,'');
+  if(!F.fr) return {errs:[F.why],cap,quiet:true};
+  const fr=F.fr, errs=[];
+  const fz=fr.filter(f=>f!=null&&f>0), FG=fingering(fr), used=FG?new Set(FG.fing.filter(n=>n>0)).size:0;
+  if(fr.filter(f=>f!=null).length<2) errs.push('it plays fewer than two strings');
+  if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) errs.push(`it spans frets ${Math.min(...fz)}–${Math.max(...fz)}, more than one hand position`);
+  if(!FG||used>4) errs.push('it needs more than four fingers');
+  if(bar&&gpOn()&&!st.gp.off){ const tr=gpTr(); if(bar>st.gp.song.bars.length) errs.push(`the song has no bar ${bar}`);
+    else{ const have=new Set(tr.beats.filter(b=>b.bar===bar-1).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`)));
+      const miss=fr.map((f,i)=>f==null?null:`${6-i},${f}`).filter(x=>x&&!have.has(x)&&!x.endsWith(',0')); if(miss.length) errs.push(`bar ${bar} on ${tr.name||'this track'} doesn’t play ${miss.map(x=>`{${x}}`).join(', ')}`); } }
+  if(errs.length) return {errs};
+  const name=tuChordName(fr), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
+  return {fr,bar,cap,name,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
+}
+function tuShapeHTML(spec){ const k=tuShape(spec);
+  if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Shape not drawn: ${esc(k.errs.join('; '))}.</p>`;
+  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
+function tuParas(t,live){
+  const out=[]; let list=null, para=[], offer='';
+  const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
+  for(const raw of String(t||'').split('\n')){ const l=raw.trim(); let m;
+    if(!l){endP(); endL(); continue;}
+    if((m=/^offer:\s*(.+)$/i.exec(l))){endP(); endL(); offer=m[1]; continue;}
+    if((m=/^note:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(`<p class="hint tu-note" data-tip="Kept in your tutor history on this computer, so later conversations can find it.">Remembered: ${tuInl(m[1])}</p>`); continue;}
+    if((m=/^shape:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuShapeHTML(m[1])); continue;}
+    if((m=/^view:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuPgHTML(m[1])); continue;}
+    if((m=/^staff:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuStaffHTML(m[1])); continue;}
+    if((m=/^(?:[-•*])\s+(.+)$/.exec(l))||(m=/^\d+[.)]\s+(.+)$/.exec(l))){ const tag=/^\d/.test(l)?'ol':'ul'; endP(); if(list&&list.tag!==tag) endL(); if(!list) list={tag,items:[]}; list.items.push(m[1]); continue;}
+    endL(); para.push(l);
+  }
+  endP(); endL();
+  if(offer) out.push(`<div class="tu-offer"><span class="lab">Suggested session</span><p>${tuInl(offer)}</p>${live?'<button class="btn primary" data-tu="offer" data-tip="Ask the tutor to put this session together. You still see it before anything is saved.">Set it up</button>':''}</div>`);
+  return out.join('');
+}
+
+// ---- notation and tab in a reply (Evan, 2026-12-14: the tutor can write out the staff and tab in chat). A reply line
+// "Staff: {json} | caption" is drawn with the highway's own notation and tab (gpSheetModel, gpSheetDraw: note values, beams,
+// ties, the count under every note, tuning letters, chord names) as pictures in the reply. The bars use the tab exercise's beat
+// text (tabParse checks it: playable frets, one note a string, a hold-able span, every bar adding up to its time signature).
+// fretmap spells the notes itself in the line's key (or the page's), and refuses a line whose "notes" or "degrees" claim
