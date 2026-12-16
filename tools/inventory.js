@@ -94,7 +94,8 @@ function extract() {
   // sections: "// ---------- name ----------" (major) and "// ---- name" (sub)
   const heads = comments.filter(c => c.type === 'Line' && /^ -{4,} /.test(c.value)).map(c => {
     const major = /^ -{10}/.test(c.value);
-    const name = c.value.replace(/^ -+ /, '').replace(/ -+\s*$/, '').replace(/:.*$/, '').trim();
+    // the header's own words, without its dates, mockup links and notes in brackets or after a colon
+    const name = c.value.replace(/^ -+ /, '').replace(/ -+\s*$/, '').replace(/ \(.*$/, '').replace(/[:.] .*$/, '').replace(/[,:.]$/, '').trim();
     return { at: c.start, major, name };
   });
   let maj = '(start)';

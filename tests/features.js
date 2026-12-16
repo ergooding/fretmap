@@ -1,0 +1,209 @@
+// Deterministic feature checks (plan: https://claude.ai/artifact/GzjYZqjfEbzfmF71mvNdr9). Each check proves one part's
+// rules over its whole parameter space against an independent calculation written here, or drives the real controls
+// on a pinned page (tests/env.js). Each names the catalog entries it covers (features.json); the run prints how many
+// entries have a check, and `node tests/features.js --gaps` lists those that don't yet.
+const fs = require('fs');
+const path = require('path');
+const { page, suite } = require('./env.js');
+const S = suite('features');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---- independent music theory: written out from textbook definitions, not from the app's tables
+const LETTERS = 'CDEFGAB', NAT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const pcOf = name => { const m = /^([A-G])([♯♭]*)/.exec(name); return (NAT[m[1]] + [...m[2]].reduce((a, c) => a + (c === '♯' ? 1 : -1), 0) + 24) % 12; };
+const MODE_TRUTH = { // semitones above the tonic, by the mode's name
+  'Ionian (major)': [0, 2, 4, 5, 7, 9, 11], 'Dorian': [0, 2, 3, 5, 7, 9, 10], 'Phrygian': [0, 1, 3, 5, 7, 8, 10], 'Lydian': [0, 2, 4, 6, 7, 9, 11],
+  'Mixolydian': [0, 2, 4, 5, 7, 9, 10], 'Aeolian (natural minor)': [0, 2, 3, 5, 7, 8, 10], 'Locrian': [0, 1, 3, 5, 6, 8, 10],
+  'Major pentatonic': [0, 2, 4, 7, 9], 'Minor pentatonic': [0, 3, 5, 7, 10], 'Suspended': [0, 2, 5, 7, 10],
+  'Blues minor (Man Gong)': [0, 3, 5, 8, 10], 'Blues major (Ritusen)': [0, 2, 5, 7, 9],
+  'Minor blues': [0, 3, 5, 6, 7, 10], 'Major blues': [0, 2, 3, 4, 7, 9],
+  'Harmonic minor': [0, 2, 3, 5, 7, 8, 11], 'Locrian ♮6': [0, 1, 3, 5, 6, 9, 10], 'Ionian ♯5': [0, 2, 4, 5, 8, 9, 11], 'Dorian ♯4': [0, 2, 3, 6, 7, 9, 10],
+  'Phrygian dominant': [0, 1, 4, 5, 7, 8, 10], 'Lydian ♯2': [0, 3, 4, 6, 7, 9, 11], 'Super Locrian ♭♭7': [0, 1, 3, 4, 6, 8, 9],
+  'Melodic minor': [0, 2, 3, 5, 7, 9, 11], 'Dorian ♭2': [0, 1, 3, 5, 7, 9, 10], 'Lydian augmented': [0, 2, 4, 6, 8, 9, 11], 'Lydian dominant': [0, 2, 4, 6, 7, 9, 10],
+  'Mixolydian ♭6': [0, 2, 4, 5, 7, 8, 10], 'Locrian ♮2': [0, 2, 3, 5, 6, 8, 10], 'Altered': [0, 1, 3, 4, 6, 8, 10],
+  'Chromatic': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+};
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const accs = n => n > 0 ? '♯'.repeat(n) : '♭'.repeat(-n);
+const degLabel = (steps, i) => i === 0 ? 'R' : accs(((steps[i] - MAJOR[i] + 18) % 12) - 6) + (i + 1);
+const TRIAD = { '4,7': 'maj', '3,7': 'min', '3,6': 'dim', '4,8': 'aug' };
+// chord symbols as textbooks write them: semitones above the root
+const SUFFIX = { '': [0, 4, 7], 'm': [0, 3, 7], '°': [0, 3, 6], '+': [0, 4, 8], '7': [0, 4, 7, 10], 'maj7': [0, 4, 7, 11], 'm7': [0, 3, 7, 10],
+  'm7♭5': [0, 3, 6, 10], 'm(maj7)': [0, 3, 7, 11], '+maj7': [0, 4, 8, 11], '°7': [0, 3, 6, 9] };
+
+// Every family and mode, in the app's own list (the app's table gives the names; the truth above gives the notes)
+let P; // one pinned page for the component checks
+async function setFocus(key, fam, mode) { P.in(`F.key=${key}; F.fam=${JSON.stringify(fam)}; F.mode=${mode}; refresh();`); }
+function allModes() { const out = []; for (const [fam, f] of Object.entries(P.in('FAMS'))) f.modes.forEach((m, i) => out.push({ fam, mode: i, name: m[0], n: f.steps.length })); return out; }
+
+S.check('every scale and mode has the notes its name says, in every key', ['c:scaleSet', 'c:refresh', 'c:modeName', 'c:steps7', 'p:FAMS'], ok => {
+  for (const M of allModes()) {
+    const truth = MODE_TRUTH[M.name];
+    ok(truth, 'an independent truth for ' + M.name);
+    if (!truth) continue;
+    for (let k = 0; k < 12; k++) {
+      setFocus(k, M.fam, M.mode);
+      const got = P.in('[...cur.set].sort((a,b)=>a-b).join()');
+      ok(got === truth.join(), `${M.name} in key ${k}: scale`, got);
+      ok(P.in('modeName()') === M.name, `${M.name}: modeName`);
+      if (M.n === 7) ok(P.in(`steps7(${JSON.stringify(M.fam)},${M.mode}).join()`) === truth.join(), `${M.name}: steps7`);
+    }
+  }
+});
+
+S.check('every 7-note mode is spelled with each letter once, in every key', ['c:noteName', 'c:keyName', 'c:speller', 'c:spellIn', 'c:tonicLetter', 'c:nm', 'c:accOf', 'c:parentMinor', 'p:NOTES'], ok => {
+  for (const M of allModes().filter(m => m.n === 7)) {
+    const truth = MODE_TRUTH[M.name];
+    for (let k = 0; k < 12; k++) {
+      setFocus(k, M.fam, M.mode);
+      const names = truth.map(s => P.in(`noteName(${(k + s) % 12})`));
+      const where = `${M.name} on ${P.in('keyName()')}`;
+      ok(names.every((n, i) => pcOf(n) === (k + truth[i]) % 12), where + ': names sound right', names.join(' '));
+      const L = names.map(n => LETTERS.indexOf(n[0]));
+      ok(L.every((l, i) => l === (L[0] + i) % 7), where + ': letters in order, each once', names.join(' '));
+      ok(names.every(n => !/[♯♭]{3}/.test(n)), where + ': at most a double sharp or flat', names.join(' '));
+      if (M.fam === 'major') ok(!(names.some(n => n.includes('♯')) && names.some(n => n.includes('♭'))), where + ': a church mode never mixes sharps and flats', names.join(' '));
+    }
+  }
+});
+
+S.check('every degree label matches its interval in 7-note modes', ['c:lab', 'c:labIn', 'p:IV'], ok => {
+  for (const M of allModes().filter(m => m.n === 7)) {
+    const truth = MODE_TRUTH[M.name];
+    setFocus(0, M.fam, M.mode);
+    truth.forEach((s, i) => { const got = P.in(`lab(${s})[0]`); ok(got === degLabel(truth, i), `${M.name} degree ${i + 1}`, got + ' vs ' + degLabel(truth, i)); });
+  }
+});
+
+S.check('the diatonic triads and 7th chords of every 7-note mode, in every key: roots, notes, names, numerals', ['c:buildChords', 'c:qname', 'p:QUAL', 'p:ROMAN', 's:drill'], ok => {
+  for (const sev of [false, true]) {
+    P.in(`D.sev=${sev}`);
+    for (const M of allModes().filter(m => m.n === 7)) {
+      const t = MODE_TRUTH[M.name];
+      for (let k = 0; k < 12; k++) {
+        setFocus(k, M.fam, M.mode);
+        const ch = P.in('cur.chords');
+        ok(ch.length === 7, `${M.name} ${k}: seven chords`);
+        ch.forEach((c, i) => {
+          const want = [0, 2, 4].concat(sev ? [6] : []).map(j => (k + t[(i + j) % 7]) % 12);
+          const where = `${M.name} in ${P.in('keyName()')}, chord ${i + 1} ${c.name} ${c.roman}`;
+          ok(c.root === (k + t[i]) % 12, where + ': root');
+          ok(c.tones.map(x => (k + x) % 12).join() === want.join(), where + ': notes stacked in thirds');
+          // read the name with the table above (the app's parseChord takes one accidental and has no +maj7: see the findings)
+          const rm = /^([A-G][♯♭]*)(.*)$/.exec(c.name), rel = SUFFIX[rm[2]];
+          ok(rel, where + ': a chord symbol with a textbook reading');
+          const pc = rel && rel.map(r => (pcOf(rm[1]) + r) % 12).sort((a, b) => a - b).join();
+          ok(pc === [...want].sort((a, b) => a - b).join(), where + ': the name spells these notes', pc);
+          ok(pcOf(c.name) === c.root && c.name.startsWith(P.in(`noteName(${c.root})`)), where + ': named from the key\'s spelling');
+          const third = (t[(i + 2) % 7] - t[i] + 12) % 12, fifth = (t[(i + 4) % 7] - t[i] + 12) % 12;
+          const q = TRIAD[third + ',' + fifth];
+          const rn = c.roman.replace(/^[♯♭]+/, '');
+          ok(third === 4 ? /^[IV]+/.test(rn) : /^[iv]+/.test(rn), where + ': numeral case follows the 3rd');
+          ok(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i] === rn.match(/^[IVX]+/i)[0].toUpperCase(), where + ': numeral degree');
+          const a = ((t[i] - MAJOR[i] + 18) % 12) - 6;
+          ok(c.roman.startsWith(accs(a)) && !/^[♯♭]/.test(c.roman.slice(accs(a).length)), where + ': numeral accidental');
+          if (!sev && q === 'dim') ok(/°/.test(c.roman) && /dim|°/.test(c.name), where + ': diminished marked');
+          if (!sev && q === 'aug') ok(/\+/.test(c.roman) && /aug|\+/.test(c.name), where + ': augmented marked');
+        });
+      }
+    }
+  }
+  P.in('D.sev=true');
+});
+
+S.check('every chord suffix on every root spells its notes from the root letter', ['c:chordSpell', 'c:chordDeg', 'c:degSym', 'c:parseChord', 'c:letterOf', 'p:CHORD_SUF', 'p:LETTER'], ok => {
+  const sufs = P.in('Object.keys(CHORD_SUF)');
+  const roots = ['C', 'C♯', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+  for (const r of roots) for (const s of sufs) {
+    const name = r + s;
+    const sp = P.in(`(()=>{const c=parseChord(${JSON.stringify(name)}); return c?chordSpell(c):null;})()`);
+    ok(sp, name + ' parses');
+    if (!sp) continue;
+    const rel = P.in(`CHORD_SUF[${JSON.stringify(s)}]`);
+    ok(sp.map(x => x.p).join() === rel.map(x => (pcOf(r) + x) % 12).join(), name + ': notes', sp.map(x => x.name).join(' '));
+    for (const x of sp) {
+      ok(pcOf(x.name) === x.p, `${name}: ${x.name} sounds as its pitch`);
+      ok(LETTERS.indexOf(x.name[0]) === (LETTERS.indexOf(r[0]) + x.deg - 1) % 7, `${name}: ${x.name} is degree ${x.deg} by letter`);
+    }
+  }
+});
+
+S.check('the five positions of every key and mode hold the scale, low to high, inside the neck', ['c:positions', 'c:boxNotes', 'c:dset', 'c:ivOf', 'c:tunCaged', 'p:CAGED'], ok => {
+  P.in("D.where='focus'; D.line='scale'");
+  const NF = P.in('NF');
+  for (const M of allModes().filter(m => m.fam === 'major' || m.fam === 'pent' || m.fam === 'blues')) {
+    const truth = MODE_TRUTH[M.name];
+    for (let k = 0; k < 12; k++) {
+      setFocus(k, M.fam, M.mode);
+      const pos = P.in('cur.pos');
+      const where = `${M.name} in ${P.in('keyName()')}`;
+      ok(pos.length >= 5, where + ': at least five positions', pos.length);
+      ok(pos.every((p, i) => p.lo >= 0 && p.hi <= NF && p.hi - p.lo <= 5 && (!i || p.lo >= pos[i - 1].lo)), where + ': inside the neck, low to high', pos.map(p => p.lo + '-' + p.hi).join(' '));
+      for (const p of pos) {
+        P.in(`F.pos=${p.lo}; refresh();`);
+        const notes = P.in('boxNotes()'), open = P.in('MIDI');
+        const pcs = new Set(notes.map(n => (open[n.s] + n.f) % 12));
+        ok(notes.every(n => truth.includes(((open[n.s] + n.f) % 12 - k + 12) % 12)), `${where} ${p.label}: only scale notes`);
+        ok(truth.every(s => pcs.has((k + s) % 12)), `${where} ${p.label}: every scale note`);
+        ok(notes.every((n, i) => !i || n.m > notes[i - 1].m), `${where} ${p.label}: low to high, no pitch twice`);
+        ok(notes.every(n => n.f >= p.lo - 1 && n.f <= p.hi + 1), `${where} ${p.label}: inside its frets`);
+      }
+      P.in('F.pos=-1; refresh();');
+    }
+  }
+});
+
+S.check('Explore: the neck shows every note of the scale and nothing else, each labelled with its degree or name, in every key and mode', ['tab:explore', 'a:mode:explore', 'c:renderBoard', 'c:render', 'c:focusChanged', 's:labels', 's:focus'], ok => {
+  const IVN = ['R', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
+  // the focus bar's pickers, as a player changes them (Explore keeps its own degree choices in step through these)
+  const pick = (id, v) => { const el = P.d.getElementById(id); el.value = String(v); el.dispatchEvent(new P.w.Event('change', { bubbles: true })); };
+  P.click(P.d.querySelector('[data-mode=explore]'));
+  ok(P.in('st.mode') === 'explore', 'the Explore tab opens');
+  for (const labels of ['iv', 'notes']) {
+    P.in(`saved.labels=${JSON.stringify(labels)}`);
+    for (const M of allModes()) {
+      const truth = MODE_TRUTH[M.name];
+      for (let k = 0; k < 12; k++) {
+        pick('selFam', M.fam); pick('selMode', M.mode); pick('selKey', k); P.in('F.pos=-1; refresh(); render();');
+        const open = P.in('MIDI'), where = `${M.name} in ${P.in('keyName()')} (${labels})`;
+        const cells = [...P.d.querySelectorAll('#neck .cell')];
+        let missing = 0, extra = 0, wrong = [];
+        for (const c of cells) {
+          const s = +c.dataset.s, f = +c.dataset.f, pc = (open[s] + f) % 12, iv = (pc - k + 12) % 12, dot = c.querySelector('.dot');
+          const inScale = truth.includes(iv);
+          if (inScale && !dot) missing++;
+          if (!inScale && dot) extra++;
+          if (!dot || !inScale) continue;
+          const name = c.getAttribute('aria-label').split(', ').pop();
+          if (pcOf(name) !== pc) wrong.push(`${s}/${f} named ${name}`);
+          // note names follow the key's spelling (noteName, checked above); the cell's aria-label uses plain names: see the findings
+          const want = labels === 'notes' ? P.in(`noteName(${pc})`) : M.n === 7 ? degLabel(truth, truth.indexOf(iv)) : IVN[iv];
+          if (dot.textContent !== want) wrong.push(`${s}/${f} shows ${dot.textContent}, want ${want}`);
+        }
+        ok(cells.length === 6 * (P.in('NF') + 1), where + ': a cell for every string and fret', cells.length);
+        ok(!missing && !extra, where + ': dots on exactly the scale notes', { missing, extra });
+        ok(!wrong.length, where + ': names and labels', wrong.slice(0, 4).join('; '));
+      }
+    }
+  }
+  P.in("saved.labels='iv'"); pick('selFam', 'major'); pick('selKey', 0);
+});
+
+async function main() {
+  P = page();
+  await wait(200);
+  if (P.errs.length) console.log('page errors at start: ' + P.errs.join(' | '));
+  const { bad, n, covered } = await S.run();
+  P.close();
+  // coverage against the catalog
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8'));
+  const ids = [...Object.keys(cat.components).map(k => 'c:' + k), ...Object.entries(cat.surfaces.actions).flatMap(([a, v]) => Object.keys(v).map(x => 'a:' + a + ':' + x)),
+    ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t)];
+  const unknown = [...covered].filter(c => !c.startsWith('p:') && !ids.includes(c));
+  if (unknown.length) { console.log('FAIL checks name entries the catalog lacks: ' + unknown.join(', ')); }
+  const have = ids.filter(i => covered.has(i)).length;
+  if (process.argv.includes('--gaps')) console.log(ids.filter(i => !covered.has(i)).join('\n'));
+  console.log(`features: ${n} assertions, bad ${bad + unknown.length}; ${have} of ${ids.length} catalog entries have a check`);
+  process.exit(bad + unknown.length ? 1 : 0);
+}
+main();

@@ -69,7 +69,8 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 | Command | What | Time | When |
 | --- | --- | --- | --- |
 | `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
-| `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model` in turn | about 15 min | after a deploy |
+| `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model`, `features` in turn | about 15 min | after a deploy |
+| `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 12 s | with any change to what they cover |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 
@@ -80,6 +81,14 @@ The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhy
 - `tests/log.js`: practice log, sessions, clean marks, merge and import, and gist sync against a fake GitHub API.
 - `tests/audit.js`: exhaustive settings audit (every scale, mode, key, position, chord, pattern, subdivision),
   voicings, quiz questions, Explore dots, text in both layouts, a timed playback run.
+- `tests/features.js` and `tests/env.js`: deterministic feature checks for the split (plan above). `env.js` makes a pinned
+  page: the built index.html plus one line inside the wrapper (`window.__fretIn=s=>eval(s)`, so a check can reach any
+  catalogued component live without adding it to `__fretDebug`), a hand-driven clock (`Date`, `performance`, the audio
+  clock), seeded `Math.random`, its own IndexedDB, and no network (`w.__net` answers what a check allows). Each check
+  names the catalog entries it covers (`c:` component, `a:attr:value`, `s:` saved key, `k:` storage key, `tab:`,
+  `p:` table) and proves its rules over the whole parameter space against theory written out in the test, not read from
+  the app. The run prints how many catalog entries have a check; `node tests/features.js --gaps` lists the rest. The
+  move (split steps 1-9) waits until every entry has one.
 - `tests/fixtures/`: tiny self-made Guitar Pro files (`test-riff*.gp3/.gp4/.gp5`, `highway-demo.gp5`; `test-riff.gpx`,
   `test-riff.gp` and `gpif-extras.gp` made by `make-gpif.js`) for the reader
   checks. See its `README.md`. No one else's music goes here.
