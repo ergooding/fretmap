@@ -28,7 +28,8 @@ async function device(wide=true,store,log){
   const dom=new JSDOM(html,{url:'https://ergooding.github.io/fretmap/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
     if(store) w.localStorage.setItem('fret-iv-v1',JSON.stringify(store));
     if(log) w.localStorage.setItem('fret-log-v1',JSON.stringify(log));
-    w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}}); w.__now=0; w.__clock=Date.UTC(2026,9,13,15,0,0);
+    w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}}); w.__now=0;
+    w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){}; w.__clock=Date.UTC(2026,9,13,15,0,0); // jsdom has no scrolling
     w.Date.now=()=>w.__clock; w.fetch=fakeFetch(w);
     const node=()=>({type:'',connect(){},start(){},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,resume(){}}};
@@ -146,7 +147,8 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   click(d.querySelector('[data-act=exnext]')); ok(X.st.ex.ex==='tech'&&X.D.tech==='altpick'&&X.D.plan==='line'&&X.D.prog==='one'&&d.querySelector('#exstrip .exstep.done[data-i="0"]'),'ex-next');
   click(d.querySelector('[data-act=exnext]'));
   ok(X.st.ex.ex==='prog'&&X.D.line==='prog'&&X.D.prog==='pop'&&X.D.plan==='both'&&X.R.pat==='backbeat'&&X.F.pos===5&&!X.D.sev,'ex-prog-setup',[X.D.line,X.D.prog,X.D.plan,X.R.pat,X.F.pos].join(' '));
-  ok(d.querySelectorAll('#exhead [data-act=bchip][data-row=prog]').length===10&&d.querySelectorAll('#exhead [data-row=plan]').length===7&&d.querySelectorAll('#exhead [data-row=rpat]').length===22&&d.querySelectorAll('#exhead [data-row=pick]').length===3&&/Not played yet/.test(d.getElementById('exhead').textContent),'ex-prog-rows',['prog','plan','rpat','pick'].map(k=>d.querySelectorAll('#exhead [data-row='+k+']').length).join(' '));
+  // Play: the seven plans, then Guitar Pro file… under From a file
+  ok(d.querySelectorAll('#exhead [data-act=bchip][data-row=prog]').length===10&&d.querySelectorAll('#exhead [data-row=plan]').length===8&&d.querySelectorAll('#exhead [data-row=rpat]').length===22&&d.querySelectorAll('#exhead [data-row=pick]').length===3&&/Not played yet/.test(d.getElementById('exhead').textContent),'ex-prog-rows',['prog','plan','rpat','pick'].map(k=>d.querySelectorAll('#exhead [data-row='+k+']').length).join(' '));
   {const labs=[...d.querySelectorAll('#exhead .brow .blab')].map(e=>e.textContent).join(', '); ok(X.cur.prog.map(p=>p.ch.name).join(' ')==='Am Em F Dm'&&labs==='Play, Strum, Pick, Over, Where','ex-prog-chords',X.cur.prog.map(p=>p.ch.name).join(' ')+' / '+labs);}
   click(d.querySelector('#exhead [data-row=prog][data-v="50s"]')); ok(X.D.prog==='50s'&&X.R.pat==='backbeat'&&X.cur.prog.map(p=>p.ch.name).join(' ')==='Am F Dm Em','ex-doowop',X.cur.prog.map(p=>p.ch.name).join(' '));
   // boom-chuck is a strum and moves Where to the open position; a strum pattern again goes back to the box
@@ -501,7 +503,8 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   ok(X.parseChords('[. G]').bad.length===1&&X.parseChords('[C Q7]').bad.join()==='Q7','split-bad');
   X.saveParts('song:here-pavement',[{name:'Verse',text:'[A E] D'},{name:'Chorus',text:'G A'}]); X.saved.spart={}; X.refresh(); mode('drill');
   X.D.plan='strum'; X.refresh(); X.st.seq=X.genSeq();
-  ok(X.cur.prog.length===5&&X.cur.nbars===4&&d.querySelectorAll('#sheet .sc-bar').length===4&&d.querySelectorAll('#sheet .sc-bar')[0].querySelectorAll('span').length===2,'split-drill',X.cur.prog.length+' '+X.cur.nbars);
+  // the chart's bars hold one slot (.sc-s) per chord
+  ok(X.cur.prog.length===5&&X.cur.nbars===4&&d.querySelectorAll('#sheet .sc-bar').length===4&&d.querySelectorAll('#sheet .sc-bar')[0].querySelectorAll('.sc-s').length===2,'split-drill',X.cur.prog.length+' '+X.cur.nbars);
   {const b0=X.st.seq.filter(n=>n.bar===0), h=b0.length/2; ok(b0.slice(0,h).every(n=>n.ci===0)&&b0.slice(h).every(n=>n.ci===1)&&b0[0].head&&b0[h].head&&!b0[1].head,'split-steps',b0.map(n=>n.ci).join(''));}
   // triads: the chord's three notes, one a string; their inversions and CAGED shapes, and Closest through Pop in C's A shape box
   {const kD={...X.D}, kF={...X.F}, kM=X.saved.fmode; Object.assign(X.F,{key:0,fam:'major',mode:0,pos:2}); X.saved.fmode='key'; Object.assign(X.D,{prog:'pop',plan:'triads',tstr:'gbe',tinv:'close',sev:false,where:'focus'}); X.refresh();

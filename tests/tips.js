@@ -4,7 +4,7 @@ const goMode=(d,ck,m)=>{if(m==='name'||m==='find'){ck(d.querySelector('[data-mod
 const html=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
 let bad=0,count=0; const seen=new Set();
 async function run(wide){
- const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}});}});
+ const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.matchMedia=q=>({matches:wide&&!/max-height/.test(q),addEventListener(){}}); w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};}}); // jsdom has no scrolling
  const w=dom.window,d=w.document; w.addEventListener('error',e=>{console.log('ERR',e.message);bad++;});
  await new Promise(r=>setTimeout(r,60));
  const X=w.__fretDebug, click=el=>{if(!el){bad++; console.log('MISSING',new Error().stack.split('\n')[2].trim()); return;} if(el&&el.tagName==='OPTION'){el.selected=true; el.closest('select').dispatchEvent(new w.Event('change',{bubbles:true})); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
