@@ -165,6 +165,42 @@ function mk(opts={}){
   ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'no bad text');
   ok(!errs.length,'errors',errs.join(' | ')); w.close();
 
+  // ---- Drill's takes (Evan, 2026-12-16: the drills that aren't tabs get takes too): Drill's own clock queues the notes
+  { const {errs,w,d}=mk(); await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    X.saved.sound=true; click(d.querySelector('[data-mode=drill]')); await wait(20);
+    ok(d.querySelector('#exhead #lspanel details[data-fold=listen]'),'drill: Listen in Drill’s left panel');
+    const run=async secs=>{ click(d.querySelector('[data-act=play]')); w.clearInterval(X.met.timer); const T=X.LS.take=X.lsNewTakeD(); T.t0=w.__now; T.f0=Math.round(T.t0*48000); T.rate=48000;
+      const stop=w.__now+secs; while(w.__now<stop){w.__now+=0.02; X.schedule();}
+      if(X.lg.cur) X.lg.cur.t0-=60000; T.f0=null; click(d.querySelector('[data-act=play]')); ok(!X.LS.take,'drill: pause ends the take');
+      T.n=Math.round((w.__now-T.t0)*48000); T.secs=T.n/48000; return T; };
+    const seq=X.st.seq.slice(), notes=seq.map((n,k)=>({n,k})).filter(x=>!x.n.rest&&!x.n.chord);
+    const T=await run(60*4*notes.length/X.saved.bpm/X.D.sub*1.6+3), m=X.lsMeta(T), p1=m.exp.filter(x=>x[9]===1);
+    ok(m.src==='drill'&&p1.length===notes.length,'drill record: every note of the line, pass 1',JSON.stringify({src:m.src,p1:p1.length,n:notes.length}));
+    ok(p1.every((x,i)=>{const n=notes[i].n; return x[11]===notes[i].k&&x[2]===6-n.s&&x[3]===n.f&&x[4]===X.MIDI[n.s]+X.capo()+n.f;}),'drill record: step, string (1 = high e), fret and pitch',JSON.stringify(p1.slice(0,2)));
+    ok(m.exp.some(x=>x[9]===2)&&m.exp.filter(x=>x[9]===2).every((x,i)=>x[11]===p1[i][11]&&x[0]>p1.at(-1)[0]),'drill record: a second pass, the same steps later');
+    {const step=60000/X.saved.bpm/X.D.sub; ok(Math.abs((p1[1][0]-p1[0][0])-step*(notes[1].k-notes[0].k))<=2&&Math.abs(p1[1][1]-notes[1].k/X.D.sub)<1e-3,'drill record: times on the click, places in quarters',JSON.stringify([p1[0],p1[1]]));}
+    ok(m.eids.length===1&&X.lg.last&&m.eids[0]===X.lg.last.id,'drill record: linked to the logged run',JSON.stringify(m.eids));
+    // a perfect take but for one planted late note in pass 1
+    const late=2; m.cand=m.exp.map(x=>[x[4],x[0]+(x===p1[late]?80:3)+X.LS_BP_OFF,90,0]); m.lat=0;
+    const R=X.lsMatch(m,0); m.sum=X.lsSum(R); ok(R.mk[p1[late]&&R.exp.find(e=>e.p===1&&e.q===p1[late][1]).i].k==='late'&&m.sum.late===1,'drill match: the planted late note',JSON.stringify(m.sum));
+    m.size=100; await X.lsPut(m,new Uint8Array([1,2,3])); await X.lsLoad(); X.render(); await X.lsView(m.id,true); X.LS.pass=1; X.render();
+    const bar=()=>d.getElementById('lsbar')?.textContent.replace(/\s+/g,' ')||'';
+    ok(/Take 1/.test(bar())&&/1 late/.test(bar()),'drill view: the take’s line in Drill’s play bar',bar());
+    const mk1=d.querySelectorAll('#tab b.lsk'); ok(mk1.length===notes.length&&d.querySelectorAll('#tab b.lsk.late').length===1&&d.querySelector(`#tab .tcol[data-j="${notes[late].k}"] b.lsk.late`),'drill view: rings on the tab, the late one orange',mk1.length);
+    ok(/Takes of this drill/.test(d.getElementById('lspanel').textContent)&&/\d+ bpm/.test(d.querySelector('#lspanel .lstake').textContent),'drill panel: the take is listed with its tempo',d.getElementById('lspanel').textContent.replace(/\s+/g,' '));
+    const sug=d.querySelector('#runres .rg.sug'); ok(sug&&sug.dataset.v===m.sum.sug,'drill suggestion: a dashed outline on the result button',sug&&sug.outerHTML);
+    { const tx=X.tuEntryText(X.lg.last); ok(/Listen's check of the take/.test(tx)&&/1 late/.test(tx)&&/bar \d+ of the line/.test(tx)&&!/undefined|NaN/.test(tx),'drill tutor: the run carries its take\'s check',tx); }
+    ok(X.LS.byE.get(X.lg.last.id)===m.id,'drill history: the run links to its take');
+    // a progression's strums: every string down, the top four up, a chuck not checked
+    X.D.line='prog'; X.D.prog='pop'; X.D.plan='strum'; X.refresh(); X.regen(); await wait(10);
+    const T2=await run(12), m2=X.lsMeta(T2), ch=m2.exp.filter(x=>x[5]>1);
+    const downs=X.st.seq.filter(n=>n.chord&&X.stepKind(n.strum)!=='.'&&(n.down??n.k%2===0)), ups=X.st.seq.filter(n=>n.chord&&X.stepKind(n.strum)!=='.'&&!(n.down??n.k%2===0));
+    ok(ch.length&&m2.exp.every(x=>x[2]>=1&&x[2]<=6),'drill record: strums are checked as chords',ch.length);
+    ok(!ups.length||m2.exp.some(x=>x[9]===1&&x[5]<=4&&x[5]>1&&m2.exp.filter(y=>y[0]===x[0]).every(y=>y[2]<=4)),'drill record: an upstroke reaches the top four strings',JSON.stringify(ups.length));
+    ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'drill: no bad text');
+    ok(!errs.length,'drill errors',errs.join(' | ')); w.close(); }
+
   // ---- with an input API: Record takes asks for the input; a refusal is explained
   {const {errs,w,d}=mk({mic:true}); await wait(60); const X=w.__fretDebug; X.saved.sound=true;
    d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true})); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); await wait(30);
