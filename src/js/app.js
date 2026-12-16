@@ -4332,7 +4332,6 @@ const onClick=e=>{
     case 'exch':{const E=exSong(); if(!E) return; if(st.exName!==b.dataset.n){st.lkFv=null; st.lkFh=null;} st.exName=b.dataset.n; st.exTap=null; render();
       if(saved.sound){const f=exVoicing(E,b.dataset.n); if(f) hearFrets(f);}
       if(b.closest('.cchips')){const el=[...document.querySelectorAll('.cchips [data-act="exch"]')].find(x=>x.dataset.n===b.dataset.n); if(el) el.focus();} return;}
-    case 'xtab': saved.xtab=b.dataset.v; if(saved.xtab!=='build') st.cbx.on=false; break;
     case 'fcset':{const k=b.dataset.k, x=k&&lkChords().find(c=>c.ch.name===k); saved.fcFr=x&&x.v?x.v.frets.slice():FC_NONE.slice(); if(x&&x.v&&saved.sound) hearFrets(saved.fcFr); break;}
     case 'fchear':{const fr=fcFr(); if(fr.some(f=>f!=null)) hearFrets(fr); return;}
     case 'lkhear':{const x=st.lkPin&&lkChords().find(c=>c.ch.name===st.lkPin), f=x&&(fingPick(x.ch,cur.key)||(x.v&&x.v.frets)); if(f) hearFrets(f); return;}
@@ -4654,7 +4653,6 @@ const TIPS=[
  ['#selKey',()=>'The key center. Random picks a new key for each quiz question.'],
  ['#selFam',()=>'The scale family. Each family has its own set of modes.'],
  ['[data-act="feel"]',el=>el.dataset.v==='shuffle'?'<b>Shuffle</b>: the second note of each pair lands late, two thirds of the way through the pair, like a triplet with the middle note left out.':'<b>Straight</b>: notes split each beat evenly.'],
- ['[data-act="xtab"]',el=>el.dataset.v==='build'?'<b>Build a chord</b>: pick where the root sits, then a chord on that root, then a voicing.':'<b>The key’s chords</b>, each voiced where you are on the neck.'],
  ['select[data-set="sub"]',()=>'<b>Notes a beat</b>: how many notes to play on each beat.'],
  ['#exSong',()=>'The song this session is for. The Exercises tab lists the session under it. No song puts it under Not tied to a song.'],
  ['#selMode',()=>`<b>${esc(modeName())}</b>: R ${cur.allowed.map(i=>lab(i)[0]).join(' ')}${F.fam==='pent'&&PENT_TXT[F.mode]?'. '+PENT_TXT[F.mode]:''}`],
