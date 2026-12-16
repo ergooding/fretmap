@@ -6983,7 +6983,7 @@ function gpReadGpif(xml,format){
           }
           if(kid(B,'GraceNotes')){ grace=notes; continue; } // a grace note takes no time in the bar: it goes on the next beat's note
           const beat={bar:b,t:Math.round(t),d:Math.round(R.d),notes,voice,v:R.v};
-          if(R.dots) beat.dot=true; if(R.tup) beat.tup=R.tup;
+          if(R.dots) beat.dot=R.dots; if(R.tup) beat.tup=R.tup;
           if(!notes.length) beat.rest=true;
           for(const gn of grace){const m=notes.find(n=>n.s===gn.s)||notes[0]; if(m&&!gn.dead) m.grace={f:gn.f};} grace=[];
           const ch=T(B,'Chord'); if(ch!==''&&diag[ti][ch]) beat.chordName=diag[ti][ch];
@@ -8089,9 +8089,9 @@ function gpSheetItems(B,h,beats,voice){ // one voice of a bar: what is written, 
   const out=[];
   for(const b of beats.filter(b=>(b.voice||0)===voice).sort((a,c)=>a.t-c.t)){
     const rest=!!b.rest||!b.notes.length; if(voice&&!b.rest&&!b.notes.length) continue; // an empty beat of the second voice: nothing is written there
-    const one=b.v?{v:b.v,dot:!!b.dot,tup:b.tup||0,d:b.d}:(x=>x&&{...x,d:b.d})(gpVal(b.d)), ws=one?[one]:gpPieces(b.d);
+    const one=b.v?{v:b.v,dot:+b.dot||0,tup:b.tup||0,d:b.d}:(x=>x&&{...x,d:b.d})(gpVal(b.d)), ws=one?[one]:gpPieces(b.d);
     let t=b.t-h.start;
-    ws.forEach((w,k)=>{ out.push({t,d:w.d,v:w.v,dot:!!w.dot,tup:w.tup||0,rest,voice,b,first:k===0,
+    ws.forEach((w,k)=>{ out.push({t,d:w.d,v:w.v,dot:+w.dot||0,tup:w.tup||0,rest,voice,b,first:k===0,
       notes:rest?[]:b.notes.map(n=>({n,tie:k>0||!!n.tie}))}); t+=w.d; });
   }
   return out;
@@ -8278,7 +8278,7 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
         const Xi=X(it), now=isNow(B,it);
         if(it.rest){ x.fillStyle=it.b.voice?dim:ink; x.strokeStyle=x.fillStyle;
           if(it.full){gpRest(x,1,(B.x0+B.pad+B.x0+B.pad+B.iw)/2,y(rb+2)+L,L); continue;}
-          gpRest(x,it.v,Xi,y(rb),L); if(it.dot){x.beginPath(); x.arc(Xi+1.2*L,y(rb+1),.2*L,0,7); x.fill();} continue; }
+          gpRest(x,it.v,Xi,y(rb),L); for(let k=0;k<it.dot;k++){x.beginPath(); x.arc(Xi+(1.2+.55*k)*L,y(rb+1),.2*L,0,7); x.fill();} continue; }
         const up=it.up, ys=it.y.map(y), sX=sx(it);
         // heads, with a 2nd apart put on the other side of the stem
         let prev=null; const shift=it.heads.map(()=>0), order=up?it.y.map((_,i)=>i):it.y.map((_,i)=>it.y.length-1-i);
@@ -8292,7 +8292,7 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
           x.strokeStyle=x.fillStyle=ink; gpAcc(x,o.hd.show,Xi-rx-.9*L-(shift.some(v=>v<0)?2*rx:0)-k*1.1*L,ys[o.i],L); });
         it.heads.forEach((hd,i)=>{ const col=now&&!hd.dead?(FG?FGc(hd.n,B.u):COL[gpIv(hd.n)]):it.b.voice?'#D9CDB6':ink, hx=Xi+shift[i];
           head(hx,ys[i],it.v<=2,hd.dead,col);
-          if(it.dot){x.fillStyle=ink; x.beginPath(); x.arc(Xi+Math.max(0,...shift)+rx+.6*L,y(it.y[i]%2===0?it.y[i]+(up||!B.two?1:-1):it.y[i]),.2*L,0,7); x.fill();}
+          for(let k=0;k<it.dot;k++){x.fillStyle=ink; x.beginPath(); x.arc(Xi+Math.max(0,...shift)+rx+(.6+.55*k)*L,y(it.y[i]%2===0?it.y[i]+(up||!B.two?1:-1):it.y[i]),.2*L,0,7); x.fill();}
           if(hd.tie){const p=lastOn[V.voice+':'+hd.s]; ties.push({x0:p!=null?p:Y.bars[0].x0+.4*L,x1:hx,y:ys[i],up});}
           lastOn[V.voice+':'+hd.s]=hx; });
         // the stem, its flags
@@ -10166,7 +10166,7 @@ const posLabel=p=>p.lo<0?'Whole neck':/\d/.test(p.label)?p.label:`${p.label}, fr
 const TU_VAL={1:'whole',2:'half',4:'quarter',8:'8th',16:'16th',32:'32nd',64:'64th'};
 function tuDur(b){ // the written value, e.g. "dotted quarter", "8th triplet"
   const v=TU_VAL[b.v]; if(!v) return `${+(b.d/GP_TPQ).toFixed(3)} quarter notes`;
-  return `${b.dot?'dotted ':''}${v}${b.tup===3?' triplet':b.tup?` (${b.tup}-tuplet)`:''}`;
+  return `${['','dotted ','double-dotted ','triple-dotted '][+b.dot||0]}${v}${b.tup===3?' triplet':b.tup?` (${b.tup}-tuplet)`:''}`;
 }
 function tuCount(pos,unit){ // ticks into the bar, counted in beats of `unit` ticks: "1", "2 &", "3 e", "4 a", "1 trip", "1 let"
   let n=Math.floor(pos/unit)+1, r=pos-(n-1)*unit; const tol=3;

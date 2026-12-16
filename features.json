@@ -2354,7 +2354,6 @@
     "154 of 172 data-act actions are not named in CLAUDE.md or the README (the README names controls by label); features.json is now the list.",
     "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists.",
     "Regression suite: audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192 (tips.js and log.js fixed 2026-12-16).",
-    "A double-dotted note in a Guitar Pro 6/7 file (GPIF AugmentationDot count 2) keeps its true length but is marked dot:true, so the notation under the highway draws one dot and the tutor's beat grid calls it a dotted note (gpif-extras.gp bar 2: a double-dotted half, 3360 ticks, shown as a dotted half). Triple dots likewise. Found by the Guitar Pro checks, 2026-12-16; not changed.",
     "When fretmap refuses a tutor chord name it suggests names from tuChordNames, which takes the lowest string's note as the bass; tuChordErr takes the lowest-sounding note. On a shape where the low string is fretted above an open string (8-0-10-8-8-8: C on string 6 over an open A), the suggested names (Cm6, Am7♭5/C) are themselves refused. Found by the tutor checks, 2026-12-16; not changed.",
     "Three tooltip entries match no control: TIPS has [data-act=\"line\"], [data-act=\"plan\"] and [data-act=\"clean\"], but nothing draws a button with those actions and nothing handles them (left from older Drill rows and the old Clean button). Found by the action sweep, 2026-12-16; not changed."
   ]

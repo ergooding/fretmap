@@ -582,13 +582,22 @@ S.check('every bar\'s beats fill it exactly, voice by voice, with notes on the 9
         // the written value: v (1..64), a dot ×1.5, a double dot ×1.75, a tuplet n:m ×m/n
         for (const b of real) if (b.v) {
           const inTimeOf = n => 2 ** Math.floor(Math.log2(n)); // a tuplet of n plays in the time of the power of two below it: 3 in 2, 5 in 4, 6 in 4, 7 in 4
-          const base = tick[b.v] * (b.dot ? 1.5 : 1) * (b.tup ? inTimeOf(b.tup) / b.tup : 1);
-          if (b.dot && Math.abs(tick[b.v] * 1.75 - b.d) < 1) continue; // a double dot is kept as dot:true (listed in features.json mismatches)
+          const dots = b.dot === true ? 1 : b.dot || 0; // a dot adds half, a second a quarter, a third an eighth
+          const base = tick[b.v] * [1, 1.5, 1.75, 1.875][dots] * (b.tup ? inTimeOf(b.tup) / b.tup : 1);
           ok(Math.abs(base - b.d) < 1, `${f} ${t.name}: a beat's length matches its written value`, b);
         }
       }
     }
   }
+});
+
+S.check('a double-dotted note is written with two dots and called double-dotted, as long as it plays', ['c:gpSheetItems', 'c:tuDur', 'c:gpReadGpif'], ok => {
+  const s = readFix('gpif-extras.gp'), t = s.tracks.find(x => !x.perc), b = t.beats.find(x => x.bar === 1 && (x.voice || 0) === 0 && x.notes.length);
+  ok(b && b.dot === 2 && b.v === 2 && b.d === 1920 * 1.75, 'bar 2 opens with a double-dotted half, 1¾ halves long', b);
+  ok(P.in(`tuDur(${JSON.stringify(b)})`) === 'double-dotted half', 'the tutor is told "double-dotted half"', P.in(`tuDur(${JSON.stringify(b)})`));
+  ok(P.in(`tuDur({v:4,dot:true})`) === 'dotted quarter' && P.in(`tuDur({v:8,dot:1})`) === 'dotted 8th', 'one dot still reads "dotted"');
+  const items = P.in(`gpSheetItems(${JSON.stringify(s.bars[1])},${JSON.stringify(s.bars[1])},${JSON.stringify(t.beats.filter(x => x.bar === 1))},0)`);
+  ok(items.length && items[0].dot === 2 && items[0].d === 3360, 'the notation writes it with two dots', items[0] && { dot: items[0].dot, d: items[0].d });
 });
 
 // repeats and endings, played in the order Guitar Pro plays them, written out here
