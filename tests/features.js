@@ -908,6 +908,71 @@ S.check('every saved setting the screens above leave behind is read back as it w
   keys.forEach(k => SAVED_COVERS.push('s:' + k)); SAVED_COVERS.push('s:lkSev');
 });
 
+// ---- batch 8: tabs and what each store keeps (and what never leaves the browser)
+S.check('each tab opens from its button and from its number key, in both layouts: the button shows pressed, the panel has content, no missing text', ['tab:explore', 'tab:quiz', 'tab:drill', 'tab:practice', 'tab:songs', 'c:setMode'], async ok => {
+  const TABS = ['explore', 'quiz', 'drill', 'practice', 'songs'];
+  for (const wide of [true, false]) {
+    const L = page({ wide, seed: 5 }); await wait(40);
+    TABS.forEach((m, i) => {
+      L.click(L.d.querySelector(`#modes [data-mode=${m}]`));
+      const mode = L.in('st.mode'), want = m === 'quiz' ? ['quiz', 'name', 'find'] : [m];
+      ok(want.includes(mode), `${m} (${wide ? 'desktop' : 'phone'}): the tab opens`, mode);
+      ok([...L.d.querySelectorAll('#modes button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.mode).join() === m, `${m}: only its button pressed`);
+      const txt = L.d.querySelector('.app').textContent;
+      ok(L.d.getElementById('panel').textContent.trim().length > 20 && !/undefined|NaN|\[object/.test(txt), `${m}: content, no missing text`);
+      // the number key, from another tab
+      L.click(L.d.querySelector(`#modes [data-mode=${TABS[(i + 1) % 5]}]`));
+      L.d.dispatchEvent(new L.w.KeyboardEvent('keydown', { key: String(i + 1), bubbles: true }));
+      ok(want.includes(L.in('st.mode')), `${m}: key ${i + 1} opens it`, L.in('st.mode'));
+    });
+    ok(!L.errs.length, 'no errors', L.errs); await wait(30); L.close();
+  }
+});
+
+S.check('what each store keeps: the tutor\'s key, usage, history and log stay in this browser (never in the backup or the gist), and an open Guitar Pro file\'s place comes back on the next visit', ['k:fret-iv-v1', 'k:fret-claude-key', 'k:fret-claude-usage', 'k:fret-tutor-history-v1', 'k:fret-tutor-log-v1', 'k:fret-gp-place-v1', 'k:fret-gp-file-v1', 'k:fretmap-gp', 'c:gpKeepPlace', 'c:gpRestore', 'c:gpForget', 'c:tuAddUsage', 'c:tuHSave', 'c:tuLog', 'c:exportable'], async ok => {
+  // the tutor: one message to a fake API, with the developer log kept in the browser
+  const L = page({ seed: 6, raw: { 'fret-claude-key': 'sk-ant-secret-test' } }); await wait(60);
+  L.in("saved.tuLog='mem'; tuShow(true);");
+  L.w.__net = () => ({ ok: true, status: 200, json: async () => ({ usage: { input_tokens: 1000, output_tokens: 200 }, content: [{ type: 'text', text: 'Play it slower.\n\nNote: wants the solo by Friday' }], stop_reason: 'end_turn' }) });
+  L.d.getElementById('tuIn').value = 'Why does the solo feel rushed?'; L.click(L.d.querySelector('[data-tu=send]'));
+  for (let i = 0; i < 40 && !/slower/.test(L.d.getElementById('tutor').textContent); i++) await wait(10);
+  const ls = k => L.w.localStorage.getItem(k) || '';
+  ok(JSON.parse(ls('fret-claude-usage') || '{}') && /\d/.test(ls('fret-claude-usage')), 'usage is counted', ls('fret-claude-usage'));
+  ok(/solo feel rushed/.test(ls('fret-tutor-history-v1')) && /solo by Friday/.test(ls('fret-tutor-history-v1')), 'the message and its note are in the history');
+  ok(/"kind":"call"/.test(ls('fret-tutor-log-v1')), 'the call is in the developer log');
+  ok(L.net.length && L.net.every(r => r.url.startsWith('https://api.anthropic.com/')), 'only the tutor\'s address was called');
+  const out = L.in('JSON.stringify(exportable())');
+  for (const s of ['sk-ant-secret-test', 'solo feel rushed', 'solo by Friday', '"kind":"call"']) ok(!out.includes(s), `the backup and the gist hold no "${s}"`);
+  ok(!ls('fret-iv-v1').includes('sk-ant'), 'nor do the settings');
+  await wait(30); L.close();
+
+  // a Guitar Pro file: kept once in IndexedDB by its bytes, its place (track, loop, spot) back on the next visit, gone with ✕
+  const G = page({ seed: 7 }); await wait(40);
+  G.in("setMode('drill')"); G.w.__buf = fixBuf('highway-demo.gp5');
+  G.in("gpOpenFile(window.__buf,'highway-demo.gp5')"); await wait(40);
+  G.in('st.gp.loop=[2,5]; st.gp.cur=st.gp.bars[3].q0; gpKeepPlace(); save();');
+  const place = JSON.parse(G.w.localStorage.getItem('fret-gp-place-v1'));
+  ok(place && place.fid && /^gp/.test(place.fid) && place.loop.join() === '2,5', 'the place is kept', place);
+  const fid = place.fid, idb = G.w.indexedDB;
+  // a second page in the same browser: same IndexedDB, same storage
+  const keep = {}; for (let i = 0; i < G.w.localStorage.length; i++) { const k = G.w.localStorage.key(i); keep[k] = G.w.localStorage.getItem(k); }
+  const H = page({ seed: 8, raw: keep, idb }); // the same browser: its storage and its file store
+  await wait(20); const back = await H.in('(async()=>{st.gp=null; return await gpRestore();})()');
+  ok(back === true && H.in('st.gp.fid') === fid && H.in('st.gp.loop.join()') === '2,5' && Math.abs(H.in('st.gp.cur') - H.in('st.gp.bars[3].q0')) < 1e-6, 'the next visit opens the file at its place', { back, fid: H.in('st.gp&&st.gp.fid') });
+  // the first version kept the file itself in localStorage: it moves into IndexedDB
+  const b64 = Buffer.from(new Uint8Array(fixBuf('test-riff.gp5'))).toString('base64');
+  const O = page({ seed: 9, raw: { 'fret-gp-file-v1': JSON.stringify({ name: 'test-riff.gp5', data: b64 }) } }); await wait(20);
+  const moved = await O.in('(async()=>{st.gp=null; return await gpRestore();})()');
+  ok(moved === true && !O.w.localStorage.getItem('fret-gp-file-v1') && /^gp/.test(JSON.parse(O.w.localStorage.getItem('fret-gp-place-v1')).fid), 'an old stored file moves to the file store and opens', moved);
+  // ✕ forgets the place; the file stays when a song keeps it (opening from Drill adds it as a song)
+  H.in('gpForget()');
+  ok(!H.w.localStorage.getItem('fret-gp-place-v1'), '✕ forgets the place');
+  const still = await H.in(`gpDbGet(${JSON.stringify(fid)}).then(r=>!!r)`);
+  ok(still === !!H.in(`gpSongOf(${JSON.stringify(fid)})`), 'the file stays only if a song keeps it', { still, song: H.in(`gpSongOf(${JSON.stringify(fid)})`) });
+  ok(![...G.errs, ...H.errs, ...O.errs].length, 'no errors', [...G.errs, ...H.errs, ...O.errs]);
+  await wait(30); G.close(); H.close(); O.close();
+});
+
 async function main() {
   P = page();
   await wait(200);

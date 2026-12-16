@@ -18,7 +18,7 @@ function seeded(seed) { // mulberry32
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-function page({ wide = true, store, raw, seed = 1, url = 'https://fretmap.test/' } = {}) {
+function page({ wide = true, store, raw, seed = 1, url = 'https://fretmap.test/', idb } = {}) { // idb: another page's IndexedDB, as a second visit in the same browser
   const errs = [], net = [];
   const dom = new JSDOM(TEST_HTML, {
     runScripts: 'dangerously', pretendToBeVisual: true, url, beforeParse(w) {
@@ -32,7 +32,7 @@ function page({ wide = true, store, raw, seed = 1, url = 'https://fretmap.test/'
       const node = () => ({ type: '', connect() {}, disconnect() {}, start() {}, stop() {}, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, Q: { value: 0 } });
       w.AudioContext = function () { return { get currentTime() { return w.__ms / 1000; }, state: 'running', destination: {}, createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, sampleRate: 100, createBuffer: () => ({ getChannelData: () => new Float32Array(100) }), createDynamicsCompressor: () => ({ ...node(), threshold: { value: 0 }, ratio: { value: 0 } }), resume() {}, close() {} }; };
       w.scrollTo = () => {}; w.Element.prototype.scrollTo = function () {}; w.Element.prototype.scrollIntoView = function () {};
-      w.indexedDB = new IDBFactory(); w.IDBKeyRange = IDBKeyRange;
+      w.indexedDB = idb || new IDBFactory(); w.IDBKeyRange = IDBKeyRange;
       w.__net = null; // a check may set (url, init) => Response-like
       w.fetch = async (u, init) => { net.push({ url: String(u), init }); if (w.__net) return w.__net(String(u), init); throw new Error('no network in checks: ' + u); };
       if (store) w.localStorage.setItem('fret-iv-v1', JSON.stringify(store));
