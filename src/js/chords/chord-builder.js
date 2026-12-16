@@ -16,7 +16,10 @@ function cbSuf(name){ // a chord name's type, as one of the builder's: Bdim is B
   const t=CB_TYPES.find(t=>t[1].join()===j); return t?t[0]:null;
 }
 function cbNameIt(fr){ // the simplest name for what sounds, with the lowest note as the root when it can be
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(!N.length) return null;
+  return cbNamePcs(fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null));
+}
+function cbNamePcs(N){ // pitch classes as they sound, lowest first → {root, suf} (Explore's chord builder and Jam both name chords here)
+  if(!N.length) return null;
   const pcs=[...new Set(N)], bass=N[0]; let best=null;
   for(const r of pcs){const rel=pcs.map(p=>(p-r+12)%12).sort((a,b)=>a-b), j=rel.join();
     CB_NAMING.forEach(([suf,iv],i)=>{const no5=iv.includes(7)&&iv.length>3&&!rel.includes(7)&&rel.concat(7).sort((a,b)=>a-b).join()===iv.join();
