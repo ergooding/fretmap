@@ -1,0 +1,31 @@
+/* one chord tile: Songs, Drill with a song, and Explore with a song */
+.ctile,.app.wide button.bar.ctile{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px 8px 7px;text-align:left;min-width:0}
+.ctile svg{display:block;width:100%;height:auto}
+.ct-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ct-h b{font-size:.92rem;font-weight:700;color:var(--ink)}
+.xsw{display:flex;gap:18px;align-items:center}
+.xfing{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.xf-top{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.app.wide .xfing .cchips.ctiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.fv-h{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left}
+.fv-h code{font-size:.8rem;color:var(--muted)}
+.ftags{align-items:center}
+.fv-h .fat,.ct-h .fat{font-weight:500;color:var(--muted);margin-left:6px;font-size:.85em}
+.ftags{display:flex;gap:6px;flex-wrap:wrap;min-height:20px}
+.app:not(.wide) .xfing .fvrow{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px}
+.app:not(.wide) .xfing .fvrow .fv{flex:0 0 190px}
+.exfsw{justify-content:flex-end}
+.app:not(.wide) .toolbar .tl{min-width:0;max-width:100%}
+.app:not(.wide) .toolbar .segw{flex-wrap:wrap;min-width:0;max-width:100%;flex:0 1 auto}
+.app:not(.wide) .toolbar .seg{flex-wrap:wrap;border-radius:16px;min-width:0;max-width:100%;flex:0 1 auto}
+.btag{font-size:.72rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.ct-h .rn{font-family:"Times New Roman",Georgia,serif;color:var(--gold);font-weight:700;margin-left:5px;font-size:.92rem}
+.ct-h code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.74rem;color:var(--muted);white-space:nowrap}
+.cchip.own .ct-h code,button.bar.own .ct-h code{color:color-mix(in srgb,var(--gold) 72%,var(--ink));font-weight:700}
+.ctile .ct-out{font-size:.72rem;color:var(--bad);font-family:inherit}
+.ctile .xnone{color:var(--muted);font-size:.78rem;padding:14px 0;text-align:center}
+.app.wide .cchips:has(.ctile){display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ex-side .vc-head .rn{font-family:"Times New Roman",Georgia,serif;color:var(--gold);font-weight:700;font-size:1.2rem}
+.ex-side .ex-play{align-items:center;gap:10px}
+.ex-side .ex-tag{margin:0}
+.exi .tx.ed{gap:10px}

@@ -1,0 +1,44 @@
+/* loop a section of the tab: two gold edges you drag, the rest of the tab fades */
+.tabin{position:relative}
+.lp{position:absolute;top:0;bottom:0;left:0;width:100%;pointer-events:none;z-index:2}
+.lp-shade{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--surface) 72%,transparent);
+  background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--line) 45%,transparent) 6px 7px)}
+.lp-band{position:absolute;top:0;bottom:0;border-top:3px solid var(--gold);border-bottom:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 7%,transparent)}
+.lp.off .lp-band{border-color:transparent;background:none}
+.lp-h{position:absolute;top:-2px;bottom:-2px;width:22px;margin-left:-11px;pointer-events:auto;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+.lp-h::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--gold)}
+.lp-h::after{content:"";position:relative;width:14px;height:30px;border-radius:7px;background:var(--gold);box-shadow:0 1px 3px rgba(0,0,0,.35);
+  background-image:linear-gradient(90deg,transparent 4px,rgba(20,17,13,.45) 4px 5px,transparent 5px 9px,rgba(20,17,13,.45) 9px 10px,transparent 10px)}
+.lp.off .lp-h{opacity:.45}
+.lp-h:hover,.lp-h.drag,.lp-h:focus-visible{opacity:1!important;outline:none}
+.lp-h:focus-visible::after{box-shadow:0 0 0 3px var(--ink)}
+.lp-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 0;font-size:.8rem;color:var(--muted);min-height:28px}
+.lp-note b{color:var(--ink)}
+.lp-note .chip{padding:3px 11px;font-size:.78rem}
+.tab.lpdrag{cursor:ew-resize;user-select:none}
+#tip{position:fixed;left:0;top:0;z-index:1000;max-width:290px;background:var(--ink);color:var(--bg);font-size:.8rem;line-height:1.4;
+  padding:7px 10px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+#tip.on{opacity:1}
+#tip b{font-weight:700}
+@media (prefers-reduced-motion: reduce){#tip{transition:none}}
+.term{border-bottom:1px dotted currentColor;cursor:help;text-decoration:none}
+.term:focus-visible{outline:2px solid var(--gold);outline-offset:1px;border-radius:2px}
+.st-lab{margin:8px 0 4px!important;color:var(--muted);font-size:.8rem;text-align:left!important}
+.stack{display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px}
+.st-deg{font-weight:700;font-size:1rem;min-width:1.4em;text-align:center}
+.st-step{display:inline-flex;flex-direction:column;align-items:center;font-size:.78rem;color:var(--muted);padding:0 4px;position:relative}
+.st-step::after{content:"→";font-size:.9rem;line-height:.8}
+.st-step small{font-size:.65rem;order:2}
+#gloss{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px)}
+#gloss[hidden]{display:none}
+.gl-panel{background:var(--surface);color:var(--ink);border-radius:16px;width:min(720px,100%);max-height:calc(100% - 24px);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.gl-top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.gl-top h2{margin:0;font-size:1.15rem}
+.gl-body{overflow:auto;padding:0 16px 16px}
+.gl-body h3{font-size:.8rem;color:var(--muted);margin:14px 0 6px;font-weight:600}
+.gl-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px}
+.gl-row>div{flex:1}
+.gl-row p{margin:3px 0 0;font-size:.88rem;line-height:1.45}
+.gl-row.hl{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.gl-hs{font-size:.75rem;color:var(--muted)}
+

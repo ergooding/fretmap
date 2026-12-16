@@ -1,0 +1,19 @@
+/* desktop: a tighter top (strip, bar line, highway) so two lines of notation fit above the play bar on a ~1300px tall window (Evan, 2026-12-14) */
+.app.wide .neck-box.gp .hw{height:clamp(170px,21vh,260px)}.app.wide .gpov{padding:5px 10px 4px;margin-bottom:6px}.app.wide .gpov .ovh{margin-bottom:2px}.app.wide #ov{height:50px}.app.wide .hwh{padding:3px 10px}
+.gpsel{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gpsel .seg{background:#00000040;border-color:#ffffff30}.gpsel .seg button{color:#EFE7D6}.gpsel .seg button[aria-pressed=true]{background:#7FB8FF;color:#13243A}
+.gpsel .hint{color:#e9dfccbb;font-size:.8rem;margin:0}
+.selchip{display:inline-flex;align-items:center;gap:4px;border:2px solid #7FB8FF;border-radius:999px;padding:1px 3px 1px 10px;background:#7FB8FF22;font-size:.82rem;white-space:nowrap}
+.selchip button{border:0;background:#00000045;color:#EFE7D6;border-radius:999px;padding:3px 10px;cursor:pointer;font:inherit;font-size:.8rem}.selchip button:hover{background:#7FB8FF55}
+.selchip button.x{background:none;width:24px;padding:0}
+#hw.sel,#gpsheet.sel,#gpsheet2.sel{cursor:crosshair;touch-action:none}
+.loopchip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--gold);border-radius:999px;padding:2px 4px 2px 12px;background:color-mix(in srgb,var(--gold) 14%,var(--surface));font-size:.85rem;white-space:nowrap}
+.loopchip button{border:0;background:none;cursor:pointer;width:26px;height:26px;border-radius:50%;color:var(--ink);font:inherit}
+.gpkeys{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.app.wide .pbar.pin .gpkeys{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.app.wide .pbar.pin.gp,.app.wide .pbar.pin:has(.result){flex-wrap:wrap} /* a fuller bar (the highway's keys, the result buttons) takes a second row rather than spilling out */
+.gpfile{display:flex;gap:6px;align-items:center;min-width:0}
+.gpk{font-weight:700;color:var(--ink);font-size:.8rem;white-space:nowrap}
+.gpspd{display:grid;place-items:center;line-height:1.1;border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:40px}
+.gpspd small{white-space:nowrap}
+.exh-top.gptop{margin-top:10px}

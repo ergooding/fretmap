@@ -1,0 +1,10 @@
+/* Jam (2026-12-16) */
+#jamBtn{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+#jamBtn i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
+#jamBtn.rec{background:var(--bad);color:#fff;border-color:var(--bad)}#jamBtn.rec i{background:#fff;animation:lsblink 1s infinite}
+.jampop{position:fixed;z-index:70;width:330px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.jampop .jmrec{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jmrow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px dashed var(--line);padding:6px 2px;cursor:pointer;color:inherit}
+.jmrow small{color:var(--muted)}.jmrow:hover b{text-decoration:underline}
+.jmsum p{margin:4px 0;font-size:.86rem;line-height:1.4}
+.jmacts{display:flex;flex-wrap:wrap;gap:6px}

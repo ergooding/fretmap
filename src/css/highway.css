@@ -1,0 +1,37 @@
+/* Guitar Pro files: the note highway above the neck, the bar strip, the file rows */
+.hw{display:block;width:100%;height:clamp(180px,30vh,330px);border-radius:10px;cursor:grab;touch-action:none;margin:0 0 10px;flex:none}
+.hw[hidden]{display:none}
+.gparp{position:absolute;z-index:8;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:8px 10px 8px;width:236px}
+.gparp[hidden]{display:none}.gparp .gparph{display:flex;align-items:center;gap:8px}.gparp .gparph .hint{flex:1}.gparp .updiag{display:block;margin:2px auto 0;width:180px}.gparp p{margin:4px 0 0;font-size:.78rem;line-height:1.35}
+.gpsheet{display:block;width:100%;height:250px;border-radius:10px;cursor:pointer;flex:none;margin:0 0 4px}.gpsheet[hidden]{display:none}
+.neck-box.gp .neck-wrap,.neck-box.gp .nexttag,.neck-box.gp .neckcap{display:none!important} /* the notation and tab take the neck's place */
+.neck-box.gp.gpn .neck-wrap{display:flex!important}.neck-box.gp.gpn .hw{display:none}.neck-box.gpn .gpov{order:-3}.neck-box.gpn .hwh{order:-2}.neck-box.gpn .neck-wrap{order:-1;margin-bottom:6px}.app:not(.wide):not(.land) .neck-box.gp.gpn .neck-wrap{display:block!important} /* a file on the fretboard: the neck in the highway's place */
+.app.wide .neck-box.gp{height:auto}
+.neck-box.gp .neck-wrap{flex:none;height:clamp(200px,32vh,300px)} /* tall enough for readable dots on a short desktop window */
+.app:not(.wide) .hw{height:190px}
+.gpacc{flex-wrap:wrap;border-radius:14px;justify-self:start;max-width:100%}
+.gprow.gpaccr{grid-template-columns:4.2em minmax(0,1fr)}
+.gprow.gpbackr{grid-template-columns:4.2em auto minmax(0,1fr)}.gprow.gpspotr{grid-template-columns:4.2em minmax(0,1fr)}.gpspotr input[type=range]{width:100%;max-width:260px;accent-color:var(--gold)}.gpbackr input[type=range]{width:100%;max-width:180px;accent-color:var(--gold)}
+.gpsound{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.gpkd{font-size:.8rem;color:var(--muted);max-width:22em;line-height:1.25}.gpwhere .sec.kc{color:var(--muted);font-weight:600}.ex-kc{font-size:.78rem;color:var(--gold);margin-left:8px}
+.gpsync{margin:10px 0;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;background:var(--surface)}
+.gpsync-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.gpsync-g{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.gpcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.gpcard p.hint{margin:0}
+.gpct{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gprowx{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gpnud{display:grid;grid-template-columns:auto auto auto auto;justify-content:start;align-items:center;gap:6px}
+.gpnl{font-size:.82rem;grid-column:1/-1}
+.gpms{width:6.5em;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right}
+.gpu{font-size:.8rem;color:var(--muted)}
+.gptaps{display:flex;align-items:center;gap:6px}
+.gptaps>span:not(.hint){width:20px;height:20px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box}
+.gptaps>span.on{background:var(--gold);border-color:var(--gold)}
+.gpnlist{display:flex;flex-wrap:wrap;gap:6px}
+.gprow{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
+label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
+.gpname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.gplocal{margin:0 0 6px}
+.gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
+.gperr{color:#C2413A;font-size:.85rem;margin:6px 0}

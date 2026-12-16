@@ -1,0 +1,47 @@
+:root{
+  --bg:#E4E9E2; --surface:#F5F7F2; --ink:#1B2620; --muted:#5D6B63; --line:#C9D1C7;
+  --wood:#4A2C1D; --wood2:#3A2116; --fret:#C8C1B1; --pearl:#EFE7D6; --gold:#E9A93A;
+  --good:#2F9E6B; --bad:#D1495B; --dim:rgba(228,233,226,.72);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161E23; --surface:#212C33; --ink:#ECE4D3; --muted:#98A39D; --line:#34424B;
+    --dim:rgba(22,30,35,.74); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#161E23; --surface:#212C33; --ink:#ECE4D3; --muted:#98A39D; --line:#34424B;
+  --dim:rgba(22,30,35,.74); color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Sora",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px}
+header{display:flex;align-items:center;gap:10px}
+h1{font-size:1.05rem;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
+.stats{font-size:.8rem;color:var(--muted);text-align:right;line-height:1.25}
+.stats b{color:var(--ink);font-weight:600}
+.icon{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;font-size:1rem;cursor:pointer}
+.hicon{color:var(--ink)}.hicon svg{width:20px;height:20px}
+
+.modes{display:grid;grid-template-columns:repeat(5,auto);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.modes button{border:0;background:none;padding:8px 4px;border-radius:9px;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
+.modes button[aria-pressed="true"]{background:var(--wood);color:var(--pearl)}
+
+.prompt{min-height:2.6em;font-size:.95rem;line-height:1.3;display:flex;align-items:center;gap:10px}
+.prompt .big{font-size:1.6rem;font-weight:700;line-height:1;min-width:1.6em;text-align:center}
+.prompt .sub{color:var(--muted);font-size:.82rem}
+.prompt.flash,.voice-card.flash{animation:flash .5s}
+.prompt[hidden]{display:none}
+@keyframes flash{50%{color:var(--bad)}}
+
+.neck-box{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.neck-wrap{flex:1;min-height:0;display:flex;justify-content:center}

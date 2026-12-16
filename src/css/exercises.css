@@ -1,0 +1,19 @@
+/* Exercises: the exercise panel at the top of Drill's side column, the session strip, the Exercises tab, Customize */
+.sp{flex:1}
+.lab{font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.icon.sm{width:30px;height:30px;font-size:.9rem;flex:none}
+.icon:disabled{opacity:.35;cursor:default}
+.exhead{display:flex;flex-direction:column;gap:8px;border:2px solid var(--gold);background:var(--surface);border-radius:14px;padding:10px 12px;flex:none;min-width:0}
+.exhead[hidden],.exstrip[hidden]{display:none}
+.exh-top{display:flex;align-items:center;gap:8px}
+.exh-title{display:flex;align-items:baseline;gap:8px}
+.exh-title b{font-size:1.15rem;flex:1;min-width:0}
+.exh-title small{color:var(--muted);font-size:.78rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.exrow{display:flex;flex-direction:column;gap:4px;min-width:0}
+.exrow .row{flex-wrap:wrap}
+.app:not(.wide) .exrow .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.exrow.off .hint{border:1px dashed var(--line);border-radius:999px;padding:4px 11px;align-self:flex-start}
+.chip.exc{padding:5px 11px}
+.chip.done::before{content:"✓ ";color:var(--good);font-weight:700}
+.chip.done[aria-pressed="true"]::before{color:inherit}
+.exh-goal{display:flex;align-items:center;justify-content:flex-end}

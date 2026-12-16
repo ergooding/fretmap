@@ -1,3 +1,24 @@
 # The files tools/build.js joins into index.html, in this order (CSS into <style>, scripts into <script>).
-css/app.css
+css/base.css
+css/phone-portrait.css
+css/wide.css
+css/tab-loop.css
+css/strum-grid.css
+css/practice.css
+css/phone-landscape.css
+css/drill.css
+css/songs.css
+css/drill-sheet.css
+css/exercises.css
+css/builder.css
+css/chord-tile.css
+css/chord-builder.css
+css/progression-popup.css
+css/phone.css
+css/highway.css
+css/listen.css
+css/highway-desktop.css
+css/tutor.css
+css/settings.css
+css/jam.css
 js/app.js

@@ -1,0 +1,47 @@
+/* practice mode: the log takes the neck's place */
+.app.m-practice .neck-box{display:none!important}
+.app.m-practice .panel{flex:1;min-height:0;overflow:auto}
+.app.wide.m-practice{grid-template-areas:"head head" "goal goal" "side panel" "side panel"}
+.app.land.m-practice{grid-template-areas:"modes head" "goal goal" "prompt prompt" "panel panel"}
+.app.wide.m-practice .panel>*{max-width:760px}
+.lg-sum{margin:0;font-size:.9rem;line-height:1.4}
+.path{display:flex;flex-direction:column;gap:14px}
+.pnext{border:2px solid var(--gold);background:var(--surface);border-radius:14px;padding:4px 14px 14px;display:flex;flex-direction:column;gap:6px}
+.pnext>b{font-size:1.15rem}
+.pnext p{margin:0;font-size:.9rem;line-height:1.45}
+.pnext .btn{flex:none;align-self:flex-start;padding:10px 22px}
+.pstage h3{margin:0 0 6px;font-size:1rem}
+.pstage h3 small{font-weight:400;color:var(--muted);font-size:.8rem;margin-left:4px}
+.psteps{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
+.pstep{width:100%;display:flex;gap:10px;align-items:center;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;cursor:pointer}
+.pstep:hover{border-color:var(--muted)}
+.pmark{flex:none;width:1.6em;height:1.6em;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.pstep.done .pmark{background:var(--good);border-color:var(--good);color:#fff}
+.pstep.next{border-color:var(--gold)}
+.pstep.next .pmark{border-color:var(--gold);color:var(--gold)}
+.ptext{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:.9rem;line-height:1.35}
+.ptext small{color:var(--muted);font-size:.8rem}
+.ptext a{color:inherit}
+.stars{display:inline-flex}
+.stars button{border:0;background:none;font-size:1.25rem;padding:0 2px;cursor:pointer;color:var(--line)}
+.stars button[aria-pressed="true"]{color:var(--gold)}
+.psync{border-top:1px solid var(--line);padding-top:8px;font-size:.9rem}
+.fold>summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:.82rem;text-align:left;margin-top:6px;width:max-content;max-width:100%}
+.fold[open]>summary{margin-bottom:2px}
+.psync summary{cursor:pointer;color:var(--muted);font-weight:600}
+.psync[open]{display:flex;flex-direction:column;gap:8px}
+.pathnote{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--gold);border-radius:999px;padding:3px 3px 3px 12px;font-size:.8rem;background:color-mix(in srgb,var(--gold) 10%,var(--surface));flex:none}
+.pathnote>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pathnote .chip{flex:none;padding:4px 12px}
+.lg-add{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 10px}
+.lg-add input,.lg-add textarea,.app .drow input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0}
+.voic{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px}
+.voic label{display:flex;align-items:center;gap:8px;font-size:.88rem}
+.voic b{min-width:3.6em}
+.voic input{flex:1;width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+.lg-add .drow input[type=number]{width:5.5em;flex:none}
+.drow input#lgToken{flex:1}
+.lg-sum a,.lg-steps a{color:inherit}
+.lg-steps{margin:0;padding-left:1.3em;font-size:.88rem;line-height:1.45}
+.app.wide .rstep b{font-size:1.7rem}
+

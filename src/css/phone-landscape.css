@@ -1,0 +1,26 @@
+/* landscape phone: horizontal neck on the left, controls in a scrolling column on the right */
+html.land{font-size:15px}
+.app.land{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,40%);
+  grid-template-rows:auto auto auto minmax(0,1fr);
+  grid-template-areas:"modes head" "neck goal" "neck prompt" "neck panel";
+  gap:6px 12px;padding:6px max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px))}
+.app.land header{grid-area:head;gap:6px}
+.app.land h1{display:none}
+.app.land .stats{flex:1;text-align:left;font-size:.72rem}
+.app.land .icon{width:32px;height:32px}
+.app.land .modes{grid-area:modes}
+.app.land .modes button{padding:6px 4px}
+.app.land .goal{grid-area:goal}
+.app.land .focus-sum{padding:4px 8px}
+.app.land .focus-grid{padding:6px 8px 8px}
+.app.land .prompt{grid-area:prompt;font-size:.8rem;min-height:0}
+.app.land .prompt .big{font-size:1.15rem}
+.app.land .prompt .sub{font-size:.72rem}
+.app.land .neck-box{grid-area:neck;min-height:0}
+.app.land .neck{max-width:none;height:100%}
+.app.land .panel{grid-area:panel;min-height:0;overflow:auto;gap:6px;padding-bottom:4px}
+.app.land .panel>*{flex-shrink:0}
+.app.land .transport .icon,.app.land .bpm{height:auto}
+.app.land .btn{padding:8px}
+.app.land .ans{padding:7px 0}
+

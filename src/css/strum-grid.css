@@ -1,0 +1,29 @@
+/* strum grid with counting under each step (Drill progressions) */
+.rgrid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px 0;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 4px;flex:none}
+.rstep{border:0;background:none;padding:2px 0 3px;margin:0 1px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.rcell{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+.rcell.beat{border-left:2px solid var(--line);margin-left:2px}
+.rcell:first-child{border-left:0}
+.rcell.beat .rstep{border-radius:0 7px 7px 0}
+.rdir{border:0;background:none;font:inherit;font-size:.78rem;line-height:1.1;color:var(--muted);cursor:pointer;padding:1px 0;border-radius:6px;opacity:.55}
+.rdir:hover:not(:disabled){opacity:1;background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.rdir:disabled{cursor:default}
+.rstep b{font-size:1.35rem;line-height:1.2;height:1.2em;font-weight:700}
+.rstep.ghost b{opacity:.2;font-weight:400}
+.rstep.mute b{color:var(--bad)}
+.rstep.acc b{color:var(--gold)}
+.rstep small{font-size:.72rem;color:var(--muted);font-weight:600}
+.rstep.onbeat small{color:var(--ink)}
+.rstep.now{background:color-mix(in srgb,var(--gold) 38%,transparent)}
+.rchords{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rchords select{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 4px}
+.rchords select:disabled{opacity:.4}
+.rchords .hint{flex:1;min-width:10em}
+.rchords .now{outline:2px solid var(--gold)}
+.app.wide .rgrid{padding:10px 8px}
+.app.wide .modes button{padding:7px 16px;font-size:.85rem;white-space:nowrap}
+.app.wide header{gap:16px}
+.app.wide h1{flex:none}
+.app.wide .stats{flex:1}
+.modes button{white-space:nowrap}
+.app:not(.wide) .modes button{font-size:.8rem;padding:8px 3px}
