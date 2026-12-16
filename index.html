@@ -1142,6 +1142,7 @@ html.land,html.land body{height:auto}
 .gparp[hidden]{display:none}.gparp .gparph{display:flex;align-items:center;gap:8px}.gparp .gparph .hint{flex:1}.gparp .updiag{display:block;margin:2px auto 0;width:180px}.gparp p{margin:4px 0 0;font-size:.78rem;line-height:1.35}
 .gpsheet{display:block;width:100%;height:250px;border-radius:10px;cursor:pointer;flex:none;margin:0 0 4px}.gpsheet[hidden]{display:none}
 .neck-box.gp .neck-wrap,.neck-box.gp .nexttag,.neck-box.gp .neckcap{display:none!important} /* the notation and tab take the neck's place */
+.neck-box.gp.gpn .neck-wrap{display:flex!important}.neck-box.gp.gpn .hw{display:none}.neck-box.gpn .gpov{order:-3}.neck-box.gpn .hwh{order:-2}.neck-box.gpn .neck-wrap{order:-1;margin-bottom:6px}.app:not(.wide):not(.land) .neck-box.gp.gpn .neck-wrap{display:block!important} /* a file on the fretboard: the neck in the highway's place */
 .app.wide .neck-box.gp{height:auto}
 .neck-box.gp .neck-wrap{flex:none;height:clamp(200px,32vh,300px)} /* tall enough for readable dots on a short desktop window */
 .app:not(.wide) .hw{height:190px}
@@ -3350,7 +3351,7 @@ function keepInView(){
 }
 function drawBoard(){
   const q=st.q, cp=capo();
-  {const v=st.mode==='drill'&&gpView(), dh=dhOn(); gpShow(v||dh); if(dh){dhDraw(); return;} if(v){gpHighway(); return;}} // a Guitar Pro file, or Drill's line on the highway: the highway, and the notation and tab under it
+  {const v=st.mode==='drill'&&gpView(), dh=dhOn(); gpShow(v||dh); neck.closest('.neck-box').classList.toggle('gpn',gvNeck()); if(st.gp&&!gvNeck()) st.gp.gvKey=null; if(dh){dhDraw(); return;} if(v){gpHighway(); return;}} // a Guitar Pro file, or Drill's line on the highway: the highway, and the notation and tab under it
   fnums[0].textContent=cp?`capo ${cp}`:'open';
   if(st.mode!=='drill') nextTagEl.hidden=true;
   if(st.mode==='practice'||st.mode==='songs') return; // the neck is hidden
@@ -5525,7 +5526,7 @@ document.getElementById('modes').addEventListener('click',e=>{const b=e.target.c
   setMode(b.dataset.mode);});
 document.getElementById('soundBtn').addEventListener('click',()=>{saved.sound=!saved.sound;save();renderStats();if(saved.sound)tone(57);});
 neck.addEventListener('click',e=>{
-  const c=e.target.closest('.cell'); if(!c) return;
+  const c=e.target.closest('.cell'); if(!c||gvNeck()) return; // a file on the fretboard: the neck only shows
   const p={s:+c.dataset.s,f:+c.dataset.f};
   if(st.mode==='drill'){
     if(picking()){F.pos=Math.min(p.f,8); st.picking=false; focusPosChanged(); refresh(); fillSelects(); save(); st.seq=genSeq(); play(p); render(); return;}
@@ -6163,6 +6164,8 @@ const TIPS=[
  ['[data-k="pad"]',()=>'Put the chord in the drill: strum it on beat 1 of every bar and play the line on beats 2 to 4.'],
  ['[data-act="resolve"][data-v="key"]',()=>`Start and end every pass on the key root, ${keyName()}.`],
  ['[data-act="resolve"][data-v="chord"]',()=>`Start and end every pass on the chord root, ${rootName(cur.chord)}.`],
+ ['[data-act="gpview"][data-v="neck"]',()=>'<b>Fretboard</b>: the neck lights the notes playing now; the faded ones come next. The strip, the loop, the notation and tab, the results and your takes stay.'],
+ ['[data-act="gpview"][data-v="hw"]',()=>'<b>Highway</b>: the notes scroll left to the gold now line, string by string, with notation and tab under them.'],
  ['[data-act="dview"][data-v="neck"]',()=>'<b>Fretboard</b>: the neck with the line lit, and the tab under it.'],
  ['[data-act="dview"][data-v="hw"]',()=>'<b>Highway</b>: the same notes scroll left to a now line, string by string, with notation and tab under them. Everything around it stays: the rows, the loop, the timer, Clean / Mostly / Not yet and your takes.'],
  ['[data-act="lbl"][data-v="key"]',()=>`Label degrees from the key root, ${keyName()}.`],
@@ -7917,6 +7920,28 @@ document.getElementById('hwh').addEventListener('click',e=>{ const b=e.target.cl
   if(!dhOn()||!e.target.closest||!e.target.closest('#hw,#gpsheet,#gpsheet2,#ov')) return;
   if(t==='wheel'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); const i=GP_ZS.indexOf(gpZoom()); gpZoomTo(GP_ZS[Math.max(0,Math.min(4,i+(e.deltaY>0?1:-1)))]); }
   e.stopPropagation(); },{capture:true,passive:false}));}
+// ---- a file (or tab exercise) on the fretboard (Evan, 2026-12-16): View: Fretboard in the bar over it (saved.gView). The Drill neck
+// lights the notes sounding at the now line (degree colors, Dots show's labels, finger colors when on) and fades the next beat's
+// notes in; about 7 frets follow them. The strip, the bar line, the notation and tab (with a take's marks), the play bar, Listen
+// and the left panel are the highway's own. Drawn only when what sounds changes (g.gvKey); clicks on the neck do nothing here.
+function gvNeck(){ return st.mode==='drill'&&gpView()&&saved.gView==='neck'&&!!(st.gp&&st.gp.song); }
+function gvDraw(){
+  const g=st.gp; if(!g||!g.ev) return; gpSheet();
+  const now=[], nx=[]; let nq=null;
+  for(const e of g.ev){ if(e.q1<=g.cur-1e-9) continue; if(e.q0<=g.cur+1e-9){ now.push(...e.notes); continue; }
+    if(nq==null) nq=e.q0; if(e.q0>nq+1e-9) break; nx.push(...e.notes.filter(n=>!n.tie)); }
+  const FG=gpFingOn(), key=[now,nx].map(L=>L.map(n=>`${n.s}/${n.f}/${n.dead?1:0}/${n.fg}`).join(',')).join('|')+`|${gpLab()}|${FG}|${cur.key}|${g.ti}|${horiz}`;
+  if(g.gvKey===key) return; g.gvKey=key;
+  const fr=[...now,...nx].filter(n=>!n.dead).map(n=>n.f), fz=fr.filter(f=>f>0), lo=fz.length?Math.min(...fz):1, hi=fz.length?Math.max(...fz):1;
+  const a=fr.includes(0)||lo<=3?0:Math.min(NF-7,lo-1); setZoom(a,Math.min(NF,Math.max(a+7,hi+1)));
+  const at={}; nx.forEach(n=>{at[(6-n.s)+':'+n.f]={n,nx:true};}); now.forEach(n=>{at[(6-n.s)+':'+n.f]={n};});
+  const one=now.filter(n=>!n.tie&&!n.dead), lit=one.length===1?6-one[0].s:-1;
+  [...strsEl.children].forEach((sp,s)=>{sp.classList.toggle('play',s===lit); if(s===lit) sp.style.setProperty('--c',FG?gpFgCol(one[0]):COL[gpIv(one[0])]);});
+  barreEl.style.display='none'; nextTagEl.hidden=true;
+  for(let s=0;s<6;s++)for(let f=0;f<=NF;f++){ const c=cells[s][f], A=at[s+':'+f]; c.classList.remove('out');
+    if(!A){dot(c,null); continue;} const n=A.n, iv=gpIv(n);
+    dot(c,n.dead?{t:'×',cls:'mute'+(A.nx?' faint':'')}:{t:gpLabel(n),c:FG?gpFgCol(n):COL[iv],cls:(iv===0&&!FG?'root':'')+(gpOut(iv)&&!FG?' outk':'')+(A.nx?' faint':'')}); }
+}
 // ---------- drawing ----------
 function gpDraw(){ if(!gpOn()) return; drawBoard(); gpHighway(); gpMarkBars(); }
 // zoom: the highway shows 1, 2, 4, 8 or 16 bars after the now line (saved.gpZoom)
@@ -7926,6 +7951,7 @@ const gpHwW=()=>{const c=document.getElementById('hw'); return c&&c.getBoundingC
 function gpZoomTo(z){saved.gpZoom=z; save(); render();}
 function gpHighway(){
   if(dhOn()&&!(st.gp&&st.gp.drill)) return dhDraw(); // Drill's line is on show, not the file
+  if(gvNeck()&&!(st.gp&&st.gp.drill)) return gvDraw(); // the file on the fretboard
   const c=document.getElementById('hw'); if(!c||c.hidden) return;
   const r=c.getBoundingClientRect(); if(!r.width) return;
   const dpr=window.devicePixelRatio||1, W=r.width, H=r.height;
@@ -8432,7 +8458,7 @@ function gpHeadHTML(){ // the top bar while the highway shows: the song, the key
 }
 function gpHwhHTML(){
   const z=gpZoom(), i=GP_ZS.indexOf(z);
-  return `<span class="gpwhere" id="gpWhere" aria-live="off"></span>${gpSelHTML()}<span class="sp"></span>
+  return `<span class="gpwhere" id="gpWhere" aria-live="off"></span>${gvNeck()?'':gpSelHTML()}<span class="sp"></span>${seg('View','gpview',[['neck','Fretboard'],['hw','Highway']],gvNeck()?'neck':'hw')}
     <span class="gpzoom"><span class="lab">Show</span><button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.min(4,i+1)]}" aria-label="Show more bars" data-tip="Zoom out: more bars on the highway. Shortcut: −, or Ctrl and the wheel.">−</button>
     <div class="seg" role="group" aria-label="Bars shown">${GP_ZS.map(n=>`<button data-act="gpzoom" data-z="${n}" aria-pressed="${n===z}">${n} bar${n>1?'s':''}</button>`).join('')}</div>
     <button class="zb" data-act="gpzoom" data-z="${GP_ZS[Math.max(0,i-1)]}" aria-label="Show fewer bars" data-tip="Zoom in: fewer bars, more room for each note. Shortcut: +, or Ctrl and the wheel.">+</button></span>`;
@@ -8523,6 +8549,7 @@ function gpAct(act,b){
   if(act.startsWith('gpls')) return lsAct(act,b);
   const g=st.gp;
   switch(act){
+    case 'gpview': saved.gView=b.dataset.v==='neck'?'neck':''; if(saved.gView) st.gpSelOn=false; save(); render(); return true;
     case 'gpopen': if(gpOn()&&st.gp.off) gpSwap(true); else gpPickFile(); return true;
     case 'gpadd': st.gpInto=null; {const i=document.getElementById('gpFiles'); i.value=''; i.multiple=true; i.click();} return true;
     case 'gprepl': st.gpInto=b.dataset.id; {const i=document.getElementById('gpFiles'); i.value=''; i.multiple=false; i.click();} return true;
@@ -11591,7 +11618,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document
 try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); }).catch(()=>{}); }catch(e){} // allowed or blocked: list the inputs again
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
-window.__fretDebug={dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

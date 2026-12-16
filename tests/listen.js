@@ -138,6 +138,14 @@ function mk(opts={}){
   ok(mk1[late]==='late'&&mk1[miss]==='miss'&&mk1.filter(k=>k==='ok').length===mk1.length-2,'record → match: the planted slips are marked, the rest on time',mk1.join());
   m.sum=X.lsSum(R); ok(m.sum.sug==='notyet'||m.sum.sug==='mostly','record → match: a suggestion',m.sum.sug);
 
+  // ---- the file on the fretboard (View: Fretboard over the highway): the Drill neck lights what sounds now, the rest stays
+  { const vb=d.querySelector('#hwh [data-act=gpview][data-v=neck]'); ok(vb,'file view: the toggle over the highway'); click(vb);
+    const nb=d.querySelector('.neck-box'); ok(X.gvNeck()&&nb.classList.contains('gp')&&nb.classList.contains('gpn')&&!d.getElementById('gpsheet').hidden&&!d.getElementById('gpov').hidden,'file view: the neck in the highway’s place, strip and notation kept');
+    const e=g.ev.find(e=>e.notes.some(n=>!n.tie&&!n.dead)); g.cur=e.q0+1e-4; g.gvKey=null; X.gvDraw();
+    const lit=e.notes.filter(n=>!n.tie&&!n.dead).every(n=>{const c=d.querySelector(`#neck .cell[data-s="${6-n.s}"][data-f="${n.f}"] .dot`); return c&&!c.classList.contains('faint');});
+    ok(lit,'file view: the notes sounding now are lit on their strings and frets');
+    ok(d.querySelector('#pbar [data-act=play]')&&d.getElementById('lspanel')&&d.getElementById('gppass')!==undefined,'file view: play bar and Listen stay');
+    click(d.querySelector('#hwh [data-act=gpview][data-v=hw]')); ok(!X.gvNeck()&&!nb.classList.contains('gpn'),'file view: back to the highway'); }
   // ---- kept in this browser, listed, shown, starred, deleted
   m.size=1234; await X.lsPut(m,new Uint8Array([1,2,3])); await X.lsLoad(); X.render(); await X.lsView(m.id,true);
   ok(X.LS.view&&X.LS.view.id===m.id&&X.LS.pass===passes-1,'view: the last whole pass',JSON.stringify({p:X.LS.pass,passes}));
