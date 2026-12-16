@@ -2337,5 +2337,19 @@
       "song_info": {},
       "take_info": {}
     }
-  }
+  },
+  "mismatches": [
+    "Unreached components (nothing calls or reads them): cbXCard, items, setupDone, TU_STD, tunName.",
+    "data-act=gplslat is still handled in lsAct (runs lsLatCheck) but no button emits it: Check latency moved to Settings (data-sa=lat).",
+    "saved.lsCap is read (takes cap) but nothing writes it; CLAUDE.md calls it read-only with no control, so it is always LS_CAP_MB.",
+    "parseChord reads one accidental only, so the Drill's own chord names with a double sharp or flat (F♯♯° in G♯ harmonic minor, B♭♭ in Super Locrian ♭♭7 on C, 30 cases) can't be read back by the progression builder or the tutor checks.",
+    "CHORD_SUF has no '+maj7', which Drill shows for the augmented major 7th (Ionian ♯5 I, Locrian ♮6 ♭II, Lydian augmented III… 168 cases): the app's own reader can't read that name.",
+    "Explore's neck cells name notes in aria-label with plain names (F♯, C♯) while the dots, in note-name mode, use the key's spelling (G♭, D♭ in D♭ major): screen-reader text and the display disagree in flat and sharp keys.",
+    "Section headers that sit under the wrong major section in the code: the practice-session block, the builder, the Exercises tab and Customize are under 'Explore, locked'; Drill on the highway, the highway's practice log and the other tracks are under 'playing along with a recording'; the Guitar Pro 6/7/8 reader is under 'the progression builder pop-up'.",
+    "28 saved settings the docs never name: best, cbFold, exlab, fcFr, fing, fkey, fmode, fsong, hits, labels, lkChg, lkFing, lkFlab, lkLock, lkSev, lkTri, lkTstr, lsIn, lsMix, quiz, rfree, rid, sound, streak, timer, total, weights, xtab.",
+    "12 folds the docs never name: bshut, howto, jamhow, qall, tabtxt, tuctx, tuhist, tulog, tuvec, vbuilt, vdots, vshape.",
+    "154 of 172 data-act actions are not named in CLAUDE.md or the README (the README names controls by label); features.json is now the list.",
+    "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists.",
+    "Regression suite before any move (index.html byte-identical to d6e6b34): tips.js 239 bad and log.js 2 bad (ex-prog-rows, split-drill), with 'Not implemented: window.scrollTo' from setMode, which those tests don't stub (smoke.js does); audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192."
+  ]
 }
