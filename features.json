@@ -2339,6 +2339,6 @@
     "12 folds the docs never name: bshut, howto, jamhow, qall, tabtxt, tuctx, tuhist, tulog, tuvec, vbuilt, vdots, vshape.",
     "154 of 172 data-act actions are not named in CLAUDE.md or the README (the README names controls by label); features.json is now the list.",
     "Nothing documented has gone from the code: every function, saved setting, storage key, tutor tool and row kind the docs name exists.",
-    "Regression suite before any move (index.html byte-identical to d6e6b34): tips.js 239 bad and log.js 2 bad (ex-prog-rows, split-drill), with 'Not implemented: window.scrollTo' from setMode, which those tests don't stub (smoke.js does); audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192."
+    "Regression suite: audit.js runs out of memory at Node's default heap and passes with --max-old-space-size=8192 (tips.js and log.js fixed 2026-12-16)."
   ]
 }

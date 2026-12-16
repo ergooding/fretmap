@@ -6197,7 +6197,8 @@ const TIPS=[
  ['[data-act="move"]',()=>'Pick a new box by clicking the neck.'],
  ['[data-act="keepbox"]',()=>'Go back to the current box.'],
  ['.vc-diag',()=>'Click to hear this voicing and see it ringed on the neck.'],
- ['#glossBtn',()=>'Glossary: what the intervals, chord symbols, and practice terms mean.']
+ ['#glossBtn',()=>'Glossary: what the intervals, chord symbols, and practice terms mean.'],
+ ['#setBtn',()=>st.setOn?'Close Settings and go back.':'Settings: audio input, sound and backing, the tutor, sync and storage, display.']
 ];
 const TIP_SEL=TIPS.map(t=>t[0]).join(',');
 const tipEl=document.getElementById('tip');
