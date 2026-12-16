@@ -22,6 +22,17 @@ css/tutor.css
 css/settings.css
 css/jam.css
 js/app.js
+js/ui/glossary.js
+js/ui/history.js
+js/ui/tooltips.js
+js/ui/tab-loop.js
+js/chords/chord-builder.js
+js/chords/chord-box.js
+js/chords/small-neck.js
+js/chords/builder-steps.js
+js/chords/explore-builder.js
+js/chords/progressions.js
+js/chords/progression-popup.js
 js/gp/reader.js
 js/gp/highway.js
 js/gp/song-key.js
