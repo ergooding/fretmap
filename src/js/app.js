@@ -9563,7 +9563,7 @@ function tuOptions(ex){
     from:'start speed, 30–100 (% of tempo)',to:'top speed, up to 150 (%)',step:'% added per clean stretch, 1–20'},
     tuning:`frets are in the neck's tuning now: ${tunLabel()}`,example:{title:'Riff, on the beat',tempo:96,time:'4/4',bars:['4:6/0 4:6/3 4:5/0 4:5/2','4:5/3 4:4/0 2:4/2'],from:60,to:100,step:5}};
   if(ex==='gploop') return {fields:{a:'first bar',b:'last bar',from:'start speed, 30–100 (%)',to:'top speed, up to 150 (%)',step:'% added per clean stretch, 1–20'},needs:'a Guitar Pro file open'};
-  const f=TU_FIELDS[ex]; if(!f) return {error:'ex must be box, tech, tones, prog or gploop.'};
+  const f=TU_FIELDS[ex]; if(!f) return {error:'ex must be box, tech, tones, prog, gploop or tab.'};
   const o={};
   for(const k of f){ if(k==='pos'){o.pos=[...positions(cur.key).map(p=>`${p.lo} (${posLabel(p)})`),'-1 (whole neck)']; continue;}
     if(k==='goal'){o.goal='tempo in bpm, 30–260'; continue;} if(k==='chords'){o.chords='bar numbers of the draft\'s progression, 2–16, in the order to play them'; continue;}
