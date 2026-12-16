@@ -70,7 +70,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 | --- | --- | --- | --- |
 | `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model`, `features` in turn | about 15 min | after a deploy |
-| `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 12 s | with any change to what they cover |
+| `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 3 min | with any change to what they cover |
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 

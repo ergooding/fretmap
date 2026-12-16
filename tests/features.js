@@ -805,11 +805,24 @@ const SCREENS = [
   ['Songs, a song with a file', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane=''; st.newSong=false; st.song=Object.keys(LOG.skills).find(k=>LOG.skills[k].kind==='song'&&!LOG.skills[k].gone); render();"); }],
   ['Songs, the stored files', async L => { L.in("setMode('songs')"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }]; if (!L.w.__imported) { await L.in('gpImport(window.__fz)'); L.w.__imported = true; } L.in("st.songPane='files'; gpFilesLoad&&gpFilesLoad(); render();"); await wait(20); }],
   ['Drill, a Guitar Pro file, Play along', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); if(!st.gp.sync) gpAct&&0; render();"); const b = L.d.querySelector('[data-act=gpsync]'); if (b && !L.in('!!st.gp.sync')) L.click(b); }],
-  ['Settings › data, with a sync token', L => L.in("setToken('tok-1'); setOpen('data')"), true],
+  ['Settings › data, with a sync token', L => L.in("setToken('tok-1'); setOpen('data')"), 'https://api.github.com/'],
+  ['Tutor, a proposal shown', async L => {
+    if (!L.w.__tuSent) {
+      L.w.localStorage.setItem('fret-claude-key', 'sk-ant-test');
+      const P = L.in('({name:"Warm-up in the box",how_to_use:"Play each step in order, a few minutes each.",items:TU_EXAMPLES.ok.slice(0,2).map(x=>({...x})),claims:[]})');
+      let n = 0;
+      L.w.__net = () => ({ ok: true, status: 200, json: async () => ({ usage: { input_tokens: 1, output_tokens: 1 }, ...(n++ ? { content: [{ type: 'text', text: 'OK.' }], stop_reason: 'end_turn' } : { content: [{ type: 'text', text: 'Here is a short session.\n\nOffer: a slower start' }, { type: 'tool_use', id: 't1', name: 'propose_session', input: P }], stop_reason: 'tool_use' }) }) });
+      L.in('tuShow(true);');
+      const box = L.d.getElementById('tuIn'); if (box) { box.value = 'Give me a practice session for this box'; L.click(L.d.querySelector('[data-tu=send]')); }
+      for (let i = 0; i < 40 && !L.d.querySelector('[data-tu=accept]'); i++) await wait(10);
+      L.w.__tuSent = true;
+    } else L.in('tuShow(true);');
+  }, 'https://api.anthropic.com/'],
 ];
 const OPENERS = [['Drill, a scale line', 'bnew'], ['Drill, a strummed progression', 'cpnew'], ['Exercises', 'exedit'], ['Exercises', 'exrm'], ['Exercises', 'exnew'], ['Exercises, a step open in Drill', 'excust'], ['Exercises, a step open in Drill', 'exgoal'],
   ['Songs, a song with a file', 'songdel'], ['Songs', 'songform'], ['Explore', 'show'], ['Drill, a strummed progression', 'pmenu']];
-for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + ']'); if (b) L.click(b); }, B[2]]); }
+OPENERS.push(['Tutor, a proposal shown', 'edit'], ['Tutor, a proposal shown', 'accept']);
+for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + '],[data-tu=' + act + ']'); if (b) L.click(b); }, B[2]]); }
 const actionsOn = L => { const out = new Map(); for (const a of ACT_ATTRS) for (const el of L.d.querySelectorAll(`[data-${a}]`)) { const v = el.getAttribute('data-' + a); const k = `a:${a}:${v}`; if (!out.has(k) && el.tagName !== 'OPTION') out.set(k, [a, v]); } return out; };
 const fresh = (wide) => { const L = page({ wide, seed: 21 }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
 
@@ -817,25 +830,33 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
   const covers = [];
   S.check(`every action on ${name} (${wide ? 'desktop' : 'phone'}) runs: no error, the app still drawn, nothing sent`, covers, async ok => {
     const L = fresh(wide); await wait(30);
-    if (gh) L.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); // a GitHub that refuses: sync may be tried, nothing else
+    if (gh) L.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); // a host that refuses: only this screen's own service may be called
     await setup(L); await wait(5);
     const acts = [...actionsOn(L)];
     ok(acts.length > 0, 'the screen has actions');
     ok(!L.errs.length, 'setting it up throws nothing', L.errs);
-    for (const [k, [a, v]] of acts) {
-      // the same screen each time: set it up again on the page, which also undoes most of what the last click did
-      try { L.in('if(st.playing) stopMet(); if(st.gp&&st.gp.playing&&typeof gpStop==="function") gpStop(); if(st.setOn) setClose(true);'); await setup(L); } catch (e) { }
+    const missed = [];
+    const tryOne = async (L, k, a, v, last) => {
       const el = [...L.d.querySelectorAll(`[data-${a}]`)].find(x => x.getAttribute('data-' + a) === v && x.tagName !== 'OPTION');
-      if (!el) continue; // the last click moved on (a tab, a pop-up): reached on its own screen if anywhere
+      if (!el) { if (!last) missed.push([k, [a, v]]); return; } // an earlier click left another screen: tried again below on a fresh page
       const e0 = L.errs.length, n0 = L.net.length;
       try { L.click(el); L.tick(50); await wait(1); } catch (e) { L.errs.push(String(e && e.stack || e)); }
       const errs = L.errs.slice(e0);
       ok(!errs.length, `${k}: no error`, errs.join(' | ').slice(0, 300));
       ok(L.d.getElementById('modes') && L.d.getElementById('panel'), `${k}: the app is still drawn`);
-      ok(L.net.slice(n0).every(r => gh && r.url.startsWith('https://api.github.com/')), `${k}: nothing sent${gh ? ' but to GitHub' : ''}`, L.net.slice(n0).map(r => r.url));
+      ok(L.net.slice(n0).every(r => gh && r.url.startsWith(gh)), `${k}: nothing sent${gh ? ' but to ' + gh : ''}`, L.net.slice(n0).map(r => r.url));
       if (!errs.length) covers.push(k);
+    };
+    for (const [k, [a, v]] of acts) {
+      // the same screen each time: set it up again on the page, which also undoes most of what the last click did
+      try { L.in('if(st.playing) stopMet(); if(st.gp&&st.gp.playing&&typeof gpStop==="function") gpStop(); if(st.setOn) setClose(true);'); await setup(L); } catch (e) { }
+      await tryOne(L, k, a, v, false);
     }
-    L.in('if(st.playing) stopMet();'); await wait(50); L.close(); // let the page's own promises settle before closing it
+    L.in('if(st.playing) stopMet();'); await wait(50); L.close();
+    for (const [k, [a, v]] of missed) { // what an earlier click hid: a fresh page, the screen, the one click
+      const M = fresh(wide); await wait(30); if (gh) M.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); await setup(M); await wait(5);
+      await tryOne(M, k, a, v, true); M.in('if(st.playing) stopMet();'); await wait(50); M.close();
+    } // let the page's own promises settle before closing it
   });
 }
 
