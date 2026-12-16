@@ -9280,7 +9280,7 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
 // doesn't, fretmap offers its own names for those frets so the tutor can retry with one
 const TU_SUFS=['','m','5','6','m6','7','maj7','m7','mmaj7','sus2','sus4','7sus4','7sus2','6sus2','maj7sus2','add9','madd9','add11','madd11','9','m9','maj9','11','m11','m7add11','maj7add11','69','dim','dim7','m7♭5','aug','+7'];
 function tuChordNames(fr){
-  const N=fr.map((f,i)=>f==null?null:(MIDI[i]+f)%12).filter(x=>x!=null), have=new Set(N), bass=N[0], out=[];
+  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null), N=M.map(m=>m%12), have=new Set(N), bass=Math.min(...M)%12, out=[]; // the bass is the lowest note sounding, not always the lowest string
   for(const r of have) for(const suf of TU_SUFS){ const rel=CHORD_SUF[suf], want=new Set(rel.map(x=>(r+x)%12));
     if([...have].some(p=>!want.has(p))) continue; const miss=rel.filter(x=>!have.has((r+x)%12)); if(miss.some(x=>x!==7)) continue;
     out.push({name:cbSp(r)+suf+(bass!==r?'/'+noteName(bass,r):''),sc:(bass!==r?2:0)+miss.length+suf.length*0.05}); }

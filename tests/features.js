@@ -726,8 +726,6 @@ S.check('chord names the tutor gives must spell exactly their frets: every one o
   P.w.__frs = frs;
   const names = P.in('window.__frs.map(fr=>tuChordNames(fr))');
   frs.forEach((fr, i) => {
-    const notes = fr.map((f, s) => f == null ? null : STD_LOW[s] + f).filter(x => x != null);
-    if (notes[0] !== Math.min(...notes)) return; // the lowest string isn't the lowest note: suggestions take the wrong bass (listed in features.json mismatches)
     for (const nm of names[i]) ok(P.in(`tuChordErr(${JSON.stringify(nm)},${JSON.stringify(fretText(fr))})`) === '', `${fretText(fr)}: suggested ${nm} passes`);
     const anyPlain = sufs.some(s => [...Array(12).keys()].some(r => validName(r, s, null, fr)));
     if (anyPlain) ok(names[i].length > 0, `${fretText(fr)}: has a name, so one is suggested`);
