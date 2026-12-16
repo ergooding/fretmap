@@ -425,6 +425,27 @@ tab, loop, ramp, timer, results; a file's header, strip, Track/Others/Simplify, 
   `g.cur` and fades the next beat's (`faint`), redrawing only when `g.gvKey` changes. Neck clicks do nothing then.
 - Tests: tests/listen.js "drill …", "view: …" and "file view: …" checks.
 
+## Jam (free play, Evan 2026-12-16)
+Plan: https://claude.ai/artifact/DL1y8eVkub94pg8eW6PwFu. One `// ---------- Jam` block (after Listen, before Guitar Pro files).
+- **Record**: `#jamBtn` in the header opens `#jamPop` (Record / Stop, earlier jams). `jmStart` makes a Listen take with `src:'jam'`,
+  `skill:'jam:'+id` (each jam its own tidy group), `tune`, `capo`, `hint` (Position at the top). It ends only with `lsEnd('jam')`:
+  the highway's gpStop/gpPause calls to `lsEnd()` leave it recording. Audio stays local, like every take.
+- **Notes**: `lsAnalyzer` also tracks whole notes (`nStep`, onset ≥0.5, frame ≥0.3, 11 quiet frames allowed, ≥8 frames) →
+  `r.notes` `[midi, ms, len ms, loudness]` → `meta.notes` in `lsEnd`. `lsEnd` skips matching for jams and hands them to `jmDone`.
+- **Reading** (pure, tested in tests/jam.js; numbers from Evan's five test takes are in its header): `jmClean` (drop 12/19/24
+  semitones over a louder note within 40 ms, loudness <50, under E2 = hum), `jmEvents` (40 ms), `jmFrets` (Viterbi over the first
+  finger's fret), `jmTempo` (best grid unit 110–1000 ms, least squares; 8ths/16ths/quarters, or a shuffle when the triplet grid's
+  middle step is nearly empty; swing; drift), `jmAnalyse` → `meta.jn` (events on a 16th grid, key via `keyRank` plus a
+  blues/Mixolydian check and the "G♯ may be a bent G" caveat, chords per bar, phrases, summary lines, `map` for playback).
+- **Showing**: `jmOpen` works like `tabOpen`: `st.gp` gets `tab:true, jam:id`, the song from `jmSong` (4/4, standard lengths with
+  ties; a shuffle is written as straight 8ths). `gpView` shows a jam with no exercise open; the builder is `jmBuilderHTML`;
+  `lsHere`/`lsView`/`lsBarHTML` treat `src:'jam'` (▶ Take plays the recording, no marks). `gpLogBegin` and `lsBegin` skip jams.
+  ✕ = `exEnd()` → `tabPutBack`. Key at the top follows the jam (Mixolydian for blues).
+- **Keep**: `jmKeep` turns the loop (or bars 1–8, ≤16) into a `tab` item in a new session (`from:'jam'`), checked by `tabParse`.
+- **Tutor**: only jams sent with Send to tutor (`st.tu.jam`): `c.jam` (summary), pill `jam`, tool `take_info` (bars, ≤16).
+  TU_PROMPT_V 24.
+- Not yet tried by Evan on a live recording.
+
 ## Settings page
 
 Evan, 2026-12-14 (mockup https://claude.ai/artifact/1KTEJzwTboCk2YzToowm9L, his comments: show one section at a time in place,
