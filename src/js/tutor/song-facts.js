@@ -1,9 +1,6 @@
 // ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
 function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
-  const nm=cbNameIt(fr); if(!nm) return null;
-  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
-  return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
+  const {N,ch}=cbChordIn(fr); return new Set(N).size>=3&&ch&&ch.name?ch.name:null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
 function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track) and fr (frets on fretmap's neck, in its tuning, for the same

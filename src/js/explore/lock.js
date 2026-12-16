@@ -8,11 +8,7 @@ function fcFr(){ // the frets you hold, low E first; it starts as the key's firs
   return saved.fcFr;
 }
 function fcNow(){ // what you fretted, named when the notes make a chord (the lowest note is the root when it can be)
-  const fr=fcFr(), N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr);
-  if(!nm) return {fr,N,ch:null};
-  const bass=N[0], R0=cbSp(nm.root)+nm.suf.replace('6/9','69'), ch=chordIn(R0+(bass!==nm.root?'/'+cbSp(bass):''),cur.key,letterOf(cbSp(cur.key)));
-  ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
-  return {fr,N,ch};
+  const fr=fcFr(); return {fr,...cbChordIn(fr)};
 }
 const fcNote=(ch,n)=>(chordSpell(ch).find(z=>z.p===n)||{name:noteName(n)}).name;
 function fcCardHTML(){

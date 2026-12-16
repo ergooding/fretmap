@@ -18,6 +18,13 @@ function cbSuf(name){ // a chord name's type, as one of the builder's: Bdim is B
 function cbNameIt(fr){ // the simplest name for what sounds, with the lowest note as the root when it can be
   return cbNamePcs(fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null));
 }
+function cbChordIn(fr){ // frets as they sound → {N: pitch classes low first, ch: the chord named in the focus key (the bass after a slash when it
+  // isn't the root), or null}. Explore's fretted-chord card and the tutor both name frets here.
+  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr); if(!nm) return {N,ch:null};
+  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+  if(ch&&ch.name) ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
+  return {N,ch:ch||null};
+}
 function cbNamePcs(N){ // pitch classes as they sound, lowest first → {root, suf} (Explore's chord builder and Jam both name chords here)
   if(!N.length) return null;
   const pcs=[...new Set(N)], bass=N[0]; let best=null;

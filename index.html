@@ -3987,11 +3987,7 @@ function fcFr(){ // the frets you hold, low E first; it starts as the key's firs
   return saved.fcFr;
 }
 function fcNow(){ // what you fretted, named when the notes make a chord (the lowest note is the root when it can be)
-  const fr=fcFr(), N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr);
-  if(!nm) return {fr,N,ch:null};
-  const bass=N[0], R0=cbSp(nm.root)+nm.suf.replace('6/9','69'), ch=chordIn(R0+(bass!==nm.root?'/'+cbSp(bass):''),cur.key,letterOf(cbSp(cur.key)));
-  ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
-  return {fr,N,ch};
+  const fr=fcFr(); return {fr,...cbChordIn(fr)};
 }
 const fcNote=(ch,n)=>(chordSpell(ch).find(z=>z.p===n)||{name:noteName(n)}).name;
 function fcCardHTML(){
@@ -6406,6 +6402,13 @@ function cbSuf(name){ // a chord name's type, as one of the builder's: Bdim is B
 }
 function cbNameIt(fr){ // the simplest name for what sounds, with the lowest note as the root when it can be
   return cbNamePcs(fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null));
+}
+function cbChordIn(fr){ // frets as they sound → {N: pitch classes low first, ch: the chord named in the focus key (the bass after a slash when it
+  // isn't the root), or null}. Explore's fretted-chord card and the tutor both name frets here.
+  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr); if(!nm) return {N,ch:null};
+  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+  if(ch&&ch.name) ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
+  return {N,ch:ch||null};
 }
 function cbNamePcs(N){ // pitch classes as they sound, lowest first → {root, suf} (Explore's chord builder and Jam both name chords here)
   if(!N.length) return null;
@@ -10292,10 +10295,7 @@ function tuBarGrid(beats,h,fx,w){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 
 /* src/js/tutor/song-facts.js */
 // ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
 function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null); if(new Set(N).size<3) return null;
-  const nm=cbNameIt(fr); if(!nm) return null;
-  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
-  return ch&&ch.name?ch.name.replace(/69(?=\/|$)/,'6/9'):null;
+  const {N,ch}=cbChordIn(fr); return new Set(N).size>=3&&ch&&ch.name?ch.name:null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
 function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track) and fr (frets on fretmap's neck, in its tuning, for the same
