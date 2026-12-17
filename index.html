@@ -942,8 +942,19 @@ button.bar[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .exrun li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .exrun-r{color:var(--muted);font-variant-numeric:tabular-nums}
 .exrun b.ok{color:var(--good)}
-.exlib>.fold>summary{font-weight:600}
-.exlib>.fold>summary small{color:var(--muted);font-weight:400}
+.exqa-w{position:relative;display:inline-flex}
+.icon.exqa{font-size:1.25rem;font-weight:700;line-height:1;width:36px;height:36px}
+.icon.exqa[aria-expanded="true"]{background:color-mix(in srgb,var(--gold) 22%,var(--surface))}
+.smenu.exqa-m{left:auto;right:0;width:min(440px,86vw);max-height:min(70vh,640px);overflow:auto;gap:6px;padding:8px 10px}
+.exqa-m>.hint{margin:0 2px}
+.exqa-m .mg{gap:4px}
+.exqa-m .exqa-r{flex-direction:row;align-items:center;gap:8px;padding:6px 8px;border-radius:10px}
+.exqa-m .exqa-r .tx{gap:2px}
+.exqa-m .exqa-r .sumc{display:flex;flex-wrap:wrap;gap:3px}
+.exqa-m .exqa-r .sumc .chip{font-size:.7rem;padding:1px 7px}
+.exqa-m .exqa-r .intag{align-self:flex-start}
+.exqa-m .et-f{flex:none}
+.exqa-m>.chip.add{align-self:flex-start;margin-top:2px}
 #exSong{font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
 .app.wide .exsess-list{flex-direction:column;overflow:visible}
 .app.wide .exsess-item{align-self:stretch}
@@ -5176,7 +5187,7 @@ function renderEx(){
 /* src/js/exercises/exercises-tab.js */
 // ---- the Exercises tab (Evan approved layout A, 2026-12-14; mockup https://claude.ai/artifact/8LT9VpMCuauqQ8Ha6ok7vj): pick up where
 // you stopped and your sessions grouped by song on the left, the open session in the middle (steps under the tutor's kinds, with
-// Focus and Move on when), this session's practice and the library, folded as Add an exercise, on the right
+// Focus and Move on when), this session's practice below it; the library is the + quick add beside Edit (exQuickAdd)
 const kindLabel=k=>{try{return TU_KIND[k]||'';}catch(e){return '';}}; // the tutor's section comes later in the file
 const talkText=t=>{try{return tuText(t);}catch(e){return esc(t);}};
 const isSong=id=>!!id&&!!LOG.skills[id]&&LOG.skills[id].kind==='song'&&!LOG.skills[id].gone;
@@ -5249,6 +5260,23 @@ function exGroupsHTML(r){ // your sessions by song, the ones with no song, then 
   return order.map(g=>grp(`exg:${g||'none'}`,g?LOG.skills[g].name:'Not tied to a song',groups.get(g),g||null)).join('')
     +(done.length?grp('exg:done','Finished',done,null):'');
 }
+function exQuickAdd(r){ // the + beside Edit (Evan, 2026-12-17: the library folded at the foot of the page opened into empty space):
+  // a dropdown of every exercise (Starting points, Yours, Ear) with Try and + Add, and + Build an exercise; adding closes it
+  const open=st.pmenu==='exqa', mine=userExs();
+  const row=E=>{
+    const inR=r.items.some(x=>x.ex===E.id), del=E.user&&st.exDel===E.id;
+    const blurb=E.id==='songs'?'A song · its own strum':isQuiz(E)?'Name it · find it':'';
+    return `<div class="extile exqa-r${inR?' in':''}" draggable="true" data-ex="${esc(E.id)}"><span class="tx"><b>${esc(E.name)}</b>${inR?'<span class="intag">In this session</span>':''}${blurb?`<small>${blurb}</small>`:sumChips(E,fillSet(E.id))}</span>
+      <span class="et-f"><button class="chip" data-act="extry" data-ex="${esc(E.id)}" data-tip="Try ${esc(E.name)} on its own, outside a session.">Try</button>
+      <button class="chip add" data-act="exadd" data-ex="${esc(E.id)}" data-tip="Add ${esc(E.name)} to the end of ${esc(r.name)}${inR?' again, with its own settings':''}.">${inR?'+ Again':'+ Add'}</button>
+      ${E.user?`<button class="${del?'btn danger sm':'icon sm'}" data-act="exudel" data-ex="${esc(E.id)}" aria-label="Delete ${esc(E.name)}" data-tip="${del?`Delete ${esc(E.name)} for good, and take it out of every session.`:`Delete ${esc(E.name)}. Click again to confirm.`}">${del?'Delete':'✕'}</button>`:''}</span></div>`;};
+  const menu=open?`<div class="smenu exqa-m" role="menu" aria-label="Add an exercise to ${esc(r.name)}"><p class="hint">Each one opens the same rows in Drill, set up its way.</p>
+    <div class="mg"><small>Starting points</small>${EXS.filter(E=>E.grp==='Starting points').map(row).join('')}</div>
+    <div class="mg"><small>Yours</small>${mine.length?mine.map(row).join(''):'<p class="hint">Set Drill up the way you like, then Save as a new exercise, and it shows up here.</p>'}</div>
+    <div class="mg"><small>Ear</small>${EXS.filter(E=>E.grp==='Ear').map(row).join('')}</div>
+    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button></div>`:'';
+  return `<span class="exqa-w"><button class="icon exqa" data-act="pmenu" data-m="exqa" aria-haspopup="menu" aria-expanded="${open}" aria-label="Add an exercise" data-tip="Add an exercise to ${esc(r.name)}: starting points, your own, ear training, or build a new one.">+</button>${menu}</span>`;
+}
 function exPageHTML(){
   const list=routines(), r=openRoutine(), today=mins(entriesSince(startOfDay(now())));
   const pick=list.filter(x=>runOf(x).t&&!runDone(x)&&x.items.length&&!(r&&x.id===r.id)).sort((a,b)=>runOf(b).t-runOf(a).t)[0]; // the open session has its own Resume
@@ -5263,13 +5291,13 @@ function exPageHTML(){
     <p class="hint">${today} min practiced today. A clean run at the goal tempo counts in every session.</p></section>`;
   let open='';
   if(st.tidy) open=tidyHTML();
-  else if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises from Add an exercise.</p></section>`;
+  else if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises with the + beside Edit.</p></section>`;
   else if(st.exEdit){
     const sid=routineSong(r);
-    open=`<section class="exopen"><div class="exs-head"><span class="st-lab">Edit session</span><span class="sp"></span><button class="btn primary" data-act="exdone" data-tip="Finish editing.">Done</button></div>
+    open=`<section class="exopen"><div class="exs-head"><span class="st-lab">Edit session</span><span class="sp"></span>${exQuickAdd(r)}<button class="btn primary" data-act="exdone" data-tip="Finish editing.">Done</button></div>
       <label class="st-lab" for="exName">Name</label><input id="exName" value="${esc(r.name)}" maxlength="60" aria-label="Session name">
       <label class="st-lab" for="exSong">Song</label><select id="exSong" aria-label="The song this session is for">${[['','No song'],...songSteps().map(({id,s})=>[id,s.name])].map(([v,l])=>`<option value="${esc(v)}"${(sid||'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select>
-      <div class="exlist" id="exList">${r.items.map((it,k)=>exItemHTML(r,it,k,false)).join('')||'<p class="hint">No exercises yet. Add some from Add an exercise.</p>'}</div>
+      <div class="exlist" id="exList">${r.items.map((it,k)=>exItemHTML(r,it,k,false)).join('')||'<p class="hint">No exercises yet. Add some with the + up here.</p>'}</div>
       ${st.exUndo&&st.exUndo.rid===r.id&&exOf(st.exUndo.it.ex)?`<p class="hint exundo" role="status">Removed ${exOf(st.exUndo.it.ex).name}. <button class="chip" data-act="exundo" data-tip="Put ${exOf(st.exUndo.it.ex).name} back where it was.">Undo</button></p>`:''}
       <div class="row"><button class="chip" data-act="exdup" data-tip="Make a copy of ${esc(r.name)} with the same exercises and settings.">Duplicate session</button><button class="chip" data-act="exrm" data-tip="Delete ${esc(r.name)}. Your ✓ progress stays.">Delete session</button></div>
       ${st.exConfirm?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(r.name)}"><span><b>Delete ${esc(r.name)}?</b> Your ✓ progress stays.</span><span class="row"><button class="btn" data-act="exrmno" data-tip="Keep the session.">Cancel</button><button class="btn danger" data-act="exrmyes" data-tip="Delete ${esc(r.name)} on every device that syncs.">Delete</button></span></div>`:''}</section>`;
@@ -5278,26 +5306,15 @@ function exPageHTML(){
     const go=r.items.length?(started?`<button class="btn primary" data-act="exresume" data-tip="Open step ${at+1}, where you stopped.">▶ Resume at ${at+1}</button>`:`<button class="btn primary" data-act="exover" data-tip="Start ${esc(r.name)} from its first step.">▶ Start</button>`):'';
     const when=run.t?`last played ${dayText(run.t)}, ${fin?'finished':`stopped at ${esc(itemLabel(r,r.items[at]||r.items[0]||{ex:'box'}))}`}`:'not played yet';
     const sub=[sid?esc(LOG.skills[sid].name):'',r.from==='tutor'?'from the tutor':'',when].filter(Boolean).join(' · ');
-    open=`<section class="exopen"><div class="exs-head"><b>${esc(r.name)}</b><span class="sp"></span><button class="chip" data-act="exedit" data-tip="Rename ${esc(r.name)}, set its song, reorder or remove its steps, and customize each one.">Edit</button>${started?`<button class="btn" data-act="exover" data-tip="Start ${esc(r.name)} again from its first step.">Start over</button>`:''}${go}</div>
+    open=`<section class="exopen"><div class="exs-head"><b>${esc(r.name)}</b><span class="sp"></span>${exQuickAdd(r)}<button class="chip" data-act="exedit" data-tip="Rename ${esc(r.name)}, set its song, reorder or remove its steps, and customize each one.">Edit</button>${started?`<button class="btn" data-act="exover" data-tip="Start ${esc(r.name)} again from its first step.">Start over</button>`:''}${go}</div>
       <p class="hint">${sub.charAt(0).toUpperCase()+sub.slice(1)}.${sid?` <button class="chip sm" data-act="exsong" data-id="${esc(sid)}" data-tip="Open ${esc(LOG.skills[sid].name)} in the Songs tab.">Open the song</button>`:''}</p>
       ${r.how?fold('exhow','How to use this session',`<p class="hint">${talkText(r.how)}</p>`):''}
       <p class="hint">Exercises set to Follow the focus play in the key and position in the bar above.</p>
-      <div class="exlist">${exStepsHTML(r,started?at:-1)||'<p class="hint">No exercises yet. Add some from Add an exercise.</p>'}</div></section>`;
+      <div class="exlist">${exStepsHTML(r,started?at:-1)||'<p class="hint">No exercises yet. Add some with the + up here.</p>'}</div></section>`;
   }
-  const tile=E=>{
-      const inR=!!r&&r.items.some(x=>x.ex===E.id), del=E.user&&st.exDel===E.id;
-      const blurb=E.id==='songs'?'<span class="sumc"><span class="chip sm">A song</span><span class="chip sm">Its own strum</span></span>':isQuiz(E)?'<span class="sumc"><span class="chip sm">Name it</span><span class="chip sm">Find it</span></span>':sumChips(E,fillSet(E.id));
-      return `<div class="extile${inR?' in':''}" draggable="true" data-ex="${esc(E.id)}"><span class="tx"><span class="et-h"><b>${esc(E.name)}</b>${inR?`<span class="intag">In ${esc(r.name)}</span>`:''}</span>${blurb}</span>
-        <span class="et-f"><button class="chip" data-act="extry" data-ex="${esc(E.id)}" data-tip="Try ${esc(E.name)} on its own, outside a session.">Try</button>
-        <button class="chip add" data-act="exadd" data-ex="${esc(E.id)}" data-tip="${r?`Add ${esc(E.name)} to the end of ${esc(r.name)}${inR?' again, with its own settings':''}.`:`Start a new session with ${esc(E.name)}.`}">${inR?'+ Add again':'+ Add'}</button>
-        ${E.user?`<button class="${del?'btn danger sm':'icon sm'}" data-act="exudel" data-ex="${esc(E.id)}" aria-label="Delete ${esc(E.name)}" data-tip="${del?`Delete ${esc(E.name)} for good, and take it out of every session.`:`Delete ${esc(E.name)}. Click again to confirm.`}">${del?'Delete':'✕'}</button>`:''}</span></div>`;};
-  const mine=userExs(), runs=r?sessRuns(r):[];
+  const runs=r?sessRuns(r):[];
   const done=r?`<section class="exruns"><p class="st-lab">This session’s practice</p>${runs.length?`<ul class="exrun">${runs.slice(0,8).map(x=>runRowHTML(r,x)).join('')}</ul>${runs.length>8?`<p class="hint">And ${runs.length-8} earlier.</p>`:''}`:'<p class="hint">Nothing played yet. Each run of a step shows up here, from the practice log.</p>'}</section>`:'';
-  const lib=`<section class="exlib">${done}${foldAt('exlib',`Add an exercise${r?` <small>to ${esc(r.name)}</small>`:''}`,`<p class="hint">Each one opens the same rows in Drill, set up its way.</p>
-    <div class="exgrp">Starting points</div>${EXS.filter(E=>E.grp==='Starting points').map(tile).join('')}
-    <div class="exgrp">Yours</div>${mine.length?mine.map(tile).join(''):'<p class="hint">Set Drill up the way you like, then Save as a new exercise, and it shows up here.</p>'}
-    <div class="exgrp">Ear</div>${EXS.filter(E=>E.grp==='Ear').map(tile).join('')}
-    <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}
+  const lib=`<section class="exlib">${done}
     <p class="psync lsline"><span class="sval">${token()?({working:'Syncing…',ok:`Synced at ${hhmm(sync.at)}.`,err:'<span style="color:var(--bad)">Sync failed.</span>'}[sync.state]||'Gist sync is on.'):'Sync and backup'}</span><button class="chip" data-act="setopen" data-v="data" data-tip="Gist sync, export and import are in Settings › Sync and storage.">Settings ›</button></p></section>`;
   return `<div class="expage">${sess}<div class="exmain">${open}${st.tidy?'':lib}</div></div>`;
 }
@@ -6132,7 +6149,8 @@ const onClick=e=>{
   if(act&&act.startsWith('td')&&tdAct(act,b)) return;
   if(st.tidy&&/^ex(sel|new|pick)$/.test(act||'')) st.tidy=false; // opening a session closes Tidy up
   if(st.exDel&&act!=='exudel') st.exDel=null;
-  if(st.pmenu&&act!=='pmenu'){st.pmenu=null; if(act!=='bchip'&&act!=='echip'){if(st.mode==='practice') render(); else renderEx();}} // a click anywhere else closes a dropdown menu
+  if(st.pmenu&&act!=='pmenu'&&!(st.pmenu==='exqa'&&act==='exudel')){ // the quick add stays open while you confirm a delete
+   st.pmenu=null; if(act!=='bchip'&&act!=='echip'){if(st.mode==='practice') render(); else renderEx();}} // a click anywhere else closes a dropdown menu
   if(st.bmsg&&act!=='bnewok') st.bmsg='';
   if(b.closest('.sets')){ // keep the sheet where it was after it redraws
     st.setsTop=b.closest('.sets').scrollTop;

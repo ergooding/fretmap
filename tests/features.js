@@ -919,7 +919,7 @@ MORE_SCREENS.push(
   ['Jam, earlier jams', async L => { await jamScreen(L); L.in("exEnd(); render();"); const b = L.d.getElementById('jamBtn'); if (b) L.click(b); }],
   ['Songs, the stored files, removing all', async L => { await demoSong(L); L.in("setMode('songs'); st.songPane='files'; st.gpfConfirm=true; render();"); await L.in('gpFilesLoad&&gpFilesLoad()'); L.in('render()'); const b = L.d.querySelector('[data-act=gpfclear]'); if (b) L.click(b); }],
   ['Songs, an import that clashes', async L => { L.in("addSong('Highway Demo','','',0,false,'pop');"); L.w.__fz = [{ name: 'highway-demo.gp5', buf: fixBuf('highway-demo.gp5') }, { name: 'test-riff.gp5', buf: fixBuf('test-riff.gp5') }]; L.in("setMode('songs')"); await L.in('gpRunImport?gpRunImport(window.__fz):gpImport(window.__fz)'); await wait(20); L.in("st.songPane='imp'; render();"); }],
-  ['Exercises, the interval quiz tried', L => { L.in("setMode('practice'); render();"); const id = L.in('(EXS.find(isQuiz)||{}).id'); const b = L.d.querySelector(`[data-act=extry][data-ex="${id}"]`); if (b) L.click(b); }],
+  ['Exercises, the interval quiz tried', L => { L.in("setMode('practice'); render();"); const id = L.in('(EXS.find(isQuiz)||{}).id'); const qa = L.d.querySelector('[data-act=pmenu][data-m=exqa]'); if (qa) L.click(qa); const b = L.d.querySelector(`[data-act=extry][data-ex="${id}"]`); if (b) L.click(b); }],
   ['Drill, a file with an arpeggio band open', L => { L.in("setMode('drill')"); L.w.__buf = fixBuf('highway-demo.gp5'); L.in("gpOpenFile(window.__buf,'highway-demo.gp5'); render(); gpHighway(); const h=(st.gp.arpHits||[])[0], c=document.getElementById('hw'); if(h&&c) gpArpOpen(h.A,c,h,false); else if(!h) throw new Error('no arpeggio band drawn');"); }],
 );
 SCREENS.push(...MORE_SCREENS);

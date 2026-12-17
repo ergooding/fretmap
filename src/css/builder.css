@@ -138,8 +138,19 @@
 .exrun li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .exrun-r{color:var(--muted);font-variant-numeric:tabular-nums}
 .exrun b.ok{color:var(--good)}
-.exlib>.fold>summary{font-weight:600}
-.exlib>.fold>summary small{color:var(--muted);font-weight:400}
+.exqa-w{position:relative;display:inline-flex}
+.icon.exqa{font-size:1.25rem;font-weight:700;line-height:1;width:36px;height:36px}
+.icon.exqa[aria-expanded="true"]{background:color-mix(in srgb,var(--gold) 22%,var(--surface))}
+.smenu.exqa-m{left:auto;right:0;width:min(440px,86vw);max-height:min(70vh,640px);overflow:auto;gap:6px;padding:8px 10px}
+.exqa-m>.hint{margin:0 2px}
+.exqa-m .mg{gap:4px}
+.exqa-m .exqa-r{flex-direction:row;align-items:center;gap:8px;padding:6px 8px;border-radius:10px}
+.exqa-m .exqa-r .tx{gap:2px}
+.exqa-m .exqa-r .sumc{display:flex;flex-wrap:wrap;gap:3px}
+.exqa-m .exqa-r .sumc .chip{font-size:.7rem;padding:1px 7px}
+.exqa-m .exqa-r .intag{align-self:flex-start}
+.exqa-m .et-f{flex:none}
+.exqa-m>.chip.add{align-self:flex-start;margin-top:2px}
 #exSong{font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
 .app.wide .exsess-list{flex-direction:column;overflow:visible}
 .app.wide .exsess-item{align-self:stretch}

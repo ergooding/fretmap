@@ -129,7 +129,7 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   mode('practice'); ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'ex-text');
   ok(d.querySelector('#modes [data-mode=practice]').textContent==='Exercises','ex-tab-name');
   ok(X.routines().length===1&&X.openRoutine().name==='Weeknight'&&X.openRoutine().items.map(x=>x.ex).join(' ')==='box tech prog songs','ex-starter');
-  ok(d.querySelectorAll('.exopen .exi').length===4&&d.querySelectorAll('.exlib .extile').length===7,'ex-page');
+  click(d.querySelector('[data-act=pmenu][data-m=exqa]')); ok(d.querySelectorAll('.exopen .exi').length===4&&d.querySelectorAll('.exqa-m .extile').length===7,'ex-page'); click(d.querySelector('[data-act=pmenu][data-m=exqa]'));
   click(d.querySelector('[data-act=exitem][data-i="0"]'));
   ok(X.st.mode==='drill'&&X.st.ex&&X.st.ex.ex==='box'&&X.F.key===9&&X.F.fam==='pent'&&X.F.pos===5&&X.D.line==='scale'&&X.D.pattern==='thirds','ex-box-setup',[X.st.mode,X.F.key,X.F.fam,X.F.pos,X.D.line,X.D.pattern].join(' '));
   ok(!d.getElementById('exhead').hidden&&!d.getElementById('exstrip').hidden&&d.querySelectorAll('#exhead [data-act=bchip][data-row=lpat]').length===5,'ex-panel');
@@ -173,18 +173,18 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   // the Drill tab itself is free Drill, with the same rows and no name or goal
   mode('drill'); {const h=d.getElementById('exhead'); ok(!X.st.ex&&!h.hidden&&h.classList.contains('free')&&d.getElementById('exstrip').hidden&&h.querySelector('[data-row=prog]')&&!h.querySelector('.exh-title')&&!/goal/.test(h.textContent),'ex-free-drill');}
   // a home chord on its own: a chip per box, the tonic borrowed from Aeolian
-  mode('practice'); click(d.querySelector('[data-act=extry][data-ex=home]'));
+  mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector('[data-act=extry][data-ex=home]'));
   ok(X.st.ex&&!X.st.ex.rid&&d.getElementById('exstrip').hidden&&X.D.prog==='one'&&X.cur.prog[0].ch.name==='Am'&&X.F.pos===5&&X.R.pat==='quarters','ex-home',[X.D.prog,X.F.pos,X.R.pat].join(' '));
   ok(/comes? from A Aeolian/.test(d.getElementById('sheet').textContent),'borrowed-chords-hint');
   ok(d.querySelectorAll('#exhead [data-row=pos]').length===X.cur.pos.length,'ex-home-chips');
   click(d.querySelector('[data-act=exclose]')); ok(!X.st.ex&&d.getElementById('exhead').classList.contains('free'),'ex-close');
   // the interval quiz, in Quiz
-  mode('practice'); click(d.querySelector('[data-act=extry][data-ex=quiz]')); ok(X.st.mode==='name'&&!d.getElementById('exhead').hidden,'ex-quiz');
+  mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector('[data-act=extry][data-ex=quiz]')); ok(X.st.mode==='name'&&!d.getElementById('exhead').hidden,'ex-quiz');
   for(let k=0;k<20;k++){w.__clock+=3000; click(d.querySelector(`[data-act=answer][data-i="${X.st.q.iv}"]`)); click(d.querySelector('[data-act=next]'));}
   ok(d.querySelector('#exhead [data-v=name]').classList.contains('done')&&!d.querySelector('#exhead [data-v=find]').classList.contains('done'),'ex-quiz-done');
   click(d.querySelector('#exhead [data-v=find]')); ok(X.st.mode==='find'&&X.st.ex&&X.st.ex.ex==='quiz','ex-quiz-find');
   // editing a session: add, reorder, remove, rename, duplicate, delete
-  mode('practice'); click(d.querySelector('[data-act=exadd][data-ex=tones]')); ok(X.openRoutine().items.length===5&&X.openRoutine().items[4].ex==='tones','ex-add');
+  mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector('[data-act=exadd][data-ex=tones]')); ok(X.openRoutine().items.length===5&&X.openRoutine().items[4].ex==='tones','ex-add');
   click(d.querySelector('[data-act=exedit]')); click(d.querySelector('[data-act=exup][data-i="4"]')); ok(X.openRoutine().items[3].ex==='tones','ex-up');
   click(d.querySelector('[data-act=exdown][data-i="0"]')); ok(X.openRoutine().items.map(x=>x.ex).join(' ')==='tech box prog tones songs','ex-down',X.openRoutine().items.map(x=>x.ex).join(' '));
   click(d.querySelector('[data-act=exdel][data-i="3"]')); ok(X.openRoutine().items.length===4,'ex-del');
@@ -300,7 +300,7 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
   click(d.querySelector(`[data-act=rate][data-id="${song[0]}"][data-v="4"]`)); ok(X.LOG.skills[song[0]].rating===4,'song-rated');
   const older={v:1,sessions:[],skills:{[song[0]]:{...X.LOG.skills[song[0]],rating:2,updated:1}}};
   ok(X.mergeLogs(X.LOG,older).skills[song[0]].rating===4,'older-rating-loses');
-  mode('practice'); click(d.querySelector('[data-act=extry][data-ex=songs]')); click(d.querySelector('#exhead [data-act=pmenu][data-m=prog]')); ok(X.st.ex&&X.st.ex.ex==='songs'&&d.querySelector(`#exhead [data-act=bsongpick][data-id="${song[0]}"]`),'song-in-exercise'); click(d.querySelector('#exhead [data-act=pmenu][data-m=prog]'));
+  mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector('[data-act=extry][data-ex=songs]')); click(d.querySelector('#exhead [data-act=pmenu][data-m=prog]')); ok(X.st.ex&&X.st.ex.ex==='songs'&&d.querySelector(`#exhead [data-act=bsongpick][data-id="${song[0]}"]`),'song-in-exercise'); click(d.querySelector('#exhead [data-act=pmenu][data-m=prog]'));
   mode('songs'); click(d.querySelector(`[data-act=songopen][data-id="${song[0]}"]`)); click(d.querySelector(`[data-act=songplay][data-id="${song[0]}"]`));
   ok(X.st.mode==='drill'&&X.F.key===7&&X.F.mode===0&&X.D.line==='prog'&&X.D.prog==='145'&&X.F.pos===0,'song-play',[X.F.key,X.F.mode,X.D.prog,X.F.pos].join(' '));
   ok(/Wish You Were Here: play the changes/.test(d.getElementById('sheet').textContent),'song-path-note');
@@ -577,10 +577,10 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
     nm.value='My <4s>'; click(d.querySelector('#exhead [data-act=bnewok]'));
     const ux=Object.values(X.LOG.exuser).find(u=>u.name==='My 4s'); ok(ux&&ux.set.prog==='pop'&&ux.set.plan==='line'&&ux.set.pattern==='g4'&&/Saved as My 4s/.test(d.getElementById('exhead').textContent),'bnew-saved',JSON.stringify(ux));
     bc('prog','two'); bc('plan','strum');
-    mode('practice'); ok(/Yours/.test(d.querySelector('.exlib').textContent)&&d.querySelector(`.exlib [data-act=extry][data-ex="u:${ux.id}"]`),'yours-listed');
-    click(d.querySelector(`.exlib [data-act=extry][data-ex="u:${ux.id}"]`));
+    mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); ok(/Yours/.test(d.querySelector('.exqa-m').textContent)&&d.querySelector(`.exqa-m [data-act=extry][data-ex="u:${ux.id}"]`),'yours-listed');
+    click(d.querySelector(`.exqa-m [data-act=extry][data-ex="u:${ux.id}"]`));
     ok(X.st.ex&&X.st.ex.ex==='u:'+ux.id&&X.D.prog==='pop'&&X.D.plan==='line'&&X.D.pattern==='g4'&&/My 4s/.test(d.getElementById('exhead').textContent)&&/Not played yet/.test(d.getElementById('exhead').textContent),'yours-start',d.getElementById('exhead').textContent.slice(0,80));
-    mode('practice'); click(d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`)); ok(!ux.gone&&d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`),'yours-del-asks');
+    mode('practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`)); ok(!ux.gone&&d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`),'yours-del-asks');
     click(d.querySelector(`[data-act=exudel][data-ex="u:${ux.id}"]`)); ok(ux.gone&&!d.querySelector(`[data-ex="u:${ux.id}"]`),'yours-deleted');
     mode('drill'); bc('prog','pop'); bc('plan','both'); mode('explore'); }
   // stored under its own key

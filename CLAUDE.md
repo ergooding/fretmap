@@ -680,8 +680,10 @@ Exercises tab layout (Evan approved layout A, 2026-12-14; mockup https://claude.
 `#exGroups` only), `exGroupsHTML` (sessions by `routineSong(r)`, `foldAt('exg:<song|none|done>')`, which start shut unless they are
 the open session's song); `.exmain` = the session (steps in a grid of cards that fills the width, each with its `.exkind` from
 `tip.kind`, Focus / Move on when in `exItemHTML`, How to use in fold `exhow`, Open the song = `exsong`), then `.exlib`: `sessRuns(r)`
-(entries tagged `rid`/`uid` by `exTag()` in `logStop`, `gpLogBegin`, quiz entries; older ones matched by `stepRun`), the library in
-`foldAt('exlib')`, and Sync and backup. On a desktop the panel doesn't scroll (Evan, 2026-12-14: the page scrolling with a long
+(entries tagged `rid`/`uid` by `exTag()` in `logStop`, `gpLogBegin`, quiz entries; older ones matched by `stepRun`) and Sync and
+backup. The library is `exQuickAdd(r)`: a + right before Edit (and before Done in Edit) that opens dropdown `st.pmenu='exqa'`
+(`.exqa-m`: Starting points, Yours, Ear, each with Try / + Add / ✕ for yours, then + Build an exercise); an add closes it, Esc too,
+an `exudel` keeps it open to confirm (Evan, 2026-12-17: the old folded library at the page foot opened into empty space). On a desktop the panel doesn't scroll (Evan, 2026-12-14: the page scrolling with a long
 list hid the session): the list and `.exmain` each scroll on their own; check with 24+ sessions at 1440 and 2560 wide. `routineSong`: `r.song` if
 set (`''` = none, from Edit's `#exSong`; `tuAccept` saves `tuAbout().song`), else a song loop's file, a song's chords, or a song named in
 the session or its progression. `itemLabel` names a step by its own progression, `Song loop, bars a–b` or `Tab: name`.

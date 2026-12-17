@@ -67,7 +67,7 @@ async function run(wide){
      click(d.querySelector('#exhead [data-act=pmenu][data-m=key]')); check('customize from drill key menu'); click(d.querySelector('#exhead [data-act=edcancel]'));
      click(d.querySelector('[data-act=exnext]')); check('exercise songs');
      click(d.querySelector('[data-act=exleave]')); check('left session');
-     for(const x of ['home','tones','quiz']){goMode(d,click,'practice'); click(d.querySelector(`[data-act=extry][data-ex=${x}]`)); check('try '+x); click(d.querySelector('#exhead [data-act=excust]')); check('customize '+x); click(d.querySelector('#exhead [data-act=edcancel]'));}
+     for(const x of ['home','tones','quiz']){goMode(d,click,'practice'); click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelector(`[data-act=extry][data-ex=${x}]`)); check('try '+x); click(d.querySelector('#exhead [data-act=excust]')); check('customize '+x); click(d.querySelector('#exhead [data-act=edcancel]'));}
      goMode(d,click,'songs'); click(d.querySelector('[data-act=songplay]')); check('song changes in drill');}
    if(m==='drill'){(()=>{const sp=d.getElementById('selPos'); sp.value='5'; sp.dispatchEvent(new w.Event('change',{bubbles:true}));})();
      bc('prog','pop'); bc('plan','both'); check('drill prog');

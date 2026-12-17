@@ -1049,7 +1049,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     }
     // a session step: removed in Edit, then Undo puts it back in its place
     click(d.querySelector('[data-mode=practice]')); X.LOG.routines={}; click(d.querySelector('[data-act=exnew]'));
-    click(d.querySelector('[data-act=exdone]')); for(let k=0;k<3;k++) click(d.querySelectorAll('[data-act=exadd]')[k]);
+    click(d.querySelector('[data-act=exdone]')); for(let k=0;k<3;k++){click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelectorAll('[data-act=exadd]')[k]);}
     const r=X.openRoutine(); ok(r&&r.items.length===3,`${L} session made`,r&&r.items.length); const ids=r.items.map(x=>x.uid);
     click(d.querySelector('[data-act=exedit]')); click(d.querySelector('[data-act=exdel][data-i="1"]'));
     ok(r.items.length===2&&d.querySelector('[data-act=exundo]'),`${L} step removed, Undo shown`);
@@ -1070,7 +1070,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         click(d.querySelector('[data-act=expick]')); ok(X.st.ex&&X.st.ex.rid===r.id&&X.st.ex.uid===r.items[1].uid,`${L} page: pick up opens the step`); delete X.LOG.routines.zz; X.saved.rid=r.id; redraw(); }
       ok(/Keep me changes/.test(txt)&&!/mine-test/.test(txt)&&/Focus: Keep the strum going/.test(txt)&&d.querySelector('.exi .exkind')?.textContent==='Chords',`${L} page: step named by its progression, with its kind and focus`,txt.slice(0,400));
       ok(/Keep me changes/.test(d.querySelector('.exrun')?.textContent||'')&&/5 min · 60→64 bpm · Mostly/.test(d.querySelector('.exrun').textContent),`${L} page: this session's practice`,d.querySelector('.exrun')?.textContent);
-      ok(d.querySelector('.exlib>.fold')&&!d.querySelector('.exlib>.fold').open,`${L} page: library folded as Add an exercise`);
+      { // the library is a quick add: a + beside Edit, a dropdown with Try / + Add, closing after an add (Evan, 2026-12-17)
+        const qa=()=>d.querySelector('.exs-head [data-act=pmenu][data-m=exqa]'), menu=()=>d.querySelector('.exqa-m');
+        ok(!d.querySelector('.exlib .fold,.exlib .extile')&&qa()&&qa().nextElementSibling===null&&qa().parentElement.nextElementSibling?.dataset.act==='exedit'&&!menu(),`${L} page: + quick add sits right before Edit, no library at the foot`);
+        click(qa()); const m=menu(), t=m?m.textContent:'';
+        ok(m&&/Starting points/.test(t)&&/Yours/.test(t)&&/Ear/.test(t)&&m.querySelector('[data-act=exbuild]')&&m.querySelectorAll('[data-act=extry]').length>=6&&m.querySelectorAll('[data-act=exadd]').length===m.querySelectorAll('[data-act=extry]').length&&qa().getAttribute('aria-expanded')==='true',`${L} page: + opens every exercise with Try / + Add and Build`,t.slice(0,200));
+        ok(/In this session/.test(m.querySelector('[data-ex=prog]')?.textContent||'')&&/\+ Again/.test(m.querySelector('[data-ex=prog] [data-act=exadd]').textContent),`${L} page: quick add marks what's in the session`);
+        d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); ok(!menu(),`${L} page: Esc closes the quick add`);
+        const n=r.items.length; click(qa()); click(menu().querySelector('[data-act=exadd][data-ex=tones]'));
+        ok(r.items.length===n+1&&r.items[n].ex==='tones'&&!menu(),`${L} page: + Add adds to the end and closes`,r.items.map(x=>x.ex));
+        r.items.pop(); redraw();
+        click(d.querySelector('[data-act=exedit]')); ok(d.querySelector('.exs-head [data-act=pmenu][data-m=exqa]'),`${L} page: quick add in Edit too`); click(d.querySelector('[data-act=exdone]'));
+      }
       click(d.querySelector('[data-act=exedit]')); const sg=d.querySelector('#exSong'); sg.value=''; fire(sg,'change'); click(d.querySelector('[data-act=exdone]'));
       ok([...d.querySelectorAll('.exgroups>.fold summary')].some(s=>/Not tied to a song/.test(s.textContent))&&r.song==='',`${L} page: Edit sets no song`);
       const fd=d.querySelector('#exFind'); fd.value='nothing like it'; fire(fd,'input'); ok(/No session matches/.test(d.querySelector('#exGroups').textContent),`${L} page: search`);
