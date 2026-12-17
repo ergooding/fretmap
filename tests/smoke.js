@@ -962,6 +962,38 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(X.tu.prop&&X.tu.prop.id==='sc4',`new or update: a player who already said new isn't asked`);
       ok(!X.tuScopeGate()===!!X.tu.scope,`new or update: the answer holds until a session is saved`); }
     ok(!errs.length,'theory errors',errs.join(' | ')); w.close(); }
+  // which song a session is for (Evan, 2026-12-17: the tutor's Box Elder exercises were filed under Transport Is Arranged)
+  { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const fx=f=>{const b=require('fs').readFileSync(require('path').join(__dirname,'fixtures',f)); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const R=await X.gpImport([{name:'highway-demo.gp5',buf:fx('highway-demo.gp5')},{name:'test-riff.gp4',buf:fx('test-riff.gp4')}]), A=R[0].song, B=R[1].song;
+    X.LOG.skills[A].name='Box Elder'; X.LOG.skills[B].name='Transport Is Arranged'; d.querySelector('[data-mode=drill]').click(); X.tuShow(true);
+    await X.gpOpenSong(A); await wait(20);
+    const loop={ex:'gploop',a:1,b:2,from:60,to:85,step:5,why:'x',focus:'x',move_on:'x'};
+    ok(X.tuPropSong({items:[loop]})===A&&!X.tuPropSongErrs({name:'Box Elder: the riff',items:[loop]}).length,'song guard: a session is for the song open, and may name it');
+    const e1=X.tuPropSongErrs({name:'Transport Is Arranged riff',items:[loop],newProgression:{name:'Transport verse',bars:[]}});
+    ok(e1.length===1&&/names "Transport Is Arranged", but this session is for "Box Elder"/.test(e1[0]),'song guard: a name naming another song is refused',JSON.stringify(e1));
+    ok(/plays the chords of "Transport Is Arranged", but the song open is "Box Elder"/.test(X.tuPropSongErrs({name:'x',items:[{ex:'prog',prog:B,plan:'strum',rpat:'eighths',why:'x'}]})[0]||''),'song guard: another song\'s chords are refused');
+    // the proposal keeps its song: Accept files it there even with another song open by then, and the card says which
+    const P={name:'Riff steps',items:[loop],how_to_use:'x'}; X.st.tu.prop={P,items:X.tuItems(P),checks:[],id:'sg1',song:X.tuPropSong(P)}; X.st.tu.msgs.push({who:'prop'}); X.tuRender();
+    ok(/For Box Elder/.test(d.querySelector('#tutor .tu-for')?.textContent||''),'song guard: the card shows the song',d.querySelector('#tutor .tu-prop')?.textContent.slice(0,200));
+    await X.gpOpenSong(B); await wait(20); click(d.querySelector('#tutor [data-tu=accept]')); await wait(20);
+    const r1=X.LOG.routines[X.saved.rid]; ok(r1&&r1.song===A&&r1.items[0].set.file==='highway-demo.gp5'&&/under Box Elder/.test(d.getElementById('tutor').textContent),'song guard: Accept files the session under the song it was made for',JSON.stringify(r1&&{song:r1.song,file:r1.items[0].set.file}));
+    // update choices: with Box Elder open, Transport Is Arranged's sessions aren't offered
+    X.LOG.routines.rT={id:'rT',name:'Transport Is Arranged chords',created:1,updated:9,song:B,items:[{uid:'t1',ex:'box',set:{pattern:'updown',goal:60}}]};
+    await X.gpOpenSong(A); await wait(20); X.st.ex=null;
+    ok(X.tuScopeList().every(r=>r.id!=='rT')&&X.tuScopeList().some(r=>r.id===r1.id),'song guard: only the open song\'s sessions are offered to update',X.tuScopeList().map(r=>r.name).join());
+    // edit_session: material from the open song can't go into another song's session, nor a name for another song
+    const run=input=>X.tuRunTool({name:'edit_session',input});
+    let r=run({session:'rT',why:'x',ops:[{op:'add',ex:'gploop',fields:loop}]});
+    ok(!r.done&&/This session is for "Transport Is Arranged", but the song open is "Box Elder"/.test(r.results[0].errors[0])&&X.LOG.routines.rT.items.length===1,'song guard: a Box Elder loop can\'t go into a Transport Is Arranged session',JSON.stringify(r).slice(0,300));
+    r=run({session:'rT',why:'x',ops:[{op:'name',value:'Box Elder warm-up'}]});
+    ok(!r.done&&/names "Box Elder", but this session is for "Transport Is Arranged"/.test(r.results[0].errors[0]),'song guard: renaming a session for another song is refused',JSON.stringify(r).slice(0,300));
+    r=run({session:'rT',why:'x',ops:[{op:'set',item:1,field:'goal',value:65}]});
+    X.tuRender(); ok(r.done&&X.LOG.routines.rT.items[0].set.goal===65&&/for Transport Is Arranged/.test(d.getElementById('tutor').textContent),'song guard: other changes still work, and the note names the session\'s song',JSON.stringify(r).slice(0,300));
+    r=run({session:r1.id,why:'x',ops:[{op:'add',ex:'gploop',fields:{...loop,a:3,b:4}}]});
+    ok(r.done&&X.LOG.routines[r1.id].items.length===2,'song guard: the open song\'s loop goes into its own session',JSON.stringify(r).slice(0,300));
+    ok(!errs.length,'song guard errors',errs.join(' | ')); w.close(); }
   // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

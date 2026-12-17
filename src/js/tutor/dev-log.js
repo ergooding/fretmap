@@ -1,7 +1,7 @@
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=32, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=33, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -86,7 +86,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     tuLog({...lg,proposal:{id:tool.id,shown:false,next:st.tu.scopeHeld?'not shown':'ask new or update'}});
     if(!st.tu.scopeHeld){st.tu.scopeHeld=true; if(st.tu.scope!=='edit') st.tu.scopeAsked=true; st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:sg}]}); return tuCall(tries,shapeTry,rounds+1);}
     if(text) st.tu.msgs.push({who:'ai',t:text}); st.tu.pending={id:tool.id,out:sg}; return; }
-  const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
+  const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); k.errs.push(...tuPropSongErrs(P)); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
       return tuCall(tries+1);}
@@ -96,7 +96,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   }
   if(text) st.tu.msgs.push({who:'ai',t:text});
   st.tu.pending={id:tool.id,out:'The player hasn’t answered the proposal.'};
-  st.tu.prop={P,items:tuItems(P),checks:k.checks,id:tool.id}; st.tu.edit=false;
+  st.tu.prop={P,items:tuItems(P),checks:k.checks,id:tool.id,song:tuPropSong(P)}; st.tu.edit=false;
   tuHAdd({id:'p'+tool.id,k:'prop',c:st.tu.cid,name:String(P.name||'').slice(0,60),items:P.items.map(tuHItem),out:'not answered'});
   st.tu.msgs.push({who:'prop'});
 }
@@ -131,12 +131,12 @@ function tuAccept(){
   const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
       LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
   const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200)}};});
-  const song=(()=>{try{return tuAbout().song||null;}catch(e){return null;}})(); // the song open as it's accepted, so the Exercises tab files the session under it
+  const song=p.song&&isSong(p.song)?p.song:null; // the song the proposal was made for (tuPropSong), not whatever is open as Accept is pressed
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(song?{song}:{}),...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
-  T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
+  T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}"${song?`, under the song "${tuSongName(song)}"`:''}.`};
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false; T.draft=null; T.scope=null; // the next new session asks again
-  T.msgs.push({who:'note',t:`Saved to Exercises as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
+  T.msgs.push({who:'note',t:`Saved to Exercises${song?` under ${tuSongName(song)}`:''} as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
   tuRender(); exGo(LOG.routines[id],0);
   if(!wide) tuShow(false); // on a phone the tutor covers the screen: show the exercise
 }

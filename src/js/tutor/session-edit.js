@@ -59,13 +59,14 @@ function tuSeFind(q){ // a saved session by id or name; '' = the one open now
   const m=L.filter(r=>r.name.toLowerCase()===x.toLowerCase()); if(m.length===1) return {r:m[0]};
   return {error:m.length?`More than one session is called "${x}"; give its id.`:`No saved session is called "${x}".`,sessions:tuSeList()};
 }
-function tuSeOps(items,ops,openAt,head,drill){ // edit_draft's ops on a copy of the items; each op kept only if it adds no error
+function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's ops on a copy of the items; each op kept only if it adds no error
   const res=[], idx=x=>{const i=x==null||x===''?openAt:+x-1; return Number.isInteger(i)&&i>=0&&i<items.length?i:-1;}, what=[];
   const noItem=`item must be 1 to ${items.length}${openAt>=0?', or left out for the item open now':''}.`;
   for(const o of (Array.isArray(ops)?ops:[]).slice(0,30)){ let r; const op=o&&o.op;
     if(drill&&!['set','unset'].includes(op)){res.push({op,ok:false,errors:['With no saved session open, only Drill\'s own setup can change (set and unset). To change a session, name it in session.']}); continue;}
     switch(op){
       case 'name': case 'how_to_use': { const v=String(o.value??'').trim().slice(0,op==='name'?60:800); if(op==='name'&&!v){r={ok:false,errors:['value must be the name.']}; break;}
+        const ne=op==='name'?tuSongNameErrs([['The name',v]],sid):[]; if(ne.length){r={ok:false,errors:ne}; break;}
         head[op==='name'?'name':'how']=v; what.push(op==='name'?`renamed "${v}"`:'how to use it'); r={ok:true}; break; }
       case 'set': case 'unset': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;}
         const it=items[i], o0=tuSeItem(it), o1={...o0}, ch=op==='set'?(o.fields&&typeof o.fields==='object'?o.fields:{[o.field]:o.value}):Object.fromEntries([].concat(o.fields?Object.keys(o.fields):o.field).map(k=>[k,null]));
@@ -77,12 +78,14 @@ function tuSeOps(items,ops,openAt,head,drill){ // edit_draft's ops on a copy of 
           if(!strums(S)&&!('rpat' in ch)) delete o1.rpat; if(!picks(S)&&!('pick' in ch)) delete o1.pick;
           if(!isLinePlan(S.plan)) ['pattern','tech'].forEach(k=>{if(!(k in ch)) delete o1[k];}); }
         const before=tuSeErrs(o0,it.set), fresh=tuSeErrs(o1,it.set).filter(e=>!before.includes(e));
+        if('prog' in ch||'title' in ch){const se=('prog' in ch)&&tuSeSongErr(sid,{ex:o1.ex,prog:o1.prog},null); if(se) fresh.push(se); if(o1.ex==='tab') fresh.push(...tuSongNameErrs([['The title',o1.title]],sid));}
         if(now!=null&&!(Number.isInteger(now)&&now>=(o1.from||30)&&now<=(o1.to||150))) fresh.push(`now must be from ${o1.from} to ${o1.to} (percent).`);
         if(fresh.length){r={ok:false,errors:fresh}; break;}
         tuSeSet(it,o1); if(now!=null) it.set.now=now; what.push(`item ${i+1}: ${op==='set'?Object.keys(ch).concat(now!=null?['now']:[]).join(', '):'unset '+Object.keys(ch).join(', ')}`); r={ok:true,item:i+1}; break; }
       case 'add': { if(items.length>=12){r={ok:false,errors:['A session holds 12 items here.']}; break;}
         const it={...(o.fields||{}),ex:o.ex||(o.fields||{}).ex}; if(!TU_FIELDS[it.ex]){r={ok:false,errors:['ex must be one of box, tech, tones, prog, gploop, tab.']}; break;}
         if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
+        {const se=tuSeSongErr(sid,it,r0), ne=it.ex==='tab'?tuSongNameErrs([['The title',it.title]],sid):[]; if(se||ne.length){r={ok:false,errors:[se,...ne].filter(Boolean)}; break;}}
         const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
         const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuCheck({name:'x',items:[v],claims:[]}).errs.map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
         if(e.length){r={ok:false,errors:e}; break;}
@@ -124,12 +127,12 @@ function tuSessEdit(x){
     return {done:true,results:res,drill:tuSeDrillLine(it),note:'Drill plays the new setup straight away (still playing if it was). It isn\'t saved to a session; the player sees the change with an Undo button.'};
   }
   const r=f.r, copy=JSON.parse(JSON.stringify(r)), openUid=tuSeOpen(r)>=0?st.ex.uid:null, wasSet=openUid?JSON.parse(JSON.stringify(r.items.find(i=>i.uid===openUid).set)):null;
-  const {res,what}=tuSeOps(copy.items,ops,tuSeOpen(r),copy,false);
+  const sid=routineSong(r), {res,what}=tuSeOps(copy.items,ops,tuSeOpen(r),copy,false,sid,r);
   if(!what.length) return {done:false,results:res,...tuSeView(r)};
   if(!T.sedit||T.sedit.rid!==r.id) T.sedit={rid:r.id,was:JSON.stringify(r),name:r.name,say:[]}; T.sedit.say.push(...what);
   Object.assign(r,{name:copy.name,items:copy.items}); if(copy.how) r.how=copy.how; touch(r);
   if(openUid){const i=r.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r,{at:i}); tuSeLive(r.items[i],wasSet);}}
-  T.msgs.push({who:'note',t:`The tutor changed the session “${r.name}”: ${what.join('; ')}${why?` (${why})`:''}. Undo is below.`});
+  T.msgs.push({who:'note',t:`The tutor changed the session “${r.name}”${sid?` (for ${tuSongName(sid)})`:''}: ${what.join('; ')}${why?` (${why})`:''}. Undo is below.`});
   tuLog({kind:'sedit',where:r.name,rid:r.id,ops,why});
   return {done:true,results:res,...tuSeView(r),note:`Saved in the Exercises tab.${openUid?' The open exercise plays the change straight away.':''} The player sees the change with an Undo button.`};
 }
@@ -151,12 +154,46 @@ function tuScopeWords(t){ const s=String(t||'').toLowerCase().trim();
   const nw=/\b(new|fresh|another|separate|different)\b[^.?!]{0,30}\b(session|routine|set of exercises|exercises)\b|\bfrom scratch\b|\bstart (over|fresh)\b/.test(s);
   const ed=/\b(update|expand|extend|tweak|adjust|edit|modify|build on|add (it |them |this |these )?to)\b[^.?!]{0,40}\b(session|routine|existing|current|the one|it)\b|\b(existing|current|same|my) (session|routine)\b/.test(s);
   return nw&&!ed?'new':ed&&!nw?'edit':null; }
-function tuScopeList(){ // the saved sessions that most likely fit: the open one, then ones for the song open now, then the latest
+function tuScopeList(){ // the saved sessions that most likely fit: the open one, then ones for the song open now, then the latest;
+  // with a song open, never another song's sessions (Evan, 2026-12-17: Box Elder exercises ended up in a Transport Is Arranged session)
   const open=st.ex&&st.ex.rid, song=(()=>{try{return tuAbout().song||null;}catch(e){return null;}})();
-  return routines().map(r=>({r,w:(r.id===open?4:0)+(song&&routineSong(r)===song?2:0),t:r.updated||r.created||0})).sort((a,b)=>b.w-a.w||b.t-a.t).slice(0,4).map(x=>x.r); }
+  return routines().filter(r=>r.id===open||!song||!routineSong(r)||routineSong(r)===song).map(r=>({r,w:(r.id===open?4:0)+(song&&routineSong(r)===song?2:0),t:r.updated||r.created||0})).sort((a,b)=>b.w-a.w||b.t-a.t).slice(0,4).map(x=>x.r); }
 function tuScopeGate(){ // why a proposal can't show yet, or null
-  const T=st.tu; if(T.scope==='new'||T.scope==='answered'||!routines().length) return null;
-  const L=tuScopeList(), song=r=>{const s=routineSong(r); return s&&LOG.skills[s]?`, for ${LOG.skills[s].name}`:'';};
+  const T=st.tu; if(T.scope==='new'||T.scope==='answered') return null;
+  const L=tuScopeList(); if(!L.length) return null; // nothing that fits to update (another song's sessions aren't offered)
+  const song=r=>{const s=routineSong(r); return s&&LOG.skills[s]?`, for ${LOG.skills[s].name}`:'';};
   const list=L.map(r=>`"${r.name}" (id ${r.id}, ${r.items.length} item${r.items.length===1?'':'s'}${song(r)}${st.ex&&st.ex.rid===r.id?', open now':''})`).join('; ');
   if(T.scope==='edit') return `Not shown: the player asked to change a session they already have. Change it with edit_session (name it in session; ${list}) and say in a line what changed. Propose a new session only if they ask for one.`;
   return `Not shown yet: before a new session, check with the player whether they want a fresh session or to expand or update one they already have. Reply with one short question, then one line per answer starting "Choice: ": "Choice: A new session", and "Choice: Update <session name>" for the saved sessions that fit what they asked (up to three). Their saved sessions, most likely first: ${list}. Don't propose or edit anything in this reply; fretmap shows a proposal once they've answered.`; }
+// ---- which song a session is for (Evan, 2026-12-17: the tutor wrote exercises for Box Elder and they were filed under Transport Is
+// Arranged). The song comes from fretmap's own data, never from the tutor's words: a new session is for the song open when the tutor
+// proposed it (else the song whose chords its items play), kept with the proposal so Accept files it there even if another file is open
+// by then; a saved session is for routineSong. A name, tab title or progression name that names another saved song is refused, and so
+// is material from one song (a song loop or tab from the open file, a song's chords) going into another song's session.
+function tuSongOpen(){ const a=(()=>{try{return tuAbout();}catch(e){return {};}})(); return a.song&&isSong(a.song)?a.song:null; }
+const tuSongName=id=>id&&LOG.skills[id]?LOG.skills[id].name:'';
+function tuSongsNamed(t){ // the saved songs a text names, as whole words (a song whose name sits inside a longer named one doesn't count)
+  const s=String(t||'').toLowerCase(); if(!s.trim()) return [];
+  const rx=n=>new RegExp(`(^|[^\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}($|[^\\p{L}\\p{N}])`,'u');
+  const hit=Object.keys(LOG.skills).filter(isSong).map(id=>({id,n:LOG.skills[id].name.toLowerCase().trim()})).filter(x=>x.n.length>=3&&rx(x.n).test(s));
+  return hit.filter(x=>!hit.some(y=>y!==x&&y.n.length>x.n.length&&y.n.includes(x.n))).map(x=>x.id); }
+function tuSongNameErrs(texts,sid){ // texts: [[what, text]]; each may name only the session's own song
+  if(!sid) return []; const out=[];
+  for(const [what,t] of texts){ const other=tuSongsNamed(t).filter(id=>id!==sid);
+    if(other.length) out.push(`${what} "${String(t).slice(0,60)}" names ${other.map(id=>`"${tuSongName(id)}"`).join(' and ')}, but this session is for "${tuSongName(sid)}". Name it for "${tuSongName(sid)}", or leave the song's name out.`); }
+  return out; }
+function tuPropSong(P){ // the song a proposal is for: the open one, else the one song its items' chords come from
+  const open=tuSongOpen(); if(open) return open;
+  const S=[...new Set((P&&Array.isArray(P.items)?P.items:[]).map(it=>it&&isSong(it.prog)?it.prog:null).filter(Boolean))];
+  return S.length===1?S[0]:null; }
+function tuPropSongErrs(P){
+  if(!P||typeof P!=='object') return []; const sid=tuPropSong(P), items=Array.isArray(P.items)?P.items:[], errs=[];
+  if(sid) items.forEach((it,i)=>{ if(it&&isSong(it.prog)&&it.prog!==sid) errs.push(`Item ${i+1}: prog plays the chords of "${tuSongName(it.prog)}", but the song open is "${tuSongName(sid)}". A session is for one song: open "${tuSongName(it.prog)}" first, or use "${tuSongName(sid)}"'s chords.`); });
+  return errs.concat(tuSongNameErrs([['The session name',P.name],...items.map((it,i)=>it&&it.ex==='tab'?[`Item ${i+1}'s title`,it.title]:null).filter(Boolean),...(P.newProgression?[['The new progression\'s name',P.newProgression.name]]:[])],sid)); }
+function tuSeSongErr(sid,it,r){ // a new or changed item in a saved session must come from the session's own song
+  const open=tuSongOpen(), g=tuSongGp();
+  if(it.ex==='gploop'||it.ex==='tab'){ const files=r?r.items.filter(x=>x.ex==='gploop'&&x.set&&x.set.file).map(x=>x.set.file):[];
+    if(sid&&open!==sid) return `This session is for "${tuSongName(sid)}", but the song open is ${open?`"${tuSongName(open)}"`:g?`the file ${g.name}`:'none'}; a ${it.ex==='tab'?'tab':'song loop'} from it can't go in this session. Have the player open "${tuSongName(sid)}" first, or propose a new session for the open song.`;
+    if(!sid&&it.ex==='gploop'&&g&&files.length&&!files.includes(g.name)) return `This session's song loops play ${files[0]}, but the file open is ${g.name}; a song loop from it can't go in this session. Propose a new session for it instead.`; }
+  if(sid&&isSong(it.prog)&&it.prog!==sid) return `This session is for "${tuSongName(sid)}"; prog can't be the chords of "${tuSongName(it.prog)}".`;
+  return ''; }
