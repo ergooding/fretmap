@@ -13,6 +13,7 @@ const END = '})();\n</script>';
 if (HTML.split(END).length !== 2) throw new Error('env.js: the script wrapper end was not found once');
 const TEST_HTML = HTML.replace(END, 'window.__fretIn=s=>eval(s);\n' + END); // the only change: one line inside the wrapper
 
+let pages = 0;
 function seeded(seed) { // mulberry32
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -21,7 +22,9 @@ function seeded(seed) { // mulberry32
 // canvas: a 2D context that takes every call (and canvases 900 by 260), so drawing code runs; input: an audio input that opens
 function page({ wide = true, store, raw, seed = 1, url = 'https://fretmap.test/', idb, canvas, input, fsa } = {}) { // fsa: File System Access pickers that write to w.__files // idb: another page's IndexedDB, as a second visit in the same browser
   const errs = [], net = [];
-  const dom = new JSDOM(TEST_HTML, {
+  // a trace (TRACE=1) gives each page its own copy of the script (one comment differs), so V8 doesn't share compiled
+  // functions between pages and its binary coverage reports each function the first time it runs in this page
+  const dom = new JSDOM(process.env.TRACE ? TEST_HTML.replace(END, '/*page ' + (++pages) + '*/' + END) : TEST_HTML, {
     runScripts: 'dangerously', pretendToBeVisual: true, url, beforeParse(w) {
       w.__ms = 0; // milliseconds since T0, moved only by the check
       const RealDate = w.Date;
@@ -86,7 +89,7 @@ function page({ wide = true, store, raw, seed = 1, url = 'https://fretmap.test/'
 // granularity, call counts reset at each take) over the page scripts; each function that ran is credited to the top-level
 // component whose source holds it (an inner function or callback counts for the component it sits in). Ranges come from
 // tools/inventory.js, which parses the same src/js text the build puts in the page's <script>.
-function reacher() {
+function reacher({ binary } = {}) { // binary: V8's cheaper did-it-run mode (a function is reported once, the first time it runs), for a process that traces one check
   const inspector = require('inspector');
   const { extract } = require('../tools/inventory.js');
   const s = new inspector.Session(); s.connect();
@@ -105,7 +108,7 @@ function reacher() {
   const spans = Object.values(x.comps).filter(c => (c.kind === 'fn' || c.kind === 'class') && c.node).map(c => [off(c.node.start), off(c.node.end), c.name]).sort((a, b) => a[0] - b[0]);
   const find = (a, b) => { let lo = 0, hi = spans.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (spans[m][0] <= a) { k = m; lo = m + 1; } else hi = m - 1; } return k >= 0 && b <= spans[k][1] ? spans[k][2] : null; };
   return {
-    async start() { await post('Profiler.enable'); await post('Profiler.startPreciseCoverage', { callCount: true, detailed: false }); },
+    async start() { await post('Profiler.enable'); await post('Profiler.startPreciseCoverage', { callCount: !binary, detailed: false }); },
     async take() { // the components that ran since the last take (and ran.files: the src files they are in)
       const { result } = await post('Profiler.takePreciseCoverage'), ran = new Set(); ran.files = new Set();
       for (const sc of result) { if (!/^https?:\/\//.test(sc.url)) continue; for (const f of sc.functions) { const r = f.ranges[0]; if (r.count > 0 && r.startOffset > 0) { const n = find(r.startOffset, r.endOffset); if (n) ran.add(n); const fl = fileAt(r.startOffset); if (fl) ran.files.add(fl); } } }
@@ -120,24 +123,33 @@ function suite(name) {
   let bad = 0, n = 0;
   const api = {
     // opt.reach: the check only shows its entries run without error (a sweep), so they count as reached, not proved
-    check(title, covers, fn, opt = {}) { checks.push({ title, covers, fn, reach: !!opt.reach }); },
+    // opt.needs(title): the checks that must run first, in order, because this one reads what they leave (a CHECKS run adds
+    // them; tools/tags.js traces them in order with it, or seeds it). The line of the S.check call is kept for tools/keys.js.
+    check(title, covers, fn, opt = {}) { const fr = (new Error().stack.split('\n').slice(2).find(l => !l.includes(__filename)) || '').match(/:(\d+):\d+\)?$/); checks.push({ title, covers, fn, reach: !!opt.reach, needs: opt.needs, line: fr ? +fr[1] : 0 }); },
     titles: () => checks.map(c => c.title),
-    async run({ reach } = {}) { // reach: also collect the components each passing check ran
-      const covered = new Set(), reached = new Set(), R = reach ? reacher() : null, tags = {}; // tags: each check's title → the src files it ran
-      const pick = process.env.CHECKS ? new Set(JSON.parse(fs.readFileSync(process.env.CHECKS, 'utf8'))) : null; // CHECKS=file.json: only these titles (npm run test:changed)
+    list: () => checks.map(c => ({ title: c.title, line: c.line, needs: c.needs ? checks.filter(d => d !== c && c.needs(d.title)).map(d => d.title) : [] })),
+    // reach: also collect the components each passing check ran. trace (TRACE=1 with CHECKS; tools/tags.js): the cheap binary
+    // coverage, and each check's tags are what ran from its start to its end, beyond start-up. Checks that read what earlier
+    // ones leave are traced in order in one process, or alone from a seed (features.js SEED), so needs are not added here.
+    async run({ reach, trace } = {}) {
+      const covered = new Set(), reached = new Set(), R = reach || trace ? reacher({ binary: !!trace }) : null, tags = {}, results = {}; // tags: each check's title → the components it ran beyond start-up
+      const pick = process.env.CHECKS ? new Set(JSON.parse(fs.readFileSync(process.env.CHECKS, 'utf8'))) : null; // CHECKS=file.json: only these titles (npm run test:changed), with what they need (not in a trace)
+      if (trace && !pick) throw new Error('env.js: a trace names its checks in CHECKS');
+      if (pick && !trace) { const need = new Set(); for (const c of checks) if (pick.has(c.title) && c.needs) checks.filter(d => d !== c && c.needs(d.title)).forEach(d => need.add(d.title)); need.forEach(t => pick.add(t)); }
       let boot = new Set(); if (R) { await R.start(); const B = page(); await new Promise(r => setTimeout(r, 300)); boot = await R.take(); B.close(); } // boot: what any page runs at start-up
       for (const c of checks) {
         if (process.env.ONLY && !c.title.includes(process.env.ONLY)) continue; // ONLY=words: run just the checks whose title has them
         if (pick && !pick.has(c.title)) continue;
         if (R) await R.take(); // drop what ran before this check
-        const fails = [];
+        const fails = [], t0 = Date.now();
         const ok = (cond, what, detail) => { n++; if (!cond) fails.push(what + (detail === undefined ? '' : ': ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)))); };
         try { await c.fn(ok); } catch (e) { fails.push('threw ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); }
         if (fails.length) { bad += fails.length; console.log('FAIL ' + c.title + '\n  ' + fails.slice(0, +(process.env.SHOW||8)).join('\n  ') + (fails.length > 8 ? '\n  … and ' + (fails.length - 8) + ' more' : '')); }
         else c.covers.forEach(x => (c.reach ? reached : covered).add(x));
+        results[c.title] = { ok: !fails.length, covers: [...new Set(c.covers)].sort(), reach: c.reach, ms: Date.now() - t0 };
         if (R) { const ran = await R.take(); tags[c.title] = [...ran].filter(k => !boot.has(k)).sort(); if (!fails.length) for (const k of ran) reached.add('c:' + k); }
       }
-      return { bad, n, covered, reached, tags, boot: [...boot].sort() };
+      return { bad, n, covered, reached, tags, results, boot: [...boot].sort() };
     },
   };
   return api;

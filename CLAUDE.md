@@ -115,27 +115,74 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 | `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model`, `features` in turn | about 15 min | after a deploy |
 | `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 3 min | with any change to what they cover |
-| `npm run test:reach` | the same with coverage, writing each entry's mark into features.json | about 15 min | after adding checks |
+| `npm run test:reach` | the same with coverage, writing each entry's mark into features.json | about 15 min | rarely: `npm run test:tags` writes the marks too |
+| `npm run test:tags` | traces what is out of date in `tests/tags.json` (below) and nothing else | seconds to minutes (a one-function change: about 35 s); a rebuild from nothing about 30 min on 4 cores | when `npm test` says the map is out of date (test:changed does it for you) |
 
 **Which tests to run** (Evan, 2026-12-16: the fewest tests for the most confidence). Three tiers:
 
-- **Smoke**, `npm test` (under a minute): always, before every commit. Build check, inventory, tags check and the six quick files.
+- **Smoke**, `npm test` (under a minute): always, before every commit. Build check, inventory, tags check (a few seconds:
+  it compares keys, it runs nothing; an out-of-date map is a warning here) and the quick files npm test lists (tools/tags.js
+  reads that list from package.json, so a new one there is traced too).
 - **Affected**, `npm run test:changed` (smoke plus what the change reaches, usually a few minutes): after a change, before
   committing it. `tools/changed.js` reads `git diff` (`--base main` for commits too, `--dry` to see the plan), works out
   which components the changed lines are in (a changed table counts as the components that use it), and runs the feature
   checks that ran one of them and the regression files that ran a changed file. Wider: a component every page runs at
   start-up, lines outside any component, features.js itself, or a shared file (`page.html`, `files.txt`, `start.js`,
   `boot.js`, `tools/build.js`, `tests/env.js`, package.json) runs every feature check; a shared file also says to run the
-  full suite before pushing. CSS changes run smoke and need a browser look.
+  full suite before pushing. CSS changes run smoke and need a browser look. It also re-traces every map entry whose key
+  no longer matches (below), which runs those checks, so after it passes the map is fresh and `npm test` passes;
+  `--no-tags` runs them plainly instead.
 - **Full**, `npm run test:regression` (about 15 min) plus `npm test`: after a deploy, after a wide refactor, or when
   test:changed names nearly everything anyway.
 
-`tests/tags.json` comes from coverage, not guesses: `npm run test:tags` (about 75 min) runs every test file under
-`tests/cover.js` (tagging it with the src files whose functions ran) and each feature check under env.js's reacher
-(tagging it with the components it ran beyond start-up, `boot`), and writes features.json's proved/reached marks in the
-same pass. `node tools/tags.js --write checks` redoes only the feature checks (about 32 min), `--write tests/log.js` one file. `node tools/tags.js` (in `npm test`) fails when a check or test file has no
-tags, a tag names a file that's gone, or a src script is reached by nothing; after adding a check, rerun `npm run test:tags` or
-add its title with its src files to `checks` by hand.
+`tests/tags.json` (the coverage map) comes from coverage, not guesses, and is kept up to date one entry at a time
+(2026-12-17; it used to be one 75-minute run after any change to a check):
+- **Each entry has a key** (`tools/keys.js`): a hash of everything its trace depends on. For a feature check: its own test
+  code (the top-level statement of features.js that defines it, the top-level declarations that names, followed through,
+  the statements that change those such as `SCREENS.push`, and `main`), the source of every component it ran (start-up's
+  `boot` and its own tags) and of every table or value those read (the inventory's callers), the CSS when one of them
+  calls `getComputedStyle`, the order those components come in the page, the fixtures its code names, and the harness
+  (`package.json`'s dependencies, `tests/env.js`, `tests/cover.js`, `tools/build.js`, `src/page.html`, src/js statements
+  outside any component; a new src file or a new script in package.json doesn't count). A regression or
+  smoke file: its text, the components it ran, the harness. Comments don't count. If none of that changed, a trace would
+  run the same code, so the entry stands; if any did, it is out of date.
+- **`npm test` checks the keys** (`node tools/tags.js`, about 3 s). It fails when a check or test file has no entry, a
+  tag names something gone, or a src script is reached by nothing. Entries that are only out of date by key print a
+  WARNING with the count and the time to retrace, and npm test still passes, because a retrace can take a while (all of it
+  after a start-up change, about 30 min) and threads working on Evan's PC can't run that long. `npm run test:changed`
+  retraces them as it tests a change; `npm run test:regression` ends with `node tools/tags.js --strict`, which fails on
+  them, so a stale map can't pass a deploy run. Run `npm run test:tags` when the warning shows, whenever there is time.
+- **`npm run test:tags` re-traces only what is out of date**, several at once (`TAGS_JOBS`, default one per CPU but one).
+  `--dry` says what it would trace and about how long; `node tools/tags.js --write all` rebuilds everything, `--write
+  checks`, `--write tests`, `--write tests/log.js` force those. It saves after each entry, so a failed or stopped run
+  keeps what it finished; only what is still out of date runs next time. Then it writes features.json's proved/reached
+  marks from the whole map.
+- **How a check is traced**: in its own process (`TRACE=1 CHECKS=… node tests/features.js --tags=out.json`), with V8's
+  binary coverage (did it run; about 1.15× the plain run, where the old call counts were about 3.5×) and each page given
+  its own copy of the script so functions are reported per page. Alone, a check's tags don't depend on which checks ran
+  before it (the old single run's did: run alone, as test:changed runs them, many sweeps ran twice the code their tags
+  listed). Test files run under `tests/cover.js` (binary too, by function name).
+- **The chain**: the sweeps (`every action on …`) skip actions an earlier sweep already reached (`REACHED`), and the
+  saved-settings check reads the settings they leave (`HARVEST`, declared with `opt.needs`). So these are traced in order
+  in one process when the map has no entries for them yet (the first build, about 30 min), and otherwise each alone from a
+  seed made from the entries before it (`SEED`: their `covers` and `leaves`), in parallel. A sweep's key holds its seed,
+  so if a retraced sweep reaches or leaves something else, the ones after it are traced again in the next round, in order
+  from the first out-of-date one (also the first round when over a quarter of the chain is out of date, as after a
+  start-up change), so it settles in two or three rounds instead of seeds shifting round after round.
+- About 16 sweeps are not deterministic: the same check, code and seed can trace differently from run to run (a Guitar
+  Pro file's load racing a click in the Songs screens, timer callbacks such as `updTimer`, `draw`, `click`, `gpFrame`,
+  `lsShowBar`). Keys don't change because of it (npm test never fails from it), but when one of those is re-traced its
+  `covers` can change, which makes the sweeps after it out of date by seed, so a re-trace there can take another round.
+  Making those sweeps wait for what they click on would remove it. Leave a core free (the default): under heavy load more
+  of them wander.
+- Memory: the in-order chain grows to about 5 GB and `tests/audit.js` to about 7 GB under coverage; a trace killed for
+  memory beside the others is tried again alone at the end of the round.
+- Measured 2026-12-17 on a 4-core, 15 GB copy (the old way took 118 min there, 75 min on Evan's PC): rebuild from nothing
+  30 min (the in-order chain is the long pole), `--write all` over an existing map about 20 min, a one-function change
+  plus a new check 35 s (4 checks and 2 test files re-traced), a start-up change (every entry) 29 min in one round,
+  `npm test`'s key check about 3 s.
+- After adding or changing a feature check: `npm run test:changed` (or `npm run test:tags`) traces just it, and the
+  checks whose code it shares. Another thread's new checks only trace themselves.
 
 The regression parts also run alone: `npm run test:boot`, `test:tips`, `test:rhythm`, `test:log`, `test:audit`.
 

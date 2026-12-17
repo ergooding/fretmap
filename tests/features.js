@@ -927,14 +927,19 @@ const OPENERS = [['Drill, a scale line', 'bnew'], ['Drill, a strummed progressio
   ['Songs, a song with a file', 'songdel'], ['Songs', 'songform'], ['Explore', 'show'], ['Drill, a strummed progression', 'pmenu']];
 OPENERS.push(['Tutor, a proposal shown', 'edit'], ['Tutor, a proposal shown', 'accept']);
 for (const [base, act] of OPENERS) { const B = SCREENS.find(x => x[0] === base); SCREENS.push([base + ', after ' + act, async L => { await B[1](L); const b = L.d.querySelector('[data-act=' + act + '],[data-tu=' + act + ']'); if (b) L.click(b); }, B[2]]); }
-const HARVEST = {}; // every saved setting the sweep left behind, for the reload check below
-const REACHED = new Set(); // actions some screen has clicked without error, so far
+// A trace of one sweep alone (tools/tags.js) starts from what the sweeps before it left, read from tests/tags.json (SEED=file):
+// the actions they reached and the settings they left, so it runs as it does after them in a full run
+const SEED = process.env.SEED ? JSON.parse(fs.readFileSync(process.env.SEED, 'utf8')) : {};
+const HARVEST = Object.assign({}, SEED.harvest); // every saved setting the sweep left behind, for the reload check below
+const REACHED = new Set(SEED.reached); // actions some screen has clicked without error, so far
+const LEAVES = {}; // each sweep's own saved settings, for tests/tags.json
 const actionsOn = L => { const out = new Map(); for (const a of ACT_ATTRS) for (const el of L.d.querySelectorAll(`[data-${a}]`)) { const v = el.getAttribute('data-' + a); const k = `a:${a}:${v}`; if (!out.has(k) && el.tagName !== 'OPTION') out.set(k, [a, v]); } return out; };
 const fresh = (wide) => { const L = page({ wide, seed: 21, canvas: true, input: true, fsa: true }); L.w.URL.createObjectURL = () => 'blob:x'; L.w.URL.revokeObjectURL = () => {}; L.w.confirm = () => true; L.w.alert = () => {}; L.w.HTMLInputElement.prototype.click = function () {}; return L; };
 
 for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
   const covers = [];
-  S.check(`every action on ${name} (${wide ? 'desktop' : 'phone'}) runs: no error, the app still drawn, nothing sent`, covers, async ok => {
+  const title = `every action on ${name} (${wide ? 'desktop' : 'phone'}) runs: no error, the app still drawn, nothing sent`;
+  S.check(title, covers, async ok => {
     const L = fresh(wide); await wait(30);
     if (gh) L.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); // a host that refuses: only this screen's own service may be called
     await setup(L); await wait(5);
@@ -958,7 +963,7 @@ for (const wide of [true, false]) for (const [name, setup, gh] of SCREENS) {
       try { L.in('if(st.playing) stopMet(); if(st.gp&&st.gp.playing&&typeof gpStop==="function") gpStop(); if(st.setOn) setClose(true);'); await setup(L); } catch (e) { }
       await tryOne(L, k, a, v, false);
     }
-    L.in('if(st.playing) stopMet(); save();'); Object.assign(HARVEST, JSON.parse(L.w.localStorage.getItem('fret-iv-v1') || '{}')); await wait(50); L.close();
+    L.in('if(st.playing) stopMet(); save();'); LEAVES[title] = JSON.parse(L.w.localStorage.getItem('fret-iv-v1') || '{}'); Object.assign(HARVEST, LEAVES[title]); await wait(50); L.close();
     for (const [k, [a, v]] of missed) { // what an earlier click hid: a fresh page, the screen, the one click
       const M = fresh(wide); await wait(30); if (gh) M.w.__net = u => ({ ok: false, status: 401, json: async () => ({}), text: async () => '' }); await setup(M); await wait(5);
       await tryOne(M, k, a, v, true); M.in('if(st.playing) stopMet();'); await wait(50); M.close();
@@ -998,7 +1003,7 @@ S.check('every saved setting the screens above leave behind is read back as it w
     L.in('save()'); const L2 = page({ seed: 4, raw: { 'fret-iv-v1': L.w.localStorage.getItem('fret-iv-v1') } }); await wait(60);
     ok(L2.in('saved.lkSev') === true, 'and comes back with Drill\'s setting'); await wait(30); L.close(); L2.close(); }
   keys.forEach(k => SAVED_COVERS.push('s:' + k)); SAVED_COVERS.push('s:lkSev');
-});
+}, { needs: t => t.startsWith('every action on ') }); // HARVEST is what the sweeps above leave
 
 // ---- batch 8: tabs and what each store keeps (and what never leaves the browser)
 S.check('each tab opens from its button and from its number key, in both layouts: the button shows pressed, the panel has content, no missing text', ['tab:explore', 'tab:quiz', 'tab:drill', 'tab:practice', 'tab:songs', 'c:setMode'], async ok => {
@@ -1317,41 +1322,48 @@ S.check('the notation: each key and mode has its parent major\'s key signature, 
   for (const [num, den, q] of [[4, 4, 1], [3, 4, 1], [2, 2, 2], [6, 8, 1.5], [9, 8, 1.5], [12, 8, 1.5], [3, 8, .5], [7, 8, .5], [5, 4, 1]]) ok(P.in(`gpBeatQ({num:${num},den:${den}})`) === q, `${num}/${den} counts ${q} quarters a beat`);
 });
 
+// two marks: proved = a check states the entry's rules and they hold (against theory written here, or what the control
+// must do); reached = it ran inside a passing check without error. A table or state value is reached when a component
+// that uses it was reached, or the start-up code that every page runs uses it. covered, reached: sets of entry ids, from a
+// run here or from tests/tags.json (tools/tags.js). put() writes each entry's "check" into cat.
+function marks(cat, covered, reached) {
+  reached = new Set(reached);
+  const ids = [...Object.keys(cat.components).map(k => 'c:' + k), ...Object.entries(cat.surfaces.actions).flatMap(([a, v]) => Object.keys(v).map(x => 'a:' + a + ':' + x)),
+    ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t), ...Object.keys(cat.surfaces.rows).map(k => 'r:' + k), ...Object.keys(cat.surfaces.tools).map(k => 't:' + k)];
+  const known = new Set(ids), unknown = [...covered, ...reached].filter(c => !c.startsWith('p:') && !known.has(c));
+  const ran = new Set([...covered, ...reached].filter(i => i.startsWith('c:')).map(i => i.slice(2)));
+  for (const [k, c] of Object.entries(cat.components)) if (c.kind !== 'fn' && c.callers.some(x => x === '(start-up)' || ran.has(x))) reached.add('c:' + k);
+  const mark = i => covered.has(i) ? 'proved' : reached.has(i) ? 'reached' : null;
+  const put = () => { const p = (o, i) => { const m = mark(i); if (m) o.check = m; else delete o.check; };
+    for (const k of Object.keys(cat.components)) p(cat.components[k], 'c:' + k);
+    for (const [a, v] of Object.entries(cat.surfaces.actions)) for (const x of Object.keys(v)) p(v[x], 'a:' + a + ':' + x);
+    for (const k of Object.keys(cat.surfaces.saved)) p(cat.surfaces.saved[k], 's:' + k);
+    for (const k of Object.keys(cat.surfaces.storage)) p(cat.surfaces.storage[k], 'k:' + k);
+    for (const k of Object.keys(cat.surfaces.tools)) p(cat.surfaces.tools[k], 't:' + k); };
+  return { ids, unknown, mark, put };
+}
+if (require.main !== module) { module.exports = { marks }; return; } // tools/tags.js reads the marks' rules from here
+
 async function main() {
   if (process.argv.includes('--list')) { console.log(JSON.stringify(S.titles())); return; } // every check's title (tools/tags.js)
+  if (process.argv.includes('--list=full')) { console.log(JSON.stringify(S.list())); return; } // with the line it is defined on and what it needs (tools/keys.js)
   P = page();
   await wait(200);
   if (P.errs.length) console.log('page errors at start: ' + P.errs.join(' | '));
   const tagOut = (process.argv.find(a => a.startsWith('--tags=')) || '').slice(7); // --tags=file.json: each check's src files, from coverage
   const cov = !process.env.NOREACH && (['--reach', '--mark'].some(a => process.argv.includes(a)) || !!tagOut || process.argv.some(a => a.startsWith('--gaps'))); // NOREACH=1: gaps of the named entries only, fast // V8 coverage makes the run about 4 times slower
-  const { bad, n, covered, reached, tags, boot } = await S.run({ reach: cov });
-  if (tagOut) fs.writeFileSync(tagOut, JSON.stringify({ boot, checks: tags })); // each check's components beyond start-up
+  const trace = !!process.env.TRACE; // TRACE=1 CHECKS=one.json --tags=out.json: trace one check alone, cheaply (tools/tags.js)
+  const { bad, n, covered, reached, tags, results, boot } = await S.run({ reach: cov && !trace, trace });
+  if (tagOut) fs.writeFileSync(tagOut, JSON.stringify({ boot, checks: tags, results, leaves: LEAVES })); // each check's components beyond start-up
   P.close();
   // coverage against the catalog
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'features.json'), 'utf8'));
-  const ids = [...Object.keys(cat.components).map(k => 'c:' + k), ...Object.entries(cat.surfaces.actions).flatMap(([a, v]) => Object.keys(v).map(x => 'a:' + a + ':' + x)),
-    ...Object.keys(cat.surfaces.saved).map(k => 's:' + k), ...Object.keys(cat.surfaces.storage).map(k => 'k:' + k), ...cat.surfaces.tabs.map(t => 'tab:' + t), ...Object.keys(cat.surfaces.rows).map(k => 'r:' + k), ...Object.keys(cat.surfaces.tools).map(k => 't:' + k)];
-  const unknown = [...covered, ...reached].filter(c => !c.startsWith('p:') && !ids.includes(c));
+  const { ids, unknown, mark, put } = marks(cat, covered, reached);
   if (unknown.length) { console.log('FAIL checks name entries the catalog lacks: ' + unknown.join(', ')); }
-  // two marks: proved = a check states the entry's rules and they hold (against theory written here, or what the control
-  // must do); reached = it ran inside a passing check without error. A table or state value is reached when a component
-  // that uses it was reached, or the start-up code that every page runs uses it.
-  const ran = new Set([...covered, ...reached].filter(i => i.startsWith('c:')).map(i => i.slice(2)));
-  for (const [k, c] of Object.entries(cat.components)) if (c.kind !== 'fn' && c.callers.some(x => x === '(start-up)' || ran.has(x))) reached.add('c:' + k);
-  const mark = i => covered.has(i) ? 'proved' : reached.has(i) ? 'reached' : null;
   const proved = ids.filter(i => mark(i) === 'proved').length, any = ids.filter(i => mark(i)).length;
   const gap = process.argv.find(a => a.startsWith('--gaps'));
   if (gap) console.log(ids.filter(i => gap === '--gaps=proved' ? mark(i) !== 'proved' : !mark(i)).join('\n')); // --gaps: not even reached; --gaps=proved: not proved
-  if (process.argv.includes('--mark') && !bad && !unknown.length) { // write the marks into features.json (each entry's "check")
-    const { stringify } = require('../tools/inventory.js');
-    const put = (o, i) => { const m = mark(i); if (m) o.check = m; else delete o.check; };
-    for (const k of Object.keys(cat.components)) put(cat.components[k], 'c:' + k);
-    for (const [a, v] of Object.entries(cat.surfaces.actions)) for (const x of Object.keys(v)) put(v[x], 'a:' + a + ':' + x);
-    for (const k of Object.keys(cat.surfaces.saved)) put(cat.surfaces.saved[k], 's:' + k);
-    for (const k of Object.keys(cat.surfaces.storage)) put(cat.surfaces.storage[k], 'k:' + k);
-    for (const k of Object.keys(cat.surfaces.tools)) put(cat.surfaces.tools[k], 't:' + k);
-    fs.writeFileSync(path.join(__dirname, '..', 'features.json'), stringify(cat));
-  }
+  if (process.argv.includes('--mark') && !bad && !unknown.length) { put(); fs.writeFileSync(path.join(__dirname, '..', 'features.json'), require('../tools/inventory.js').stringify(cat)); } // write the marks into features.json (each entry's "check")
   console.log(`features: ${n} assertions, bad ${bad + unknown.length}; of ${ids.length} catalog entries ${proved} proved, ${any} at least reached (${ids.length - any} not reached)${cov ? '' : '; components reached are counted with --reach (about 11 min)'}`);
   process.exit(bad + unknown.length ? 1 : 0);
 }

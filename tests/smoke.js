@@ -209,7 +209,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       X.gpSeek(g.bars[9].q0); bc('plan','line'); w.dispatchEvent(new w.Event('pagehide')); await wait(30);
       const fid=JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)||'{}').fid;
       ok(fid&&!w.localStorage.getItem(X.GP_FILE_KEY)&&JSON.parse(w.localStorage.getItem(X.GP_PLACE_KEY)).off===true,'gp kept',w.localStorage.getItem(X.GP_PLACE_KEY));
-      ok((await X.gpDbGet(fid))?.size===2672,'gp file stored in IndexedDB');
+      let gf; for(let i=0;i<200&&!(gf=await X.gpDbGet(fid));i++) await wait(10); ok(gf?.size===2672,'gp file stored in IndexedDB'); // the write can land after pagehide's 30 ms when the run is slow (coverage)
       {const raw={}; for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i); raw[k]=w.localStorage.getItem(k);}
         const r=mk(true,null,raw), w2=r.dom.window, d2=w2.document; await wait(60); const X2=w2.__fretDebug, g2=X2.gp;
         ok(!r.errs.length&&g2&&g2.name==='highway-demo.gp5'&&g2.off&&g2.loop&&g2.loop.join()==='8,11'&&Math.abs(g2.cur-g2.bars[9].q0)<1e-3&&g2.prev&&g2.prev.key===key0,'gp restored',r.errs.join()+JSON.stringify(g2&&{off:g2.off,loop:g2.loop,cur:g2.cur}));

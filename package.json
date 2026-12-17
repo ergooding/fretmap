@@ -13,7 +13,7 @@
     "test:tags": "node tools/tags.js --write",
     "test:tuning": "node tests/tuning.js",
     "test:key": "node tests/key.js",
-    "test:regression": "node tests/boot.js && node tests/tips.js && node tests/rhythm.js && node tests/log.js && node --max-old-space-size=8192 tests/audit.js && node tests/listen-model.js && node tests/features.js",
+    "test:regression": "node tests/boot.js && node tests/tips.js && node tests/rhythm.js && node tests/log.js && node --max-old-space-size=8192 tests/audit.js && node tests/listen-model.js && node tests/features.js && node tools/tags.js --strict",
     "test:boot": "node tests/boot.js",
     "test:tips": "node tests/tips.js",
     "test:rhythm": "node tests/rhythm.js",

@@ -339,7 +339,7 @@ function extract() {
     params[c.name] = { part: c.part, size: Array.isArray(v) ? v.length : Object.keys(v).length, values: values ? values.map(x => typeof x === 'string' ? x : JSON.stringify(x)) : null };
   }
   const foldList = {}; for (const k of Object.keys(folds).sort()) foldList[k] = [...folds[k]].sort();
-  return { comps, heads, attrs, savedKeys, storage, listeners, keyboard, startList, tools: [...tools].sort(), rows, params, page, folds: foldList };
+  return { comps, heads, attrs, savedKeys, storage, listeners, keyboard, startList, tools: [...tools].sort(), rows, params, page, folds: foldList, src: srcText, comments }; // src, comments: tools/keys.js
 }
 
 // ---- the catalog's shape
