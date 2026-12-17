@@ -556,6 +556,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(q('[data-tu=close]')); ok(T().hidden&&!X.saved.tutor,`${L} tutor closes`);
     ok(!errs.length,`${L} tutor errors`,errs.join(' | ')); w.close();
   }
+  // gear facts on demand (Evan, 2026-12-17): the GT-1000 from Boss's manuals and signal-chain practice, through gear_info
+  { const {dom,errs}=mk(true), w=dom.window; await wait(40); const X=w.__fretDebug, run=input=>X.tuRunTool({name:'gear_info',input});
+    const tool=X.TU_TOOLS_MORE.find(t=>t.name==='gear_info');
+    ok(tool&&tool.input_schema.properties.topic.enum.includes('gt1000-send-return')&&/call gear_info first/.test(X.tuSystem()),'gear: the tutor is given gear_info and told to use it');
+    const ids=X.TU_GEAR.map(t=>t.id); ok(new Set(ids).size===ids.length&&X.TU_GEAR.every(t=>t.title&&t.lines.length),'gear: topics have unique ids, titles and lines');
+    let r=run({topic:'gt1000-send-return'}); ok(/BRANCH OUT/.test(r.text)&&/SEND LEVEL 0-200/.test(r.text)&&/manuals/.test(r.source),'gear: a whole topic, with its source',JSON.stringify(r).slice(0,200));
+    const all=X.TU_GEAR.map(t=>t.lines.join('\n')).join('\n'); // spot checks against the Parameter Guide and Owner's Manual
+    ok(['DRIVE 0-120','GAIN 0-120','PATCH LEVEL 0-200','BPM 40-250','BPM 20-250','INPUT LEVEL -20 to +20 dB','PITCH 435-445 Hz','TIME 0.1 s-10.0 s','TIME 1 ms-2000 ms','A/B BALANCE 100:0-0:100','LEVEL SELECT -10 dBu or +4 dBu'].every(x=>all.includes(x)),'gear: parameter ranges as the manuals give them');
+    ok(X.TU_GEAR.find(t=>t.id==='gt1000-presets').lines.filter(l=>/^P\d\d-: /.test(l)).length===50&&/P50-: .*5 LOOPER -1OCT/.test(all)&&/P01-: 1 PREMIUM DRIVE/.test(all),'gear: all 50 preset banks named');
+    r=run({search:'send level for a dry signal'}); ok(r.found>0&&r.lines.length<=12&&/^\[gt1000-send-return\]/.test(r.lines[0]),'gear: a search finds the SEND/RETURN lines first',JSON.stringify(r.lines&&r.lines.slice(0,2)));
+    ok(run({search:'zzqx'}).found===0&&/isn't in them/.test(run({search:'zzqx'}).note),'gear: no match says so');
+    ok(/no gear topic/.test(run({topic:'nope'}).error||'')&&run({}).topics.length===ids.length,'gear: unknown topic refused, empty call lists topics');
+    ok(!errs.length,'gear errors',errs.join(' | ')); w.close();
+  }
   // the tutor sets the tempo (Evan, 2026-12-16): Drill's bpm and ramp, a file's or tab's speed, checked, shown with Undo
   { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
     const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};

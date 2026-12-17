@@ -26,7 +26,7 @@ The ⚙ in the top bar opens **Settings** in place of the tab; the links on its 
 
 - **Audio input**: every audio input your computer reports, its channel (Left, Right or Both, remembered per input; none for a mono input), Record takes, and the note reader's state. A **signal monitor** listens without recording: a meter per channel with a target zone (−18 to −6 dB), peaks held for a moment, clip lights that stay lit until clicked, and the last 4 seconds as a waveform. **Latency compensation**: the measured value, a slider and box to set it by hand, Check latency, and Use measured. It's taken off every note fretmap hears when it marks a take (takes already recorded on that input are marked again); the click and playback don't change.
 - **Sound and backing**: Sound, Click, Play the notes, the highway's Others and Spotlight, and each file's Play along nudges (with Clear). These stay where they were too.
-- **Tutor**: the API key, model, what to send from a Guitar Pro file, About you, this month's use, history, search by meaning and the developer log. The tutor's ⚙ opens it.
+- **Tutor**: the API key, model, what to send from a Guitar Pro file, About you, this month's use, history, search by meaning and the developer log. The tutor's ⚙ opens it. The tutor also answers gear questions: it looks up notes on the Boss GT-1000 condensed from Boss's manuals (every block, parameter range, menu path, output, SEND/RETURN and USB audio, footswitch assigns, the presets) and general signal-chain practice; say what you play through in About you.
 - **Sync and storage**: Gist sync, export and import, and what this browser keeps (Guitar Pro files, takes).
 - **Display**: layout, what the highway's dots show, finger colors.
 

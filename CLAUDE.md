@@ -40,7 +40,7 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   - `js/gp/` (reader: the gpread block; highway, song-key, fingers, chord-lane, arpeggios, accompaniment, playback,
     play-along, practice-log, others, fretboard-view, drawing, notation, arpeggio-shape, chord-shape, builder-panel, select).
   - `js/listen/` (listen, model, analyzer, model-cache, input, ogg, store, record, drill-takes, match, timing, latency,
-    review, panel), `js/jam/` (jam, read, record, panel), `js/tutor/` (26 files, tutor.js to pills.js),
+    review, panel), `js/jam/` (jam, read, record, panel), `js/tutor/` (27 files, tutor.js to pills.js),
     `js/settings/` (page, audio-input, sound, sync, display), `js/boot.js` (`window.__fretDebug`, start-up, the wrapper's end).
   - A new section gets its own file, listed in `files.txt` where it runs; `node tools/where.js` finds anything.
     `node tools/inventory.js` (in `npm test`) fails if a file doesn't parse on its own, so a file never starts or ends inside
@@ -734,6 +734,14 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   refused while playing along with a recording; no ramp), otherwise Drill's `saved.bpm` (30-260) and `D.ramp` (`RAMPS`). `tuTempoPut`
   applies it like the play bar's − and + (live while playing). The column gets a note and a `.tu-back` bar with Undo (`st.tu.tempo`,
   `tuTempoUndo`) while the same thing is open. TU_PROMPT_V 23. smoke.js "the tutor sets the tempo".
+- Gear (Evan, 2026-12-17: advise on his Boss GT-1000 and on signal chains; `src/js/tutor/gear.js`). `TU_GEAR` holds 12 topics
+  (`gt1000`, `-io`, `-send-return`, `-drive`, `-eq`, `-time`, `-fx`, `-routing`, `-control`, `-utility`, `-presets`, and
+  `signal-chain`), each a list of self-contained lines, read on demand by the tool `gear_info` {topic | search} (`tuGear`: a whole
+  topic, or the 12 best-matching lines tagged with their topic, or the topic list), so the cached prompt only gains the tool and one
+  "Gear and tone" line (TU_PROMPT_V 25). The gt1000 topics are condensed from Boss's GT-1000 Owner's Manual, Parameter Guide (v13),
+  Sound List and BOSS TONE STUDIO guide, with page numbers; names, ranges and menu paths exactly as printed, so correct them only
+  from the manuals (Evan has the PDFs). `signal-chain` is general practice and says so. Nothing about Evan's own rig is in the code
+  (the repo is public): players say what they play through in About you. smoke.js "gear:" spot-checks ranges against the manuals.
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written

@@ -233,6 +233,7 @@
    "src/js/tutor/column.js",
    "src/js/tutor/dev-log.js",
    "src/js/tutor/exercises.js",
+   "src/js/tutor/gear.js",
    "src/js/tutor/history.js",
    "src/js/tutor/items.js",
    "src/js/tutor/kinds.js",
