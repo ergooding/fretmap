@@ -83,9 +83,11 @@ function exPageHTML(){
     <input type="search" class="sl-find" id="exFind" placeholder="Find a session or song (${list.length})" value="${esc(st.exQ||'')}" aria-label="Find a session or song" autocomplete="off">
     <p class="st-lab">Practice sessions, by song</p><div class="exgroups" id="exGroups">${exGroupsHTML(r)}</div>
     <button class="exsess-item add" data-act="exnew" data-tip="Start a new practice session and name it.">+ New session</button>
+    <button class="exsess-item add" data-act="tdopen" aria-pressed="${!!st.tidy}" data-tip="List everything you’ve made (sessions, exercises, progressions, jams) to pick many and delete them at once.">Tidy up…</button>
     <p class="hint">${today} min practiced today. A clean run at the goal tempo counts in every session.</p></section>`;
   let open='';
-  if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises from Add an exercise.</p></section>`;
+  if(st.tidy) open=tidyHTML();
+  else if(!r) open=`<section class="exopen"><p class="hint">No practice sessions yet. Make one with + New session, then add exercises from Add an exercise.</p></section>`;
   else if(st.exEdit){
     const sid=routineSong(r);
     open=`<section class="exopen"><div class="exs-head"><span class="st-lab">Edit session</span><span class="sp"></span><button class="btn primary" data-act="exdone" data-tip="Finish editing.">Done</button></div>
@@ -121,7 +123,7 @@ function exPageHTML(){
     <div class="exgrp">Ear</div>${EXS.filter(E=>E.grp==='Ear').map(tile).join('')}
     <button class="chip add" data-act="exbuild" data-tip="Open Drill with its rows, to build a setup and save it as an exercise of your own.">+ Build an exercise</button>`,!r||!r.items.length)}
     <p class="psync lsline"><span class="sval">${token()?({working:'Syncing…',ok:`Synced at ${hhmm(sync.at)}.`,err:'<span style="color:var(--bad)">Sync failed.</span>'}[sync.state]||'Gist sync is on.'):'Sync and backup'}</span><button class="chip" data-act="setopen" data-v="data" data-tip="Gist sync, export and import are in Settings › Sync and storage.">Settings ›</button></p></section>`;
-  return `<div class="expage">${sess}<div class="exmain">${open}${lib}</div></div>`;
+  return `<div class="expage">${sess}<div class="exmain">${open}${st.tidy?'':lib}</div></div>`;
 }
 function exNewRoutine(name,items){
   const id=rid('r'), t=now(), r={id,name,created:t,updated:t,items:items||[]};

@@ -170,3 +170,26 @@ span.blab::before{content:none}
 .sumc{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
 .chip.sm{padding:2px 9px;font-size:.74rem;cursor:default;background:color-mix(in srgb,var(--ink) 5%,var(--surface));white-space:normal}
 .exi.open{grid-template-columns:auto minmax(0,1fr);border:2px solid var(--gold);align-items:start}
+.tidy .exs-head .hint{margin:0}
+.tdfs{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.tdf{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tdf .st-lab{margin:0}
+.tdf .seg{flex-wrap:wrap;max-width:100%;min-width:0;border-radius:16px}
+.tdbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 10px}
+.tdbar .sp{flex:1}
+.tdbar .btn{flex:none;padding:8px 14px}
+.tdlist{display:flex;flex-direction:column}
+.tdrow{display:grid;grid-template-columns:22px minmax(0,2.6fr) .9fr .9fr minmax(0,1.1fr) .8fr .9fr .9fr;gap:10px;align-items:center;text-align:left;font:inherit;font-size:.88rem;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:8px 6px;cursor:pointer}
+.tdrow:hover{background:var(--surface)}
+.tdrow[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 14%,var(--surface))}
+.tdrow.tdhead{cursor:default;border-top:0;color:var(--muted);font-size:.74rem;padding-bottom:4px}
+.tdrow.tdhead:hover{background:none}
+.tdn{display:flex;flex-direction:column;min-width:0}
+.tdn b,.tdn small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdn small,.tdm{color:var(--muted);font-size:.78rem}
+.tdnever{color:var(--gold)}
+.tdbox{width:18px;height:18px;border:1.5px solid var(--muted);border-radius:4px;display:grid;place-items:center}
+.tdrow[aria-pressed="true"] .tdbox{background:var(--gold);border-color:var(--gold)}
+.tdrow[aria-pressed="true"] .tdbox::after{content:'✓';color:var(--bg);font-size:.75rem;font-weight:700}
+.app:not(.wide) .tdrow{grid-template-columns:22px minmax(0,1fr) auto auto}
+.app:not(.wide) .tdrow>:nth-child(n+5):not(:nth-child(7)),.app:not(.wide) .tdrow>:nth-child(4){display:none}

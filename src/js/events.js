@@ -123,6 +123,8 @@ const onClick=e=>{
   const b=e.target.closest('button'); if(!b) return;
   const act=b.dataset.act, i=+b.dataset.i;
   if(act&&act.startsWith('gp')&&gpAct(act,b)){if(st.pmenu){st.pmenu=null; renderEx();} return;}
+  if(act&&act.startsWith('td')&&tdAct(act,b)) return;
+  if(st.tidy&&/^ex(sel|new|pick)$/.test(act||'')) st.tidy=false; // opening a session closes Tidy up
   if(st.exDel&&act!=='exudel') st.exDel=null;
   if(st.pmenu&&act!=='pmenu'){st.pmenu=null; if(act!=='bchip'&&act!=='echip'){if(st.mode==='practice') render(); else renderEx();}} // a click anywhere else closes a dropdown menu
   if(st.bmsg&&act!=='bnewok') st.bmsg='';

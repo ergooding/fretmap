@@ -99,6 +99,25 @@ const jit=ms=>(rnd()*2-1)*ms;
   // Jam at the top: the pop-up lists the jam; opening it from there
   click(d.getElementById('jamBtn')); ok(!d.getElementById('jamPop').hidden&&/Earlier jams/.test(d.getElementById('jamPop').innerHTML),'top: Jam opens its pop-up with earlier jams');
   click(d.querySelector('#jamPop [data-jm="open"]')); await wait(10); ok(st.gp&&st.gp.jam==='kjamtest'&&d.getElementById('jamPop').hidden,'top: an earlier jam opens on the highway');
+  // Tidy up (Exercises tab): pick many of the player's things, delete them together, undo; jams too
+  { const L=X.LOGv(), q=sel=>d.querySelector(sel), qa=sel=>[...d.querySelectorAll(sel)];
+    L.routines.ttidy={id:'ttidy',name:'Tutor try',created:1,updated:1,from:'tutor',items:[{uid:'tt1',ex:'box',set:{}}]};
+    L.progs=L.progs||{}; L.progs['mine-ttidy']={id:'mine-ttidy',name:'Tutor prog',from:'tutor',key:0,bars:[{name:'C'},{name:'G'}],created:1,updated:1,gone:false};
+    click(q('[data-mode=practice]')); click(q('[data-act=tdopen]'));
+    const keys=()=>qa('.tdrow[data-k]').map(b=>b.dataset.k);
+    ok(q('.tidy')&&['r:ttidy','p:mine-ttidy','r:weeknight','j:kjamtest'].every(k=>keys().includes(k))&&!q('.exlib'),'tidy: one list of sessions, progressions and jams',keys().join());
+    click(q('[data-act=tdf][data-f=by][data-v=tutor]')); ok(keys().sort().join()==='p:mine-ttidy,r:ttidy','tidy: made by the tutor',keys().join());
+    click(q('[data-act=tdall]')); click(q('[data-act=tdask]')); ok(/Delete 1 session, 1 progression\?/.test(q('.tidy .exconfirm')?.textContent||''),'tidy: confirm names what goes',q('.tidy .exconfirm')?.textContent);
+    click(q('[data-act=tdyes]')); await wait(10);
+    ok(L.routines.ttidy.gone&&!L.routines.ttidy.items.length&&L.progs['mine-ttidy'].gone&&!keys().length&&/Deleted 1 session, 1 progression/.test(q('.exundo')?.textContent||''),'tidy: deleted, with Undo',q('.exundo')?.textContent);
+    click(q('[data-act=tdundo]')); await wait(10);
+    ok(!L.routines.ttidy.gone&&L.routines.ttidy.items.length===1&&!L.progs['mine-ttidy'].gone&&keys().length===2,'tidy: Undo puts them back',keys().join());
+    click(q('[data-act=tdf][data-f=by][data-v=any]')); click(q('[data-act=tdf][data-f=kind][data-v=j]')); click(q('.tdrow[data-k="j:kjamtest"]'));
+    click(q('[data-act=tdask]')); click(q('[data-act=tdyes]')); await wait(80);
+    ok(!X.LS.metas.some(m=>m.id==='kjamtest')&&!(st.gp&&st.gp.jam)&&!keys().length,'tidy: a jam and its audio go, and it closes',keys().join());
+    click(q('[data-act=tdundo]')); await wait(80);
+    ok(X.LS.metas.some(m=>m.id==='kjamtest')&&keys().join()==='j:kjamtest','tidy: Undo brings the jam back',keys().join());
+    click(q('[data-act=tdclose]')); ok(!q('.tidy')&&q('.exlib'),'tidy: Done goes back to the session'); }
   ok(!errs.length,'no page errors',errs.join(' | '));
   console.log(bad?`jam: ${bad} failed`:'jam: all passed'); process.exit(bad?1:0);
 })().catch(e=>{console.log('FAIL crash',e.stack); process.exit(1);});

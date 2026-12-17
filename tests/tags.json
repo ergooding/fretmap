@@ -507,6 +507,7 @@
    "src/js/exercises/exercises-tab.js",
    "src/js/exercises/exercises.js",
    "src/js/exercises/start.js",
+   "src/js/exercises/tidy.js",
    "src/js/explore/lock.js",
    "src/js/explore/song.js",
    "src/js/gp/accompaniment.js",

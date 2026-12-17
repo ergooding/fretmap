@@ -48,6 +48,7 @@ js/exercises/sessions.js
 js/exercises/start.js
 js/exercises/builder.js
 js/exercises/exercises-tab.js
+js/exercises/tidy.js
 js/exercises/customize.js
 js/songs/songs-tab.js
 js/explore/song.js

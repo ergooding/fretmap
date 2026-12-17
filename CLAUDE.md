@@ -596,6 +596,14 @@ list hid the session): the list and `.exmain` each scroll on their own; check wi
 set (`''` = none, from Edit's `#exSong`; `tuAccept` saves `tuAbout().song`), else a song loop's file, a song's chords, or a song named in
 the session or its progression. `itemLabel` names a step by its own progression, `Song loop, bars a–b` or `Tab: name`.
 
+Tidy up (Evan, 2026-12-17; mockup https://claude.ai/artifact/NmgeKjEDQFEFZbAiofGisn, `src/js/exercises/tidy.js`): **Tidy up…** under
++ New session sets `st.tidy`, and `.exmain` shows `tidyHTML()` in place of the session and library. `tdItems()` lists sessions (`r:`),
+your exercises (`u:`), your progressions (`p:`) and jams (`j:`, from `jmList`) with maker (`from:'tutor'`), last played (log entries'
+`rid`/`uid`, a progression's id inside the skill id) and sessions using it. Filters `st.tdF` (kind, by, when), picks `st.tdSel`, actions
+`td*` (`tdAct`, called from `onClick`). `tdDelete` does what the single deletes do (session `gone` + items cleared, exercise `gone` and its
+steps taken out, `mineDelete`, `lsDel` for a jam) and keeps copies in `st.tdUndo` (a jam's audio bytes too) for **Undo** this visit.
+tests/jam.js "tidy:" checks.
+
 To add an exercise type: give it an entry in `EXS` (or an `exOf` case like `GPLOOP_EX`/`TAB_EX`), log its runs as `LOG` entries with
 `bpm` (or `pct`), `secs` and `passes`, show `resultHTML` in its play bar with its own action calling `gradeEntry`, and add a
 branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit it.
