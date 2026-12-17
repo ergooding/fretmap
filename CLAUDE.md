@@ -755,6 +755,15 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   Sound List and BOSS TONE STUDIO guide, with page numbers; names, ranges and menu paths exactly as printed, so correct them only
   from the manuals (Evan has the PDFs). `signal-chain` is general practice and says so. Nothing about Evan's own rig is in the code
   (the repo is public): players say what they play through in About you. smoke.js "gear:" spot-checks ranges against the manuals.
+- Study notes (Evan, 2026-12-17: the tutor should consult his books and courses whenever it designs exercises or advises how to
+  approach learning; `src/js/tutor/study.js`). Notes files (format `fretmap-notes-1`: `source` {id, title, author, kind, about} and
+  `topics` [{id, title, tags, lines}], each line self-contained, in fretmap's own words, with page or lesson) are loaded by the player in
+  Settings › Tutor › Study notes (`tuSNPick`) into IndexedDB `fretmap-tutor-notes` (store `n`, one record per source, with its MiniLM
+  vectors when Search by meaning is on: `tuSNEmbed`). Never synced, backed up or committed: the books are copyrighted and the repo is
+  public, so no notes text lives in the code (Evan keeps his files outside the repo). The tool `study_notes` {source | topic | search}
+  (`tuStudy`) returns the list, a source's topics, a whole topic, or the 12 best lines by keyword score plus meaning (cos >= TU_VMIN).
+  The prompt's "own books and courses come first" line makes the tutor call it before proposing or changing an exercise, routine or
+  learning advice, cite source and page, and say when nothing matches (TU_PROMPT_V 28; 27 added the tool). smoke.js "study notes".
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written

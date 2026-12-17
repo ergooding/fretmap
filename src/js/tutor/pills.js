@@ -104,6 +104,7 @@ function tuSetHTML(){ // Settings › Tutor (the tutor's ⚙ opens it)
     ${setRow('This month',`<span class="sval" data-tip="The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price.">${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</span>`)}
     <div class="tu-acts"><button class="btn primary" data-tu="setok" data-tip="Save the key, the model and what you wrote about yourself.">Save</button></div>
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
+    ${tuSNHTML()}
     ${tuVecHTML()}
     ${tuLogHTML()}</div>`;
 }
@@ -148,8 +149,10 @@ const tuClick=e=>{
       if(tuKey()&&!T.keyErr) T.view='chat'; break;}
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
     case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); tuVClear(); break;
-    case 'von': saved.tuVec=true; save(); tuVBackfill(); break;
-    case 'voff': delete saved.tuVec; save(); tuVClear(); tuV.err=''; break;
+    case 'von': saved.tuVec=true; save(); tuVBackfill(); tuSNEmbed(); break;
+    case 'voff': delete saved.tuVec; save(); tuVClear(); tuSNVecClear(); tuV.err=''; break;
+    case 'snadd': tuSNPick(); return;
+    case 'snrm':{const s=tuSN.src[i]; if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;

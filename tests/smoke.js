@@ -14,7 +14,7 @@ function mk(wide,store,raw){
     const node=()=>({type:'',connect(){},disconnect(){},start(){w.__starts=(w.__starts||0)+1;},stop(){},frequency:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}});
     w.AudioContext=function(){return {get currentTime(){return w.__now},state:'running',destination:{},createOscillator:node,createGain:node,createBiquadFilter:node,createBufferSource:node,sampleRate:100,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),createDynamicsCompressor:()=>({...node(),threshold:{value:0},ratio:{value:0}}),resume(){}}};
     w.scrollTo=()=>{}; w.Element.prototype.scrollTo=function(){}; w.Element.prototype.scrollIntoView=function(){};
-    w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}}; // only the Guitar Pro store: the tutor's handle store can't hold the tests' fake file handle, so it stays off as before
+    w.indexedDB={open:(n,v)=>{if(n!=='fretmap-gp'&&n!=='fretmap-tutor-notes') throw new Error('not in tests'); return IDB.indexedDB.open(n,v);}}; // only the Guitar Pro store: the tutor's handle store can't hold the tests' fake file handle, so it stays off as before
     if(store) w.localStorage.setItem('fret-iv-v1',JSON.stringify(store));
     if(raw) for(const k in raw) w.localStorage.setItem(k,raw[k]);
     w.addEventListener('error',e=>errs.push(e.message));}});
@@ -569,6 +569,29 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(run({search:'zzqx'}).found===0&&/isn't in them/.test(run({search:'zzqx'}).note),'gear: no match says so');
     ok(/no gear topic/.test(run({topic:'nope'}).error||'')&&run({}).topics.length===ids.length,'gear: unknown topic refused, empty call lists topics');
     ok(!errs.length,'gear errors',errs.join(' | ')); w.close();
+  }
+  // study notes (Evan, 2026-12-17): his books and courses as notes files kept in this browser, read through study_notes
+  { const {dom,errs}=mk(true), w=dom.window; await wait(40); const X=w.__fretDebug, run=input=>X.tuRunTool({name:'study_notes',input});
+    ok(X.TU_TOOLS_MORE.some(t=>t.name==='study_notes')&&/call study_notes/.test(X.tuSystem()),'notes: the tutor is given study_notes and told when to use it');
+    let r=await run({search:'alternate picking'}); ok(r.sources&&!r.sources.length&&/hasn't added/.test(r.note),'notes: none added says so',JSON.stringify(r));
+    const file={format:'fretmap-notes-1',source:{id:'test-book',title:'Test Book',author:'A. Writer',kind:'book'},topics:[
+      {id:'picking',title:'Alternate picking',tags:'picking metronome speed',lines:['Practice alternate picking with a metronome, adding about 8 bpm once a tempo is clean (p.26).','Start the same exercise on an up-stroke too (p.18).']},
+      {id:'test-book/legato',title:'Legato',tags:'hammer-on pull-off',lines:['Hammer-ons and pull-offs with minimal picking (p.57).']}]};
+    const bad=(o,re)=>{ try{X.tuSNParse(o); return false;}catch(e){return re.test(e.message);} };
+    ok(bad({...file,format:'x'},/format/)&&bad({...file,source:{id:'Bad Id!',title:'t'}},/source\.id/)&&bad({...file,topics:[]},/no topics/)&&bad({...file,topics:[file.topics[0],file.topics[0]]},/twice/),'notes: a bad file is refused with the reason');
+    await X.tuSNAdd(file,'test.json'); ok(X.tuSN.src.length===1&&X.tuSN.src[0].topics[0].id==='test-book/picking','notes: a file added, topic ids prefixed by the source');
+    r=await run({}); ok(r.sources.length===1&&r.sources[0].topics===2,'notes: the list of sources',JSON.stringify(r));
+    r=await run({source:'test-book'}); ok(r.topics.map(t=>t.topic).join()==='test-book/picking,test-book/legato','notes: a source lists its topics');
+    r=await run({topic:'test-book/legato'}); ok(/minimal picking/.test(r.text)&&r.book==='Test Book'&&/own words/.test(r.about),'notes: a whole topic, with what the notes are');
+    r=await run({search:'how fast should I raise the metronome'}); ok(r.found>0&&/^\[test-book\/picking\] \(Test Book\) Practice alternate/.test(r.lines[0])&&r.by==='words','notes: a search finds the line, tagged',JSON.stringify(r));
+    ok((await run({search:'zzqx'})).found===0&&/no study-notes topic/i.test((await run({topic:'nope'})).error||''),'notes: no match and an unknown topic say so');
+    // by meaning: a fake model; 'up-stroke' line has no word in common with the query but the same vector
+    const vecOf=t=>{ const v=Array(4).fill(0); v[/up-stroke|reverse the pick/i.test(t)?0:/legato|hammer/i.test(t)?1:2]=1; return v; };
+    w.__fretEmbed=async ts=>ts.map(vecOf); X.saved.tuVec=true; await X.tuSNEmbed(); ok(X.tuSN.vec.size===3,'notes: every line gets a vector');
+    r=await run({search:'reverse the pick direction'}); ok(r.by==='words and meaning'&&r.lines.some(l=>/up-stroke/.test(l)),'notes: a search finds a line by meaning',JSON.stringify(r));
+    const {dom:dom2}=mk(true), X2=dom2.window.__fretDebug; await wait(40); await X2.tuSNLoad(); ok(X2.tuSN.src.length===1&&X2.tuSN.vec.size===3,'notes: kept in this browser, vectors too, across a reload');
+    await X2.tuSNRemove('test-book'); dom2.window.close(); delete w.__fretEmbed; delete X.saved.tuVec;
+    ok(!errs.length,'notes errors',errs.join(' | ')); w.close();
   }
   // the tutor sets the tempo (Evan, 2026-12-16): Drill's bpm and ramp, a file's or tab's speed, checked, shown with Undo
   { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

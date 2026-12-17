@@ -58,6 +58,7 @@ function tuRunTool(b){
     if(b.name==='practice_history') return tuPractice(x);
     if(b.name==='recall') return tuRecallRun(x);
     if(b.name==='gear_info') return tuGear(x);
+    if(b.name==='study_notes') return tuStudy(x);
     if(b.name==='check_theory'){ const errs=[], checks=[]; tuClaims(x.claims,errs,checks,positions(cur.key)); return {holds:checks.map(c=>String(c).replace(/<[^>]+>/g,'')),wrong:errs,...(!(x.claims||[]).length?{error:'Give at least one claim.'}:{})}; }
     return {error:`fretmap has no tool ${b.name}.`};
   }catch(e){return {error:`fretmap failed running ${b.name}: ${e.message}`};}

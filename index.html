@@ -10794,6 +10794,7 @@ How to write:
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 - Gear and tone (effects, amps, pedals, signal chains, the Boss GT-1000): call gear_info first. Name GT-1000 blocks, parameters, ranges, menu paths and preset names only as gear_info gives them (it is condensed from Boss's manuals); if it doesn't cover something, say so rather than guess. gear_info's signal-chain topic is common practice, not rules. What the player plays through, if they've said, is in About the player.
+- The player's own books and courses come first: before you propose, write or change an exercise, a practice routine or plan, or advice on how to approach learning something, call study_notes (search, or a topic) and build on how their sources teach it, citing source and page or lesson. Do the same when a question touches what they study (technique, theory, a book, course or author they name). The notes are fretmap's summaries, not the books: don't quote them as the author's words. If nothing is added or nothing matches, say so in a line and answer from general knowledge.
 
 Questions about why and how (the theory behind a song, why a chord works, how a progression holds together):
 - These ask for understanding, not practice. Answer the question; don't build or propose a session (fretmap won't show one for a question like that). If practice would help afterwards, end with an Offer line, which the player can take or leave.
@@ -11237,6 +11238,105 @@ function tuGear(x){ // gear_info: one topic, the lines that match a search, or t
   return {found:hits.length,source:[...new Set(ids.map(id=>src(TU_GEAR.find(g=>g.id===id))))].join(' '),lines:top.map(h=>`[${h.t.id}] ${h.l}`),
     more:hits.length>top.length?`${hits.length-top.length} more lines match; ask for a whole topic (${ids.join(', ')}) for all of it.`:undefined};
 }
+/* src/js/tutor/study.js */
+// ---- study notes (Evan, 2026-12-17: the tutor should draw on the guitar books and courses he studies). The notes are his own
+// files, never in the repo (the books are copyrighted and the repo is public): JSON files of short, topic-organized notes in
+// fretmap's own words, one per book or course ({format:'fretmap-notes-1', source:{id,title,author,kind,about}, topics:[{id,title,
+// tags,lines}]}), added in Settings › Tutor › Study notes and kept in IndexedDB 'fretmap-tutor-notes' (local only, like the history;
+// never synced or backed up). The tool study_notes reads them on demand, so the cached prompt only gains the tool and one line.
+// Its search matches words and, when search by meaning is on, meaning too (the recall model; each line's vector is kept with
+// its file).
+const TU_SN_FMT='fretmap-notes-1', TU_SN_MAXL=3000, TU_SN_LLEN=1500;
+const tuSN={src:[],vec:new Map(),loaded:null,busy:false,err:'',msg:''};
+function tuSNDb(mode,f){return idbDo('fretmap-tutor-notes','n','id',mode,f);}
+function tuSNParse(o){ // a notes file → a clean source, or throws what's wrong with it
+  if(!o||typeof o!=='object') throw new Error('it isn’t a JSON object');
+  if(o.format!==TU_SN_FMT) throw new Error(`its format isn’t "${TU_SN_FMT}"`);
+  const s=o.source||{}, id=String(s.id||'').trim().toLowerCase();
+  if(!/^[a-z0-9][a-z0-9-]{0,60}$/.test(id)) throw new Error('source.id must be letters, digits and dashes');
+  if(!s.title) throw new Error('source.title is missing');
+  if(!Array.isArray(o.topics)||!o.topics.length) throw new Error('it has no topics');
+  const seen=new Set(); let n=0;
+  const topics=o.topics.map((t,i)=>{ let tid=String(t&&t.id||'').trim().toLowerCase(); if(!tid) throw new Error(`topic ${i+1} has no id`);
+    if(!tid.startsWith(id+'/')) tid=id+'/'+tid; if(seen.has(tid)) throw new Error(`topic ${tid} appears twice`); seen.add(tid);
+    const lines=(Array.isArray(t.lines)?t.lines:[]).map(l=>String(l).trim().slice(0,TU_SN_LLEN)).filter(Boolean); if(!lines.length) throw new Error(`topic ${tid} has no lines`);
+    n+=lines.length; return {id:tid,title:String(t.title||tid).slice(0,200),tags:String(t.tags||'').slice(0,400),lines}; });
+  if(n>TU_SN_MAXL) throw new Error(`it has ${n} lines; at most ${TU_SN_MAXL}`);
+  return {id,title:String(s.title).slice(0,200),author:String(s.author||'').slice(0,200),kind:String(s.kind||'book').slice(0,40),about:String(s.about||'').slice(0,1500),topics};
+}
+const tuSNLines=s=>s.topics.flatMap(t=>t.lines.map((l,i)=>({k:`${t.id}#${i}`,t,l})));
+const tuSNVecText=(t,l)=>`${t.title}: ${l}`;
+async function tuSNLoad(){ // the notes kept in this browser, and their vectors for the recall model
+  if(tuSN.loaded) return tuSN.loaded;
+  tuSN.loaded=(async()=>{ try{ const all=await tuSNDb('readonly',s=>s.getAll());
+    (all||[]).forEach(r=>{ try{ const s=tuSNParse(r.file); s.added=r.added; if(!tuSN.src.some(x=>x.id===s.id)) tuSN.src.push(s);
+      if(r.vec&&r.vec.m===TU_VMODEL&&r.vec.v) tuSNLines(s).forEach((x,i)=>{ if(r.vec.v[i]) tuSN.vec.set(x.k,r.vec.v[i]); }); }catch(e){} });
+    tuSN.src.sort((a,b)=>a.title.localeCompare(b.title)); }catch(e){} })();
+  return tuSN.loaded;
+}
+async function tuSNAdd(o,file){ // one parsed file in: replaces a source with the same id
+  const s=tuSNParse(o); s.added=Date.now(); await tuSNLoad();
+  tuSN.src=tuSN.src.filter(x=>x.id!==s.id); [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(s.id+'/')) tuSN.vec.delete(k); });
+  tuSN.src.push(s); tuSN.src.sort((a,b)=>a.title.localeCompare(b.title));
+  try{ await tuSNDb('readwrite',st0=>st0.put({id:s.id,file:o,added:s.added,name:file||''})); }catch(e){ tuSN.err='This browser wouldn’t keep the notes; they’re here until the page closes.'; }
+  setTimeout(tuSNEmbed,0); return s;
+}
+async function tuSNRemove(id){ await tuSNLoad(); tuSN.src=tuSN.src.filter(x=>x.id!==id); [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(id+'/')) tuSN.vec.delete(k); });
+  try{ await tuSNDb('readwrite',s=>s.delete(id)); }catch(e){} }
+function tuSNPick(){ // Add notes files…: one or more JSON files from this computer
+  const inp=document.createElement('input'); inp.type='file'; inp.multiple=true; inp.accept='.json,application/json';
+  inp.onchange=async()=>{ const done=[], bad=[];
+    for(const f of inp.files){ try{ const s=await tuSNAdd(JSON.parse(await f.text()),f.name); done.push(s.title); }catch(e){ bad.push(`${f.name}: ${e.message}`); } }
+    tuSN.msg=[done.length?`Added ${done.join(', ')}.`:'',bad.length?`Not added: ${bad.join('; ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
+  inp.click();
+}
+async function tuSNEmbed(){ // with search by meaning on, every line without a vector gets one, a file at a time
+  if(!saved.tuVec||tuSN.busy) return; tuSN.busy=true; await tuSNLoad();
+  try{ for(const s of tuSN.src.slice()){ const L=tuSNLines(s); if(!saved.tuVec) break; if(L.every(x=>tuSN.vec.has(x.k))) continue;
+      const f=await tuVEmbedFn(); tuSN.err='';
+      for(let i=0;i<L.length&&saved.tuVec;i+=16){ const part=L.slice(i,i+16).filter(x=>!tuSN.vec.has(x.k)); if(!part.length) continue;
+        const vs=await f(part.map(x=>tuSNVecText(x.t,x.l))); part.forEach((x,j)=>{ if(vs[j]) tuSN.vec.set(x.k,Array.from(vs[j])); }); tuVShow(); }
+      if(L.every(x=>tuSN.vec.has(x.k))) try{ const r=await tuSNDb('readonly',st0=>st0.get(s.id));
+        if(r){ r.vec={m:TU_VMODEL,v:L.map(x=>tuSN.vec.get(x.k))}; await tuSNDb('readwrite',st0=>st0.put(r)); } }catch(e){} }
+  }catch(e){ tuSN.err=`Couldn’t load the model: ${e.message||e}. Study notes still match words.`; }
+  tuSN.busy=false; tuVShow();
+}
+async function tuSNVecClear(){ tuSN.vec.clear(); try{ const all=await tuSNDb('readonly',s=>s.getAll()); if(all&&all.length) await tuSNDb('readwrite',s=>{all.forEach(r=>{delete r.vec; s.put(r);});}); }catch(e){} }
+async function tuStudy(x){ // study_notes: the list of sources, one source's topics, one whole topic, or the lines that match a search
+  x=x||{}; await tuSNLoad();
+  const list=()=>tuSN.src.map(s=>({source:s.id,title:s.title,author:s.author||undefined,kind:s.kind,topics:s.topics.length}));
+  const SRC='Notes fretmap keeps for the player, written in their own words from the books and courses they study (not the books themselves): build on how their sources teach it and cite source and page or lesson; don\'t quote them as the author\'s words. Where a note\'s theory disagrees with check_theory, fretmap\'s check wins.';
+  if(!tuSN.src.length) return {sources:[],note:'The player hasn\'t added any study notes (Settings › Tutor › Study notes). Answer from general knowledge and don\'t claim it comes from their books.'};
+  const byId=id=>tuSN.src.find(s=>s.id===String(id||'').toLowerCase());
+  if(x.topic){ const id=String(x.topic).toLowerCase(), hit=tuSN.src.flatMap(s=>s.topics.map(t=>({s,t}))).find(o=>o.t.id===id);
+    if(!hit) return {error:`No study-notes topic ${String(x.topic).slice(0,80)}.`,sources:list()};
+    return {source:hit.s.id,book:hit.s.title,author:hit.s.author||undefined,topic:hit.t.id,title:hit.t.title,about:SRC,text:hit.t.lines.join('\n')}; }
+  const only=x.source?byId(x.source):null; if(x.source&&!only) return {error:`No study notes called ${String(x.source).slice(0,80)}.`,sources:list()};
+  const words=[...new Set(String(x.search||'').toLowerCase().match(/[a-z0-9#♭♯]+/g)||[])].filter(w=>w.length>1&&!TU_STOP.has(w));
+  if(only&&!words.length) return {source:only.id,title:only.title,author:only.author||undefined,kind:only.kind,about:only.about||undefined,topics:only.topics.map(t=>({topic:t.id,title:t.title,lines:t.lines.length}))};
+  if(!words.length) return {sources:list(),about:'Search with words or a question, give a source for its topics, or a topic for all of it.'};
+  let qv=null; if(saved.tuVec&&tuSN.vec.size){ try{ const f=await tuVEmbedFn(); qv=(await f([String(x.search)]))[0]||null; }catch(e){} }
+  const toks=s=>new Set(s.toLowerCase().match(/[a-z0-9#♭♯]+/g)||[]);
+  const has=(T,w)=>T.has(w)||(w.length>3&&[...T].some(k=>k.startsWith(w)||(k.length>3&&w.startsWith(k))));
+  const hits=[]; (only?[only]:tuSN.src).forEach(s=>s.topics.forEach(t=>{ const head=toks(t.title+' '+t.tags);
+    t.lines.forEach((l,i)=>{ const T=toks(l), n=words.filter(w=>has(T,w)).length, hn=words.filter(w=>has(head,w)).length, v=qv&&tuSN.vec.get(`${t.id}#${i}`);
+      const cos=v?v.reduce((a,b,j)=>a+b*qv[j],0):0, sem=cos>=TU_VMIN?cos:0; if(!n&&!sem) return; // words: matched share of the query, a little for the topic's title and tags
+      hits.push({s,t,i,l,sc:(n+hn*0.25)/words.length+sem*1.5}); }); }));
+  if(!hits.length) return {found:0,sources:list(),note:`Nothing in the study notes matches "${String(x.search).slice(0,80)}". Say it isn't in their notes rather than guess, or look at a source's topics.`};
+  hits.sort((a,b)=>b.sc-a.sc); const top=hits.slice(0,12), ids=[...new Set(top.map(h=>h.t.id))];
+  return {found:hits.length,about:SRC,by:qv?'words and meaning':'words',lines:top.map(h=>`[${h.t.id}] (${h.s.title}) ${h.l}`),
+    more:hits.length>top.length?`${hits.length-top.length} more lines match; ask for a whole topic (${ids.slice(0,6).join(', ')}) for all of it.`:undefined};
+}
+function tuSNHTML(){ // Settings › Tutor › Study notes
+  const S=tuSN.src, L=S.reduce((n,s)=>n+tuSNLines(s).length,0), m=S.reduce((n,s)=>n+tuSNLines(s).filter(x=>tuSN.vec.has(x.k)).length,0);
+  if(!tuSN.loaded) tuSNLoad().then(()=>{ if(tuSN.src.length) tuVShow(); });
+  const rows=S.map((s,i)=>`<li><b>${esc(s.title)}</b>${s.author?` · ${esc(s.author)}`:''} <span class="hint">· ${s.topics.length} topics, ${tuSNLines(s).length} lines</span> <button class="btn sm" data-tu="snrm" data-i="${i}" data-tip="Remove these notes from this browser. Your file stays where it is.">Remove</button></li>`).join('');
+  const vec=!S.length?'':saved.tuVec?` ${m} of ${L} lines can be found by meaning${tuSN.busy?' (indexing…)':''}.`:' Turn on Search by meaning below to also find them by meaning.';
+  const body=`<p class="hint">Notes from the books and courses you study, one JSON file each, in fretmap’s notes format. The tutor looks them up when a question touches them. They’re kept only in this browser, never in Gist sync, a backup or the repo.${vec}</p>
+    ${S.length?`<ul class="tu-hist">${rows}</ul>`:''}${tuSN.msg?`<p class="hint" role="status">${esc(tuSN.msg)}</p>`:''}${tuSN.err?`<p class="tu-err" role="alert">${esc(tuSN.err)}</p>`:''}
+    <div class="tu-acts"><button class="btn" data-tu="snadd" data-tip="Pick one or more notes files (.json) on this computer. A file with the same source id replaces the old one.">Add notes files…</button></div>`;
+  return fold('tusn',`Study notes <span class="hint">· ${S.length?`${S.length} source${S.length===1?'':'s'}`:'none'}</span>`,body);
+}
 /* src/js/tutor/session-edit.js */
 // ---- changing what the player already has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to tune his
 // drills and sessions instead). edit_session changes a saved session (LOG.routines) or, with no session open, Drill's own setup, with
@@ -11408,6 +11508,8 @@ const TU_TOOLS_MORE=[
     input_schema:{type:'object',properties:{session:TU_STR,ops:{type:'array',items:{type:'object',properties:{op:{type:'string',enum:TU_SE_OPS},item:TU_INT,field:TU_STR,value:{},fields:{type:'object'},ex:TU_STR,to:TU_INT},required:['op']}},why:{type:'string',description:'A few words the player sees beside the change, like "smaller steps up to the F change".'}},required:['why']}},
   {name:'gear_info',description:'Facts about guitar gear from fretmap\'s own notes: the Boss GT-1000 multi-effects (condensed from Boss\'s Owner\'s Manual, Parameter Guide, Sound List and BOSS TONE STUDIO guide: its blocks, every parameter\'s name and range, menu paths, outputs and USB audio, SEND/RETURN, footswitch and pedal assigns, the presets) and general signal-chain practice. topic gives one whole topic; search gives the lines that match some words (a block, parameter, preset name or idea), each with its topic. With neither, the list of topics.',
     input_schema:{type:'object',properties:{topic:{type:'string',enum:TU_GEAR.map(t=>t.id)},search:TU_STR}}},
+  {name:'study_notes',description:'The player\'s study notes: short notes in fretmap\'s own words, organized by topic, from the guitar books and courses they study and added themselves (concepts, exercises, practice routines, how each author teaches them, with page or lesson numbers). With nothing, the list of sources; source alone, that source\'s topics; topic, one whole topic; search (words or a question, optionally within one source), the best-matching lines, each tagged with its topic and source, matched by words and, when the player has turned search by meaning on, by meaning.',
+    input_schema:{type:'object',properties:{source:TU_STR,topic:TU_STR,search:TU_STR}}},
   {name:'take_info',description:'The notes of bars of the jam the player sent (jam in the context), as fretmap transcribed them from the audio: per bar the chord it heard, then each note as "count = note {string,fret}, written length (time in the recording)". from_bar and to_bar are the jam\'s bar numbers; at most 16 bars a call.',
     input_schema:{type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT},required:['from_bar','to_bar']}}];
 function tuBarSpan(L){ const out=[]; for(const n of L){const r=out[out.length-1]; if(r&&n===r[1]+1) r[1]=n; else out.push([n,n]);} return out.map(([x,y])=>x===y?`${x}`:`${x}–${y}`).join(', '); } // [3,4,5,9] → 3–5, 9
@@ -11667,6 +11769,7 @@ function tuRunTool(b){
     if(b.name==='practice_history') return tuPractice(x);
     if(b.name==='recall') return tuRecallRun(x);
     if(b.name==='gear_info') return tuGear(x);
+    if(b.name==='study_notes') return tuStudy(x);
     if(b.name==='check_theory'){ const errs=[], checks=[]; tuClaims(x.claims,errs,checks,positions(cur.key)); return {holds:checks.map(c=>String(c).replace(/<[^>]+>/g,'')),wrong:errs,...(!(x.claims||[]).length?{error:'Give at least one claim.'}:{})}; }
     return {error:`fretmap has no tool ${b.name}.`};
   }catch(e){return {error:`fretmap failed running ${b.name}: ${e.message}`};}
@@ -11695,7 +11798,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=26, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=28, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -11953,6 +12056,7 @@ function tuSetHTML(){ // Settings › Tutor (the tutor's ⚙ opens it)
     ${setRow('This month',`<span class="sval" data-tip="The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price.">${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</span>`)}
     <div class="tu-acts"><button class="btn primary" data-tu="setok" data-tip="Save the key, the model and what you wrote about yourself.">Save</button></div>
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
+    ${tuSNHTML()}
     ${tuVecHTML()}
     ${tuLogHTML()}</div>`;
 }
@@ -11997,8 +12101,10 @@ const tuClick=e=>{
       if(tuKey()&&!T.keyErr) T.view='chat'; break;}
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
     case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); tuVClear(); break;
-    case 'von': saved.tuVec=true; save(); tuVBackfill(); break;
-    case 'voff': delete saved.tuVec; save(); tuVClear(); tuV.err=''; break;
+    case 'von': saved.tuVec=true; save(); tuVBackfill(); tuSNEmbed(); break;
+    case 'voff': delete saved.tuVec; save(); tuVClear(); tuSNVecClear(); tuV.err=''; break;
+    case 'snadd': tuSNPick(); return;
+    case 'snrm':{const s=tuSN.src[i]; if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;
@@ -12174,7 +12280,7 @@ function tabBuilderHTML(){
   return `<div class="gprow"><span class="blab">Tab</span><b class="gpname">${esc(T.name||'Tab')}</b><span class="hint">${T.bars.length} bar${T.bars.length>1?'s':''} of ${esc(T.time||'4/4')} · ${T.tempo} bpm at 100% · ${esc(gpTuneName(gpTr()))}</span></div>
     ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
-tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); // the model comes from the browser's cache after the first time
+tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
 if(saved.fold.tulog===undefined) saved.fold.tulog=true;
 // the column's width: drag its left edge (or arrow keys on it); double-click puts it back
 const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
@@ -12459,7 +12565,7 @@ window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
