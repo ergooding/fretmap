@@ -152,7 +152,9 @@ const tuClick=e=>{
     case 'von': saved.tuVec=true; save(); tuVBackfill(); tuSNEmbed(); break;
     case 'voff': delete saved.tuVec; save(); tuVClear(); tuSNVecClear(); tuV.err=''; break;
     case 'snadd': tuSNPick(); return;
-    case 'snrm':{const s=tuSN.src[i]; if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
+    case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
+    case 'snpdf': tuPdfPick(); return;
+    case 'snpdfrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;

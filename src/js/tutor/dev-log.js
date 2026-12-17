@@ -1,7 +1,7 @@
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=28, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=29, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -57,8 +57,9 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     const out=await Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
       if(b.name==='propose_session') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call propose_session on its own, once the other tools have answered.'};
       if(rounds>=12) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
-      const r=await tuRunTool(b); return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:JSON.stringify(r)};}));
-    lg.toolResults=out.map((r,i)=>({name:j.content.filter(b=>b.type==='tool_use')[i].name,error:!!r.is_error,chars:r.content.length}));
+      const r=await tuRunTool(b), im=r&&r._images; if(im) delete r._images; // pages of a PDF as pictures (study_notes) go back as image blocks
+      return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:im?[{type:'text',text:JSON.stringify(r)},...im.map(x=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:x.data}}))]:JSON.stringify(r)};}));
+    lg.toolResults=out.map((r,i)=>({name:j.content.filter(b=>b.type==='tool_use')[i].name,error:!!r.is_error,chars:typeof r.content==='string'?r.content.length:r.content[0].text.length,images:typeof r.content==='string'?undefined:r.content.length-1}));
     tuLog(lg); st.tu.api.push({role:'user',content:out}); tuRender();
     return tuCall(tries,shapeTry,rounds+1); }
   if(j.stop_reason==='refusal'){tuLog(lg); st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}

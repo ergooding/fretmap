@@ -764,6 +764,15 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   (`tuStudy`) returns the list, a source's topics, a whole topic, or the 12 best lines by keyword score plus meaning (cos >= TU_VMIN).
   The prompt's "own books and courses come first" line makes the tutor call it before proposing or changing an exercise, routine or
   learning advice, cite source and page, and say when nothing matches (TU_PROMPT_V 28; 27 added the tool). smoke.js "study notes".
+  The books themselves (Evan, 2026-12-17): `source.pdf` names a source's PDF ({file, offset}, or a list of {doc, title, file, offset};
+  offset = PDF page minus printed page). Settings › Study notes › Add PDFs… (`tuPdfPick`) copies the files the notes name into IndexedDB
+  `fretmap-tutor-pdfs` (store `p`, key = lowercased file name; local only like the notes). study_notes {source, doc, page, as}
+  (`tuStudyPage`, at most 3 printed pages) opens them with pdf.js from jsDelivr (`TU_PDFLIB`; the cross-origin worker starts from a
+  blob that imports it): the text, or a JPEG of the page (longest side 1568 px) when the page has no text (a scan) or as is "image".
+  Pictures come back as `_images`, which the tool loop in dev-log.js turns into image blocks in the tool_result; the dev log keeps only
+  their size. Tests use `window.__fretPdf`. The GT-1000 reference is the built-in source `gt1000` (`TU_SN_GT`, from `TU_GEAR`, with
+  its five manuals' file names; gear_info still reads TU_GEAR directly), so it's searched by meaning (vectors kept under its id with
+  a hash of its lines) and its manual pages open the same way. TU_PROMPT_V 29. smoke.js "pdf:".
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written
