@@ -593,6 +593,44 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(/30% to 150%/.test(run({percent:200,why:'x'}).error||'')&&/Drill's/.test(run({ramp:4,why:'x'}).error||'')&&Math.round(X.saved.gpSpeed*100)===60,'tempo: 200% and a ramp refused on the highway');
     X.tuRender(); click(d.querySelector('#tutor [data-tu=tundo]')); ok(X.saved.gpSpeed===0.85,'tempo: Undo on the highway puts the last speed back',X.saved.gpSpeed);
     ok(!errs.length,'tempo errors',errs.join(' | ')); w.close(); }
+  // the tutor tunes what the player has (Evan, 2026-12-17): edit_session changes a saved session or Drill's setup, checked, live, with Undo
+  { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const run=input=>X.tuRunTool({name:'edit_session',input});
+    ok(X.TU_TOOLS_MORE.some(t=>t.name==='edit_session')&&/call edit_session instead of proposing a new session/.test(X.tuSystem()),'edit session: the tutor is given edit_session and told to tune rather than add');
+    click(d.querySelector('[data-mode=drill]')); X.tuShow(true);
+    const k=X.F.key, fam=X.F.fam, mode=X.F.mode, id='rTuneTest';
+    X.LOG.routines[id]={id,name:'Tune test',created:1,updated:1,from:'tutor',items:[
+      {uid:'i1',ex:'prog',set:{key:k,fam,mode,prog:'145',plan:'strum',rpat:'backbeat',goal:80},tip:{kind:'chords',why:'Changes in time.',focus:'Land together.',moveOn:'three clean runs'}},
+      {uid:'i2',ex:'box',set:{key:k,fam,mode,pattern:'updown',pos:-1,goal:70}},
+      {uid:'i3',ex:'gploop',set:{file:'nope.gp5',track:'',ti:0,a:1,b:4,from:60,to:85,step:5,now:70}}]};
+    const n0=Object.keys(X.LOG.routines).length;
+    X.exStart({rid:id,uid:'i1',ex:'prog',set:X.LOG.routines[id].items[0].set}); await wait(10);
+    let r=run({why:'look'}); ok(r.session==='Tune test'&&r.items.length===3&&/open in Drill now/.test(r.items[0])&&/Accents on 2 and 4/.test(r.items[0]),'edit session: no ops shows the open session as the card does',JSON.stringify(r).slice(0,400));
+    r=run({why:'boom-chuck feel',ops:[{op:'set',field:'rpat',value:'boom'},{op:'set',fields:{goal:72}}]});
+    const it=X.LOG.routines[id].items[0];
+    ok(r.done&&it.set.sbg==='boom'&&it.set.goal===72&&X.D.sbg==='boom'&&X.st.ex.goal===72&&Object.keys(X.LOG.routines).length===n0,'edit session: the open item takes boom-chuck and goal 72, live, no new session',JSON.stringify({set:it.set,r:r.results}));
+    r=run({why:'x',ops:[{op:'set',field:'goal',value:400},{op:'set',item:2,field:'pattern',value:'zigzag'},{op:'set',item:2,field:'plan',value:'strum'},{op:'set',item:3,fields:{a:5,b:2}}]});
+    ok(!r.done&&r.results.every(x=>!x.ok)&&/30 to 260/.test(r.results[0].errors[0])&&/zigzag/.test(r.results[1].errors[0])&&/isn't one of its fields/.test(r.results[2].errors[0])&&/a no later than b/.test(r.results[3].errors[0])&&X.LOG.routines[id].items[0].set.goal===72,'edit session: bad values, fields and bars are refused and nothing changes',JSON.stringify(r.results));
+    r=run({session:'Tune test',why:'slower start',ops:[{op:'set',item:3,fields:{from:50,now:50}},{op:'set',item:2,fields:{pattern:'thirds'},},{op:'move',item:3,to:1},{op:'name',value:'Tuned'}]});
+    const R=X.LOG.routines[id];
+    ok(r.done&&R.name==='Tuned'&&R.items[0].uid==='i3'&&R.items[0].set.from===50&&R.items[0].set.now===50&&R.items[2].set.pattern==='thirds'&&X.LOG.runs[id].at===1,'edit session: loop speeds, a pattern, the order and the name change; the open item keeps its place',JSON.stringify({R,run:X.LOG.runs[id]}));
+    X.tuRender(); const T=d.getElementById('tutor');
+    ok(/Session “Tune test” changed by the tutor/.test(T.textContent)&&T.querySelector('[data-tu=sundo]'),'edit session: the change and Undo show in the column',T.textContent.slice(-400));
+    click(T.querySelector('[data-tu=sundo]')); const U=X.LOG.routines[id];
+    ok(U.name==='Tune test'&&U.items[0].uid==='i1'&&U.items[0].set.rpat==='backbeat'&&U.items[0].set.goal===80&&X.D.sbg===''&&X.st.ex.goal===80&&!d.querySelector('#tutor [data-tu=sundo]'),'edit session: Undo puts the session and the open item back',JSON.stringify(U.items[0]));
+    ok(/A new progression/.test(run({why:'x',ops:[{op:'add',ex:'prog',fields:{prog:'new',plan:'arp',why:'x'}}]}).results[0].errors[0]),'edit session: no new progressions in a saved session');
+    r=run({why:'add a box',ops:[{op:'add',ex:'box',fields:{pattern:'g3',pos:-1,goal:60,why:'Warm up.'}},{op:'remove',item:2}]});
+    ok(r.done&&X.LOG.routines[id].items.length===3&&X.LOG.routines[id].items[2].ex==='box'&&X.LOG.routines[id].items[2].set.pattern==='g3'&&X.LOG.routines[id].items[2].tip.why==='Warm up.','edit session: add and remove items',JSON.stringify(r.results));
+    X.tuRender(); click(d.querySelector('#tutor [data-tu=sundo]'));
+    // Drill's own setup, with no session open
+    X.st.ex=null; X.D.plan='strum'; X.D.sbg=''; X.R.pat='backbeat';
+    r=run({why:'picked',ops:[{op:'set',fields:{plan:'arp',pick:'roll'}}]});
+    ok(r.done&&X.D.plan==='arp'&&X.D.pick==='roll','edit session: Drill\'s setup changes live with no session open',JSON.stringify(r).slice(0,300));
+    ok(/only Drill's own setup/.test(run({why:'x',ops:[{op:'remove',item:1}]}).results[0].errors[0]),'edit session: with no session, only set and unset');
+    X.tuRender(); click(d.querySelector('#tutor [data-tu=sundo]')); ok(X.D.plan==='strum','edit session: Undo puts Drill\'s setup back',X.D.plan);
+    ok(/No saved session is called/.test(run({session:'Nope',why:'x'}).error||''),'edit session: an unknown session is refused with the list');
+    ok(!errs.length,'edit session errors',errs.join(' | ')); w.close(); }
   // page links: a reply's View lines become buttons that set the page, checked against fretmap's own lists; Back puts it back
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

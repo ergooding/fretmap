@@ -10773,7 +10773,7 @@ function tuSystem(){
     `prog (Progressions): a progression, and how each chord is played. prog: one (One chord), ${tuLabs(PROGS.map(p=>[p[0],p[1]]))}, or new. plan: ${tuLabs(PLAY_CH)}. pattern: for plan line, as for box; for plan tones, as for tones. tech: for plan line or tones. rpat (strum): ${tuLabs(tuStrum())}. pick: ${tuLabs(PICK_CH)}. chords (only with prog new): bar numbers of newProgression to play instead, in that order: [3,4] rocks between two chords; the song's order with repeats, up to 16.`,
     'gploop (Song loop, only when a Guitar Pro file is open): loops bars a to b of the open file on the note highway, starting at from percent of its tempo and going up step percent each time the player marks a stretch of it clean, up to to percent. a and b are bar numbers as in the context; from 30 to 100, to from that up to 150, step 1 to 20.',
     'tab (Tab): a short tab of your own, up to 16 bars, played on the note highway like a song loop (from, to, step as for gploop). title, tempo (its full speed in bpm), time (like 4/4), bars: each a string of beats "<length>:<notes>": length 1 2 4 8 16 32, then . (dotted) or t (triplet); notes r (rest) or string/fret joined by +, string 1 the highest, in the tuning the context names; after a fret h (hammer-on or pull-off to the next note on that string), s (slide to it), b1 or b2 (bend, semitones), ~ (vibrato), pm (palm mute), = (tied); x as the fret is a dead note. Each bar must add up to its time signature. chord_names (optional): one string per bar naming the chords under it, like "Am" or "Am F@3" (F from beat 3). fretmap checks it and draws it on the card.'];
-  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When the player asks for practice, or says something is hard to play, propose a session with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply. A question about why or how something works (the theory behind a song, why a chord fits) asks for understanding, not practice: explain it (see "Questions about why and how" below) and at most offer a session.
+  return `You are the practice tutor built into fretmap, a guitar fretboard trainer. The player asks about guitar or about what fretmap shows, or tells you what is hard in a song or a drill. Answer briefly and practically. When the player asks for practice, or says something is hard to play, propose a session with the propose_session tool, using only fretmap's exercises below. Propose at most one session per reply. When the player wants to change a session they already have or what's open in Drill (slower, another strum, other bars, a step added or dropped), change it with edit_session instead of proposing a new one. A question about why or how something works (the theory behind a song, why a chord fits) asks for understanding, not practice: explain it (see "Questions about why and how" below) and at most offer a session.
 
 How to write:
 - Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it. Pitches in theory talk (a key's notes, a chord's notes) may be named by letter, spelled exactly as song_info "theory" spells them.
@@ -10787,6 +10787,7 @@ How to write:
   - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
   - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
   - To change the tempo of what's open (Drill's line or progression, or the Guitar Pro file or tab on the highway), call set_tempo: bpm for Drill (30 to 260), and ramp (0, 2, 4 or 8 bpm added after each full pass) if it should climb; for a file or tab, percent of its tempo (30 to 150), or bpm, which fretmap turns into the percent at the bar it's on. It applies straight away, even while playing, and the player sees it with Undo. Do it when the player asks for a tempo, or agrees to one you suggested; then say the new tempo in your reply as set_tempo gave it. The screen's tempo or speed is what's open now.
+  - To tune something the player already has, call edit_session instead of proposing a new session: a saved session's items (any field propose_session takes, a song loop's or tab's speeds and bars, focus and move_on), its name and how_to_use, adding, removing or reordering items; or, with no session open, the setup open in Drill. Leave session out for the one open now (the screen names it), or call it with no ops to see the saved sessions and their items. It's saved at once and the open exercise plays the change straight away; the player sees it with Undo. Use it when the player asks for a change to what they have or agrees to one you suggested, and say in a line what changed. Propose a new session only for new work, and use set_tempo for the tempo Play plays now.
   - A jam in the context is a free-tempo recording the player made and sent, transcribed by fretmap: its tempo grid, bars, key, chords and frets are guesses from the audio, and a quick bend reads as the note it reaches. Talk about what its summary shows (timing, note choices, phrasing, habits, range), and call take_info for the notes of the bars you mean before you comment on particular bars or build a tab from them.
   - To write music out, add a line on its own: Staff: {"key":"A minor","time":"4/4","tempo":80,"bars":["8:3/5 8:3/7 8:2/5 8:2/8 4:1/5 4:r"],"chord_names":["Am"],"notes":"A C D E G","degrees":["1","♭3","4","5","♭7"]} | <a few words>. fretmap draws it as standard notation with the tab under it (note values, beams, ties, the count under every note, chord names over the bars) in the neck's tuning. bars: 1 to 8, written as for a tab exercise ("<length>:<notes>", string 1 the highest; h, s, b1, ~, pm, =, x; a bar may start with its own time like "3/4 |"); every bar must add up to its time signature. key: a key like A minor, D Dorian or G; leave it out for the context's key. fretmap spells the notes in that key. notes (the note names written, each once) and degrees (in that key) are optional claims; give them when your text names notes or degrees, since fretmap refuses a line whose claim doesn't match what it writes. capo: 0 to 12. Use it to show a lick, a rhythm or how a line is counted; at most two a reply, and don't also write the tab as text.
   - If a practice session would help and you aren't proposing one yet, end with a last line that starts "Offer: " and says in one sentence what it would practice. fretmap turns that line into a button; don't ask about it anywhere else. At most one offer.
@@ -11236,6 +11237,151 @@ function tuGear(x){ // gear_info: one topic, the lines that match a search, or t
   return {found:hits.length,source:[...new Set(ids.map(id=>src(TU_GEAR.find(g=>g.id===id))))].join(' '),lines:top.map(h=>`[${h.t.id}] ${h.l}`),
     more:hits.length>top.length?`${hits.length-top.length} more lines match; ask for a whole topic (${ids.join(', ')}) for all of it.`:undefined};
 }
+/* src/js/tutor/session-edit.js */
+// ---- changing what the player already has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to tune his
+// drills and sessions instead). edit_session changes a saved session (LOG.routines) or, with no session open, Drill's own setup, with
+// edit_draft's ops, each checked by tuCheck before it's kept. The open exercise takes the change straight away (still playing, as a
+// builder chip does), and the column shows the change with Undo (st.tu.sedit) until the player undoes it or starts a new conversation.
+const TU_SE_OPS=['set','unset','add','remove','move','name','how_to_use'];
+const tuOwnProg=v=>!!(mineProg(v)||/^song:/.test(v||'')&&LOG.skills[v]&&!LOG.skills[v].gone); // the player's own progression or song
+function tuSeItem(it){ // a saved item as a tutor item (propose_session's fields), for the check and the answer
+  const s=it.set||{}, tip=it.tip||{}, o={ex:it.ex};
+  if(tip.why) o.why=tip.why; if(tip.focus) o.focus=tip.focus; if(tip.moveOn) o.move_on=tip.moveOn;
+  if(it.ex==='tab'){const T=s.tab||{}; Object.assign(o,{title:T.name,tempo:T.tempo,time:T.time,bars:T.bars,...(T.chords?{chord_names:T.chords}:{}),from:s.from,to:s.to,step:s.step}); return o;}
+  if(it.ex==='gploop'){['a','b','from','to','step'].forEach(k=>{if(s[k]!=null) o[k]=s[k];}); return o;}
+  const f=TU_FIELDS[it.ex]; if(!f){if(s.goal!=null) o.goal=s.goal; return o;} // Your songs, the quiz, a setup of yours: the goal only
+  const S=fillSet(it.ex,s), line=it.ex!=='prog'||isLinePlan(S.plan);
+  for(const k of f){ if(k==='chords') continue;
+    if(k==='rpat'){if(strums(S)) o.rpat=S.sbg==='boom'?'boom':S.rpat; continue;} // only where the plan uses it, as tuCheck wants
+    if(k==='pick'){if(picks(S)&&s.pick!=null) o.pick=s.pick; continue;}
+    if((k==='pattern'||k==='tech')&&!line) continue;
+    if(s[k]!=null) o[k]=s[k]; }
+  return o;
+}
+function tuSeIn(set,fn){ // run fn in the item's own key and scale (positions and the theory checks follow them), then put the page back
+  const k=set&&set.key!=null?+set.key:F.key, fam=set&&set.fam&&FAMS[set.fam]?set.fam:F.fam, md=set&&set.fam&&FAMS[set.fam]?+set.mode:F.mode;
+  if(k===F.key&&fam===F.fam&&md===F.mode) return fn();
+  const b=tuPgSnap(); try{F.key=k; F.fam=fam; F.mode=md; refresh(); return fn();} finally{tuPgPut(b);}
+}
+function tuSeErrs(o,set){ // what's wrong with one item, in fretmap's words
+  const n='That', iv=(k,lo,hi)=>Number.isInteger(o[k])&&o[k]>=lo&&o[k]<=hi, E=exOf(o.ex);
+  if(!TU_FIELDS[o.ex]){ const e=[], bad=Object.keys(o).filter(k=>!['ex','goal',...TU_TALK].includes(k)); if(bad.length) e.push(`${E?E.name:o.ex} has no ${bad.join(', ')} the tutor can change: only goal, why, focus and move_on.`);
+    if(o.goal!=null&&(E&&isQuiz(E)?!iv('goal',10,100):!iv('goal',30,260))) e.push(E&&isQuiz(E)?'goal must be a score from 10 to 100%.':'goal must be a tempo from 30 to 260 bpm.'); return e; }
+  if(o.ex==='gploop'){ const e=[], g=tuSongGp(), B=g&&set&&g.name===set.file?g.song.bars.length:999; // its own file's bars when that file is open
+    if(!iv('a',1,B)||!iv('b',o.a||1,B)) e.push(`a and b must be bar numbers${B<999?` from 1 to ${B}`:''}, a no later than b.`);
+    if(!iv('from',30,100)) e.push('from must be 30 to 100.'); if(!iv('to',o.from||30,150)) e.push(`to must be from ${o.from||30} to 150.`); if(!iv('step',1,20)) e.push('step must be 1 to 20.');
+    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`)); return e; }
+  const v={...o,why:o.why||'x'}; if(tuOwnProg(v.prog)) v.prog='pop'; // the player's own progressions are fine here: they're saved already
+  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
+}
+function tuSeSet(it,o){ // the tutor item back onto the saved item, keeping what it doesn't cover (key, scale, where, timer…)
+  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
+  if(Object.values(tip).some(Boolean)||it.tip) it.tip=tip;
+  const s=it.set||{};
+  if(o.ex==='gploop'||o.ex==='tab'){ const n=Math.min(o.to,Math.max(o.from,s.now??o.from)); // the speed reached stays, inside the new range
+    if(o.ex==='tab'){const T=tuSetOf(o).tab, T0=s.tab||{}; it.set={...s,tab:{...T0,...T,tuning:T0.tuning||T.tuning,capo:T0.capo??T.capo},from:o.from,to:o.to,step:o.step,now:n};}
+    else it.set={...s,a:o.a,b:o.b,from:o.from,to:o.to,step:o.step,now:n};
+    return; }
+  if(!TU_FIELDS[o.ex]){ it.set={...s}; if(o.goal!=null) it.set.goal=o.goal; else delete it.set.goal; return; }
+  const ns={...s}; TU_FIELDS[o.ex].forEach(k=>delete ns[k]); delete ns.sbg;
+  const t=tuSetOf(o); delete t.key; delete t.fam; delete t.mode; it.set={...ns,...t};
+}
+const tuSeLine=(it,i,open)=>{ const E=exOf(it.ex); if(!E) return `${i+1}. ${it.ex} (fretmap no longer has this exercise)`;
+  const s=fillSet(it.ex,it.set), c=tuChips(it,null); if(isQuiz(E)) c[c.length-1]=`goal ${s.goal}%`; const sm=tuStrumText(s), tp=it.tip||{};
+  return `${i+1}. ${E.name}: ${c.join(' · ')}${sm?` · strum ${sm}`:''}${tp.focus?` · focus: ${tp.focus}`:''}${tp.moveOn?` · move on: ${tp.moveOn}`:''}${open?' (open in Drill now)':''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`; };
+const tuSeOpen=r=>st.ex&&r&&st.ex.rid===r.id?r.items.findIndex(x=>x.uid===st.ex.uid):-1;
+function tuSeView(r){ const at=tuSeOpen(r), sk=r.song&&LOG.skills[r.song];
+  return {session:r.name,id:r.id,...(sk?{song:sk.name}:{}),...(r.how?{how_to_use:r.how}:{}),items:r.items.map((it,i)=>tuSeLine(it,i,i===at))}; }
+function tuSeList(){ return routines().map(r=>{const sk=r.song&&LOG.skills[r.song]; return `${r.name} (id ${r.id}, ${r.items.length} item${r.items.length===1?'':'s'}${sk?`, ${sk.name}`:''}${r.from==='tutor'?', made by you':''}${tuSeOpen(r)>=0?', open now':''})`;}); }
+function tuSeFind(q){ // a saved session by id or name; '' = the one open now
+  if(q==null||q===''){ const r=st.ex&&st.ex.rid&&LOG.routines[st.ex.rid]; return r&&!r.gone?{r}:{}; }
+  const L=routines(), x=String(q).trim(), byId=L.find(r=>r.id===x); if(byId) return {r:byId};
+  const m=L.filter(r=>r.name.toLowerCase()===x.toLowerCase()); if(m.length===1) return {r:m[0]};
+  return {error:m.length?`More than one session is called "${x}"; give its id.`:`No saved session is called "${x}".`,sessions:tuSeList()};
+}
+function tuSeOps(items,ops,openAt,head,drill){ // edit_draft's ops on a copy of the items; each op kept only if it adds no error
+  const res=[], idx=x=>{const i=x==null||x===''?openAt:+x-1; return Number.isInteger(i)&&i>=0&&i<items.length?i:-1;}, what=[];
+  const noItem=`item must be 1 to ${items.length}${openAt>=0?', or left out for the item open now':''}.`;
+  for(const o of (Array.isArray(ops)?ops:[]).slice(0,30)){ let r; const op=o&&o.op;
+    if(drill&&!['set','unset'].includes(op)){res.push({op,ok:false,errors:['With no saved session open, only Drill\'s own setup can change (set and unset). To change a session, name it in session.']}); continue;}
+    switch(op){
+      case 'name': case 'how_to_use': { const v=String(o.value??'').trim().slice(0,op==='name'?60:800); if(op==='name'&&!v){r={ok:false,errors:['value must be the name.']}; break;}
+        head[op==='name'?'name':'how']=v; what.push(op==='name'?`renamed "${v}"`:'how to use it'); r={ok:true}; break; }
+      case 'set': case 'unset': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;}
+        const it=items[i], o0=tuSeItem(it), o1={...o0}, ch=op==='set'?(o.fields&&typeof o.fields==='object'?o.fields:{[o.field]:o.value}):Object.fromEntries([].concat(o.fields?Object.keys(o.fields):o.field).map(k=>[k,null]));
+        if('ex' in ch){r={ok:false,errors:['To change ex, remove the item and add another.']}; break;}
+        if(!Object.keys(ch).length||Object.keys(ch).some(k=>!k||k==='undefined')){r={ok:false,errors:['Give field and value, or fields.']}; break;}
+        let now=null; if('now' in ch){ if(it.ex!=='gploop'&&it.ex!=='tab'){r={ok:false,errors:['now is the speed a song loop or tab plays at next; this item is neither.']}; break;} now=ch.now; delete ch.now; }
+        for(const [k,v] of Object.entries(ch)){ if(v==null) delete o1[k]; else o1[k]=v; }
+        if(o1.ex==='prog'){ const S=fillSet('prog',tuSetOf(o1)); // a new plan drops the fields it doesn't use (a strum for a picked plan…)
+          if(!strums(S)&&!('rpat' in ch)) delete o1.rpat; if(!picks(S)&&!('pick' in ch)) delete o1.pick;
+          if(!isLinePlan(S.plan)) ['pattern','tech'].forEach(k=>{if(!(k in ch)) delete o1[k];}); }
+        const before=tuSeErrs(o0,it.set), fresh=tuSeErrs(o1,it.set).filter(e=>!before.includes(e));
+        if(now!=null&&!(Number.isInteger(now)&&now>=(o1.from||30)&&now<=(o1.to||150))) fresh.push(`now must be from ${o1.from} to ${o1.to} (percent).`);
+        if(fresh.length){r={ok:false,errors:fresh}; break;}
+        tuSeSet(it,o1); if(now!=null) it.set.now=now; what.push(`item ${i+1}: ${op==='set'?Object.keys(ch).concat(now!=null?['now']:[]).join(', '):'unset '+Object.keys(ch).join(', ')}`); r={ok:true,item:i+1}; break; }
+      case 'add': { if(items.length>=12){r={ok:false,errors:['A session holds 12 items here.']}; break;}
+        const it={...(o.fields||{}),ex:o.ex||(o.fields||{}).ex}; if(!TU_FIELDS[it.ex]){r={ok:false,errors:['ex must be one of box, tech, tones, prog, gploop, tab.']}; break;}
+        if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
+        const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
+        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuCheck({name:'x',items:[v],claims:[]}).errs.map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
+        if(e.length){r={ok:false,errors:e}; break;}
+        const t=tuItems({items:[it]})[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
+        what.push(`added item ${items.length}`); r={ok:true,item:items.length}; break; }
+      case 'remove': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;} if(items.length<2){r={ok:false,errors:['That\'s the session\'s only item.']}; break;}
+        items.splice(i,1); what.push(`removed item ${i+1}`); r={ok:true}; break; }
+      case 'move': { const i=idx(o.item), j=+o.to-1; if(i<0||!(Number.isInteger(j)&&j>=0&&j<items.length)){r={ok:false,errors:['item and to must be item numbers.']}; break;}
+        items.splice(j,0,items.splice(i,1)[0]); what.push(`moved item ${i+1} to ${j+1}`); r={ok:true}; break; }
+      default: r={ok:false,errors:[`op must be one of ${TU_SE_OPS.join(', ')}.`]};
+    }
+    res.push({op,...r}); }
+  return {res,what};
+}
+function tuSeLive(it,was){ // the open exercise takes its new settings, as a builder chip does (still playing)
+  const E=exOf(it.ex); if(!E) return; const s=fillSet(it.ex,it.set), same=JSON.stringify({...was,goal:0})===JSON.stringify({...it.set,goal:0});
+  st.ex.base=s; st.ex.goal=s.goal;
+  if(same||isQuiz(E)||E.id==='songs'){render(); return;} // the goal or the words only
+  if(E.tab||E.loop){exStart({rid:st.ex.rid,uid:it.uid,ex:it.ex,set:it.set}); return;}
+  const song=/^song:/.test(s.prog)&&LOG.skills[s.prog]&&!LOG.skills[s.prog].gone; if(song) setFocusSong(s.prog); else leaveSongFocus();
+  applyBuild(song?{...s,key:null,pos:null}:s); st.visible=new Set(cur.allowed); fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+}
+const tuSeDrillLine=it=>tuSeLine(it,0,true).replace(/^1\. /,'').replace(st.ex?/$^/:/ · goal \d+ bpm/,'');
+function tuSeDrill(){ // Drill's own setup as one prog item (the builder offers every row)
+  const s={...captureBuild(),key:F.key,fam:F.fam,mode:F.mode}; if(D.where==='focus'&&F.pos!=null) s.pos=F.pos; if(st.ex&&st.ex.goal!=null) s.goal=st.ex.goal; else delete s.goal;
+  return {uid:'drill',ex:'prog',set:s};
+}
+function tuSessEdit(x){
+  const T=st.tu, why=String(x.why||'').trim().slice(0,120), ops=Array.isArray(x.ops)?x.ops:[];
+  const f=tuSeFind(x.session); if(f.error) return {error:f.error,sessions:f.sessions};
+  if(!f.r&&!ops.length) return {sessions:tuSeList(),...(st.ex?{}:{drill:tuSeDrillLine(tuSeDrill())}),note:'No session is open. Name one in session to see or change it; with none named, set and unset change Drill\'s own setup.'};
+  if(f.r&&!ops.length) return tuSeView(f.r);
+  if(!f.r){ // Drill's own setup, live
+    const it=tuSeDrill(), was=JSON.stringify(it.set), snap={...tuPgSnap(),goal:st.ex?st.ex.goal:null};
+    const {res,what}=tuSeOps([it],ops,0,{},true); if(!what.length) return {done:false,results:res,drill:tuSeDrillLine(it)};
+    const s=fillSet('prog',it.set); if(st.ex) st.ex.goal=s.goal; applyBuild({...s,pos:it.set.pos}); st.visible=new Set(cur.allowed); fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+    if(!T.sedit||T.sedit.rid) T.sedit={rid:null,snap,say:[]}; T.sedit.say.push(...what.map(w=>w.replace(/^item 1: /,'')));
+    T.msgs.push({who:'note',t:`The tutor changed Drill's setup: ${what.join('; ').replace(/item 1: /g,'')}${why?` (${why})`:''}. Undo is below.`}); tuLog({kind:'sedit',where:'drill',ops,why,was:JSON.parse(was),now:it.set});
+    return {done:true,results:res,drill:tuSeDrillLine(it),note:'Drill plays the new setup straight away (still playing if it was). It isn\'t saved to a session; the player sees the change with an Undo button.'};
+  }
+  const r=f.r, copy=JSON.parse(JSON.stringify(r)), openUid=tuSeOpen(r)>=0?st.ex.uid:null, wasSet=openUid?JSON.parse(JSON.stringify(r.items.find(i=>i.uid===openUid).set)):null;
+  const {res,what}=tuSeOps(copy.items,ops,tuSeOpen(r),copy,false);
+  if(!what.length) return {done:false,results:res,...tuSeView(r)};
+  if(!T.sedit||T.sedit.rid!==r.id) T.sedit={rid:r.id,was:JSON.stringify(r),name:r.name,say:[]}; T.sedit.say.push(...what);
+  Object.assign(r,{name:copy.name,items:copy.items}); if(copy.how) r.how=copy.how; touch(r);
+  if(openUid){const i=r.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r,{at:i}); tuSeLive(r.items[i],wasSet);}}
+  T.msgs.push({who:'note',t:`The tutor changed the session “${r.name}”: ${what.join('; ')}${why?` (${why})`:''}. Undo is below.`});
+  tuLog({kind:'sedit',where:r.name,rid:r.id,ops,why});
+  return {done:true,results:res,...tuSeView(r),note:`Saved in the Exercises tab.${openUid?' The open exercise plays the change straight away.':''} The player sees the change with an Undo button.`};
+}
+function tuSessUndo(){
+  const T=st.tu, u=T.sedit; if(!u) return; T.sedit=null;
+  if(!u.rid){ const goal=u.snap.goal; tuPgPut(u.snap); if(st.ex&&goal!=null) st.ex.goal=goal; fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+    T.msgs.push({who:'note',t:'Drill\'s setup put back.'}); tuLog({kind:'player',action:'undid the drill change'}); return; }
+  const r=LOG.routines[u.rid]; if(!r) return; const openUid=tuSeOpen(r)>=0?st.ex.uid:null, wasSet=openUid&&r.items.find(i=>i.uid===openUid)?JSON.parse(JSON.stringify(r.items.find(i=>i.uid===openUid).set)):null;
+  LOG.routines[u.rid]=JSON.parse(u.was); const r1=LOG.routines[u.rid]; touch(r1);
+  if(openUid){const i=r1.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r1,{at:i}); tuSeLive(r1.items[i],wasSet||{});}}
+  T.msgs.push({who:'note',t:`Session “${r1.name}” put back as it was.`}); tuLog({kind:'player',action:'undid the session change',session:r1.name});
+}
 /* src/js/tutor/tools.js */
 // ---- tools the tutor calls before it proposes: facts about the song, every exercise's options, and a draft session it
 // edits one change at a time. Each change is checked as it's made and answered with what fretmap will really build.
@@ -11258,6 +11404,8 @@ const TU_TOOLS_MORE=[
     input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}},
   {name:'set_tempo',description:'Change the tempo of what Play plays now, straight away (also while playing): Drill\'s tempo in bpm (30 to 260) and its ramp (bpm added after each full pass: 0, 2, 4 or 8), or, with a Guitar Pro file or tab on the highway, its speed as percent of the file\'s tempo (30 to 150; bpm is turned into the percent at the bar it\'s on). fretmap checks the value, shows the player the change with an Undo button, and answers with the tempo before and after. Use it when the player asks for a tempo or agrees to one you suggested.',
     input_schema:{type:'object',properties:{bpm:TU_INT,percent:TU_INT,ramp:{type:'integer',enum:[0,2,4,8]},why:{type:'string',description:'A few words the player sees beside the change, like "slower until the F change is clean".'}},required:['why']}},
+  {name:'edit_session',description:'Change what the player already has instead of making something new: a saved practice session (its items\' settings, goals, speeds, bars, focus and move_on, its name and how_to_use; add, remove or reorder items) or, with no session open, the setup open in Drill now. session: the saved session\'s name or id; leave it out for the one open now. With no ops, fretmap answers with the session\'s items as the card shows them (with none open and none named: the saved sessions, and Drill\'s setup). ops are edit_draft\'s, on the saved session: set (item, 1-based, left out for the item open now; field and value, or fields to change several together, as in propose_session; for a song loop or tab also now, the speed in percent it plays at next), unset (item, field), add (ex, fields), remove (item), move (item, to), name (value), how_to_use (value). Each op is checked as it\'s made, and one that would make an item invalid isn\'t applied. Changes are saved at once; the open exercise plays them straight away, and the player sees them with an Undo button.',
+    input_schema:{type:'object',properties:{session:TU_STR,ops:{type:'array',items:{type:'object',properties:{op:{type:'string',enum:TU_SE_OPS},item:TU_INT,field:TU_STR,value:{},fields:{type:'object'},ex:TU_STR,to:TU_INT},required:['op']}},why:{type:'string',description:'A few words the player sees beside the change, like "smaller steps up to the F change".'}},required:['why']}},
   {name:'gear_info',description:'Facts about guitar gear from fretmap\'s own notes: the Boss GT-1000 multi-effects (condensed from Boss\'s Owner\'s Manual, Parameter Guide, Sound List and BOSS TONE STUDIO guide: its blocks, every parameter\'s name and range, menu paths, outputs and USB audio, SEND/RETURN, footswitch and pedal assigns, the presets) and general signal-chain practice. topic gives one whole topic; search gives the lines that match some words (a block, parameter, preset name or idea), each with its topic. With neither, the list of topics.',
     input_schema:{type:'object',properties:{topic:{type:'string',enum:TU_GEAR.map(t=>t.id)},search:TU_STR}}},
   {name:'take_info',description:'The notes of bars of the jam the player sent (jam in the context), as fretmap transcribed them from the audio: per bar the chord it heard, then each note as "count = note {string,fret}, written length (time in the recording)". from_bar and to_bar are the jam\'s bar numbers; at most 16 bars a call.',
@@ -11509,6 +11657,7 @@ function tuTempoUndo(){
 }
 function tuRunTool(b){
   if(b.name==='set_tempo'){ try{return tuTempo(b.input||{});}catch(e){return {error:`fretmap failed running set_tempo: ${e.message}`};} } // the open tab's own speed, so before the song file is swapped in
+  if(b.name==='edit_session'){ try{return tuSessEdit(b.input||{});}catch(e){return {error:`fretmap failed running edit_session: ${e.message}`};} } // the open exercise as it is, tab included
   const g0=st.gp; if(g0&&g0.tab) st.gp=g0.keep||null; // the song's facts come from the song file, even while a tab is on the highway
   try{ const x=b.input||{};
     if(b.name==='song_info') return tuSongInfo(x);
@@ -11546,7 +11695,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=25, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=26, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -11824,6 +11973,7 @@ function tuRender(){
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
+    ${T.sedit?`<div class="tu-back" role="status"><span>${T.sedit.rid?`Session “${esc(T.sedit.name)}”`:'Drill'} changed by the tutor: ${esc(T.sedit.say.join('; '))}</span><button class="btn" data-tu="sundo" data-tip="Put ${T.sedit.rid?'the session':'Drill’s setup'} back as it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
     <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
@@ -11858,7 +12008,7 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,off:new Set(),pins:{}}); break; // a new conversation sends everything again
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -11870,6 +12020,7 @@ const tuClick=e=>{
     case 'cx': tuPillAct(b); break;
     case 'vback': tuPgBack(); return;
     case 'tundo': tuTempoUndo(); break;
+    case 'sundo': tuSessUndo(); break;
     case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;
@@ -12308,7 +12459,7 @@ window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuTempo,tuTempoNow,tuTempoUndo,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

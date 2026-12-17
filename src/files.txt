@@ -122,6 +122,7 @@ js/tutor/kinds.js
 js/tutor/items.js
 js/tutor/set-of.js
 js/tutor/gear.js
+js/tutor/session-edit.js
 js/tutor/tools.js
 js/tutor/theory.js
 js/tutor/tabs.js

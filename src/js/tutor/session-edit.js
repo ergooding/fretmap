@@ -1,0 +1,144 @@
+// ---- changing what the player already has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to tune his
+// drills and sessions instead). edit_session changes a saved session (LOG.routines) or, with no session open, Drill's own setup, with
+// edit_draft's ops, each checked by tuCheck before it's kept. The open exercise takes the change straight away (still playing, as a
+// builder chip does), and the column shows the change with Undo (st.tu.sedit) until the player undoes it or starts a new conversation.
+const TU_SE_OPS=['set','unset','add','remove','move','name','how_to_use'];
+const tuOwnProg=v=>!!(mineProg(v)||/^song:/.test(v||'')&&LOG.skills[v]&&!LOG.skills[v].gone); // the player's own progression or song
+function tuSeItem(it){ // a saved item as a tutor item (propose_session's fields), for the check and the answer
+  const s=it.set||{}, tip=it.tip||{}, o={ex:it.ex};
+  if(tip.why) o.why=tip.why; if(tip.focus) o.focus=tip.focus; if(tip.moveOn) o.move_on=tip.moveOn;
+  if(it.ex==='tab'){const T=s.tab||{}; Object.assign(o,{title:T.name,tempo:T.tempo,time:T.time,bars:T.bars,...(T.chords?{chord_names:T.chords}:{}),from:s.from,to:s.to,step:s.step}); return o;}
+  if(it.ex==='gploop'){['a','b','from','to','step'].forEach(k=>{if(s[k]!=null) o[k]=s[k];}); return o;}
+  const f=TU_FIELDS[it.ex]; if(!f){if(s.goal!=null) o.goal=s.goal; return o;} // Your songs, the quiz, a setup of yours: the goal only
+  const S=fillSet(it.ex,s), line=it.ex!=='prog'||isLinePlan(S.plan);
+  for(const k of f){ if(k==='chords') continue;
+    if(k==='rpat'){if(strums(S)) o.rpat=S.sbg==='boom'?'boom':S.rpat; continue;} // only where the plan uses it, as tuCheck wants
+    if(k==='pick'){if(picks(S)&&s.pick!=null) o.pick=s.pick; continue;}
+    if((k==='pattern'||k==='tech')&&!line) continue;
+    if(s[k]!=null) o[k]=s[k]; }
+  return o;
+}
+function tuSeIn(set,fn){ // run fn in the item's own key and scale (positions and the theory checks follow them), then put the page back
+  const k=set&&set.key!=null?+set.key:F.key, fam=set&&set.fam&&FAMS[set.fam]?set.fam:F.fam, md=set&&set.fam&&FAMS[set.fam]?+set.mode:F.mode;
+  if(k===F.key&&fam===F.fam&&md===F.mode) return fn();
+  const b=tuPgSnap(); try{F.key=k; F.fam=fam; F.mode=md; refresh(); return fn();} finally{tuPgPut(b);}
+}
+function tuSeErrs(o,set){ // what's wrong with one item, in fretmap's words
+  const n='That', iv=(k,lo,hi)=>Number.isInteger(o[k])&&o[k]>=lo&&o[k]<=hi, E=exOf(o.ex);
+  if(!TU_FIELDS[o.ex]){ const e=[], bad=Object.keys(o).filter(k=>!['ex','goal',...TU_TALK].includes(k)); if(bad.length) e.push(`${E?E.name:o.ex} has no ${bad.join(', ')} the tutor can change: only goal, why, focus and move_on.`);
+    if(o.goal!=null&&(E&&isQuiz(E)?!iv('goal',10,100):!iv('goal',30,260))) e.push(E&&isQuiz(E)?'goal must be a score from 10 to 100%.':'goal must be a tempo from 30 to 260 bpm.'); return e; }
+  if(o.ex==='gploop'){ const e=[], g=tuSongGp(), B=g&&set&&g.name===set.file?g.song.bars.length:999; // its own file's bars when that file is open
+    if(!iv('a',1,B)||!iv('b',o.a||1,B)) e.push(`a and b must be bar numbers${B<999?` from 1 to ${B}`:''}, a no later than b.`);
+    if(!iv('from',30,100)) e.push('from must be 30 to 100.'); if(!iv('to',o.from||30,150)) e.push(`to must be from ${o.from||30} to 150.`); if(!iv('step',1,20)) e.push('step must be 1 to 20.');
+    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`)); return e; }
+  const v={...o,why:o.why||'x'}; if(tuOwnProg(v.prog)) v.prog='pop'; // the player's own progressions are fine here: they're saved already
+  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
+}
+function tuSeSet(it,o){ // the tutor item back onto the saved item, keeping what it doesn't cover (key, scale, where, timer…)
+  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
+  if(Object.values(tip).some(Boolean)||it.tip) it.tip=tip;
+  const s=it.set||{};
+  if(o.ex==='gploop'||o.ex==='tab'){ const n=Math.min(o.to,Math.max(o.from,s.now??o.from)); // the speed reached stays, inside the new range
+    if(o.ex==='tab'){const T=tuSetOf(o).tab, T0=s.tab||{}; it.set={...s,tab:{...T0,...T,tuning:T0.tuning||T.tuning,capo:T0.capo??T.capo},from:o.from,to:o.to,step:o.step,now:n};}
+    else it.set={...s,a:o.a,b:o.b,from:o.from,to:o.to,step:o.step,now:n};
+    return; }
+  if(!TU_FIELDS[o.ex]){ it.set={...s}; if(o.goal!=null) it.set.goal=o.goal; else delete it.set.goal; return; }
+  const ns={...s}; TU_FIELDS[o.ex].forEach(k=>delete ns[k]); delete ns.sbg;
+  const t=tuSetOf(o); delete t.key; delete t.fam; delete t.mode; it.set={...ns,...t};
+}
+const tuSeLine=(it,i,open)=>{ const E=exOf(it.ex); if(!E) return `${i+1}. ${it.ex} (fretmap no longer has this exercise)`;
+  const s=fillSet(it.ex,it.set), c=tuChips(it,null); if(isQuiz(E)) c[c.length-1]=`goal ${s.goal}%`; const sm=tuStrumText(s), tp=it.tip||{};
+  return `${i+1}. ${E.name}: ${c.join(' · ')}${sm?` · strum ${sm}`:''}${tp.focus?` · focus: ${tp.focus}`:''}${tp.moveOn?` · move on: ${tp.moveOn}`:''}${open?' (open in Drill now)':''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`; };
+const tuSeOpen=r=>st.ex&&r&&st.ex.rid===r.id?r.items.findIndex(x=>x.uid===st.ex.uid):-1;
+function tuSeView(r){ const at=tuSeOpen(r), sk=r.song&&LOG.skills[r.song];
+  return {session:r.name,id:r.id,...(sk?{song:sk.name}:{}),...(r.how?{how_to_use:r.how}:{}),items:r.items.map((it,i)=>tuSeLine(it,i,i===at))}; }
+function tuSeList(){ return routines().map(r=>{const sk=r.song&&LOG.skills[r.song]; return `${r.name} (id ${r.id}, ${r.items.length} item${r.items.length===1?'':'s'}${sk?`, ${sk.name}`:''}${r.from==='tutor'?', made by you':''}${tuSeOpen(r)>=0?', open now':''})`;}); }
+function tuSeFind(q){ // a saved session by id or name; '' = the one open now
+  if(q==null||q===''){ const r=st.ex&&st.ex.rid&&LOG.routines[st.ex.rid]; return r&&!r.gone?{r}:{}; }
+  const L=routines(), x=String(q).trim(), byId=L.find(r=>r.id===x); if(byId) return {r:byId};
+  const m=L.filter(r=>r.name.toLowerCase()===x.toLowerCase()); if(m.length===1) return {r:m[0]};
+  return {error:m.length?`More than one session is called "${x}"; give its id.`:`No saved session is called "${x}".`,sessions:tuSeList()};
+}
+function tuSeOps(items,ops,openAt,head,drill){ // edit_draft's ops on a copy of the items; each op kept only if it adds no error
+  const res=[], idx=x=>{const i=x==null||x===''?openAt:+x-1; return Number.isInteger(i)&&i>=0&&i<items.length?i:-1;}, what=[];
+  const noItem=`item must be 1 to ${items.length}${openAt>=0?', or left out for the item open now':''}.`;
+  for(const o of (Array.isArray(ops)?ops:[]).slice(0,30)){ let r; const op=o&&o.op;
+    if(drill&&!['set','unset'].includes(op)){res.push({op,ok:false,errors:['With no saved session open, only Drill\'s own setup can change (set and unset). To change a session, name it in session.']}); continue;}
+    switch(op){
+      case 'name': case 'how_to_use': { const v=String(o.value??'').trim().slice(0,op==='name'?60:800); if(op==='name'&&!v){r={ok:false,errors:['value must be the name.']}; break;}
+        head[op==='name'?'name':'how']=v; what.push(op==='name'?`renamed "${v}"`:'how to use it'); r={ok:true}; break; }
+      case 'set': case 'unset': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;}
+        const it=items[i], o0=tuSeItem(it), o1={...o0}, ch=op==='set'?(o.fields&&typeof o.fields==='object'?o.fields:{[o.field]:o.value}):Object.fromEntries([].concat(o.fields?Object.keys(o.fields):o.field).map(k=>[k,null]));
+        if('ex' in ch){r={ok:false,errors:['To change ex, remove the item and add another.']}; break;}
+        if(!Object.keys(ch).length||Object.keys(ch).some(k=>!k||k==='undefined')){r={ok:false,errors:['Give field and value, or fields.']}; break;}
+        let now=null; if('now' in ch){ if(it.ex!=='gploop'&&it.ex!=='tab'){r={ok:false,errors:['now is the speed a song loop or tab plays at next; this item is neither.']}; break;} now=ch.now; delete ch.now; }
+        for(const [k,v] of Object.entries(ch)){ if(v==null) delete o1[k]; else o1[k]=v; }
+        if(o1.ex==='prog'){ const S=fillSet('prog',tuSetOf(o1)); // a new plan drops the fields it doesn't use (a strum for a picked plan…)
+          if(!strums(S)&&!('rpat' in ch)) delete o1.rpat; if(!picks(S)&&!('pick' in ch)) delete o1.pick;
+          if(!isLinePlan(S.plan)) ['pattern','tech'].forEach(k=>{if(!(k in ch)) delete o1[k];}); }
+        const before=tuSeErrs(o0,it.set), fresh=tuSeErrs(o1,it.set).filter(e=>!before.includes(e));
+        if(now!=null&&!(Number.isInteger(now)&&now>=(o1.from||30)&&now<=(o1.to||150))) fresh.push(`now must be from ${o1.from} to ${o1.to} (percent).`);
+        if(fresh.length){r={ok:false,errors:fresh}; break;}
+        tuSeSet(it,o1); if(now!=null) it.set.now=now; what.push(`item ${i+1}: ${op==='set'?Object.keys(ch).concat(now!=null?['now']:[]).join(', '):'unset '+Object.keys(ch).join(', ')}`); r={ok:true,item:i+1}; break; }
+      case 'add': { if(items.length>=12){r={ok:false,errors:['A session holds 12 items here.']}; break;}
+        const it={...(o.fields||{}),ex:o.ex||(o.fields||{}).ex}; if(!TU_FIELDS[it.ex]){r={ok:false,errors:['ex must be one of box, tech, tones, prog, gploop, tab.']}; break;}
+        if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
+        const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
+        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuCheck({name:'x',items:[v],claims:[]}).errs.map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
+        if(e.length){r={ok:false,errors:e}; break;}
+        const t=tuItems({items:[it]})[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
+        what.push(`added item ${items.length}`); r={ok:true,item:items.length}; break; }
+      case 'remove': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;} if(items.length<2){r={ok:false,errors:['That\'s the session\'s only item.']}; break;}
+        items.splice(i,1); what.push(`removed item ${i+1}`); r={ok:true}; break; }
+      case 'move': { const i=idx(o.item), j=+o.to-1; if(i<0||!(Number.isInteger(j)&&j>=0&&j<items.length)){r={ok:false,errors:['item and to must be item numbers.']}; break;}
+        items.splice(j,0,items.splice(i,1)[0]); what.push(`moved item ${i+1} to ${j+1}`); r={ok:true}; break; }
+      default: r={ok:false,errors:[`op must be one of ${TU_SE_OPS.join(', ')}.`]};
+    }
+    res.push({op,...r}); }
+  return {res,what};
+}
+function tuSeLive(it,was){ // the open exercise takes its new settings, as a builder chip does (still playing)
+  const E=exOf(it.ex); if(!E) return; const s=fillSet(it.ex,it.set), same=JSON.stringify({...was,goal:0})===JSON.stringify({...it.set,goal:0});
+  st.ex.base=s; st.ex.goal=s.goal;
+  if(same||isQuiz(E)||E.id==='songs'){render(); return;} // the goal or the words only
+  if(E.tab||E.loop){exStart({rid:st.ex.rid,uid:it.uid,ex:it.ex,set:it.set}); return;}
+  const song=/^song:/.test(s.prog)&&LOG.skills[s.prog]&&!LOG.skills[s.prog].gone; if(song) setFocusSong(s.prog); else leaveSongFocus();
+  applyBuild(song?{...s,key:null,pos:null}:s); st.visible=new Set(cur.allowed); fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+}
+const tuSeDrillLine=it=>tuSeLine(it,0,true).replace(/^1\. /,'').replace(st.ex?/$^/:/ · goal \d+ bpm/,'');
+function tuSeDrill(){ // Drill's own setup as one prog item (the builder offers every row)
+  const s={...captureBuild(),key:F.key,fam:F.fam,mode:F.mode}; if(D.where==='focus'&&F.pos!=null) s.pos=F.pos; if(st.ex&&st.ex.goal!=null) s.goal=st.ex.goal; else delete s.goal;
+  return {uid:'drill',ex:'prog',set:s};
+}
+function tuSessEdit(x){
+  const T=st.tu, why=String(x.why||'').trim().slice(0,120), ops=Array.isArray(x.ops)?x.ops:[];
+  const f=tuSeFind(x.session); if(f.error) return {error:f.error,sessions:f.sessions};
+  if(!f.r&&!ops.length) return {sessions:tuSeList(),...(st.ex?{}:{drill:tuSeDrillLine(tuSeDrill())}),note:'No session is open. Name one in session to see or change it; with none named, set and unset change Drill\'s own setup.'};
+  if(f.r&&!ops.length) return tuSeView(f.r);
+  if(!f.r){ // Drill's own setup, live
+    const it=tuSeDrill(), was=JSON.stringify(it.set), snap={...tuPgSnap(),goal:st.ex?st.ex.goal:null};
+    const {res,what}=tuSeOps([it],ops,0,{},true); if(!what.length) return {done:false,results:res,drill:tuSeDrillLine(it)};
+    const s=fillSet('prog',it.set); if(st.ex) st.ex.goal=s.goal; applyBuild({...s,pos:it.set.pos}); st.visible=new Set(cur.allowed); fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+    if(!T.sedit||T.sedit.rid) T.sedit={rid:null,snap,say:[]}; T.sedit.say.push(...what.map(w=>w.replace(/^item 1: /,'')));
+    T.msgs.push({who:'note',t:`The tutor changed Drill's setup: ${what.join('; ').replace(/item 1: /g,'')}${why?` (${why})`:''}. Undo is below.`}); tuLog({kind:'sedit',where:'drill',ops,why,was:JSON.parse(was),now:it.set});
+    return {done:true,results:res,drill:tuSeDrillLine(it),note:'Drill plays the new setup straight away (still playing if it was). It isn\'t saved to a session; the player sees the change with an Undo button.'};
+  }
+  const r=f.r, copy=JSON.parse(JSON.stringify(r)), openUid=tuSeOpen(r)>=0?st.ex.uid:null, wasSet=openUid?JSON.parse(JSON.stringify(r.items.find(i=>i.uid===openUid).set)):null;
+  const {res,what}=tuSeOps(copy.items,ops,tuSeOpen(r),copy,false);
+  if(!what.length) return {done:false,results:res,...tuSeView(r)};
+  if(!T.sedit||T.sedit.rid!==r.id) T.sedit={rid:r.id,was:JSON.stringify(r),name:r.name,say:[]}; T.sedit.say.push(...what);
+  Object.assign(r,{name:copy.name,items:copy.items}); if(copy.how) r.how=copy.how; touch(r);
+  if(openUid){const i=r.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r,{at:i}); tuSeLive(r.items[i],wasSet);}}
+  T.msgs.push({who:'note',t:`The tutor changed the session “${r.name}”: ${what.join('; ')}${why?` (${why})`:''}. Undo is below.`});
+  tuLog({kind:'sedit',where:r.name,rid:r.id,ops,why});
+  return {done:true,results:res,...tuSeView(r),note:`Saved in the Exercises tab.${openUid?' The open exercise plays the change straight away.':''} The player sees the change with an Undo button.`};
+}
+function tuSessUndo(){
+  const T=st.tu, u=T.sedit; if(!u) return; T.sedit=null;
+  if(!u.rid){ const goal=u.snap.goal; tuPgPut(u.snap); if(st.ex&&goal!=null) st.ex.goal=goal; fillSelects(); save(); if(st.mode==='drill') regen(); else render();
+    T.msgs.push({who:'note',t:'Drill\'s setup put back.'}); tuLog({kind:'player',action:'undid the drill change'}); return; }
+  const r=LOG.routines[u.rid]; if(!r) return; const openUid=tuSeOpen(r)>=0?st.ex.uid:null, wasSet=openUid&&r.items.find(i=>i.uid===openUid)?JSON.parse(JSON.stringify(r.items.find(i=>i.uid===openUid).set)):null;
+  LOG.routines[u.rid]=JSON.parse(u.was); const r1=LOG.routines[u.rid]; touch(r1);
+  if(openUid){const i=r1.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r1,{at:i}); tuSeLive(r1.items[i],wasSet||{});}}
+  T.msgs.push({who:'note',t:`Session “${r1.name}” put back as it was.`}); tuLog({kind:'player',action:'undid the session change',session:r1.name});
+}

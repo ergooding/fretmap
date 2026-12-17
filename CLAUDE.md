@@ -734,6 +734,19 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   refused while playing along with a recording; no ramp), otherwise Drill's `saved.bpm` (30-260) and `D.ramp` (`RAMPS`). `tuTempoPut`
   applies it like the play bar's − and + (live while playing). The column gets a note and a `.tu-back` bar with Undo (`st.tu.tempo`,
   `tuTempoUndo`) while the same thing is open. TU_PROMPT_V 23. smoke.js "the tutor sets the tempo".
+- Tuning what the player has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to change his drills and
+  sessions; `src/js/tutor/session-edit.js`, loaded before tools.js). Tool `edit_session` {session, ops, why}, run first in `tuRunTool`
+  like `set_tempo`. `session` = a saved session's name or id (`tuSeFind`), left out for the one open now; no ops answers with its items
+  as the card shows them (`tuSeView`/`tuSeLine`), or the saved sessions and Drill's setup (`tuSeList`). Ops are edit_draft's (set with
+  field/value or fields, unset, add, remove, move, name, how_to_use; set's item left out = the open item; `now` for a loop's or tab's
+  next speed) run by `tuSeOps` on a copy: `tuSeItem` turns a saved item into propose_session's fields (only those its plan uses), `tuSeErrs`
+  checks it with `tuCheck` in the item's own key and scale (`tuSeIn`, a `tuPgSnap` sandbox; gploop by hand, other exercises goal and
+  words only; the player's own progressions pass) and an op is kept only if it adds no error; `tuSeSet` writes it back with `tuSetOf`,
+  keeping key, where, timer and the rest. No new progressions (prog new, chords) in a saved session. Saved at once (`touch`); the open
+  item plays it live (`tuSeLive`: as a builder chip, still playing; a loop or tab restarts) and keeps its place in the run. With no
+  session open, set/unset change Drill's own setup (`tuSeDrill`, a prog item from `captureBuild`), not saved. Undo: `st.tu.sedit`
+  (the session's JSON, or the page snapshot for Drill; several edits of the same thing undo together), bar `data-tu=sundo`,
+  `tuSessUndo`; cleared by a new conversation. TU_PROMPT_V 26. smoke.js "edit session".
 - Gear (Evan, 2026-12-17: advise on his Boss GT-1000 and on signal chains; `src/js/tutor/gear.js`). `TU_GEAR` holds 12 topics
   (`gt1000`, `-io`, `-send-return`, `-drive`, `-eq`, `-time`, `-fx`, `-routing`, `-control`, `-utility`, `-presets`, and
   `signal-chain`), each a list of self-contained lines, read on demand by the tool `gear_info` {topic | search} (`tuGear`: a whole

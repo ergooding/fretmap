@@ -250,6 +250,7 @@
    "src/js/tutor/staff.js",
    "src/js/tutor/tabs.js",
    "src/js/tutor/tempo.js",
+   "src/js/tutor/session-edit.js",
    "src/js/tutor/theory.js",
    "src/js/tutor/tools.js",
    "src/js/tutor/tutor.js",

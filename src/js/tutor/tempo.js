@@ -48,6 +48,7 @@ function tuTempoUndo(){
 }
 function tuRunTool(b){
   if(b.name==='set_tempo'){ try{return tuTempo(b.input||{});}catch(e){return {error:`fretmap failed running set_tempo: ${e.message}`};} } // the open tab's own speed, so before the song file is swapped in
+  if(b.name==='edit_session'){ try{return tuSessEdit(b.input||{});}catch(e){return {error:`fretmap failed running edit_session: ${e.message}`};} } // the open exercise as it is, tab included
   const g0=st.gp; if(g0&&g0.tab) st.gp=g0.keep||null; // the song's facts come from the song file, even while a tab is on the highway
   try{ const x=b.input||{};
     if(b.name==='song_info') return tuSongInfo(x);
