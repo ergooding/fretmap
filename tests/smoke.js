@@ -76,6 +76,41 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const zl=require('zlib'), txt=Buffer.from('fretmap '.repeat(300)+[...Array(3000)].map((_,i)=>String.fromCharCode(32+(i*i*7)%90)).join('')), dec=b=>Buffer.from(X.gpInflate(new Uint8Array(b))).equals(txt);
         ok(dec(zl.deflateRawSync(txt,{level:0}))&&dec(zl.deflateRawSync(txt,{level:9}))&&dec(zl.deflateRawSync(txt,{strategy:zl.constants.Z_FIXED}))&&Buffer.from(X.gpInflate(new Uint8Array(zl.deflateRawSync(Buffer.from('ab'))))).toString()==='ab','gp inflate');
       }
+      { // lyrics: Guitar Pro 4/5 keep five lines on one track, each from a bar; Guitar Pro 6-8 keep a track's lines or a syllable on each beat
+        ok(X.gpLyrSplit('Hel-lo [spoken] wor-ld\r\none+two  - ')+''==='Hel-,lo,wor-,ld,one two','gp lyrics split',X.gpLyrSplit('Hel-lo [spoken] wor-ld\r\none+two  - ')+'');
+        const b5=Buffer.from(fx('test-riff.gp5')); let p=31; const i32=()=>{const v=b5.readInt32LE(p); p+=4; return v;};
+        for(let i=0;i<9;i++){const n=i32(); p+=Math.max(1,n);} for(let n=i32(),i=0;i<n;i++){const m=i32(); p+=Math.max(1,m);} // the info strings and notice lines
+        const a=p; i32(); for(let i=0;i<5;i++){i32(); const n=i32(); p+=n;}
+        const S=t=>{const x=Buffer.from(t,'latin1'), h=Buffer.alloc(4); h.writeInt32LE(x.length); return Buffer.concat([h,x]);}, I=v=>{const h=Buffer.alloc(4); h.writeInt32LE(v); return h;};
+        const lb=Buffer.concat([b5.subarray(0,a),I(1),I(1),S('Hel-lo wor-ld'),I(2),S('a-gain'),...[0,0,0].map(()=>Buffer.concat([I(1),S('')])),b5.subarray(p)]);
+        const LS=X.gpRead(lb.buffer.slice(lb.byteOffset,lb.byteOffset+lb.length)), bs=LS.tracks[0].beats.filter(b=>!b.voice&&!b.rest&&b.notes.length);
+        const b1=bs.find(b=>b.bar===1);
+        ok(LS.lyrics&&LS.lyrics.ti===0&&bs.slice(0,4).map(b=>b.lyr[0])+''==='Hel-,lo,wor-,ld'&&b1.lyr[1]==='a-'&&sig(LS)===sig(R.gp5)&&LS.tracks[0].beats.filter(b=>b.lyr).length>=5,'gp5 lyrics',JSON.stringify(bs.slice(0,6).map(b=>[b.bar,b.lyr])));
+        ok(X.gpLyrBar(LS,0)==='Hello world'&&X.gpLyrBar(LS,1)==='again','gp lyrics as words',X.gpLyrBar(LS,0)+' | '+X.gpLyrBar(LS,1));
+        ok(!R.gp5.lyrics&&!R.gp3.lyrics&&!R.gp4.lyrics,'gp no lyrics when the file has none');
+        // Guitar Pro 7: the score in a zip, given a track's line of text, then syllables on beats
+        const zb=Buffer.from(fx('test-riff.gp')), zl=require('zlib'); let xml=null, zp=zb.readUInt32LE(zb.length-22+16);
+        for(let k=0;k<zb.readUInt16LE(zb.length-22+10);k++){ const meth=zb.readUInt16LE(zp+10), csz=zb.readUInt32LE(zp+20), nl=zb.readUInt16LE(zp+28), xl=zb.readUInt16LE(zp+30), cl=zb.readUInt16LE(zp+32), lo=zb.readUInt32LE(zp+42), nm=zb.toString('utf8',zp+46,zp+46+nl);
+          const at=lo+30+zb.readUInt16LE(lo+26)+zb.readUInt16LE(lo+28), raw=zb.subarray(at,at+csz); if(/score\.gpif$/.test(nm)) xml=(meth?zl.inflateRawSync(raw):raw).toString('utf8'); zp+=46+nl+xl+cl; }
+        const zipOf=(name,data)=>{const n=Buffer.from(name), L=Buffer.alloc(30), C=Buffer.alloc(46), E=Buffer.alloc(22);
+          L.writeUInt32LE(0x04034b50,0); L.writeUInt32LE(data.length,18); L.writeUInt32LE(data.length,22); L.writeUInt16LE(n.length,26);
+          C.writeUInt32LE(0x02014b50,0); C.writeUInt32LE(data.length,20); C.writeUInt32LE(data.length,24); C.writeUInt16LE(n.length,28); C.writeUInt32LE(0,42);
+          E.writeUInt32LE(0x06054b50,0); E.writeUInt16LE(1,8); E.writeUInt16LE(1,10); E.writeUInt32LE(46+n.length,12); E.writeUInt32LE(30+n.length+data.length,16);
+          const z=Buffer.concat([L,n,data,C,n,E]); return z.buffer.slice(z.byteOffset,z.byteOffset+z.length);};
+        const withTrack=xml.replace(/(<Track id="0">)/,'$1<Lyrics dispatched="true"><Line><Text><![CDATA[Hel-lo wor-ld]]></Text><Offset>1</Offset></Line><Line><Text><![CDATA[]]></Text><Offset>0</Offset></Line></Lyrics>');
+        const G1=X.gpRead(zipOf('Content/score.gpif',Buffer.from(withTrack))), g1=G1.tracks[0].beats.filter(b=>!b.voice&&!b.rest&&b.notes.length);
+        ok(withTrack!==xml&&G1.lyrics&&G1.lyrics.ti===0&&g1.filter(b=>b.bar===0).every(b=>!b.lyr)&&g1.filter(b=>b.bar>=1).slice(0,4).map(b=>b.lyr[0])+''==='Hel-,lo,wor-,ld','gp7 track lyrics',JSON.stringify(g1.slice(0,8).map(b=>[b.bar,b.lyr])));
+        const withBeat=xml.replace(/(<Beat id="0">)/,'$1<Lyrics><Line><![CDATA[Oh]]></Line><Line><![CDATA[]]></Line></Lyrics>');
+        const G2=X.gpRead(zipOf('Content/score.gpif',Buffer.from(withBeat)));
+        ok(withBeat!==xml&&G2.lyrics&&G2.tracks[G2.lyrics.ti].beats.filter(b=>b.lyr).map(b=>b.lyr.join('|'))+''==='Oh|','gp7 beat lyrics',JSON.stringify(G2.lyrics));
+        // on the highway: under the notation in playing order (a repeat's second pass takes line 2), and in the tutor's context
+        mode('drill'); X.gpOpenFile(lb.buffer.slice(lb.byteOffset,lb.byteOffset+lb.length),'lyrics.gp5'); const gl=X.gp;
+        ok(gl&&gl.lyrics&&gl.lyrics.list.length>=5&&gl.lyrics.list[0].text==='Hel-'&&gl.lyrics.list.every((l,i,A)=>!i||l.q>=A[i-1].q),'gp lyrics on the highway',JSON.stringify(gl&&gl.lyrics));
+        const M=X.gpSheetGet(1200,0); ok(Array.isArray(M.lyr)&&M.lyr.length>0,'gp lyrics in the notation',JSON.stringify(M.lyr));
+        ok(/Lyrics under the notation/.test(d.querySelector('#exhead .fold[data-fold=gpkey]')?.textContent||''),'gp lyrics explained');
+        const C=X.tuContext0(); ok(C.song&&C.song.lyrics&&/^Hello/.test(C.song.lyrics['bar 1']),'gp lyrics for the tutor',JSON.stringify(C.song&&C.song.lyrics));
+        X.gpClose(); ok(!X.gp,'gp lyrics file closes');
+      }
       const key0=X.F.key;
       mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp;
       ok(g&&!d.getElementById('hw').hidden&&!d.getElementById('gpov').hidden&&g.bars.length===12&&g.barQ===4&&g.dens.length===12,'gp opens',g&&g.bars.length);
@@ -246,6 +281,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         click(row().querySelector('[data-act=gpback]')); g.backN=0; X.gpBackQueue({t0:100,q0:0,sq:0},0,g.total); ok(!X.saved.gpBack&&g.backN===0&&!d.getElementById('gpBackVol')&&!d.getElementById('gpSpot'),'gp others off');
         text('gp others'); click(d.querySelector('[data-act=gpclose]')); await wait(30);}
       // Guitar Pro files become songs: several at once, each stored once, one failing never stops the rest
+      for(const f of await X.gpDbList()) if(f.name==='lyrics.gp5') await X.gpDbDel(f.id); // the lyrics test's file, kept when it opened
       {const fz=f=>({name:f,buf:fx(f)}), R=await X.gpImport([fz('highway-demo.gp5'),fz('test-riff.gp4'),fz('test-riff-repeat.gp5'),fz('highway-demo.gp5'),{name:'new.gp',buf:new Uint8Array([80,75,3,4]).buffer},{name:'junk.gp5',buf:new Uint8Array(40).buffer}]);
         ok(R.map(r=>r.status).join()==='added,added,clash,dup,fail,fail','gp import statuses',R.map(r=>r.status+':'+(r.msg||'')).join(' | '));
         const sk=X.LOG.skills[R[0].song];

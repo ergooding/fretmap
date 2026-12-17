@@ -197,6 +197,7 @@ function gpReadGpif(xml,format){
           const beat={bar:b,t:Math.round(t),d:Math.round(R.d),notes,voice,v:R.v};
           if(R.dots) beat.dot=R.dots; if(R.tup) beat.tup=R.tup;
           if(!notes.length) beat.rest=true;
+          {const ly=kids(kid(B,'Lyrics'),'Line').map(e=>gpLyrChunk(e.t)); if(ly.some(Boolean)) beat.lyr=ly;}
           for(const gn of grace){const m=notes.find(n=>n.s===gn.s)||notes[0]; if(m&&!gn.dead) m.grace={f:gn.f};} grace=[];
           const ch=T(B,'Chord'); if(ch!==''&&diag[ti][ch]) beat.chordName=diag[ti][ch];
           const ft=T(B,'FreeText'); if(ft) beat.text=ft;
@@ -210,7 +211,35 @@ function gpReadGpif(xml,format){
     });
     tr.beats.sort((a,b)=>a.t-b.t||a.voice-b.voice);
   });
+  { // lyrics: on the beats (Guitar Pro 7 and 8 write each syllable there), else a track's lines of text from a bar (Offset, from 0)
+    const on=song.tracks.findIndex(tr=>tr.beats.some(b=>b.lyr));
+    if(on>=0) song.lyrics={ti:on};
+    else tIds.filter(id=>TR[id]).forEach((id,ti)=>{ if(song.lyrics) return; const L=kids(kid(TR[id],'Lyrics'),'Line').map(l=>({bar:+T(l,'Offset')||0,text:txt(kid(l,'Text'))}));
+      if(L.some(l=>l.text)) gpLyrApply(song,ti,L); });
+  }
   return song;
+}
+// Lyrics, as Guitar Pro lays them out: up to five lines, each starting at a bar of one track; the words split into syllables at
+// spaces, line breaks and hyphens (the hyphen stays on its syllable), [comments] dropped, + joins two words onto one note; then one
+// syllable per beat of that track's first voice that isn't a rest, in the order the bars are written (alphaTab does the same).
+// Each such beat gets lyr: one entry per line ('' where that line has none); song.lyrics = {ti} names the track.
+function gpLyrChunk(x){ x=String(x||'').replace(/\+/g,' ').trim(); return x==='-'?'':x; }
+function gpLyrSplit(text){
+  const out=[]; let w='';
+  const end=()=>{const c=gpLyrChunk(w); if(c) out.push(c); w='';};
+  const t=String(text||'').replace(/\[[^\]]*\]/g,' ');
+  for(const ch of t){ if(/\s/.test(ch)) end(); else if(ch==='-'){w+=ch; end();} else w+=ch; }
+  end(); return out;
+}
+function gpLyrApply(song,ti,lines){
+  const tr=song.tracks[ti]; if(!tr) return;
+  const beats=tr.beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.bar-b.bar||a.t-b.t);
+  let any=false;
+  lines.forEach((L,li)=>{ const ch=gpLyrSplit(L.text); if(!ch.length||L.bar<0) return;
+    let k=beats.findIndex(b=>b.bar>=L.bar); if(k<0) return;
+    for(const c of ch){ const b=beats[k++]; if(!b) break; (b.lyr=b.lyr||[])[li]=c; any=true; } });
+  for(const b of tr.beats) if(b.lyr) for(let i=0;i<b.lyr.length;i++) if(b.lyr[i]==null) b.lyr[i]='';
+  if(any) song.lyrics={ti};
 }
 function gpReadContainer(u8){
   const head=String.fromCharCode(...u8.subarray(0,4));
@@ -250,7 +279,7 @@ function gpRead(buf){
   for(let n=I32(),i=0;i<n;i++) IBSTR();
   let triplet=false;
   if(V<5) triplet=BOOL();
-  if(V>=4){ I32(); for(let i=0;i<5;i++){I32(); ISTR();} } // lyrics
+  let lyr=null; if(V>=4){ const lt=I32()-1, L=[]; for(let i=0;i<5;i++){const b=I32()-1, x=ISTR(); L.push({bar:b,text:x});} lyr={ti:lt,lines:L}; } // lyrics: the track (from 1), then five lines, each from a bar (from 1)
   if(V===5){
     if(!v500){I32();I32();SKIP(11);} // master volume, reserved, equalizer
     SKIP(4*7+2); for(let i=0;i<10;i++) IBSTR(); // page setup
@@ -379,6 +408,7 @@ function gpRead(buf){
     tick+=h.len;
   }
   song.tempos.sort((a,b)=>a.t-b.t);
+  if(lyr) gpLyrApply(song,lyr.ti,lyr.lines);
   return song;
 }
 // Bends: GP stores 25 per quarter tone (100 = a whole step), so bend() divides by 50 to give semitones.
@@ -398,7 +428,7 @@ function gpOrder(song){
   }
   return out;
 }
-root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate;
-if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate};
+root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate; root.gpLyrSplit=gpLyrSplit;
+if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate,gpLyrSplit};
 })(typeof window!=='undefined'?window:globalThis);
 

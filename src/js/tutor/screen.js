@@ -129,6 +129,8 @@ function tuContext0(){
     if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
     { const pre=`gp:${g.fid||gpSlug(g.name)}:${g.ti}:`, mine=tuEntries().filter(e=>e.skill.startsWith(pre)).slice(-5).reverse();
       if(mine.length) c.song.yourRecentResults={about:'The last results logged on this track, newest first (any bars), from the practice log, in the player\'s local time. Each id is one entry; the same id is the same result.',results:mine.map(e=>`${e.id}: ${tuEntryText(e)}`)}; }
+    if(g.lyrics){ const ly={}; for(const bi of bis){const w=gpLyrBar(g.song,bi); if(w) ly[`bar ${bi+1}`]=w;}
+      if(Object.keys(ly).length) c.song.lyrics={about:`The words sung in these bars, from the file (on ${g.lyrics.track}), bar by bar as written; " / " separates a second lyrics line (a later verse, sung when the bars repeat). Only these bars' words are here.`,...ly}; }
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets string 6 to string 1 as played on that track; a change inside a bar has its count.',...chords};
   }
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does

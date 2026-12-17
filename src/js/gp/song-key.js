@@ -148,5 +148,6 @@ function gpBuild(){
   g.dens=g.bars.map(()=>0); for(const e of g.ev) g.dens[e.u]+=e.notes.filter(n=>!n.tie).length;
   gpFingers(g,srcOf);
   gpChords();
+  gpLyrics();
   g.cur=Math.min(g.cur||0,g.total); g.win=gpWinFor(g.cur,0);
 }

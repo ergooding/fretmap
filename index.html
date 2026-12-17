@@ -7462,6 +7462,7 @@ function gpReadGpif(xml,format){
           const beat={bar:b,t:Math.round(t),d:Math.round(R.d),notes,voice,v:R.v};
           if(R.dots) beat.dot=R.dots; if(R.tup) beat.tup=R.tup;
           if(!notes.length) beat.rest=true;
+          {const ly=kids(kid(B,'Lyrics'),'Line').map(e=>gpLyrChunk(e.t)); if(ly.some(Boolean)) beat.lyr=ly;}
           for(const gn of grace){const m=notes.find(n=>n.s===gn.s)||notes[0]; if(m&&!gn.dead) m.grace={f:gn.f};} grace=[];
           const ch=T(B,'Chord'); if(ch!==''&&diag[ti][ch]) beat.chordName=diag[ti][ch];
           const ft=T(B,'FreeText'); if(ft) beat.text=ft;
@@ -7475,7 +7476,35 @@ function gpReadGpif(xml,format){
     });
     tr.beats.sort((a,b)=>a.t-b.t||a.voice-b.voice);
   });
+  { // lyrics: on the beats (Guitar Pro 7 and 8 write each syllable there), else a track's lines of text from a bar (Offset, from 0)
+    const on=song.tracks.findIndex(tr=>tr.beats.some(b=>b.lyr));
+    if(on>=0) song.lyrics={ti:on};
+    else tIds.filter(id=>TR[id]).forEach((id,ti)=>{ if(song.lyrics) return; const L=kids(kid(TR[id],'Lyrics'),'Line').map(l=>({bar:+T(l,'Offset')||0,text:txt(kid(l,'Text'))}));
+      if(L.some(l=>l.text)) gpLyrApply(song,ti,L); });
+  }
   return song;
+}
+// Lyrics, as Guitar Pro lays them out: up to five lines, each starting at a bar of one track; the words split into syllables at
+// spaces, line breaks and hyphens (the hyphen stays on its syllable), [comments] dropped, + joins two words onto one note; then one
+// syllable per beat of that track's first voice that isn't a rest, in the order the bars are written (alphaTab does the same).
+// Each such beat gets lyr: one entry per line ('' where that line has none); song.lyrics = {ti} names the track.
+function gpLyrChunk(x){ x=String(x||'').replace(/\+/g,' ').trim(); return x==='-'?'':x; }
+function gpLyrSplit(text){
+  const out=[]; let w='';
+  const end=()=>{const c=gpLyrChunk(w); if(c) out.push(c); w='';};
+  const t=String(text||'').replace(/\[[^\]]*\]/g,' ');
+  for(const ch of t){ if(/\s/.test(ch)) end(); else if(ch==='-'){w+=ch; end();} else w+=ch; }
+  end(); return out;
+}
+function gpLyrApply(song,ti,lines){
+  const tr=song.tracks[ti]; if(!tr) return;
+  const beats=tr.beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.bar-b.bar||a.t-b.t);
+  let any=false;
+  lines.forEach((L,li)=>{ const ch=gpLyrSplit(L.text); if(!ch.length||L.bar<0) return;
+    let k=beats.findIndex(b=>b.bar>=L.bar); if(k<0) return;
+    for(const c of ch){ const b=beats[k++]; if(!b) break; (b.lyr=b.lyr||[])[li]=c; any=true; } });
+  for(const b of tr.beats) if(b.lyr) for(let i=0;i<b.lyr.length;i++) if(b.lyr[i]==null) b.lyr[i]='';
+  if(any) song.lyrics={ti};
 }
 function gpReadContainer(u8){
   const head=String.fromCharCode(...u8.subarray(0,4));
@@ -7515,7 +7544,7 @@ function gpRead(buf){
   for(let n=I32(),i=0;i<n;i++) IBSTR();
   let triplet=false;
   if(V<5) triplet=BOOL();
-  if(V>=4){ I32(); for(let i=0;i<5;i++){I32(); ISTR();} } // lyrics
+  let lyr=null; if(V>=4){ const lt=I32()-1, L=[]; for(let i=0;i<5;i++){const b=I32()-1, x=ISTR(); L.push({bar:b,text:x});} lyr={ti:lt,lines:L}; } // lyrics: the track (from 1), then five lines, each from a bar (from 1)
   if(V===5){
     if(!v500){I32();I32();SKIP(11);} // master volume, reserved, equalizer
     SKIP(4*7+2); for(let i=0;i<10;i++) IBSTR(); // page setup
@@ -7644,6 +7673,7 @@ function gpRead(buf){
     tick+=h.len;
   }
   song.tempos.sort((a,b)=>a.t-b.t);
+  if(lyr) gpLyrApply(song,lyr.ti,lyr.lines);
   return song;
 }
 // Bends: GP stores 25 per quarter tone (100 = a whole step), so bend() divides by 50 to give semitones.
@@ -7663,8 +7693,8 @@ function gpOrder(song){
   }
   return out;
 }
-root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate;
-if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate};
+root.gpRead=gpRead; root.gpOrder=gpOrder; root.gpInflate=gpInflate; root.gpLyrSplit=gpLyrSplit;
+if(typeof module!=='undefined') module.exports={gpRead,gpOrder,gpInflate,gpLyrSplit};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* src/js/gp/highway.js */
@@ -7841,6 +7871,7 @@ function gpBuild(){
   g.dens=g.bars.map(()=>0); for(const e of g.ev) g.dens[e.u]+=e.notes.filter(n=>!n.tie).length;
   gpFingers(g,srcOf);
   gpChords();
+  gpLyrics();
   g.cur=Math.min(g.cur||0,g.total); g.win=gpWinFor(g.cur,0);
 }
 /* src/js/gp/fingers.js */
@@ -7929,6 +7960,29 @@ function gpChords(){
       g.chords.push({q:bar.q0+(c.t-h.start)/GP_TPQ,name:c.name,src:c.src,...(c.arp?{arp:true}:{}),fr:c.pl,tri}); }});
   g.arps=gpArpFind(g.ev,g.chords,g.total,gpMidi);
   g.chordSrc={track:(tr.name||`Track ${ct.i+1}`)+(fell?` (and ${own.name||'the track on the highway'} where it’s silent)`:''),ti:ct.i,from:files.has('file')&&files.has('notes')?'both':files.has('file')?'file':'notes'};
+}
+/* src/js/gp/lyrics.js */
+// ---- lyrics (Evan, 2026-12-17): the file's own words, when it has them, under the notation and in the tutor's context.
+// gpRead puts each syllable on its beat (beat.lyr, one entry per lyrics line; song.lyrics.ti names the track). Here they go to
+// their places in the playing order: a repeat's second time through takes the second line where that beat has one.
+function gpLyrics(){
+  const g=st.gp, s=g.song; g.lyrics=null; if(g.tab||!s.lyrics) return;
+  const tr=s.tracks[s.lyrics.ti]; if(!tr) return;
+  const by={}; for(const b of tr.beats) if(b.lyr) (by[b.bar]=by[b.bar]||[]).push(b);
+  const list=[];
+  g.bars.forEach(B=>{ const h=s.bars[B.bi];
+    for(const b of (by[B.bi]||[]).sort((a,c)=>a.t-c.t)){ const t=b.lyr[B.pass-1]||b.lyr.find(Boolean); if(t) list.push({q:B.q0+(b.t-h.start)/GP_TPQ,text:t}); } });
+  if(list.length) g.lyrics={list,ti:s.lyrics.ti,track:tr.name||`Track ${s.lyrics.ti+1}`};
+}
+function gpLyrWords(syls){ // syllables as words: one ending in a hyphen joins the next
+  let out=''; for(const x of syls) out+=x.endsWith('-')?x.slice(0,-1):x+' ';
+  return out.trim();
+}
+function gpLyrBar(s,bi){ // the words a written bar holds, each lyrics line on its own ('' when none)
+  const tr=s.lyrics&&s.tracks[s.lyrics.ti]; if(!tr) return '';
+  const bs=tr.beats.filter(b=>b.bar===bi&&b.lyr).sort((a,c)=>a.t-c.t), n=Math.max(0,...bs.map(b=>b.lyr.length)), lines=[];
+  for(let i=0;i<n;i++){ const w=gpLyrWords(bs.map(b=>b.lyr[i]).filter(Boolean)); if(w) lines.push(w); }
+  return lines.join(' / ');
 }
 /* src/js/gp/arpeggios.js */
 // ---- arpeggios: the notes of one chord played one at a time, grouped under a band in the chord's color. The rule errs on the
@@ -8629,6 +8683,8 @@ function gpSheetModel(u0,N,S0){ // S0: a key signature and speller in place of t
     }
     out.bars.push(bar);
   }
+  if(g.lyrics&&!S0){ const B0=g.bars[u0], B1=g.bars[Math.min(g.bars.length,u0+N)-1]; // the words sung in these bars, a line under the count
+    out.lyr=B0&&B1?g.lyrics.list.filter(l=>l.q>=B0.q0-1e-9&&l.q<B1.q1-1e-9):[]; }
   return out;
 }
 const gpSheetN=W=>Math.max(1,Math.min(4,Math.floor(W/480)));
@@ -8670,7 +8726,7 @@ function gpSheetLay(M,W,L){ // where everything goes on a page W px wide
   const bars=M.bars.map((b,k)=>{const x0=hx+k*bw, pad=1.8*L+(b.time&&k>0?3.4*L:0); return {...b,x0,x1:x0+bw,pad,iw:bw-pad-1.1*L};});
   const xt=(b,t)=>b.x0+b.pad+t/b.len*b.iw;
   const xq=q=>{const b=bars.find(b=>q<b.q0+b.len/GP_TPQ-1e-9)||bars[bars.length-1]; return b?xt(b,Math.max(0,Math.min(b.len,(q-b.q0)*GP_TPQ))):0;};
-  return {L,TL,yS,y,tabTop,tabY,tabBot,cy,H:cy+1.2*L,hx,bars,xt,xq,q0:bars.length?bars[0].q0:0,q1:bars.length?bars[bars.length-1].q0+bars[bars.length-1].len/GP_TPQ:0};
+  return {L,TL,yS,y,tabTop,tabY,tabBot,cy,ly:cy+1.9*L,H:M.lyr?cy+3.1*L:cy+1.2*L,hx,bars,xt,xq,q0:bars.length?bars[0].q0:0,q1:bars.length?bars[bars.length-1].q0+bars[bars.length-1].len/GP_TPQ:0};
 }
 function gpSheetGet(W,u,slot){ // a page of the notation (the one around the now line unless u is given), worked out again only when it changes
   const g=st.gp, N=gpSheetN(W), u0=u??gpSheetU0(gpBarAt(Math.max(0,g.cur)),N), tr=gpTr(), k=slot||'sheet';
@@ -8847,6 +8903,11 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       x.font=font(on?800:600,Math.round(L*1.25)); x.textAlign='center'; x.textBaseline='alphabetic';
       x.fillStyle=isNow(B,it)?T.now:it.rest||held?T.cRest:on?ink:T.cOff;
       x.fillText(it.rest||held?`(${t})`:t,Xi,cy); } }
+  // the words, under the count: each syllable starts at its note, pushed right where the one before needs the room; the one sung now in gold
+  if(M.lyr&&M.lyr.length){ x.font=font(500,Math.round(L*1.4),true); x.textAlign='left'; x.textBaseline='alphabetic'; let right=-1e9;
+    M.lyr.forEach((l,i)=>{ const w=x.measureText(l.text).width, lx=Math.max(Y.xq(l.q)-.5*L,right+(right>-1e9?.6*L:0)), nx=M.lyr[i+1];
+      const now=nowQ>=l.q-1e-9&&(nx?nowQ<nx.q-1e-9:nowQ<Y.q1); x.fillStyle=now?T.now:T.lyr;
+      x.fillText(l.text,lx,Y.ly); right=lx+w; }); }
   // the loop's edges in gold, the now line in white
   if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle=T.loop;
     if(qa>=Y.q0-1e-9&&qa<Y.q1-1e-9) x.fillRect(gpSheetEdge(Y,qa)-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(qb>Y.q0+1e-9&&qb<=Y.q1+1e-9) x.fillRect(gpSheetEdge(Y,qb,true)-1.5,yS-2.6*L,3,cy-yS+2.8*L); }
@@ -9030,7 +9091,7 @@ function gpBuilderHTML(){
     +(kc.length?` Key change${kc.length>1?'s':''}: ${kc.map(x=>`${esc(x.name)} (bars ${x.a+1}–${x.b+1}) is in ${keyText(x.key,x.minor)}`).join('; ')}; the colors stay in the song’s key there.`:'');
   const about=fold('gpkey','About this file',`<p class="gpmeta">${s.format.toUpperCase()} · ${s.bars.length} bars${g.bars.length!==s.bars.length?` (${g.bars.length} with repeats)`:''} · ${s.tempo} bpm${s.tempos.length?', with tempo changes':''} · tuning ${esc(gpTuneName(tr))}${tr.capo?` · capo ${tr.capo}`:''}</p>
     <p class="hint gplocal">Read in this browser from your computer and never uploaded. This browser keeps it for next time, until you close it with ✕.</p>
-    <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='tab'?'the ones the tab gives, over the notes they sound under':g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}${g.chordSrc?`<p class="hint">A band behind notes marks an arpeggio of the chord named above: at least 3 single notes in a row under that chord, all tones of it and 3 different ones, across at least 3 strings, with at most one half or whole step between neighbours. A rest, a note outside the chord, a second step or the chord changing ends it, so runs and melodies aren’t grouped. Click a band (or its name over the notation) to see its shape as a chord diagram. Point at a chord name (tap on a phone) to see that chord as it’s played there.</p>`:''}<div class="nkey">
+    <p class="hint">${keyNote}</p>${g.chordSrc?`<p class="hint">Chord names above the highway: ${g.chordSrc.from==='tab'?'the ones the tab gives, over the notes they sound under':g.chordSrc.from==='file'?`the file’s own, on ${esc(g.chordSrc.track)}`:`${g.chordSrc.from==='both'?'the file’s own where it has them (upright); the rest (<i>slanted</i>) are':'<i>slanted</i> because they are'} worked out from the notes ${esc(g.chordSrc.track)} plays, named as Explore names them in the key at the top. Two notes a 5th apart are a power chord (A5); a bar of single notes that spell a chord is marked arp.`}</p>`:''}${g.chordSrc?`<p class="hint">A band behind notes marks an arpeggio of the chord named above: at least 3 single notes in a row under that chord, all tones of it and 3 different ones, across at least 3 strings, with at most one half or whole step between neighbours. A rest, a note outside the chord, a second step or the chord changing ends it, so runs and melodies aren’t grouped. Click a band (or its name over the notation) to see its shape as a chord diagram. Point at a chord name (tap on a phone) to see that chord as it’s played there.</p>`:''}${g.lyrics?`<p class="hint">Lyrics under the notation: the file’s own, from ${esc(g.lyrics.track)}; the word sung now is gold.</p>`:''}<div class="nkey">
     ${gpFingOn()?gpKeyRow(`<span class="dot" style="--c:${GP_FC[1]}">1</span>`,'Finger colors on: each note takes the color of the finger to fret it with (legend at the top). Files carry no fingering, so fretmap works it out: one finger a fret from the index, as few shifts as it can, chords as their chord diagram. Open strings are pearl.'):''}
     ${gpKeyRow(`<span class="dot root" style="--c:${COL[0]}">${gpLab()==='fret'?'5':gpLab()==='notes'?esc(keyName()):'R'}</span>`,'The note to play, colored by its degree. The root is gold with a pearl ring. What the dots say follows Dots show at the top.')}
     ${gpKeyRow(`<span class="dot outk" style="--c:${COL[F.mode===5?11:10]}">${IV[F.mode===5?11:10][0]}</span>`,'A dashed edge: a note from outside the key.')}
@@ -10967,6 +11028,8 @@ function tuContext0(){
     if(plan) c.song.chordsToLearn={from:ct.name||'the chord track',about:'Worked out by fretmap from these bars. ×n = that many times in a row. Hardest changes first, by how many fingers move and how far the hand shifts.',...plan,...(feel?{rhythm:feel}:{})};
     { const pre=`gp:${g.fid||gpSlug(g.name)}:${g.ti}:`, mine=tuEntries().filter(e=>e.skill.startsWith(pre)).slice(-5).reverse();
       if(mine.length) c.song.yourRecentResults={about:'The last results logged on this track, newest first (any bars), from the practice log, in the player\'s local time. Each id is one entry; the same id is the same result.',results:mine.map(e=>`${e.id}: ${tuEntryText(e)}`)}; }
+    if(g.lyrics){ const ly={}; for(const bi of bis){const w=gpLyrBar(g.song,bi); if(w) ly[`bar ${bi+1}`]=w;}
+      if(Object.keys(ly).length) c.song.lyrics={about:`The words sung in these bars, from the file (on ${g.lyrics.track}), bar by bar as written; " / " separates a second lyrics line (a later verse, sung when the bars repeat). Only these bars' words are here.`,...ly}; }
     if(other) c.song[`chordsOn_${other.name||'the other track'}`]={about:'Named by fretmap from the notes that sound (the chord written in the file when it has one); frets string 6 to string 1 as played on that track; a change inside a bar has its count.',...chords};
   }
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
@@ -13331,7 +13394,7 @@ if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElem
 pfApply();
 /* src/js/boot.js */
 window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
-Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
+Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
 Object.assign(window.__fretDebug,{tuScopeWords,tuScopeGate,tuScopeList,tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuVEmbedFn,tuLibDirsPut,tuLibDirRemove,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});

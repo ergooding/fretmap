@@ -326,6 +326,13 @@ it). States in `saved.fold` (`pside`, `ptop`, `pbot`, `ptu`), applied as classes
   ignored, as for .gp5. `gpOrder` plays an ending that comes after a repeat has played out (as Guitar Pro does).
   `tests/fixtures/make-gpif.js` writes the GPIF fixtures; the sample they were checked against (alphaTab, beat for beat) is
   Evan's own and stays out of the repo.
+- Lyrics (Evan, 2026-12-17): `gpRead` reads them when the file has them (none in GP3). GP4/5: one track, five lines, each from a bar;
+  GPIF: a syllable on each beat (`<Beat><Lyrics><Line>`), else a track's `<Lyrics><Line><Text>` with `<Offset>` (bar, from 0). `gpLyrSplit`
+  splits at spaces, line breaks and hyphens (kept on the syllable), drops `[comments]`, `+` joins two words; `gpLyrApply` gives one syllable
+  per non-rest beat of voice 1 in written order (as alphaTab does): `beat.lyr` (one entry per line), `song.lyrics={ti}`. `src/js/gp/lyrics.js`:
+  `gpLyrics` (in gpBuild) puts them in playing order as `g.lyrics.list` `{q,text}` (a repeat's 2nd pass takes line 2 where present);
+  `gpSheetModel` passes the page's syllables as `M.lyr`, drawn under the count (the one sung now in `T.now`), the page taller only when
+  the song has lyrics; About this file says which track; `tuContext0` sends `song.lyrics` per bar in context (`gpLyrBar`). Tests in smoke.js.
 - Nothing is uploaded. Files are kept in this browser only, in IndexedDB `fretmap-gp` (store `files`:
   `{id, name, size, added, bytes}`, id = `gpHash` of the bytes, so a file is stored once): `gpDb*` helpers. Never in
   the practice log, Gist sync, a backup or the repo. The open file's place (file id, track, loop, spot, swapped out,

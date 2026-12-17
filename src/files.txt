@@ -72,6 +72,7 @@ js/gp/highway.js
 js/gp/song-key.js
 js/gp/fingers.js
 js/gp/chord-lane.js
+js/gp/lyrics.js
 js/gp/arpeggios.js
 js/gp/accompaniment.js
 js/gp/playback.js

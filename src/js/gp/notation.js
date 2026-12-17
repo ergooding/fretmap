@@ -80,6 +80,8 @@ function gpSheetModel(u0,N,S0){ // S0: a key signature and speller in place of t
     }
     out.bars.push(bar);
   }
+  if(g.lyrics&&!S0){ const B0=g.bars[u0], B1=g.bars[Math.min(g.bars.length,u0+N)-1]; // the words sung in these bars, a line under the count
+    out.lyr=B0&&B1?g.lyrics.list.filter(l=>l.q>=B0.q0-1e-9&&l.q<B1.q1-1e-9):[]; }
   return out;
 }
 const gpSheetN=W=>Math.max(1,Math.min(4,Math.floor(W/480)));
@@ -121,7 +123,7 @@ function gpSheetLay(M,W,L){ // where everything goes on a page W px wide
   const bars=M.bars.map((b,k)=>{const x0=hx+k*bw, pad=1.8*L+(b.time&&k>0?3.4*L:0); return {...b,x0,x1:x0+bw,pad,iw:bw-pad-1.1*L};});
   const xt=(b,t)=>b.x0+b.pad+t/b.len*b.iw;
   const xq=q=>{const b=bars.find(b=>q<b.q0+b.len/GP_TPQ-1e-9)||bars[bars.length-1]; return b?xt(b,Math.max(0,Math.min(b.len,(q-b.q0)*GP_TPQ))):0;};
-  return {L,TL,yS,y,tabTop,tabY,tabBot,cy,H:cy+1.2*L,hx,bars,xt,xq,q0:bars.length?bars[0].q0:0,q1:bars.length?bars[bars.length-1].q0+bars[bars.length-1].len/GP_TPQ:0};
+  return {L,TL,yS,y,tabTop,tabY,tabBot,cy,ly:cy+1.9*L,H:M.lyr?cy+3.1*L:cy+1.2*L,hx,bars,xt,xq,q0:bars.length?bars[0].q0:0,q1:bars.length?bars[bars.length-1].q0+bars[bars.length-1].len/GP_TPQ:0};
 }
 function gpSheetGet(W,u,slot){ // a page of the notation (the one around the now line unless u is given), worked out again only when it changes
   const g=st.gp, N=gpSheetN(W), u0=u??gpSheetU0(gpBarAt(Math.max(0,g.cur)),N), tr=gpTr(), k=slot||'sheet';
@@ -298,6 +300,11 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       x.font=font(on?800:600,Math.round(L*1.25)); x.textAlign='center'; x.textBaseline='alphabetic';
       x.fillStyle=isNow(B,it)?T.now:it.rest||held?T.cRest:on?ink:T.cOff;
       x.fillText(it.rest||held?`(${t})`:t,Xi,cy); } }
+  // the words, under the count: each syllable starts at its note, pushed right where the one before needs the room; the one sung now in gold
+  if(M.lyr&&M.lyr.length){ x.font=font(500,Math.round(L*1.4),true); x.textAlign='left'; x.textBaseline='alphabetic'; let right=-1e9;
+    M.lyr.forEach((l,i)=>{ const w=x.measureText(l.text).width, lx=Math.max(Y.xq(l.q)-.5*L,right+(right>-1e9?.6*L:0)), nx=M.lyr[i+1];
+      const now=nowQ>=l.q-1e-9&&(nx?nowQ<nx.q-1e-9:nowQ<Y.q1); x.fillStyle=now?T.now:T.lyr;
+      x.fillText(l.text,lx,Y.ly); right=lx+w; }); }
   // the loop's edges in gold, the now line in white
   if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle=T.loop;
     if(qa>=Y.q0-1e-9&&qa<Y.q1-1e-9) x.fillRect(gpSheetEdge(Y,qa)-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(qb>Y.q0+1e-9&&qb<=Y.q1+1e-9) x.fillRect(gpSheetEdge(Y,qb,true)-1.5,yS-2.6*L,3,cy-yS+2.8*L); }
