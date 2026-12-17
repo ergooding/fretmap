@@ -10812,7 +10812,7 @@ How fretmap works:
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
 - Explain every session, in its own fields (the card shows them, and Drill shows each step's again while the player is on it): how_to_use in propose_session, two to four sentences on how to work through it (the order, about how long on each part, when to move on, how it leads back to the song); and on each item focus (one sentence: what to pay attention to in this step, for example "Land the third finger before the strum") and move_on (when it's ready, in a few words, for example "three clean loops in a row at the goal"). With edit_draft, give focus and move_on in add's fields or set them; give how_to_use in propose_session. Don't name a tempo, speed or strum there that the session doesn't use.
-- Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims. Never assume a value was applied; read it back from the draft.
+- Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims, in a response of its own (not alongside edit_draft or another tool). Never assume a value was applied; read it back from the draft.
 - Recipes (starting points, not rules; mix and adapt them to what the player asked):
   - Chord tour, for a song's chords that are new to the player (the default when they struggle with a song's chords or changes): progression_from_song over the bars they mean, then an item prog "new", plan strum, rpat the pattern song_info "feel" finds closest (boom for a bass-then-strum feel), a slow goal (about 50 to 60 bpm). Each chord once, so the shapes sink in.
   - Change pairs: for each of the hardest one or two changes from song_info "changes", an item with chords naming those two chords of the progression (for example [3,4]) to rock between, same strum, a little slower.
@@ -10852,7 +10852,7 @@ ${TU_EXAMPLES.bad.map(x=>`- ${JSON.stringify(x.item)} → ${x.err}`).join('\n')}
 ${saved.tuAbout?`\nAbout the player, in their words: ${String(saved.tuAbout).slice(0,600)}`:''}`;
 }
 const TU_INT={type:'integer'}, TU_STR={type:'string'}, TU_NOTE={type:'array',items:TU_INT,description:'[string, fret]; string 1 = the highest string'};
-const TU_TOOL={name:'propose_session',description:'Propose a practice session made of fretmap exercises. fretmap checks it, shows it to the player, and saves it only if they accept.',
+const TU_TOOL={name:'propose_session',description:'Propose a practice session made of fretmap exercises. fretmap checks it, shows it to the player, and saves it only if they accept. Call it in a response of its own, once every other tool you called has answered: a proposal sent alongside another tool call is not shown.',
   input_schema:{type:'object',properties:{
     use_draft:{type:'boolean',description:'true: propose the session built with edit_draft (then give only claims, and name or minutes to change them). Otherwise give name, items and claims here.'},
     name:{...TU_STR,description:'Short session name, under 40 characters'},minutes:TU_INT,
@@ -11876,7 +11876,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=29, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=30, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';

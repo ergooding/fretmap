@@ -637,6 +637,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
     const run=input=>X.tuRunTool({name:'edit_session',input});
     ok(X.TU_TOOLS_MORE.some(t=>t.name==='edit_session')&&/call edit_session instead of proposing a new session/.test(X.tuSystem()),'edit session: the tutor is given edit_session and told to tune rather than add');
+    ok(/in a response of its own/.test(X.TU_TOOL.description)&&/propose_session with use_draft true and your claims, in a response of its own/.test(X.tuSystem()),'propose alone: the tutor is told to send propose_session in its own response (a proposal next to another tool call is not shown)');
     click(d.querySelector('[data-mode=drill]')); X.tuShow(true);
     const k=X.F.key, fam=X.F.fam, mode=X.F.mode, id='rTuneTest';
     X.LOG.routines[id]={id,name:'Tune test',created:1,updated:1,from:'tutor',items:[
