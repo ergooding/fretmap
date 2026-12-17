@@ -21,6 +21,7 @@ css/highway-desktop.css
 css/tutor.css
 css/settings.css
 css/jam.css
+css/panels.css
 js/start.js
 js/core/store.js
 js/core/typed-chords.js
@@ -141,4 +142,5 @@ js/settings/audio-input.js
 js/settings/sound.js
 js/settings/sync.js
 js/settings/display.js
+js/ui/panels.js
 js/boot.js

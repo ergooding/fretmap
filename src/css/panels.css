@@ -1,0 +1,37 @@
+/* collapsible panels (desktop): handles at the edges, see js/ui/panels.js */
+.pfh{display:none}
+.app.wide .pfh,html.wide .pfh.pftu{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:.78rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;cursor:pointer;padding:0;z-index:6}
+.pfh:hover,.pfh:focus-visible{color:var(--ink);border-color:var(--gold)}
+.pfh .pfa{font-size:.8rem;line-height:1;letter-spacing:-.05em}
+.pfh .pfl,.pfh .pfs{display:none}
+/* open: a small tab in the gap beside each panel */
+.app.wide .pfside{grid-area:side;justify-self:end;align-self:center;width:20px;height:56px;margin-right:-26px}
+.app.wide .pftop{grid-area:goal;justify-self:center;align-self:end;width:56px;height:18px;margin-bottom:-18px}
+.app.wide .pfbot{grid-area:panel;justify-self:center;align-self:end;width:56px;height:18px;margin-bottom:-20px}
+html.wide .pfh.pftu{position:fixed;top:50%;right:calc(var(--tuw,min(440px,34vw)) + 18px);width:20px;height:56px;margin-top:-28px;margin-right:-1px}
+html.wide:not(.tu-on) .pfh.pftu,html:not(.wide) .pfh.pftu{display:none}
+/* where a panel isn't shown, neither is its handle */
+.app.wide.m-practice .pfside,.app.wide.m-songs .pftop,.app.wide.m-set .pfh,.app.wide:not(:has(.pbar.pin)) .pfbot{display:none}
+/* folded left: the column becomes a rail that says what it holds */
+.app.wide.pf-side{grid-template-columns:34px minmax(0,1fr)}
+.app.wide.pf-side .side{display:none}
+.app.wide.pf-side .pfside{justify-self:stretch;align-self:stretch;width:auto;height:auto;margin:0;border-radius:12px;flex-direction:column;padding:12px 0}
+.app.wide.pf-side .pfside .pfl{display:block;writing-mode:vertical-rl;font-weight:600;letter-spacing:.04em}
+.app.wide.pf-side .pfside .pfl::after{content:"Show the panel"}
+.app.wide.pf-side.m-drill .pfside .pfl::after{content:"What to play"}
+.app.wide.pf-side:has(#exhead:not(.free):not([hidden])) .pfside .pfl::after{content:"Exercise"}
+/* folded up: one line with the focus (or the song) and the session's step */
+.app.wide.pf-top .goal,.app.wide.pf-top .exstrip{display:none!important}
+.app.wide.pf-top.has-strip{grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"head head" "goal goal" "side neck" "side panel"}
+.app.wide.pf-top .pftop{justify-self:stretch;align-self:stretch;width:auto;height:auto;margin:0;border-radius:12px;justify-content:flex-start;padding:6px 14px;gap:12px}
+.app.wide.pf-top .pftop .pfs{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);font-size:.86rem}
+/* folded down: a slim bar at the foot of the panel */
+.app.wide.pf-bot .pbar.pin{display:none!important}
+.app.wide.pf-bot:has(.pbar.pin) .panel{padding-bottom:40px}
+.app.wide.pf-bot .pfbot{justify-self:stretch;width:auto;height:30px;margin:0;border-radius:12px;gap:12px}
+.app.wide.pf-bot .pfbot .pfl{display:block}
+/* folded right: the tutor becomes a rail at the window's edge; its conversation is kept */
+html.wide.tu-on.pf-tu .tutor{display:none}
+html.wide.tu-on.pf-tu .app.wide{padding-right:76px}
+html.wide.tu-on.pf-tu .pfh.pftu{top:18px;bottom:18px;right:18px;height:auto;width:34px;margin:0;border-radius:12px;flex-direction:column;padding:12px 0}
+html.wide.tu-on.pf-tu .pfh.pftu .pfl{display:block;writing-mode:vertical-rl;font-weight:600;letter-spacing:.04em}

@@ -299,6 +299,13 @@ on this computer (see "The store on this computer" above).
 Phone or desktop is picked from the window shape (`// ---------- layout detection ----------`); the header's
 layout button overrides it and the choice is kept in `saved.layout`. The tests fake `matchMedia` to run both.
 
+Folding panels (Evan, 2026-12-17; desktop only, `src/js/ui/panels.js`, `src/css/panels.css`): everything around the neck,
+highway and notation folds to an edge. Fixed handles in page.html: `#pfSide` (left column folds left to a rail labelled Exercise /
+What to play), `#pfTop` (focus bar or song bar plus the session strip fold up to one summary line, `pfSum`), `#pfBot` (the pinned
+play bar folds down to a "Play controls · Space plays" bar), `#pfTu` (the tutor folds right to a rail; the header's tutor button opens
+it). States in `saved.fold` (`pside`, `ptop`, `pbot`, `ptu`), applied as classes `pf-side|pf-top|pf-bot` on `.app` and `pf-tu` on
+`<html>`. `gpSheet` measures the second notation line's room to `#pfBot` when the play bar is folded.
+
 ## Guitar Pro note highway
 
 - Local only. In Drill, the **Play** dropdown ends with a **From a file** group holding **Guitar Pro file…**

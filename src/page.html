@@ -57,11 +57,14 @@
   </aside>
   <div class="neck-box"><div class="gpov" id="gpov" hidden><div class="ovh"><b>Whole song</b><span class="hint">Click to jump · drag the white frame to scrub · drag across bars, or click a section’s name, to loop it</span></div><canvas id="ov" tabindex="0" aria-label="The whole song: its sections, how busy each bar is, the gold now line, a white frame around what the highway shows, and the loop in gold"></canvas></div><div class="hwh" id="hwh" hidden></div><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top. Drag or use the wheel to scrub; Ctrl and the wheel zoom."></canvas><div class="gparp" id="gparp" hidden role="dialog" aria-label="A chord diagram"></div><canvas class="gpsheet" id="gpsheet" hidden aria-label="The bars around the now line as standard notation with tab under it and the count under each note; the white line is now. Click a note to jump there."></canvas><canvas class="gpsheet" id="gpsheet2" hidden aria-label="The next bars, coming up (when looping, the loop's start), as notation and tab. Click a note to jump there."></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
   <div class="panel" id="panel"></div>
+  <button class="pfh pfside" id="pfSide" aria-controls="exhead" data-tip="Fold this column away to the left to give the neck and notation more room. Click again to bring it back."><span class="pfa"></span><span class="pfl"></span></button>
+  <button class="pfh pftop" id="pfTop" aria-controls="goal" data-tip="Fold the top bar (key, scale, position or the song’s settings, and the session’s steps) up into one line. Click again to bring it back."><span class="pfa"></span><span class="pfs"></span></button>
+  <button class="pfh pfbot" id="pfBot" aria-controls="panel" data-tip="Fold the play bar (tempo, Play, timer, results) down to the bottom edge. Space still plays. Click again to bring it back."><span class="pfa"></span><span class="pfl">Play controls · Space plays</span></button>
   <section class="setpage" id="setpage" aria-label="Settings" hidden></section>
 </div>
 
 <input type="file" id="gpFile" accept=".gp3,.gp4,.gp5,.gpx,.gp" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gpx,.gp" multiple hidden>
-<aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside>
+<aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside><button class="pfh pftu" id="pfTu" aria-controls="tutor" data-tip="Fold the tutor away to the right; your conversation stays. Click again to bring it back."><span class="pfa"></span><span class="pfl">Tutor</span></button>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
 <div id="tip" role="tooltip" aria-hidden="true"></div>

@@ -1525,6 +1525,44 @@ html:not(.wide) .tu-grip{display:none}
 .jmrow small{color:var(--muted)}.jmrow:hover b{text-decoration:underline}
 .jmsum p{margin:4px 0;font-size:.86rem;line-height:1.4}
 .jmacts{display:flex;flex-wrap:wrap;gap:6px}
+/* src/css/panels.css */
+/* collapsible panels (desktop): handles at the edges, see js/ui/panels.js */
+.pfh{display:none}
+.app.wide .pfh,html.wide .pfh.pftu{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:.78rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;cursor:pointer;padding:0;z-index:6}
+.pfh:hover,.pfh:focus-visible{color:var(--ink);border-color:var(--gold)}
+.pfh .pfa{font-size:.8rem;line-height:1;letter-spacing:-.05em}
+.pfh .pfl,.pfh .pfs{display:none}
+/* open: a small tab in the gap beside each panel */
+.app.wide .pfside{grid-area:side;justify-self:end;align-self:center;width:20px;height:56px;margin-right:-26px}
+.app.wide .pftop{grid-area:goal;justify-self:center;align-self:end;width:56px;height:18px;margin-bottom:-18px}
+.app.wide .pfbot{grid-area:panel;justify-self:center;align-self:end;width:56px;height:18px;margin-bottom:-20px}
+html.wide .pfh.pftu{position:fixed;top:50%;right:calc(var(--tuw,min(440px,34vw)) + 18px);width:20px;height:56px;margin-top:-28px;margin-right:-1px}
+html.wide:not(.tu-on) .pfh.pftu,html:not(.wide) .pfh.pftu{display:none}
+/* where a panel isn't shown, neither is its handle */
+.app.wide.m-practice .pfside,.app.wide.m-songs .pftop,.app.wide.m-set .pfh,.app.wide:not(:has(.pbar.pin)) .pfbot{display:none}
+/* folded left: the column becomes a rail that says what it holds */
+.app.wide.pf-side{grid-template-columns:34px minmax(0,1fr)}
+.app.wide.pf-side .side{display:none}
+.app.wide.pf-side .pfside{justify-self:stretch;align-self:stretch;width:auto;height:auto;margin:0;border-radius:12px;flex-direction:column;padding:12px 0}
+.app.wide.pf-side .pfside .pfl{display:block;writing-mode:vertical-rl;font-weight:600;letter-spacing:.04em}
+.app.wide.pf-side .pfside .pfl::after{content:"Show the panel"}
+.app.wide.pf-side.m-drill .pfside .pfl::after{content:"What to play"}
+.app.wide.pf-side:has(#exhead:not(.free):not([hidden])) .pfside .pfl::after{content:"Exercise"}
+/* folded up: one line with the focus (or the song) and the session's step */
+.app.wide.pf-top .goal,.app.wide.pf-top .exstrip{display:none!important}
+.app.wide.pf-top.has-strip{grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"head head" "goal goal" "side neck" "side panel"}
+.app.wide.pf-top .pftop{justify-self:stretch;align-self:stretch;width:auto;height:auto;margin:0;border-radius:12px;justify-content:flex-start;padding:6px 14px;gap:12px}
+.app.wide.pf-top .pftop .pfs{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);font-size:.86rem}
+/* folded down: a slim bar at the foot of the panel */
+.app.wide.pf-bot .pbar.pin{display:none!important}
+.app.wide.pf-bot:has(.pbar.pin) .panel{padding-bottom:40px}
+.app.wide.pf-bot .pfbot{justify-self:stretch;width:auto;height:30px;margin:0;border-radius:12px;gap:12px}
+.app.wide.pf-bot .pfbot .pfl{display:block}
+/* folded right: the tutor becomes a rail at the window's edge; its conversation is kept */
+html.wide.tu-on.pf-tu .tutor{display:none}
+html.wide.tu-on.pf-tu .app.wide{padding-right:76px}
+html.wide.tu-on.pf-tu .pfh.pftu{top:18px;bottom:18px;right:18px;height:auto;width:34px;margin:0;border-radius:12px;flex-direction:column;padding:12px 0}
+html.wide.tu-on.pf-tu .pfh.pftu .pfl{display:block;writing-mode:vertical-rl;font-weight:600;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -1573,11 +1611,14 @@ html:not(.wide) .tu-grip{display:none}
   </aside>
   <div class="neck-box"><div class="gpov" id="gpov" hidden><div class="ovh"><b>Whole song</b><span class="hint">Click to jump · drag the white frame to scrub · drag across bars, or click a section’s name, to loop it</span></div><canvas id="ov" tabindex="0" aria-label="The whole song: its sections, how busy each bar is, the gold now line, a white frame around what the highway shows, and the loop in gold"></canvas></div><div class="hwh" id="hwh" hidden></div><canvas class="hw" id="hw" hidden aria-label="Note highway: notes scroll left to the gold now line, on string lanes with high e on top. Drag or use the wheel to scrub; Ctrl and the wheel zoom."></canvas><div class="gparp" id="gparp" hidden role="dialog" aria-label="A chord diagram"></div><canvas class="gpsheet" id="gpsheet" hidden aria-label="The bars around the now line as standard notation with tab under it and the count under each note; the white line is now. Click a note to jump there."></canvas><canvas class="gpsheet" id="gpsheet2" hidden aria-label="The next bars, coming up (when looping, the loop's start), as notation and tab. Click a note to jump there."></canvas><span class="neckcap" id="neckCap" hidden></span><div class="neck-wrap"><div class="neck" id="neck"></div></div><button class="nexttag" id="nextTag" hidden></button></div>
   <div class="panel" id="panel"></div>
+  <button class="pfh pfside" id="pfSide" aria-controls="exhead" data-tip="Fold this column away to the left to give the neck and notation more room. Click again to bring it back."><span class="pfa"></span><span class="pfl"></span></button>
+  <button class="pfh pftop" id="pfTop" aria-controls="goal" data-tip="Fold the top bar (key, scale, position or the song’s settings, and the session’s steps) up into one line. Click again to bring it back."><span class="pfa"></span><span class="pfs"></span></button>
+  <button class="pfh pfbot" id="pfBot" aria-controls="panel" data-tip="Fold the play bar (tempo, Play, timer, results) down to the bottom edge. Space still plays. Click again to bring it back."><span class="pfa"></span><span class="pfl">Play controls · Space plays</span></button>
   <section class="setpage" id="setpage" aria-label="Settings" hidden></section>
 </div>
 
 <input type="file" id="gpFile" accept=".gp3,.gp4,.gp5,.gpx,.gp" hidden><input type="file" id="gpFiles" accept=".gp3,.gp4,.gp5,.gpx,.gp" multiple hidden>
-<aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside>
+<aside class="tutor" id="tutor" aria-label="Tutor" hidden></aside><button class="pfh pftu" id="pfTu" aria-controls="tutor" data-tip="Fold the tutor away to the right; your conversation stays. Click again to bring it back."><span class="pfa"></span><span class="pfl">Tutor</span></button>
 <div id="gloss" hidden></div>
 <div id="cpm" hidden></div>
 <div id="tip" role="tooltip" aria-hidden="true"></div>
@@ -7447,8 +7488,8 @@ function gpReadContainer(u8){
 }
 function gpRead(buf){
   const u8=buf instanceof Uint8Array?buf:new Uint8Array(buf), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
-  let p=0, where=''; // where names the part being read, for the error a short file gives
-  const need=n=>{if(p+n>u8.length) throw new Error(`the file ends early${where}, so it may be damaged`);};
+  let p=0;
+  const need=n=>{if(p+n>u8.length) throw new Error('the file ends early, so it may be damaged');};
   const U8=()=>{need(1);return u8[p++];}, I8=()=>{need(1);return dv.getInt8(p++);}, BOOL=()=>U8()!==0;
   const I16=()=>{need(2);const v=dv.getInt16(p,true);p+=2;return v;}, I32=()=>{need(4);const v=dv.getInt32(p,true);p+=4;return v;};
   const SKIP=n=>{need(n);p+=n;};
@@ -7488,7 +7529,7 @@ function gpRead(buf){
   const nBars=I32(), nTracks=I32();
 
   // bar headers
-  where=' (in its list of bars)'; let prev=null;
+  let prev=null;
   for(let b=0;b<nBars;b++){
     if(V===5&&b>0) SKIP(1);
     const fl=U8(), h={num:prev?prev.num:4,den:prev?prev.den:4,open:!!(fl&4),close:0,alt:0,marker:'',feel:triplet?8:0};
@@ -7506,7 +7547,6 @@ function gpRead(buf){
   // GP3/4 alternative bits are a mask; keep them as given
 
   // tracks
-  where=' (in its list of tracks)';
   for(let t=0;t<nTracks;t++){
     if(V===5&&(t===0||v500)) SKIP(1);
     const fl=U8(), tr={name:BSTR(40).trim(),perc:!!(fl&1),beats:[]};
@@ -7531,7 +7571,7 @@ function gpRead(buf){
   for(let b=0;b<nBars;b++){
     const h=song.bars[b]; h.start=tick; h.len=Math.round(h.num*TPQ*4/h.den);
     for(let t=0;t<nTracks;t++){
-      const tr=song.tracks[t]; where=` (bar ${b+1} of ${nBars}, track ${t+1} “${tr.name}”)`;
+      const tr=song.tracks[t];
       for(let voice=0;voice<(V===5?2:1);voice++){
         let at=tick;
         for(let nb=I32(),k=0;k<nb;k++){
@@ -7598,7 +7638,7 @@ function gpRead(buf){
           tr.beats.push(beat); at+=dur;
         }
       }
-      if(V===5&&p<u8.length) U8(); // line break; Guitar Pro 5.0 files can end without the last one
+      if(V===5) U8(); // line break
     }
     tick+=h.len;
   }
@@ -8649,8 +8689,8 @@ function gpSheet(){
   const g=st.gp, W=r.width, M=gpSheetGet(W), Y=gpSheetDraw(c,g,M,W,r.height); if(Y) g.sheet.Y=Y; c._Y=Y; c._arp=g.shArpHits; c._ch=g.shChHits;
   if(!c2) return;
   // a second line, the incoming bars, when the desktop layout has room for it under the first: the play bar sits at the foot of
-  // the window, so the room is what's left between the notation and it (with the line already there counted back in)
-  const pb=document.getElementById('pbar'), on=!c2.hidden, H=r.height+4, room=wide&&!land&&pb?pb.getBoundingClientRect().top-(on?c2.getBoundingClientRect().bottom:r.bottom)-16+(on?H:0):-1;
+  // the window, so the room is what's left between the notation and it (with the line already there counted back in); with the play bar folded away, its handle at the foot stands in for it
+  const pb0=document.getElementById('pbar'), pb=pb0&&!pb0.offsetHeight?document.getElementById('pfBot'):pb0, on=!c2.hidden, H=r.height+4, room=wide&&!land&&pb?pb.getBoundingClientRect().top-(on?c2.getBoundingClientRect().bottom:r.bottom)-16+(on?H:0):-1;
   const u2=room>=H?gpSheetNext(M.bars.length?M.bars[0].u:0,gpSheetN(W)):null;
   if(u2==null){ if(on) c2.hidden=true; return; }
   if(!on) c2.hidden=false;
@@ -13256,6 +13296,38 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&st.setOn&&document
 try{ navigator.permissions.query({name:'microphone'}).then(p=>{ p.onchange=()=>lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); }).catch(()=>{}); }catch(e){} // allowed or blocked: list the inputs again
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>{ lsDevices().then(()=>{ if(st.setOn&&setSec()==='audio') setInRefresh(); }); });
 
+/* src/js/ui/panels.js */
+// ---- collapsible panels (Evan, 2026-12-17): on a desktop everything around the fretboard, highway and notation folds away to an edge
+// The left column (exercise / what to play) folds left, the top (focus bar or the song's bar, and the session strip) folds up, the play
+// bar folds down, the tutor folds right. Each fold leaves a handle at that edge that opens it again, and saved.fold keeps the state.
+// The handles are fixed elements in page.html (#pfSide, #pfTop, #pfBot, #pfTu), so re-rendering the panels never drops them.
+const PF={side:['pside','pf-side'],top:['ptop','pf-top'],bot:['pbot','pf-bot'],tu:['ptu','pf-tu']};
+function pfApply(){
+  Object.entries(PF).forEach(([k,[key,cls]])=>{
+    const shut=!!saved.fold[key], el=document.getElementById('pf'+k[0].toUpperCase()+k.slice(1));
+    (k==='tu'?document.documentElement:appEl).classList.toggle(cls,shut);
+    if(el){el.setAttribute('aria-expanded',!shut); el.querySelector('.pfa').textContent=pfArrow(k,shut);}
+  });
+  pfSum();
+}
+const pfArrow=(k,shut)=>({side:'‹›',top:'▴▾',bot:'▾▴',tu:'›‹'})[k][shut?1:0];
+function pfSum(){ // the folded top bar says what the focus (or the open song) and the session are, so nothing is out of sight
+  const el=window.document&&document.querySelector('#pfTop .pfs'); if(!el) return; // (a closed test window has no document)
+  const gh=document.getElementById('gphead'), song=gh&&!gh.hidden&&gh.querySelector('.gpsong');
+  const focus=song?song.textContent.trim():[document.getElementById('focusTitle').textContent,document.getElementById('focusSub').textContent].filter(Boolean).join(' · ');
+  const sx=document.getElementById('exstrip'), ses=sx&&!sx.hidden&&sx.querySelector('b'), step=ses&&sx.querySelector('[aria-current]');
+  el.textContent=[focus,ses?ses.textContent+(step?' › '+step.textContent.replace(/^\s*\d+/,'').trim():''):''].filter(Boolean).join('   ·   ');
+}
+function pfToggle(k){
+  saved.fold[PF[k][0]]=!saved.fold[PF[k][0]]; save(); pfApply(); hideTip();
+  requestAnimationFrame(()=>{ dispatchEvent(new Event('resize')); render(); });
+}
+['side','top','bot','tu'].forEach(k=>document.getElementById('pf'+k[0].toUpperCase()+k.slice(1)).addEventListener('click',()=>pfToggle(k)));
+// the header's tutor button opens a folded tutor rather than closing it
+document.addEventListener('click',e=>{ if(saved.fold.ptu&&!tuEl.hidden&&wide&&e.target.closest&&e.target.closest('#tutorBtn')){e.stopPropagation(); pfToggle('tu');} },true);
+if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElementById('goal'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']});
+if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElementById('exstrip'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-current']});
+pfApply();
 /* src/js/boot.js */
 window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});

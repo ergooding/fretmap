@@ -141,8 +141,8 @@ function gpSheet(){
   const g=st.gp, W=r.width, M=gpSheetGet(W), Y=gpSheetDraw(c,g,M,W,r.height); if(Y) g.sheet.Y=Y; c._Y=Y; c._arp=g.shArpHits; c._ch=g.shChHits;
   if(!c2) return;
   // a second line, the incoming bars, when the desktop layout has room for it under the first: the play bar sits at the foot of
-  // the window, so the room is what's left between the notation and it (with the line already there counted back in)
-  const pb=document.getElementById('pbar'), on=!c2.hidden, H=r.height+4, room=wide&&!land&&pb?pb.getBoundingClientRect().top-(on?c2.getBoundingClientRect().bottom:r.bottom)-16+(on?H:0):-1;
+  // the window, so the room is what's left between the notation and it (with the line already there counted back in); with the play bar folded away, its handle at the foot stands in for it
+  const pb0=document.getElementById('pbar'), pb=pb0&&!pb0.offsetHeight?document.getElementById('pfBot'):pb0, on=!c2.hidden, H=r.height+4, room=wide&&!land&&pb?pb.getBoundingClientRect().top-(on?c2.getBoundingClientRect().bottom:r.bottom)-16+(on?H:0):-1;
   const u2=room>=H?gpSheetNext(M.bars.length?M.bars[0].u:0,gpSheetN(W)):null;
   if(u2==null){ if(on) c2.hidden=true; return; }
   if(!on) c2.hidden=false;
