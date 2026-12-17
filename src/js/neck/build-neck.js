@@ -81,24 +81,31 @@ function drawCmap(){ // the CAGED map under the neck in Explore: a button for ea
   const on=(st.mode==='explore'&&!exSong()||dr)&&cur.pos.some(p=>p.shape);
   const tch=!on?null:dr?{ch:cur.prog[cur.pci].ch,str:D.tstr}:(()=>{const X=lkShown(); return X&&X.tri?{ch:X.ch,str:saved.lkTstr}:null;})();
   const TL=tch?triadList(tch.ch,tch.str):[], has=p=>TL.some(v=>triadInBox(v,p.lo,p.hi));
-  const k=on?cur.pos.map(p=>p.lo+p.shape+(has(p)?'*':'')).join()+'|'+F.pos:'';
-  const n=on?cur.pos.length:2;
+  const XS=on&&st.mode==='explore'?xShownChord():null, holds=p=>!!XS&&XS.fr.every(f=>f==null||(f>=p.lo&&f<=p.hi)); // the boxes the chord on the neck fits in
+  const k=on?cur.pos.map(p=>p.lo+p.shape+(has(p)?'*':'')+(holds(p)?'#':'')).join()+'|'+F.pos:'';
+  const n=on?Math.min(2,cur.pos.length):2; // two lanes: the boxes take turns, so each one's neighbours sit just above or below it
   if(neck.classList.contains('map')!==on||n!==cmapN){cmapN=n; neck.classList.toggle('map',on); const nb=neck.closest('.neck-box'); nb.classList.toggle('map',on);
     [neck,nb].forEach(e=>e.style.setProperty('--maph',(6+22*n)+'px')); layoutNeck(); sizeDots();}
   if(k===cmapK) return; cmapK=k;
-  neck.querySelectorAll('.cmapb').forEach(b=>b.remove());
+  neck.querySelectorAll('.cmapb,.cmov').forEach(b=>b.remove());
   if(!on) return;
-  // one bar per shape at its true frets, a row each, stepping down the neck in order like a timeline, so overlaps show as shared frets
+  // one bar per shape at its true frets, in two lanes that take turns in neck order (Evan's option C, 2026-12-17): each shape has its own
+  // see-through color, so frets two boxes share show as mixed color, and dashed lines mark where each overlap starts and ends
   cur.pos.forEach((p,i)=>{
-    const act=F.pos===p.lo, b=document.createElement('button');
-    b.className='cmapb'; b.dataset.lo=p.lo; b.setAttribute('aria-pressed',String(act));
-    b.innerHTML=`<b>${esc(p.shape.replace(/m$/,''))}<span class="cm-w"> shape</span></b><span class="cm-f">${has(p)?'<i class="cm-t" aria-label="holds a triad"></i>':''}${p.lo}–${p.hi}</span>`;
-    b.dataset.tip=act?`<b>${esc(p.shape)} shape</b>, frets ${p.lo}–${p.hi}. Click again for the whole neck.`:`Show the <b>${esc(p.shape)} shape</b> box, frets ${p.lo}–${p.hi}.`+(has(p)?` The gold dot: a ${esc(triName(tch.ch))} triad on ${tSetName(tch.str)} fits in it.`:'');
-    place(b,`${p.lo+1}/${p.hi+2}`,String(i+9));
+    const act=F.pos===p.lo, b=document.createElement('button'), L=p.shape.replace(/m$/,''), hd=holds(p);
+    b.className='cmapb'+(hd?' hold':''); b.dataset.lo=p.lo; b.setAttribute('aria-pressed',String(act)); b.style.setProperty('--sc',SHAPE_COL[L]||'#8d9a93');
+    b.innerHTML=`${has(p)||hd?'<i class="cm-t" aria-label="'+(hd?'holds the chord on the neck':'holds a triad')+'"></i>':''}<b>${esc(L)}<span class="cm-w"> shape</span></b><span class="cm-f">${p.lo}–${p.hi}</span>`;
+    b.dataset.tip=(act?`<b>${esc(p.shape)} shape</b>, frets ${p.lo}–${p.hi}. Click again for the whole neck.`:`Show the <b>${esc(p.shape)} shape</b> box, frets ${p.lo}–${p.hi}.`)+(has(p)?` The gold dot: a ${esc(triName(tch.ch))} triad on ${tSetName(tch.str)} fits in it.`:'')+(hd?` ${esc(XS.ch.name)}, the chord on the neck, fits in it.`:'');
+    place(b,`${p.lo+1}/${p.hi+2}`,String(9+i%2));
     b.onclick=()=>{F.pos=act?-1:p.lo; st.picking=false; focusPosChanged(); focusChanged();};
     neck.appendChild(b);
   });
+  cur.pos.forEach((p,i)=>{const q=cur.pos[i+1]; if(!q) return; const a=Math.max(p.lo,q.lo), z=Math.min(p.hi,q.hi); if(a>z) return; // where two neighbours overlap
+    const m=document.createElement('div'); m.className='cmov'; m.setAttribute('aria-hidden','true');
+    m.style.setProperty('--ca',SHAPE_COL[q.shape.replace(/m$/,'')]||'#8d9a93'); m.style.setProperty('--cb',SHAPE_COL[p.shape.replace(/m$/,'')]||'#8d9a93');
+    place(m,`${a+1}/${z+2}`,'9/11'); neck.appendChild(m);});
 }
+const SHAPE_COL={C:'#4F8FD6',A:'#5BAF5E',G:'#E58A2E',E:'#C2549B',D:'#8B6FD1'}; // one color per CAGED shape in the map under the neck
 function rollNeck(){
   // more frets than fit at a readable size scroll sideways instead of shrinking: always on an upright phone, and in a
   // whole neck in Drill, Explore or the quiz on any screen, which shows about 7 frets (one hand position's reach); Drill follows the line along, the quiz centers its question

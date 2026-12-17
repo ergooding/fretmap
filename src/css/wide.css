@@ -246,3 +246,10 @@ html.wide{font-size:19px}
 .lgkey .lgsw.mc{width:13px;height:13px;background:transparent;border:2.5px solid var(--mc)}
 .ivchip.lg{display:inline-grid;place-items:center;background:var(--c);color:#14110d;border-color:transparent;cursor:default}
 .seglab.cn{text-transform:none;font-size:.95rem}
+/* CAGED map, option C (Evan, 2026-12-17): two lanes, a see-through color per shape, overlaps mix and get dashed edges */
+.cmapb{justify-content:flex-start;background:color-mix(in srgb,var(--sc,#8d9a93) 42%,transparent);border:1.5px solid var(--sc,var(--line));color:var(--ink)}
+.cmapb .cm-f{color:var(--ink);font-weight:500;font-size:.75rem}
+.cmapb[aria-pressed=true]{background:var(--sc);color:#14110d;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cmapb.hold{outline:2.5px solid var(--gold);outline-offset:0}
+.cmapb .cm-t{margin-right:0}
+.cmov{pointer-events:none;z-index:2;border-left:2px dashed var(--ca);border-right:2px dashed var(--cb);margin:0 2px}
