@@ -12,9 +12,11 @@ to say it worked (or run the command yourself when you can), then move on. Skip 
 Facts to rely on (check `CLAUDE.md` and `README.md` if anything here seems out of date):
 
 - The browser loads one file, `index.html`, built from the source in `src/` (players never need to build it: it
-  is committed ready to use). There is no server-side code. Everything it keeps (settings,
-  practice log, Guitar Pro files, the tutor's key and history) stays in the browser, separately for each address it
-  is opened from.
+  is committed ready to use). Everything it keeps (settings, practice log, Guitar Pro files, takes, study notes, the
+  tutor's key and history) stays in the browser, separately for each address it is opened from, except when it is
+  opened from its own small server (`serve.js`, `npm start`): then it's all kept as plain files in a data folder on
+  this computer (`Documents/fretmap-data`, or the folder in `FRETMAP_DATA`), outside the repo, and the browser
+  keeps a copy. The server is optional: GitHub Pages and a file:// page keep everything in the browser.
 - Guitar Pro files are read in the browser and never uploaded.
 - The tutor calls the Claude API straight from the browser with the player's own API key. Without a key nothing is
   sent and the rest of the app works.
@@ -42,23 +44,29 @@ From the repository folder:
 npm start
 ```
 
-It prints `fretmap is running at http://localhost:8000/`. Have them open that address. If port 8000 is taken, use
+It prints `fretmap is running at http://localhost:8000/` and the data folder it keeps things in. Have them open that
+address. If port 8000 is taken, use
 `npm start -- 8080` and open http://localhost:8080/. Ctrl+C in the terminal stops it. `serve.js` serves only this
 folder, only to this computer.
 
-If you are able to run long-lived commands, start it in the background for them; otherwise tell them to leave that
-terminal open while they play.
+Ask whether fretmap should start with the computer. On Windows, `npm run autostart` (they run it in their own
+terminal) puts a small script in their Startup folder that starts the server hidden at every log-on, and starts it
+now; `npm run autostart -- off` removes it. On a Mac or Linux, it prints the command to add to their login items.
+Otherwise, if you are able to run long-lived commands, start `npm start` in the background for them, or tell them to
+leave that terminal open while they play. In Chrome, ⋮ › Cast, save and share › Install page as app gives fretmap its
+own window and taskbar icon; on Windows, `fretmap.vbs` opens that window too.
 
-Explain: always use the same address. Progress, songs and the key are kept per address, so
-http://localhost:8000/ and http://localhost:8080/ (or a hosted copy) each have their own. To move progress between
-them, use Exercises › Sync and backup › export, then import at the other address.
+Explain: always use the same address. Through the server, everything is in the data folder, whichever port or
+browser opens it. Elsewhere (a hosted copy, a file:// page) each address keeps its own. To move everything from one
+to another, use Settings › Sync and storage › Back up everything at the old one, then Restore at the new one.
 
 No install at all: the same app is hosted at https://ergooding.github.io/fretmap/ (or their own fork's GitHub Pages
 address), with every feature, Guitar Pro and the tutor included, since nothing needs a server. Running it locally is
 for using their own copy, offline practice, or changing the code. Either way, steps 3 to 5 are the same.
 
-Opening `index.html` by double-clicking it mostly works too, but use `npm start`: some browsers limit storage for
-pages opened from a file.
+Opening `index.html` by double-clicking it mostly works too, but use `npm start`: a page opened from a file keeps
+nothing in the data folder, the tutor's library folders can't be read by themselves, and Chrome shares that page's
+storage with every other local file.
 
 ## 3. Get a Claude API key (for the tutor)
 
@@ -76,7 +84,9 @@ Walk them through it in the Claude Console:
 Keeping the key safe and out of git:
 
 - **Do not ask them to paste the key into this chat, and never write it into any file in this folder** (no `.env`,
-  no config file, no code). fretmap has no place for a key on disk; it only lives in the browser.
+  no config file, no code). They paste it only into Settings › Tutor. Through the server, fretmap keeps it in
+  `secrets.json` in the data folder (outside the repo), handed only to the fretmap page on this computer; it goes into
+  a backup file only if they tick that box.
 - If they paste it here anyway, don't repeat it, don't save it anywhere, and suggest they delete that key in the
   Console and make a new one, since chat history keeps it.
 - To be sure no key has slipped into the repo, run `git grep -n "sk-ant-"` (it should print nothing) before they

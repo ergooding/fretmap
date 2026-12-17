@@ -25,6 +25,9 @@ setEl.addEventListener('click',e=>{
     case 'dtog': D[v]=!D[v]; save(); render(); return;
     case 'back': saved.gpBack=!saved.gpBack; if(!saved.gpBack&&gpOn()) gpBackHush(); save(); render(); return;
     case 'nudx': if(saved.gpSync) delete saved.gpSync[v]; save(); render(); return;
+    case 'stosec': st.stoSec=b.checked; return;
+    case 'stoback': stoSave(); return;
+    case 'storest': if(!st.stoAsk){ st.stoAsk=true; setRender(); return; } st.stoAsk=false; setEl.querySelector('#stoFile').click(); setRender(); return;
     case 'gpfiles': setClose(true); setMode('songs'); st.newSong=false; st.songPane='files'; gpFilesLoad(); render(); return;
     case 'layout': saved.layout=v; save(); applyLayout(); render(); return;
     case 'gplab': saved.gplab=v; save(); render(); return;
@@ -33,6 +36,7 @@ setEl.addEventListener('click',e=>{
 });
 setEl.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='stoFile'){ const f=t.files&&t.files[0]; t.value=''; if(f) stoLoad(f); return; }
   if(t.id==='setIn'){ lsInPick(t.value); return; }
   if(t.id==='setLatN'||t.id==='setLatR'){ lsLatSet(t.value); return; }
   if(t.id==='setGainR'||t.id==='setGainN'){ lsGainSet(t.value); t.value=lsGain(); return; }

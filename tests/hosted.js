@@ -37,7 +37,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const lib=fs.mkdtempSync(path.join(require('os').tmpdir(),'fretmap-lib-')); fs.mkdirSync(path.join(lib,'manuals'));
   fs.writeFileSync(path.join(lib,'A Book.pdf'),'%PDF-1.4 test'); fs.writeFileSync(path.join(lib,'manuals','m.pdf'),'%PDF m'); fs.writeFileSync(path.join(lib,'notes.json'),JSON.stringify({format:'fretmap-notes-1'}));
   fs.writeFileSync(path.join(lib,'other.json'),'{"x":1}'); fs.writeFileSync(path.join(lib,'secret.txt'),'no');
-  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe',env:{...process.env,FRETMAP_LIBRARY:lib}});
+  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe',env:{...process.env,FRETMAP_LIBRARY:lib,FRETMAP_DATA:"off"}});
   await new Promise(r=>{srv.stdout.once('data',r); setTimeout(r,2000);});
   const get=p=>new Promise(r=>require('http').get({host:'127.0.0.1',port,path:p},res=>{let n=0; res.on('data',c=>n+=c.length); res.on('end',()=>r({code:res.statusCode,type:res.headers['content-type'],n}));}).on('error',e=>r({code:0,err:e.message})));
   const a=await get('/'); ok(a.code===200&&/text\/html/.test(a.type)&&a.n===Buffer.byteLength(html),'serve index.html',JSON.stringify(a));

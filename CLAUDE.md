@@ -55,11 +55,33 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   `check` fields) and commit features.json with the change. `node tools/inventory.js --report` lists parts and their
   cohesion, actions nobody handles, unreached components; `--who name` shows one component.
 - `package.json` is for the tests (dev dependency: jsdom) and `npm start`, which runs `serve.js`: a dependency-free static
-  server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git` and `node_modules`).
-  `node_modules/` is ignored by git.
-- `fretmap.vbs` (Windows launcher, Evan 2026-12-15): if http://localhost:8000/ doesn't answer it runs `node serve.js`
-  hidden from its own folder, waits up to 5 s, then opens `msedge --app=http://localhost:8000/` (window title is the
-  page's `<title>`). The server keeps running after the window closes. Keep the port in step with serve.js.
+  server for this folder on 127.0.0.1 (port 8000, or `npm start -- 8080`; refuses `.git`, `node_modules` and `library.json`),
+  plus the store below. `node_modules/` is ignored by git.
+- `fretmap.vbs` (Windows launcher, Evan 2026-12-15; Chrome since 2026-12-17): if http://localhost:8000/ doesn't answer it runs
+  `node serve.js` hidden from its own folder, waits up to 5 s, then opens `chrome --app=http://localhost:8000/` (window title is
+  the page's `<title>`). The server keeps running after the window closes. Keep the port in step with serve.js.
+  `npm run autostart` (`tools/autostart.js`) writes `fretmap-server.vbs` into the Windows Startup folder (no admin) so serve.js
+  starts hidden at every log-on, and starts it now; `-- off` removes it. Evan runs it himself (it writes into %APPDATA%).
+- **The store on this computer** (Evan, 2026-12-17; plan https://claude.ai/artifact/PvLpc6fUegEAp31xFcRiGc). Evan uses
+  fretmap at http://localhost:8000/ in Chrome (installed as an app), no longer as file://. serve.js keeps a data folder
+  (`FRETMAP_DATA`, default `~/Documents/fretmap-data`; `off` turns the store off) outside the repo: localStorage values as files
+  (`settings.json` = `fret-iv-v1`, `log.json`, `tutor-history.json`, `tutor-log.json`, `secrets.json` = API key and gist token,
+  `kv/<name>.txt` the rest), IndexedDB records as `idb/<db>/<store>/<sha1>.rec` with `index.json`, `backups/<date>/` (the four
+  JSON files before each day's first change, 14 days), and `library.json` (read before the repo's). `/api/kv` (GET all, PUT/DELETE
+  one), `/api/idb/<db>/<store>[/<key JSON>]` (list, GET/PUT/DELETE a record, DELETE = clear); Host must be localhost/127.0.0.1 on
+  its port and any Origin the page's own (403 otherwise); writes are temp file + rename. The page side is `src/js/core/store.js`
+  (runs right after start.js, before persistence reads anything): at an http localhost address whose `/api/kv` answers, one
+  synchronous request fills localStorage (keys starting `fret`) from the folder, then `Storage.prototype.setItem/removeItem`
+  and `IDBObjectStore.prototype.put/add/delete/clear` are wrapped so writes to `fret*` keys and to `STO_DBS` (fretmap-gp,
+  -takes, -tutor-notes, -tutor-pdfs, -tutor-vec; not fretmap-files, whose handles can't leave the browser) also go to the folder,
+  one at a time (`stoQ`). A record is `stoPack`ed ("FMR1", header JSON, binary parts; ArrayBuffers, typed arrays, Blobs, Dates,
+  Maps, Sets survive). `stoSync` (1.2 s after start) uploads records only the browser has and downloads those only the folder
+  has, then reloads once. Writes the folder missed are kept in localStorage `_fretmap-dirty` and win at the next start. Nothing
+  runs on GitHub Pages, file:// or in jsdom (unless `__fretStoreTest`). Settings › Sync and storage › "Everything fretmap keeps"
+  (`stoCardHTML`, `data-sa` stoback/stosec/storest, `#stoFile`): where it's kept, **Back up everything** (`stoSave` →
+  `stoDump`: one `.fretmap` file, the key and token only when ticked) and **Restore** (`stoLoad` → `stoRestore`: replaces
+  localStorage and every STO_DBS store, then reloads). `tests/store.js` (in `npm test`, about 5 s) runs a real serve.js with
+  a temp data folder; tests/hosted.js runs serve.js with `FRETMAP_DATA=off`. Never point a test at the real data folder.
 - Sharing (Evan, 2026-12-14): `.claude/skills/setup-fretmap/SKILL.md` is the `/setup-fretmap` skill a new player runs after
   cloning (Node check, `npm start`, Claude API key in its own Console workspace with a spend limit, pasted only into the
   Settings › Tutor, never into chat or a file, a short tour). The README's "Set it up" points to it. Every feature, Guitar Pro
@@ -195,7 +217,8 @@ Exercises) and `songs`. Quiz has two kinds, Name it and Find it (`data-act=quiz`
 
 ### State and persistence
 
-Everything is kept in the browser's `localStorage`; there is no server.
+Everything is kept in the browser's `localStorage` and IndexedDB, and, when served by serve.js, mirrored to the data folder
+on this computer (see "The store on this computer" above).
 
 - `fret-iv-v1` (`const KEY`): settings, as the `saved` object. `F=saved.focus` (key, scale family, mode, position),
   `D=saved.drill` (defaults in `DRILL_DEF`), `R=saved.rhythm`, plus score, tempo, labels, `saved.layout` and

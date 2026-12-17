@@ -13,12 +13,20 @@ To run your own copy, clone the repo and, with [Claude Code](https://claude.com/
 in the folder. It walks you through it step by step: checking for Node.js, starting fretmap with `npm start`
 (http://localhost:8000/), getting a Claude API key for the tutor (its own workspace with a spend limit, pasted only
 into Settings › Tutor and never into a file or the repo), and a short tour. Without Claude Code: install Node.js 18+, run
-`npm start`, and open http://localhost:8000/. Each address keeps its own progress; move it with Settings › Sync and
-storage.
+`npm start`, and open http://localhost:8000/.
 
-On Windows, double-click **`fretmap.vbs`** to open fretmap in its own window: it starts the server hidden if it
-isn't running and opens http://localhost:8000/ as an Edge app window. For a desktop icon, right-click it ›
-Show more options › Send to › Desktop (create shortcut).
+Through its own server, fretmap keeps everything (settings, practice log, songs, sessions, tutor memory and key,
+Guitar Pro files, takes, study notes and your books' texts) as plain files in a data folder on your computer,
+`Documents/fretmap-data` (or the folder in `FRETMAP_DATA`), outside the repo; the browser keeps a copy. Back that
+folder up like any other; it also keeps the last 14 days of the settings, log and tutor memory in `backups/`. Opened
+any other way (GitHub Pages, a file:// page), each address keeps its own in the browser. Settings › Sync and storage ›
+**Back up everything** saves all of it in one file, and **Restore** puts it back at another address or computer.
+
+On Windows, **`npm run autostart`** starts the server hidden at every log-on (and now), so http://localhost:8000/ is
+always there; `npm run autostart -- off` stops that. In Chrome, ⋮ › Cast, save and share › Install page as app gives
+it its own window. Or double-click **`fretmap.vbs`**: it starts the server if it isn't running and opens
+http://localhost:8000/ as a Chrome app window. For a desktop icon, right-click it › Show more options › Send to ›
+Desktop (create shortcut).
 
 ## Settings
 

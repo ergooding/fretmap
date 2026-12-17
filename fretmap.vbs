@@ -1,5 +1,5 @@
 ' Fretmap in its own window: starts serve.js hidden (if it isn't already running), then opens
-' http://localhost:8000/ as an Edge app window titled "Fretmap". Double-click it, or make a desktop shortcut to it.
+' http://localhost:8000/ as a Chrome app window titled "Fretmap". Double-click it, or make a desktop shortcut to it.
 ' The server keeps running after the window closes; the next launch reuses it.
 Option Explicit
 Const URL = "http://localhost:8000/"
@@ -32,4 +32,4 @@ If Not Up() Then
   End If
 End If
 
-sh.Run "cmd /c start """" msedge --app=" & URL, 0, False
+sh.Run "cmd /c start """" chrome --app=" & URL, 0, False

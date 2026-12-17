@@ -22,6 +22,7 @@ css/tutor.css
 css/settings.css
 css/jam.css
 js/start.js
+js/core/store.js
 js/core/typed-chords.js
 js/core/spelling.js
 js/core/song-strums.js
