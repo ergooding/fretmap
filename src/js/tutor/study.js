@@ -168,32 +168,74 @@ async function tuPdfWork(){ // read the waiting PDFs one at a time, saving every
   }finally{ tuPdf.busy=false; if(tuPdf.ocr){ try{ await tuPdf.ocr.terminate(); }catch(e){} tuPdf.ocr=null; } }
   tuVShow(); if(saved.tuVec) setTimeout(tuSNEmbed,0); }
 function tuLibCtx(){ // the library in the context: what the tutor can look up, so it knows to (titles only, so it changes only when the library does)
-  const L=tuLib(); if(L.length<=1&&!tuPdf.have.size) return null;
-  return {about:'The player\'s reference library: their books, courses and manuals, which study_notes searches and reads. Consult it as reference before setting exercises or advising how to practice, and for theory, technique and gear details; cite source and page.',
+  const L=tuLib(), none=L.every(s=>s.builtin)&&!tuPdf.have.size;
+  return {...(none?{empty:'No books of the player\'s are in this browser yet. To add them: Settings › Tutor › Books and study notes › Add a folder… (every PDF in it and its subfolders, checked again each time fretmap starts) or Add PDFs….'}:{}),
+    ...(tuLS.ask?{waiting:'The browser wants the player\'s OK to look in their library folders for new books: the Check folders button in the tutor. The books listed here are in either way.'}:{}),
+    ...(tuLS.state?{reading:tuLS.state}:{}),
+    about:'The player\'s reference library: their books, courses and manuals, which study_notes searches and reads. Consult it as reference before setting exercises or advising how to practice, and for theory, technique and gear details; cite source and page.',
     sources:L.map(s=>{ const D=(s.pdf||[]).map(tuPdfInfo).filter(d=>d.added), np=D.reduce((n,d)=>n+(d.pages||0),0);
       return `${s.id}: ${s.title}${s.topics.length?`, notes (${s.topics.length} topics)`:''}${D.length?`, ${D.length>1?`${D.length} PDFs`:'PDF'}${np?` (${np} pages)`:''}${D.some(d=>d.searchable!==true)?', still being read: search covers what\'s read so far':''}`:''}`; })}; }
-// ---- the library folders (Evan, 2026-12-17: the books and manuals there at all times, not picked by hand each time). When fretmap
-// runs from serve.js (npm start, fretmap.vbs), /library/ lists the PDFs and notes files in the folders library.json names; at every
-// start the new or changed ones are copied in, and ones gone from the folders are dropped. What came from the folders, with each
-// file's size and time, is kept under TU_LIBSYNC (local only). Elsewhere (GitHub Pages) /library/ isn't there and Add PDFs… does it.
-const TU_LIBSYNC='fretmap-library-sync', tuLS={on:false,folders:0,files:0,state:'',err:''};
-async function tuLibSync(){
-  if(tuLS.busy) return; let L; try{ const r=await fetch('library/',{cache:'no-store'}); if(!r.ok) return; L=await r.json(); }catch(e){ return; }
-  if(!L||!Array.isArray(L.files)) return; tuLS.busy=true; tuLS.on=true; tuLS.folders=L.folders||0; tuLS.files=L.files.length; tuLS.err='';
-  try{ await tuSNLoad(); await tuPdfLoad(); if(L.files.length&&navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); // ask the browser not to clear them under storage pressure
+// ---- the library folders (Evan, 2026-12-17: the books and manuals there at all times, not picked by hand each time; point fretmap at a
+// folder and every PDF in it, subfolders too, is taken in). Two ways in, both checked at every start and when fretmap comes back into view:
+// folders picked in Settings (Add a folder…: File System Access, handles kept in IndexedDB 'fretmap-files' under 'libdirs'; works on
+// file:// too, which is how Evan opens fretmap), and, when fretmap runs from serve.js, the folders library.json names (/library/).
+// New or changed PDFs and notes files are copied in, ones gone from a folder that was read are dropped. What came from where, with each
+// file's size and time, is kept under TU_LIBSYNC (local only). Copies stay in this browser, so a folder the browser wants a new OK for
+// (a click: the tutor shows the button) keeps its books; only new files wait.
+const TU_LIBSYNC='fretmap-library-sync', tuLS={on:false,folders:0,files:0,state:'',err:'',dirs:[],ask:false,t:0};
+const tuDirCan=()=>typeof window.showDirectoryPicker==='function';
+let tuLibD=null;
+async function tuLibDirs(){ if(tuLibD) return tuLibD; try{ tuLibD=(await tuIdb('readonly',s=>s.get('libdirs')))||[]; }catch(e){ tuLibD=[]; } return tuLibD; }
+async function tuLibDirsPut(D){ tuLibD=D; try{ await tuIdb('readwrite',s=>s.put(D,'libdirs')); }catch(e){} }
+async function tuLibScan(h){ // a picked folder's PDFs and notes files, 4 levels down
+  const out=[], walk=async(d,depth)=>{ for await(const e of d.values()){
+    if(e.kind==='directory'){ if(depth<4&&!e.name.startsWith('.')) await walk(e,depth+1); continue; }
+    const ext=(e.name.match(/\.[^.]+$/)||[''])[0].toLowerCase(); if(ext!=='.pdf'&&ext!=='.json') continue;
+    let f; try{ f=await e.getFile(); }catch(_){ continue; }
+    if(ext==='.pdf'){ out.push({name:e.name,size:f.size,mtime:f.lastModified,kind:'pdf',get:async()=>f}); continue; }
+    if(f.size>4e6) continue; let o; try{ o=JSON.parse(await f.text()); }catch(_){ continue; }
+    if(o&&o.format==='fretmap-notes-1') out.push({name:e.name,size:f.size,mtime:f.lastModified,kind:'notes',get:async()=>o}); } };
+  await walk(h,0); return out; }
+async function tuLibSync(gesture){ // gesture: a click, so the browser may ask for its OK to read the folders again
+  if(tuLS.busy) return; tuLS.busy=true; tuLS.t=Date.now();
+  try{ const all=[], read=new Set(); tuLS.err='';
+    try{ const r=await fetch('library/',{cache:'no-store'}); const L=r.ok?await r.json():null;
+      if(L&&Array.isArray(L.files)){ tuLS.folders=L.folders||0; read.add('serve');
+        L.files.forEach(f=>all.push({...f,from:'serve',get:async()=>{ const r=await fetch('library/file/'+encodeURIComponent(f.name),{cache:'no-store'}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+          return f.kind==='pdf'?new File([await r.blob()],f.name,{type:'application/pdf'}):r.json(); }})); } }catch(e){} // not from serve.js (file://, GitHub Pages)
+    const D=await tuLibDirs(); tuLS.dirs=D.map(h=>h.name); tuLS.ask=false;
+    for(const h of D){ let ok='granted';
+      try{ if(h.queryPermission) ok=await h.queryPermission({mode:'read'}); if(ok!=='granted'&&gesture&&h.requestPermission) ok=await h.requestPermission({mode:'read'}); }catch(e){ ok='denied'; }
+      if(ok!=='granted'){ tuLS.ask=true; continue; }
+      try{ (await tuLibScan(h)).forEach(f=>all.push({...f,from:'dir:'+h.name})); read.add('dir:'+h.name); }catch(e){ tuLS.err=`Couldn’t read the folder ${h.name}: ${e.message||e}`; } }
+    tuLS.on=read.size>0||D.length>0; if(!read.size) return;
+    const seen=new Map(); all.forEach(f=>{ if(!seen.has(f.name)) seen.set(f.name,f); }); const L=[...seen.values()]; tuLS.files=L.length;
+    await tuSNLoad(); await tuPdfLoad(); if(L.length&&navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); // ask the browser not to clear them under storage pressure
     let meta={}; try{ meta=JSON.parse(localStorage.getItem(TU_LIBSYNC)||'{}')||{}; }catch(e){}
     const keep=()=>{ try{ localStorage.setItem(TU_LIBSYNC,JSON.stringify(meta)); }catch(e){} };
-    for(const f of L.files.slice().sort((a,b)=>(a.kind==='notes'?0:1)-(b.kind==='notes'?0:1))){ const m=meta[f.name]; // notes first, so their PDFs join them
+    for(const f of L.sort((a,b)=>(a.kind==='notes'?0:1)-(b.kind==='notes'?0:1))){ const m=meta[f.name]; // notes first, so their PDFs join them
       const there=f.kind==='pdf'?tuPdf.have.has(tuPdfKey(f.name)):tuSN.src.some(s=>s.file===f.name);
-      if(m&&m.size===f.size&&m.mtime===f.mtime&&there) continue;
+      if(m&&m.size===f.size&&m.mtime===f.mtime&&there){ if(m.from!==f.from){ m.from=f.from; keep(); } continue; }
       tuLS.state=`copying ${f.name}`; tuVShow();
-      try{ const r=await fetch('library/file/'+encodeURIComponent(f.name),{cache:'no-store'}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
-        if(f.kind==='pdf') await tuPdfAdd(new File([await r.blob()],f.name,{type:'application/pdf'})); else await tuSNAdd(await r.json(),f.name);
-        meta[f.name]={size:f.size,mtime:f.mtime,kind:f.kind}; keep(); }catch(e){ tuLS.err=`Couldn’t copy ${f.name}: ${e.message||e}`; } }
-    for(const [n,m] of Object.entries(meta)) if(!L.files.some(f=>f.name===n)){ // gone from the folders
-      if(m.kind==='pdf') await tuPdfRemove(n); else { const s=tuSN.src.find(x=>x.file===n&&!x.builtin); if(s) await tuSNRemove(s.id); }
-      delete meta[n]; keep(); }
+      try{ const x=await f.get(); if(f.kind==='pdf') await tuPdfAdd(x); else await tuSNAdd(x,f.name);
+        meta[f.name]={size:f.size,mtime:f.mtime,kind:f.kind,from:f.from}; keep(); }catch(e){ tuLS.err=`Couldn’t copy ${f.name}: ${e.message||e}`; } }
+    for(const [n,m] of Object.entries(meta)) if(read.has(m.from||'serve')&&!seen.has(n)) await tuLibDrop(meta,n); // gone from a folder that was read
+    keep();
   }finally{ tuLS.busy=false; tuLS.state=''; tuVShow(); } }
+async function tuLibDrop(meta,n){ const m=meta[n]; if(m.kind==='pdf') await tuPdfRemove(n); else { const s=tuSN.src.find(x=>x.file===n&&!x.builtin); if(s) await tuSNRemove(s.id); } delete meta[n]; }
+async function tuLibDirAdd(){ // Add a folder…
+  if(!tuDirCan()){ tuSN.msg='This browser can’t open a folder (Chrome and Edge can). Add PDFs… picks files instead.'; tuVShow(); return; }
+  let h; try{ h=await window.showDirectoryPicker({id:'fretmap-library',mode:'read'}); }catch(e){ return; } // cancelled
+  const D=[...await tuLibDirs()];
+  for(const x of D) if(x.isSameEntry&&await x.isSameEntry(h).catch(()=>false)){ tuSN.msg=`${h.name} is already one of your library folders.`; return tuLibSync(true); }
+  D.push(h); await tuLibDirsPut(D);
+  tuSN.msg=`Added the folder ${h.name}. fretmap copies in every PDF and notes file in it, subfolders too, and looks for new ones each time it starts.`; await tuLibSync(true); }
+async function tuLibDirRemove(name){ // the folder's books leave with it; the files stay where they are
+  const D=(await tuLibDirs()).filter(h=>h.name!==name); await tuLibDirsPut(D);
+  let meta={}; try{ meta=JSON.parse(localStorage.getItem(TU_LIBSYNC)||'{}')||{}; }catch(e){}
+  for(const [n,m] of Object.entries(meta)) if(m.from==='dir:'+name) await tuLibDrop(meta,n);
+  try{ localStorage.setItem(TU_LIBSYNC,JSON.stringify(meta)); }catch(e){} tuLS.dirs=D.map(h=>h.name); if(!D.length) tuLS.ask=false; tuSN.msg=`Stopped using the folder ${name}.`; tuVShow(); }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&tuLS.on&&Date.now()-tuLS.t>3e5) tuLibSync(); }); // back after a while: new books?
 async function tuStudy(x){ // study_notes: the library, one source, one notes topic, passages that match a search, or pages of a PDF
   x=x||{}; await tuSNLoad(); await tuPdfLoad(); const LIB=tuLib();
   const list=()=>LIB.map(s=>({source:s.id,title:s.title,author:s.author||undefined,kind:s.kind,topics:s.topics.length||undefined,pdf:tuPdfState(s)}));
@@ -259,9 +301,11 @@ function tuSNHTML(){ // Settings › Tutor › Study notes
     +`<li><b>${esc(TU_SN_GT.title)}</b> <span class="hint">· always here</span>${pdfs(TU_SN_GT)}</li>`;
   const vec=saved.tuVec?` ${m} of ${K.length} notes lines and book passages can be found by meaning${tuSN.busy?' (indexing…)':''}.`:' Turn on Search by meaning below to also find them by meaning.';
   const body=`<p class="hint">Your reference library: the books, courses and manuals you study. Add their PDFs and the tutor can search and read them whenever it needs to, and it consults them before it suggests exercises or how to practice. Notes files (fretmap’s notes format) are an optional quick index on top. Everything here stays only in this browser, never in Gist sync, a backup or the repo.${vec}</p>
-    ${tuLS.on?`<p class="hint">${tuLS.folders?`From your library folders (library.json): ${tuLS.files} file${tuLS.files===1?'':'s'}, checked each time fretmap starts${tuLS.state?` · ${esc(tuLS.state)}…`:''}.`:'To have your books here every time without picking them, list their folders in library.json next to serve.js: {"folders": ["C:/…/books"]}, then restart fretmap.'}</p>`:''}${tuLS.err?`<p class="tu-err" role="alert">${esc(tuLS.err)}</p>`:''}
+    <p class="hint">${tuLS.dirs.length||tuLS.folders?`Library folders, checked each time fretmap starts: ${[...tuLS.dirs.map(esc),...(tuLS.folders?[`${tuLS.folders} from library.json`]:[])].join(', ')}${tuLS.files?` (${tuLS.files} file${tuLS.files===1?'':'s'})`:''}${tuLS.state?` · ${esc(tuLS.state)}…`:''}.`:'Add a folder and every PDF and notes file in it, subfolders too, comes in now and each time fretmap starts.'}</p>
+    ${tuLS.ask?`<div class="tu-acts"><button class="btn primary" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders for new books. The books already here stay either way.">Check library folders for new books</button></div>`:''}${tuLS.err?`<p class="tu-err" role="alert">${esc(tuLS.err)}</p>`:''}
     <ul class="tu-lib">${rows}</ul>${tuSN.msg?`<p class="hint" role="status">${esc(tuSN.msg)}</p>`:''}${tuSN.err?`<p class="tu-err" role="alert">${esc(tuSN.err)}</p>`:''}
-    <div class="tu-acts"><button class="btn" data-tu="snpdf" data-tip="Pick book, course or manual PDFs on this computer (the GT-1000 manuals too). fretmap keeps a copy in this browser and reads it once, scanned pages too, so the tutor can search and open it.">Add PDFs…</button>
+    <div class="tu-acts"><button class="btn" data-tu="libdir" data-tip="Pick a folder of books, courses or manuals (C:\\Users\\…\\Documents\\guitar, say). fretmap copies in every PDF and notes file in it and its subfolders, and looks for new ones each time it starts.">Add a folder…</button>${tuLS.dirs.map(n=>`<button class="btn sm" data-tu="libdirrm" data-s="${esc(n)}" data-tip="Stop using this folder: its books leave fretmap. The files stay where they are.">Stop using ${esc(n)}</button>`).join('')}
+      <button class="btn" data-tu="snpdf" data-tip="Pick book, course or manual PDFs on this computer (the GT-1000 manuals too). fretmap keeps a copy in this browser and reads it once, scanned pages too, so the tutor can search and open it.">Add PDFs…</button>
       <button class="btn" data-tu="snadd" data-tip="Pick one or more notes files (.json) on this computer. A file with the same source id replaces the old one.">Add notes files…</button></div>`;
   return fold('tusn',`Books and study notes <span class="hint">· ${S.length?`${S.length} source${S.length===1?'':'s'}`:'none added'}</span>`,body);
 }

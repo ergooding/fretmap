@@ -124,6 +124,7 @@ function tuRender(){
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+    ${tuLS.ask?`<div class="tu-back" role="status"><span>New books in your library folders wait for your OK.</span><button class="btn" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders. The books already here stay either way.">Check folders</button></div>`:''}
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.sedit?`<div class="tu-back" role="status"><span>${T.sedit.rid?`Session “${esc(T.sedit.name)}”`:'Drill'} changed by the tutor: ${esc(T.sedit.say.join('; '))}</span><button class="btn" data-tu="sundo" data-tip="Put ${T.sedit.rid?'the session':'Drill’s setup'} back as it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
@@ -154,6 +155,9 @@ const tuClick=e=>{
     case 'snadd': tuSNPick(); return;
     case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
     case 'snpdf': tuPdfPick(); return;
+    case 'libdir': tuLibDirAdd(); return;
+    case 'libdirrm': tuLibDirRemove(b.dataset.s); return;
+    case 'libask': tuLibSync(true); return;
     case 'snpdfrm':{const s=tuLib().find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;

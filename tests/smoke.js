@@ -638,6 +638,21 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     LIB=[{...LIB[0],mtime:2},LIB[1]]; got=[]; await X.tuLibSync(); ok(got.includes('library/file/Shelf%20Book.pdf')&&!got.includes('library/file/shelf.json'),'folders: a changed file is copied again',got.join());
     LIB=[]; await X.tuLibSync(); ok(!X.tuPdf.have.size&&!X.tuSN.src.some(s=>s.id==='shelf')&&(w.localStorage.getItem(X.TU_LIBSYNC)||'{}')==='{}','folders: files gone from the folders are dropped');
     w.fetch=async()=>({ok:false,status:404}); X.tuLS.on=false; await X.tuLibSync(); ok(!X.tuLS.on,'folders: without serve.js nothing happens');
+    // folders picked in Settings (File System Access): every PDF and notes file, subfolders too; a folder waiting for an OK keeps its books
+    w.fetch=async()=>({ok:false,status:404});
+    const fileH=(name,body,t)=>({kind:'file',name,getFile:async()=>Object.defineProperty({name,size:body.length,lastModified:t||1},'text',{value:async()=>body,enumerable:false})}); // plain data, so the test IndexedDB keeps it
+    const dirH=(name,kids,perm)=>({kind:'directory',name,perm:perm||'granted',queryPermission:async function(){return this.perm;},requestPermission:async function(){this.perm='granted'; return 'granted';},values:async function*(){ for(const k of kids) yield k; }});
+    const sub=dirH('manuals',[fileH('Deep Manual.pdf','%PDF deep'),fileH('readme.txt','x')]);
+    const top=dirH('guitar',[fileH('Top Book.pdf','%PDF top'),fileH('other.json','{"a":1}'),fileH('n.json',JSON.stringify({format:'fretmap-notes-1',source:{id:'dirnotes',title:'Dir Notes'},topics:[{id:'t',title:'T',lines:['x']}]})),sub]);
+    w.__fretPdf=async blob=>({pages:2,text:async n=>`Page ${n}. `+'Alternate picking, strict down-up motion. '.repeat(3),image:async n=>`JPEG${n}`});
+    w.localStorage.removeItem(X.TU_LIBSYNC); await X.tuLibDirsPut([top]); await X.tuLibSync(); await idle();
+    r=await run({}); const nm=r.sources.map(s=>s.source);
+    ok(nm.includes('pdf-top-book')&&nm.includes('pdf-deep-manual')&&nm.includes('dirnotes')&&X.tuLS.files===3&&!X.tuLS.ask,'folders: a picked folder brings in its PDFs, its subfolders\' and its notes files',nm.join());
+    top.perm='prompt'; await X.tuLibSync(); r=await run({});
+    ok(X.tuLS.ask&&r.sources.some(s=>s.source==='pdf-top-book')&&/Check folders/.test(X.tuLibCtx().waiting||''),'folders: a folder waiting for an OK keeps its books, and the tutor is told');
+    await X.tuLibSync(true); ok(!X.tuLS.ask,'folders: a click gives the OK');
+    await X.tuLibDirRemove('guitar'); r=await run({}); ok(!r.sources.some(s=>/top-book|deep-manual|dirnotes/.test(s.source)),'folders: stopping a folder takes its books out',r.sources.map(s=>s.source).join());
+    ok(/Add a folder/.test(X.tuLibCtx().empty||''),'folders: with no books, the tutor knows how they get added');
     w.File=PF; delete w.fetch; delete w.__fretPdf;
     ok(!errs.length,'notes errors',errs.join(' | ')); w.close();
   }
