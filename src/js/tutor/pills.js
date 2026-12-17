@@ -154,7 +154,7 @@ const tuClick=e=>{
     case 'snadd': tuSNPick(); return;
     case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
     case 'snpdf': tuPdfPick(); return;
-    case 'snpdfrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
+    case 'snpdfrm':{const s=tuLib().find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;

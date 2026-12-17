@@ -572,7 +572,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   }
   // study notes (Evan, 2026-12-17): his books and courses as notes files kept in this browser, read through study_notes
   { const {dom,errs}=mk(true), w=dom.window; await wait(40); const X=w.__fretDebug, run=input=>X.tuRunTool({name:'study_notes',input});
-    ok(X.TU_TOOLS_MORE.some(t=>t.name==='study_notes')&&/call study_notes/.test(X.tuSystem()),'notes: the tutor is given study_notes and told when to use it');
+    ok(X.TU_TOOLS_MORE.some(t=>t.name==='study_notes')&&/with study_notes/.test(X.tuSystem()),'notes: the tutor is given study_notes and told when to use it');
     let r=await run({search:'alternate picking'}); ok((r.lines||[]).every(l=>/^\[gt1000\//.test(l))&&/hasn't added/.test(r.note),'notes: none added says so (only the built-in GT-1000 reference)',JSON.stringify(r).slice(0,300));
     r=await run({search:'noise suppressor threshold'}); ok(r.found>0&&r.lines.some(l=>/^\[gt1000\/gt1000/.test(l)),'notes: the GT-1000 reference is a built-in source',JSON.stringify(r).slice(0,300));
     const file={format:'fretmap-notes-1',source:{id:'test-book',title:'Test Book',author:'A. Writer',kind:'book',pdf:{file:'test-book.pdf',offset:2}},topics:[
@@ -597,16 +597,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     // the books themselves: a page of the player's own PDF, read through a fake pdf.js (page n's text, or none on a 'scanned' page 7)
     w.__fretPdf=async blob=>({pages:40,text:async n=>n===7?'':`Page ${n} of ${blob.name}. `+'Alternate picking exercise, down-up, with a metronome. '.repeat(3),image:async n=>`JPEG${n}`});
     r=await run({source:'test-book',page:'26'}); ok(r.opened===false&&/hasn't added test-book\.pdf/.test(r.note),'pdf: not added yet says so',JSON.stringify(r));
-    let e=''; try{ await X.tuPdfAdd({name:'other.pdf',size:9}); }catch(x){ e=x.message; } ok(/no notes name/.test(e),'pdf: a PDF no notes name is refused');
-    await X.tuPdfAdd({name:'Test-Book.PDF',size:1234}); r=await run({});
+    w.__fretOcr=async jpeg=>`Read from the scanned ${jpeg}: sweep picking arpeggios, one smooth motion.\n|--5--7--|--x--|`;
+    const idle=async()=>{ for(let k=0;k<200&&(X.tuPdf.busy||X.tuPdf.queue.length);k++) await wait(10); };
+    await X.tuPdfAdd({name:'Test-Book.PDF',size:1234}); await idle(); r=await run({});
     ok(r.sources[0].pdf[0].added===true,'pdf: added, matched by name whatever the case');
     r=await run({source:'test-book',page:'26'}); ok(r.pages.length===1&&r.pages[0].pdf_page===28&&/^Page 28 of Test-Book\.PDF/.test(r.pages[0].text)&&!r._images&&/own words/.test(r.about),'pdf: printed page 26 is PDF page 28, as text',JSON.stringify(r));
     r=await run({source:'test-book',page:'5'}); ok(!r.pages[0].text&&r._images&&r._images[0].data==='JPEG7'&&/picture/.test(r.pages[0].image),'pdf: a page with no text comes as a picture',JSON.stringify(r));
     r=await run({source:'test-book',page:'26-27',as:'image'}); ok(r.pages.length===2&&r._images.length===2&&r.pages[0].text,'pdf: as image adds pictures of the pages');
-    ok(/At most 3/.test((await run({source:'test-book',page:'20-24'})).error||'')&&/printed page/.test((await run({source:'test-book',page:'p.5'})).error||'')&&/not in the PDF/.test((await run({source:'test-book',page:'39'})).pages[0].error||''),'pdf: too many pages, a bad page and one past the end say so');
+    ok(/At most 3/.test((await run({source:'test-book',page:'20-24'})).error||'')&&/page number/.test((await run({source:'test-book',page:'p.5'})).error||'')&&/not in the PDF/.test((await run({source:'test-book',page:'39'})).pages[0].error||''),'pdf: too many pages, a bad page and one past the end say so');
     r=await run({source:'gt1000',page:'12'}); ok(/5 PDFs; say which/.test(r.error||'')&&r.docs.some(d=>d.doc==='PG'),'pdf: the GT-1000 has several manuals, so doc picks one',JSON.stringify(r));
     r=await run({source:'gt1000',doc:'PG',page:'12'}); ok(r.opened===false&&/GT-1000_parameter_eng13_W\.pdf/.test(r.note),'pdf: a manual not added says so');
-    await X.tuSNRemove('test-book'); ok(!X.tuPdf.have.size,'pdf: removing the notes removes the PDF only they name'); delete w.__fretPdf;
+    // a book with no notes: any PDF is a source of its own, read once (scanned pages by OCR) and searched with the notes
+    await idle(); ok(X.tuPdf.have.get('test-book.pdf').pages.length===40&&X.tuPdf.have.get('test-book.pdf').ocr===1,'library: a PDF is read into page texts, the scanned page by OCR');
+    await X.tuPdfAdd({name:'Other_Book.pdf',size:9}); await idle(); r=await run({});
+    const ob=r.sources.find(s=>s.source==='pdf-other-book'); ok(ob&&ob.title==='Other Book'&&ob.kind==='pdf'&&ob.pdf[0].pages===40&&ob.pdf[0].searchable===true,'library: a PDF no notes name is a book of its own',JSON.stringify(r.sources));
+    r=await run({search:'sweep picking arpeggios'}); ok(r.found>0&&r.lines.some(l=>/^\[pdf-other-book p\.7\] \(Other Book\) Read from the scanned JPEG7: sweep picking/.test(l))&&r.lines.some(l=>/^\[test-book p\.5\]/.test(l))&&!r.lines.some(l=>/--x--/.test(l)),'library: a search finds book passages by page (printed page for books with notes), OCR noise dropped',JSON.stringify(r.lines));
+    r=await run({source:'pdf-other-book'}); ok(/no notes/.test(r.note)&&!r.topics,'library: a book without notes says how to read it');
+    r=await run({source:'pdf-other-book',page:'7'}); ok(r.pages[0].pdf_page===7&&r._images[0].data==='JPEG7','library: its pages are the PDF\'s own');
+    const lc=X.tuLibCtx(); ok(lc&&lc.sources.some(t=>/^pdf-other-book: Other Book, PDF \(40 pages\)/.test(t))&&lc.sources.some(t=>/^test-book: Test Book, notes \(2 topics\), PDF/.test(t))&&/before setting exercises/.test(lc.about)&&X.tuContext().library,'library: the context lists what the tutor can read',JSON.stringify(lc));
+    w.__fretEmbed=async ts=>ts.map(t=>/sweep/i.test(t)?[0,0,0,1]:[0,0,1,0]); X.saved.tuVec=true; await X.tuSNEmbed(); const pk=[...X.tuSN.vec.keys()].filter(k=>k.startsWith('pdf:other_book.pdf#'));
+    ok(pk.length===X.tuPdfChunks('other_book.pdf').length&&pk.length>=40,'library: every passage gets a vector',pk.length);
+    r=await run({search:'economy motion across strings'}); ok(r.by==='words and meaning','library: meaning search over passages');
+    const {dom:dom3}=mk(true), X3=dom3.window.__fretDebug; await wait(40); await X3.tuSNLoad(); await X3.tuPdfLoad();
+    ok(X3.tuPdf.have.get('other_book.pdf').pages.length===40&&[...X3.tuSN.vec.keys()].filter(k=>k.startsWith('pdf:other_book.pdf#')).length===pk.length&&!X3.tuPdf.queue.length,'library: page texts and vectors kept across a reload, nothing read again');
+    dom3.window.close(); delete w.__fretEmbed; await X.tuSNVecClear(); delete X.saved.tuVec;
+    await X.tuSNRemove('test-book'); ok(X.tuPdf.have.has('test-book.pdf')&&(await run({})).sources.some(s=>s.source==='pdf-test-book'),'library: removing notes keeps their PDF, as a book of its own');
+    for(const k of [...X.tuPdf.have.keys()]) await X.tuPdfRemove(k); ok(!X.tuPdf.have.size,'library: PDFs removed'); delete w.__fretPdf; delete w.__fretOcr;
     ok(!errs.length,'notes errors',errs.join(' | ')); w.close();
   }
   // the tutor sets the tempo (Evan, 2026-12-16): Drill's bpm and ramp, a file's or tab's speed, checked, shown with Undo

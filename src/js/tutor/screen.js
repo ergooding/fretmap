@@ -134,6 +134,7 @@ function tuContext0(){
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
   const H=tuHist().filter(h=>h.t0<st.tu.t0||h.k==='prop').slice(-12); if(H.length) c.history=H.map(tuHLine);
   const NH=tuNotesHere(); if(NH) c.notesAboutWhatIsOpen=NH;
+  const LB=tuLibCtx(); if(LB) c.library=LB;
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
   return c;
 }

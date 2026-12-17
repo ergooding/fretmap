@@ -773,6 +773,15 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   their size. Tests use `window.__fretPdf`. The GT-1000 reference is the built-in source `gt1000` (`TU_SN_GT`, from `TU_GEAR`, with
   its five manuals' file names; gear_info still reads TU_GEAR directly), so it's searched by meaning (vectors kept under its id with
   a hash of its lines) and its manual pages open the same way. TU_PROMPT_V 29. smoke.js "pdf:".
+  The library (Evan, 2026-12-17: the books must be usable "at all times regardless of any notes ... as reference material"): any PDF
+  can be added; one no notes name is a source of its own (`tuLib`: `pdf-<file name>`, pages are the PDF's own numbers). Each PDF is
+  read once in the background (`tuPdfQueue`/`tuPdfWork`, saved every 10 pages and resumed after a reload) into page texts: pdf.js text,
+  or Tesseract OCR (`TU_OCRLIB`, jsDelivr) for pages with no text, keeping lines Tesseract is 60%+ sure of that are mostly letters
+  (`tuOcrClean`; notation and tab are noise). Texts are cut into ~700-character passages (`tuPdfChunks`) that study_notes searches with
+  the notes: words weighted by rarity, repeats and phrase, contents pages down-weighted, built-in source a little below the player's,
+  plus meaning (vectors in the PDF's record, with a hash of its passages). `tuLibCtx` puts the library's titles in the context
+  (`library`) so the tutor always knows what it can read; the prompt's library line has it consult them first. TU_PROMPT_V 31.
+  smoke.js "library:".
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written

@@ -1343,7 +1343,7 @@ html:not(.wide) .tu-grip{display:none}
 .tu-set .hint a{color:inherit}
 .tu-warn{border-left:3px solid var(--bad);padding:6px 10px;background:var(--bg);margin:0;font-size:.78rem}
 .gploop{display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:4px}
-.tu-hist{margin:6px 0;padding-left:18px;font-size:.92em;max-height:260px;overflow:auto}.tu-hist li{margin:0 0 6px}
+.tu-hist,.tu-lib{margin:6px 0;padding-left:18px;font-size:.92em;max-height:260px;overflow:auto}.tu-hist li,.tu-lib li{margin:0 0 6px}
 
 .tu-shape{margin:2px 0 10px;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 4px;background:var(--surface)}
 .tu-grp{margin:10px 0 2px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -10537,6 +10537,7 @@ function tuContext0(){
   // what this conversation already holds (the player's messages) stays out, so the context changes only when practice does
   const H=tuHist().filter(h=>h.t0<st.tu.t0||h.k==='prop').slice(-12); if(H.length) c.history=H.map(tuHLine);
   const NH=tuNotesHere(); if(NH) c.notesAboutWhatIsOpen=NH;
+  const LB=tuLibCtx(); if(LB) c.library=LB;
   c.progress=[...EXS.filter(E=>['box','tech','tones','prog'].includes(E.id)).map(E=>{const p=exProgress(E,fillSet(E.id)); return `${E.name}: ${p.n} of ${p.m} clean`;})];
   return c;
 }
@@ -10794,7 +10795,7 @@ How to write:
   - When this exchange taught you something about the player's playing worth remembering next time, add a line on its own: "Note: <under 20 words: what, where, how it stands>", for example "Note: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre". Plain facts about them, not advice. fretmap keeps it on this computer with the song, bars and drill open now, and shows it to them. At most one, and none for small talk.
 - Technique advice in plain words is welcome (fingers, picking, muting, timing).
 - Gear and tone (effects, amps, pedals, signal chains, the Boss GT-1000): call gear_info first. Name GT-1000 blocks, parameters, ranges, menu paths and preset names only as gear_info gives them (it is condensed from Boss's manuals), or as the manual's own page shows them (study_notes, source gt1000, with page); if neither covers something, say so rather than guess. gear_info's signal-chain topic is common practice, not rules. What the player plays through, if they've said, is in About the player.
-- The player's own books and courses come first: before you propose, write or change an exercise, a practice routine or plan, or advice on how to approach learning something, call study_notes (search, or a topic) and build on how their sources teach it, citing source and page or lesson. When the notes aren't enough to set an exercise exactly or settle a detail, and the source's PDF is added, open the page (study_notes with source and page; as image for notation, tab or diagrams) and explain it in your own words rather than quoting. Do the same when a question touches what they study (technique, theory, a book, course or author they name). The notes are fretmap's summaries, not the books: don't quote them as the author's words. If nothing is added or nothing matches, say so in a line and answer from general knowledge.
+- The player's reference library comes first (their books, courses and manuals; context.library lists what's loaded): before you propose, write or change an exercise, a practice routine or plan, or advice on how to approach learning something, search it with study_notes and build on how their sources teach it, citing source and page or lesson. Do the same when a question touches what they study (technique, theory, gear, a book, course or author they name). When a passage or note isn't enough to set an exercise exactly or settle a detail, open the page (study_notes with source and page; as image for notation, tab or diagrams). Explain in your own words and quote no more than a short phrase; notes are fretmap's summaries, not the author's words. If the library is empty or nothing matches, say so in a line and answer from general knowledge.
 
 Questions about why and how (the theory behind a song, why a chord works, how a progression holds together):
 - These ask for understanding, not practice. Answer the question; don't build or propose a session (fretmap won't show one for a question like that). If practice would help afterwards, end with an Offer line, which the player can take or leave.
@@ -11296,9 +11297,9 @@ async function tuSNAdd(o,file){ // one parsed file in: replaces a source with th
   try{ await tuSNDb('readwrite',st0=>st0.put({id:s.id,file:o,added:s.added,name:file||''})); }catch(e){ tuSN.err='This browser wouldn’t keep the notes; they’re here until the page closes.'; }
   setTimeout(tuSNEmbed,0); return s;
 }
-async function tuSNRemove(id){ await tuSNLoad(); if(id===TU_SN_GT.id) return; const gone=(tuSN.src.find(x=>x.id===id)||{}).pdf||[]; tuSN.src=tuSN.src.filter(x=>x.id!==id); [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(id+'/')) tuSN.vec.delete(k); });
+async function tuSNRemove(id){ await tuSNLoad(); if(id===TU_SN_GT.id) return; tuSN.src=tuSN.src.filter(x=>x.id!==id); [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(id+'/')) tuSN.vec.delete(k); });
   try{ await tuSNDb('readwrite',s=>s.delete(id)); }catch(e){}
-  for(const d of gone) if(!tuSN.src.some(x=>(x.pdf||[]).some(e=>tuPdfKey(e.file)===tuPdfKey(d.file)))) await tuPdfRemove(d.file); }
+} // its PDFs stay, as books of their own
 function tuSNPick(){ // Add notes files…: one or more JSON files from this computer
   const inp=document.createElement('input'); inp.type='file'; inp.multiple=true; inp.accept='.json,application/json';
   inp.onchange=async()=>{ const done=[], bad=[];
@@ -11306,68 +11307,74 @@ function tuSNPick(){ // Add notes files…: one or more JSON files from this com
     tuSN.msg=[done.length?`Added ${done.join(', ')}.`:'',bad.length?`Not added: ${bad.join('; ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
   inp.click();
 }
-async function tuSNEmbed(){ // with search by meaning on, every line without a vector gets one, a file at a time
-  if(!saved.tuVec||tuSN.busy) return; tuSN.busy=true; await tuSNLoad();
+async function tuSNEmbed(){ // with search by meaning on, every notes line and every PDF passage without a vector gets one, a source at a time
+  if(!saved.tuVec||tuSN.busy) return; tuSN.busy=true; await tuSNLoad(); await tuPdfLoad();
+  const run=async(L,text)=>{ const f=await tuVEmbedFn(); tuSN.err='';
+    for(let i=0;i<L.length&&saved.tuVec;i+=16){ const part=L.slice(i,i+16).filter(x=>!tuSN.vec.has(x.k)); if(!part.length) continue;
+      const vs=await f(part.map(text)); part.forEach((x,j)=>{ if(vs[j]) tuSN.vec.set(x.k,Array.from(vs[j])); }); tuVShow(); } };
   try{ for(const s of tuSN.src.slice()){ const L=tuSNLines(s); if(!saved.tuVec) break; if(L.every(x=>tuSN.vec.has(x.k))) continue;
-      const f=await tuVEmbedFn(); tuSN.err='';
-      for(let i=0;i<L.length&&saved.tuVec;i+=16){ const part=L.slice(i,i+16).filter(x=>!tuSN.vec.has(x.k)); if(!part.length) continue;
-        const vs=await f(part.map(x=>tuSNVecText(x.t,x.l))); part.forEach((x,j)=>{ if(vs[j]) tuSN.vec.set(x.k,Array.from(vs[j])); }); tuVShow(); }
+      await run(L,x=>tuSNVecText(x.t,x.l));
       if(L.every(x=>tuSN.vec.has(x.k))) try{ const r=await tuSNDb('readonly',st0=>st0.get(s.id));
         const r1=r||(s.builtin?{id:s.id}:null); if(r1){ r1.vec={m:TU_VMODEL,h:tuSNHashOf(s),v:L.map(x=>tuSN.vec.get(x.k))}; await tuSNDb('readwrite',st0=>st0.put(r1)); } }catch(e){} }
-  }catch(e){ tuSN.err=`Couldn’t load the model: ${e.message||e}. Study notes still match words.`; }
+    for(const [key,P] of [...tuPdf.have]){ if(!saved.tuVec) break; const L=tuPdfChunks(key); if(!L.length||L.every(x=>tuSN.vec.has(x.k))) continue;
+      await run(L,x=>`${P.title}, page ${x.pi}: ${x.text}`);
+      if(L.every(x=>tuSN.vec.has(x.k))) await tuPdfPut(key,r=>{ r.vec={m:TU_VMODEL,h:tuHash(L.map(x=>x.text).join('\n')),v:L.map(x=>tuSN.vec.get(x.k))}; }); }
+  }catch(e){ tuSN.err=`Couldn’t load the model: ${e.message||e}. The library still matches words.`; }
   tuSN.busy=false; tuVShow();
 }
-async function tuSNVecClear(){ tuSN.vec.clear(); try{ const all=await tuSNDb('readonly',s=>s.getAll()); if(all&&all.length) await tuSNDb('readwrite',s=>{all.forEach(r=>{delete r.vec; s.put(r);});}); }catch(e){} }
-async function tuStudy(x){ // study_notes: the list of sources, one source's topics, one whole topic, or the lines that match a search
-  x=x||{}; await tuSNLoad();
-  const list=()=>tuSN.src.map(s=>({source:s.id,title:s.title,author:s.author||undefined,kind:s.kind,topics:s.topics.length,pdf:tuPdfState(s)}));
-  const SRC='Notes fretmap keeps for the player, written in their own words from the books and courses they study (not the books themselves): build on how their sources teach it and cite source and page or lesson; don\'t quote them as the author\'s words. Where a note\'s theory disagrees with check_theory, fretmap\'s check wins. (Source gt1000 is different: fretmap\'s built-in reference condensed from Boss\'s GT-1000 manuals.)';
-  const mine=tuSN.src.filter(s=>!s.builtin), none='The player hasn\'t added study notes from their books (Settings › Tutor › Study notes); only fretmap\'s built-in GT-1000 reference is here. Answer from general knowledge and don\'t claim it comes from their books.';
-  const byId=id=>tuSN.src.find(s=>s.id===String(id||'').toLowerCase());
-  if(x.page!=null&&String(x.page).trim()) return tuStudyPage(x,byId(x.source));
-  if(x.topic){ const id=String(x.topic).toLowerCase(), hit=tuSN.src.flatMap(s=>s.topics.map(t=>({s,t}))).find(o=>o.t.id===id);
-    if(!hit) return {error:`No study-notes topic ${String(x.topic).slice(0,80)}.`,sources:list()};
-    return {source:hit.s.id,book:hit.s.title,author:hit.s.author||undefined,topic:hit.t.id,title:hit.t.title,about:hit.s.builtin?hit.s.about:SRC,text:hit.t.lines.join('\n')}; }
-  const only=x.source?byId(x.source):null; if(x.source&&!only) return {error:`No study notes called ${String(x.source).slice(0,80)}.`,sources:list()};
-  const words=[...new Set(String(x.search||'').toLowerCase().match(/[a-z0-9#♭♯]+/g)||[])].filter(w=>w.length>1&&!TU_STOP.has(w));
-  if(only&&!words.length) return {source:only.id,title:only.title,author:only.author||undefined,kind:only.kind,about:only.about||undefined,pdf:tuPdfState(only),topics:only.topics.map(t=>({topic:t.id,title:t.title,lines:t.lines.length}))};
-  if(!words.length) return {sources:list(),about:'Search with words or a question, give a source for its topics, or a topic for all of it.',note:mine.length?undefined:none};
-  let qv=null; if(saved.tuVec&&tuSN.vec.size){ try{ const f=await tuVEmbedFn(); qv=(await f([String(x.search)]))[0]||null; }catch(e){} }
-  const toks=s=>new Set(s.toLowerCase().match(/[a-z0-9#♭♯]+/g)||[]);
-  const has=(T,w)=>T.has(w)||(w.length>3&&[...T].some(k=>k.startsWith(w)||(k.length>3&&w.startsWith(k))));
-  const hits=[]; (only?[only]:tuSN.src).forEach(s=>s.topics.forEach(t=>{ const head=toks(t.title+' '+t.tags);
-    t.lines.forEach((l,i)=>{ const T=toks(l), n=words.filter(w=>has(T,w)).length, hn=words.filter(w=>has(head,w)).length, v=qv&&tuSN.vec.get(`${t.id}#${i}`);
-      const cos=v?v.reduce((a,b,j)=>a+b*qv[j],0):0, sem=cos>=TU_VMIN?cos:0; if(!n&&!sem) return; // words: matched share of the query, a little for the topic's title and tags
-      hits.push({s,t,i,l,sc:(n+hn*0.25)/words.length+sem*1.5}); }); }));
-  if(!hits.length) return {found:0,sources:list(),note:mine.length?`Nothing in the study notes matches "${String(x.search).slice(0,80)}". Say it isn't in their notes rather than guess, or look at a source's topics.`:none};
-  hits.sort((a,b)=>b.sc-a.sc); const top=hits.slice(0,12), ids=[...new Set(top.map(h=>h.t.id))];
-  return {found:hits.length,about:SRC,by:qv?'words and meaning':'words',lines:top.map(h=>`[${h.t.id}] (${h.s.title}) ${h.l}`),
-    note:mine.length?undefined:none,more:hits.length>top.length?`${hits.length-top.length} more lines match; ask for a whole topic (${ids.slice(0,6).join(', ')}) for all of it.`:undefined};
-}
-// ---- the books themselves: a source's PDFs (source.pdf: {file, offset} or a list of {doc, title, file, offset}; offset = the PDF's page
-// number minus the printed one). The player adds the files under Study notes; fretmap keeps a copy in IndexedDB 'fretmap-tutor-pdfs'
-// (this browser only, never synced, backed up or committed), and study_notes {source, doc, page} opens printed pages with pdf.js
-// (jsDelivr, fetched once): the page's text, or a picture of it when it has no text (a scan) or the tutor asks for one (notation, tab
-// and diagrams don't survive as text). Pictures go back to Claude as image blocks in the tool result (dev-log.js).
-const TU_PDFLIB='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/', TU_PDF_MAXP=3, TU_PDF_TXT=6000, TU_PDF_PX=1568;
-const tuPdf={have:new Map(),docs:new Map(),lib:null,loaded:null};
+async function tuSNVecClear(){ tuSN.vec.clear();
+  try{ const all=await tuSNDb('readonly',s=>s.getAll()); if(all&&all.length) await tuSNDb('readwrite',s=>{all.forEach(r=>{delete r.vec; s.put(r);});}); }catch(e){}
+  for(const key of [...tuPdf.have.keys()]) await tuPdfPut(key,r=>{ delete r.vec; }); }
+
+// ---- the books themselves (Evan, 2026-12-17: "accessible to the tutor at all times regardless of any notes ... as reference
+// material"). Any PDF the player adds under Study notes is kept in IndexedDB 'fretmap-tutor-pdfs' (this browser only, never synced,
+// backed up or committed) and read once into page texts: pdf.js (jsDelivr) for its text, Tesseract OCR (jsDelivr) for pages that are
+// pictures (scanned books). The texts, cut into passages, are searched by words and, with search by meaning on, by meaning, next to
+// the notes. A PDF that notes name (source.pdf: {file, offset} or a list of {doc, title, file, offset}; offset = PDF page minus
+// printed page) belongs to that source, the GT-1000 manuals to the built-in gt1000; any other is a source of its own (pdf-…, its
+// pages the PDF's own numbers). study_notes {source, doc, page, as} opens pages: the text, or a picture (JPEG) for scans or when as is
+// "image" (notation, tab and diagrams don't survive as text), sent back as image blocks in the tool_result (dev-log.js).
+const TU_PDFLIB='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/', TU_OCRLIB='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.esm.min.js';
+const TU_PDF_MAXP=3, TU_PDF_TXT=6000, TU_PDF_PX=1568, TU_PDF_CH=700;
+const tuPdf={have:new Map(),docs:new Map(),lib:null,ocr:null,loaded:null,queue:[],busy:false};
 function tuPdfDb(mode,f){return idbDo('fretmap-tutor-pdfs','p','key',mode,f);}
 const tuPdfKey=n=>String(n||'').trim().replace(/^.*[\\/]/,'').toLowerCase();
+const tuPdfTitle=n=>String(n).replace(/^.*[\\/]/,'').replace(/\.pdf$/i,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
+async function tuPdfPut(key,f){ try{ const r=await tuPdfDb('readonly',s=>s.get(key)); if(!r) return; f(r); await tuPdfDb('readwrite',s=>s.put(r)); }catch(e){} }
 async function tuPdfLoad(){ if(tuPdf.loaded) return tuPdf.loaded;
-  tuPdf.loaded=(async()=>{ try{ const all=await tuPdfDb('readonly',s=>s.getAll()); (all||[]).forEach(r=>tuPdf.have.set(r.key,{file:r.file,size:r.size})); }catch(e){} })();
+  tuPdf.loaded=(async()=>{ try{ const all=await tuPdfDb('readonly',s=>s.getAll());
+    (all||[]).forEach(r=>{ const P={file:r.file,size:r.size,title:r.title||tuPdfTitle(r.file),pages:r.pages||null,ocr:r.ocr||0,state:'',chunks:null}; tuPdf.have.set(r.key,P);
+      const L=tuPdfChunks(r.key); if(r.vec&&r.vec.m===TU_VMODEL&&r.vec.v&&r.vec.h===tuHash(L.map(x=>x.text).join('\n'))) L.forEach((x,i)=>{ if(r.vec.v[i]) tuSN.vec.set(x.k,r.vec.v[i]); });
+      if(!P.pages||P.pages.some(t=>t==null)) tuPdfQueue(r.key); }); }catch(e){} })();
   return tuPdf.loaded; }
-const tuPdfState=s=>(s.pdf||[]).length?(s.pdf).map(d=>({doc:d.doc||undefined,title:d.title||undefined,file:d.file,added:tuPdf.have.has(tuPdfKey(d.file))})):undefined;
-async function tuPdfAdd(f){ // one PDF in, if some source's notes name it
-  await tuSNLoad(); await tuPdfLoad(); const key=tuPdfKey(f.name);
-  const who=tuSN.src.filter(s=>(s.pdf||[]).some(d=>tuPdfKey(d.file)===key)); if(!who.length) throw new Error('no notes name this file');
-  await tuPdfDb('readwrite',s=>s.put({key,file:f.name,size:f.size,added:Date.now(),blob:f})); tuPdf.have.set(key,{file:f.name,size:f.size}); tuPdf.docs.delete(key); return who; }
-async function tuPdfRemove(file){ const key=tuPdfKey(file); tuPdf.have.delete(key); tuPdf.docs.delete(key); try{ await tuPdfDb('readwrite',s=>s.delete(key)); }catch(e){} }
-function tuPdfPick(){ // Add PDFs…: the books' (or manuals') PDFs the notes name
+function tuPdfChunks(key){ // a PDF's text as passages of about 700 characters, each with its PDF page
+  const P=tuPdf.have.get(key); if(!P||!P.pages) return []; if(P.chunks) return P.chunks;
+  const out=[]; P.pages.forEach((t,i)=>{ if(!t) return; let j=0, cur='';
+    const push=c=>{ c=c.trim(); if(c.replace(/\s/g,'').length>=20) out.push({k:`pdf:${key}#${i+1}.${j++}`,key,pi:i+1,text:c}); };
+    for(const w of t.split(/\s+/)){ cur+=(cur?' ':'')+w; if(cur.length>=TU_PDF_CH){ push(cur); cur=''; } } push(cur); });
+  if(!P.pages.some(t=>t==null)) P.chunks=out; return out; }
+function tuLib(){ // every source the tutor can read: notes (the built-in GT-1000 one too) and PDFs no notes name
+  const named=new Set(tuSN.src.flatMap(s=>(s.pdf||[]).map(d=>tuPdfKey(d.file))));
+  const loose=[...tuPdf.have].filter(([k])=>!named.has(k)).map(([k,P])=>({id:'pdf-'+k.replace(/\.pdf$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50),
+    title:P.title,author:'',kind:'pdf',pdfOnly:true,topics:[],pdf:[{doc:'',title:'',file:P.file,offset:0}]}));
+  return [...tuSN.src.filter(s=>!s.builtin),...loose,...tuSN.src.filter(s=>s.builtin)]; }
+const tuPdfInfo=d=>{ const P=tuPdf.have.get(tuPdfKey(d.file)); if(!P) return {doc:d.doc||undefined,file:d.file,added:false};
+  const done=P.pages&&P.pages.filter(t=>t!=null).length;
+  return {doc:d.doc||undefined,title:d.title||undefined,file:d.file,added:true,pages:P.pages?P.pages.length:undefined,searchable:P.pages&&done===P.pages.length?true:`reading, ${done||0} of ${P.pages?P.pages.length:'?'} pages`}; };
+const tuPdfState=s=>(s.pdf||[]).length?s.pdf.map(tuPdfInfo):undefined;
+async function tuPdfAdd(f){ // one PDF in: kept, then read into page texts in the background
+  await tuSNLoad(); await tuPdfLoad(); const key=tuPdfKey(f.name); if(!/\.pdf$/.test(key)) throw new Error('it isn’t a .pdf');
+  await tuPdfDb('readwrite',s=>s.put({key,file:f.name,size:f.size,added:Date.now(),title:tuPdfTitle(f.name),blob:f}));
+  tuPdf.have.set(key,{file:f.name,size:f.size,title:tuPdfTitle(f.name),pages:null,ocr:0,state:'waiting to be read',chunks:null}); tuPdf.docs.delete(key);
+  [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(`pdf:${key}#`)) tuSN.vec.delete(k); }); tuPdfQueue(key);
+  return tuSN.src.filter(s=>(s.pdf||[]).some(d=>tuPdfKey(d.file)===key)); }
+async function tuPdfRemove(file){ const key=tuPdfKey(file); tuPdf.have.delete(key); tuPdf.docs.delete(key); tuPdf.queue=tuPdf.queue.filter(k=>k!==key);
+  [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(`pdf:${key}#`)) tuSN.vec.delete(k); }); try{ await tuPdfDb('readwrite',s=>s.delete(key)); }catch(e){} }
+function tuPdfPick(){ // Add PDFs…: books, courses or manuals; the ones notes name join those notes
   const inp=document.createElement('input'); inp.type='file'; inp.multiple=true; inp.accept='.pdf,application/pdf';
   inp.onchange=async()=>{ const done=[], bad=[];
-    for(const f of inp.files){ try{ const w=await tuPdfAdd(f); done.push(`${f.name} (${w.map(s=>s.title).join(', ')})`); }catch(e){ bad.push(`${f.name}: ${e.message||'this browser wouldn’t keep it'}`); } }
-    const want=tuSN.src.flatMap(s=>(s.pdf||[]).map(d=>d.file)).filter(n=>!tuPdf.have.has(tuPdfKey(n)));
-    tuSN.msg=[done.length?`Added ${done.join('; ')}.`:'',bad.length?`Not added: ${bad.join('; ')}.`:'',bad.length&&want.length?`The notes name: ${want.join(', ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
+    for(const f of inp.files){ try{ const w=await tuPdfAdd(f); done.push(w.length?`${f.name} (with ${w.map(s=>s.title).join(', ')})`:f.name); }catch(e){ bad.push(`${f.name}: ${e.message||'this browser wouldn’t keep it'}`); } }
+    tuSN.msg=[done.length?`Added ${done.join('; ')}. fretmap reads them now; scanned pages take a while.`:'',bad.length?`Not added: ${bad.join('; ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
   inp.click(); }
 async function tuPdfOpen(key){ // a PDF in this browser → {pages, text(n), image(n)}
   if(tuPdf.docs.has(key)) return tuPdf.docs.get(key);
@@ -11382,38 +11389,100 @@ async function tuPdfOpen(key){ // a PDF in this browser → {pages, text(n), ima
         const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
         await pg.render({canvas:cv,canvasContext:ctx,viewport:vp}).promise; return cv.toDataURL('image/jpeg',0.8).split(',')[1]; }}; })();
   tuPdf.docs.set(key,p); p.catch(()=>tuPdf.docs.delete(key)); return p; }
-async function tuStudyPage(x,s){ // study_notes {source, doc, page[, as]}: printed pages of the player's own copy
-  if(!s) return {error:x.source?`No study notes called ${String(x.source).slice(0,80)}.`:'Give the source whose page to open.',sources:tuSN.src.map(o=>o.id)};
-  const D=s.pdf||[]; if(!D.length) return {error:`The notes for ${s.title} don't name a PDF, so there's no page to open. Work from the notes.`};
+async function tuOcr(jpeg){ // a page picture → its words (Tesseract, English), one worker kept while PDFs are being read
+  if(typeof window.__fretOcr==='function') return window.__fretOcr(jpeg); // tests
+  if(!tuPdf.ocr){ const T=await import(TU_OCRLIB), m=T.createWorker?T:T.default; tuPdf.ocr=await m.createWorker('eng'); }
+  const r=await tuPdf.ocr.recognize('data:image/jpeg;base64,'+jpeg,{},{blocks:true,text:true}), B=r&&r.data&&r.data.blocks;
+  return B?B.flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).map(l=>({text:l.text,conf:l.confidence})))):String(r&&r.data&&r.data.text||''); }
+const tuOcrClean=o=>(Array.isArray(o)?o:String(o).split('\n').map(text=>({text,conf:100}))).map(l=>({t:String(l.text||'').trim(),c:l.conf}))
+  .filter(l=>l.c>=60&&l.t.length>3&&(l.t.match(/[A-Za-z]/g)||[]).length/l.t.length>0.6).map(l=>l.t).join('\n'); // tab and notation come out as noise: keep lines that are mostly letters
+function tuPdfQueue(key){ if(!tuPdf.queue.includes(key)) tuPdf.queue.push(key); setTimeout(tuPdfWork,0); }
+async function tuPdfWork(){ // read the waiting PDFs one at a time, saving every few pages so a closed tab picks up where it stopped
+  if(tuPdf.busy) return; tuPdf.busy=true;
+  try{ while(tuPdf.queue.length){ const key=tuPdf.queue[0], P=tuPdf.have.get(key); if(!P){ tuPdf.queue.shift(); continue; }
+      try{ const D=await tuPdfOpen(key); if(!P.pages||P.pages.length!==D.pages) P.pages=Array(D.pages).fill(null);
+        for(let n=1;n<=D.pages;n++){ if(!tuPdf.have.has(key)) break; if(P.pages[n-1]!=null) continue;
+          let t=await D.text(n); if(t.replace(/\s/g,'').length<80){ P.state=`reading scanned page ${n} of ${D.pages}`; tuVShow(); try{ t=tuOcrClean(await tuOcr(await D.image(n))); P.ocr++; }catch(e){ P.err=`Couldn’t read the scanned pages: ${e.message||e}`; t=t||''; } }
+          else P.state=`reading page ${n} of ${D.pages}`;
+          P.pages[n-1]=t; if(n%10===0||n===D.pages){ const pg=P.pages.slice(), oc=P.ocr; await tuPdfPut(key,r=>{ r.pages=pg; r.ocr=oc; }); tuVShow(); } }
+        P.state=''; P.chunks=null; }catch(e){ P.state=''; P.err=`Couldn’t read it: ${e.message||e}`; }
+      tuPdf.queue.shift(); }
+  }finally{ tuPdf.busy=false; if(tuPdf.ocr){ try{ await tuPdf.ocr.terminate(); }catch(e){} tuPdf.ocr=null; } }
+  tuVShow(); if(saved.tuVec) setTimeout(tuSNEmbed,0); }
+function tuLibCtx(){ // the library in the context: what the tutor can look up, so it knows to (titles only, so it changes only when the library does)
+  const L=tuLib(); if(L.length<=1&&!tuPdf.have.size) return null;
+  return {about:'The player\'s reference library: their books, courses and manuals, which study_notes searches and reads. Consult it as reference before setting exercises or advising how to practice, and for theory, technique and gear details; cite source and page.',
+    sources:L.map(s=>{ const D=(s.pdf||[]).map(tuPdfInfo).filter(d=>d.added), np=D.reduce((n,d)=>n+(d.pages||0),0);
+      return `${s.id}: ${s.title}${s.topics.length?`, notes (${s.topics.length} topics)`:''}${D.length?`, ${D.length>1?`${D.length} PDFs`:'PDF'}${np?` (${np} pages)`:''}`:''}`; })}; }
+async function tuStudy(x){ // study_notes: the library, one source, one notes topic, passages that match a search, or pages of a PDF
+  x=x||{}; await tuSNLoad(); await tuPdfLoad(); const LIB=tuLib();
+  const list=()=>LIB.map(s=>({source:s.id,title:s.title,author:s.author||undefined,kind:s.kind,topics:s.topics.length||undefined,pdf:tuPdfState(s)}));
+  const SRC='From the player\'s library. Lines tagged with a topic are notes fretmap keeps, in its own words, from their books and courses (not the books themselves); lines tagged with a page are passages of the book itself (OCR for scanned pages, so check odd words against the page). Build on how their sources teach it and cite source and page; explain in your own words and quote no more than a short phrase. Where theory disagrees with check_theory, fretmap\'s check wins. Source gt1000 is fretmap\'s built-in reference condensed from Boss\'s GT-1000 manuals.';
+  const mine=LIB.filter(s=>!s.builtin), none='The player hasn\'t added books or notes (Settings › Tutor › Study notes); only fretmap\'s built-in GT-1000 reference is here. Answer from general knowledge and don\'t claim it comes from their books.';
+  const byId=id=>LIB.find(s=>s.id===String(id||'').toLowerCase());
+  if(x.page!=null&&String(x.page).trim()) return tuStudyPage(x,byId(x.source),LIB);
+  if(x.topic){ const id=String(x.topic).toLowerCase(), hit=LIB.flatMap(s=>s.topics.map(t=>({s,t}))).find(o=>o.t.id===id);
+    if(!hit) return {error:`No study-notes topic ${String(x.topic).slice(0,80)}.`,sources:list()};
+    return {source:hit.s.id,book:hit.s.title,author:hit.s.author||undefined,topic:hit.t.id,title:hit.t.title,about:hit.s.builtin?hit.s.about:SRC,text:hit.t.lines.join('\n')}; }
+  const only=x.source?byId(x.source):null; if(x.source&&!only) return {error:`No source called ${String(x.source).slice(0,80)}.`,sources:list()};
+  const words=[...new Set(String(x.search||'').toLowerCase().match(/[a-z0-9#♭♯]+/g)||[])].filter(w=>w.length>1&&!TU_STOP.has(w));
+  if(only&&!words.length) return {source:only.id,title:only.title,author:only.author||undefined,kind:only.kind,about:only.about||undefined,pdf:tuPdfState(only),
+    topics:only.topics.length?only.topics.map(t=>({topic:t.id,title:t.title,lines:t.lines.length})):undefined,
+    note:only.pdfOnly?'A book with no notes: search it (source and search) or open pages (source and page, the PDF\'s own page numbers).':undefined};
+  if(!words.length) return {sources:list(),about:'Search with words or a question, give a source for its topics, a topic for all of it, or a source and page to read the book.',note:mine.length?undefined:none};
+  let qv=null; if(saved.tuVec&&tuSN.vec.size){ try{ const f=await tuVEmbedFn(); qv=(await f([String(x.search)]))[0]||null; }catch(e){} }
+  // words: each query word weighs by how rare it is here (idf), counts a little more when it comes again (up to 3 times), and words
+  // next to each other as in the query add a phrase bonus; notes lines also get a little for their topic's title and tags
+  const tokA=t=>t.toLowerCase().match(/[a-z0-9#♭♯]+/g)||[], same=(k,w)=>k===w||(w.length>3&&(k.startsWith(w)||(k.length>3&&w.startsWith(k))));
+  const cosOf=k=>{ const v=qv&&tuSN.vec.get(k); const c=v?v.reduce((a,b,j)=>a+b*qv[j],0):0; return c>=TU_VMIN?c:0; };
+  const C=[]; (only?[only]:LIB).forEach(s=>{
+    s.topics.forEach(t=>{ const head=tokA(t.title+' '+t.tags); t.lines.forEach((l,i)=>C.push({s,tag:t.id,l,k:`${t.id}#${i}`,tok:tokA(l),head})); });
+    (s.pdf||[]).forEach(d=>tuPdfChunks(tuPdfKey(d.file)).forEach(c=>{ c.tok=c.tok||tokA(c.text); C.push({s,tag:`${s.id}${d.doc?' '+d.doc:''} p.${c.pi-d.offset}`,l:c.text,k:c.k,tok:c.tok,head:null,pdf:true}); })); });
+  const df=words.map(w=>C.filter(c=>c.tok.some(k=>same(k,w))).length), idf=df.map(n=>Math.log(1+(C.length+1)/(n+0.5))), iw=idf.reduce((a,b)=>a+b,0)||1;
+  const hits=[]; C.forEach(c=>{ let sc=0, n=0;
+    words.forEach((w,j)=>{ const tf=c.tok.filter(k=>same(k,w)).length; if(tf){ n++; sc+=idf[j]*(c.pdf?Math.min(1,0.7+0.15*(tf-1)):1); } });
+    let ph=0; for(let j=0;j+1<words.length;j++) if(c.tok.some((k,q)=>same(k,words[j])&&q+1<c.tok.length&&same(c.tok[q+1],words[j+1]))) ph++;
+    const hn=c.head?words.filter(w=>c.head.some(k=>same(k,w))).length:0, sem=cosOf(c.k); if(!n&&!sem) return;
+    hits.push({tag:c.tag,s:c.s,l:c.l,sc:(sc/iw+(words.length>1?0.4*ph/(words.length-1):0)+hn*0.25/words.length+sem*1.5)*(c.s.builtin?0.9:1)*(c.pdf&&c.tok.filter(k=>/^\d+$/.test(k)).length>c.tok.length*0.2?0.7:1)}); }); // the player's own sources first on a tie; contents and index pages (mostly numbers) below the pages they point to
+  if(!hits.length) return {found:0,sources:list(),note:mine.length?`Nothing in the library matches "${String(x.search).slice(0,80)}". Say it isn't in their sources rather than guess, or look at a source's topics or pages.`:none};
+  hits.sort((a,b)=>b.sc-a.sc); const top=hits.slice(0,12), ids=[...new Set(top.filter(h=>!/ p\.\d/.test(h.tag)).map(h=>h.tag))];
+  return {found:hits.length,about:SRC,by:qv?'words and meaning':'words',lines:top.map(h=>`[${h.tag}] (${h.s.title}) ${h.l}`),
+    note:mine.length?undefined:none,more:hits.length>top.length?`${hits.length-top.length} more match${ids.length?`; ask for a whole topic (${ids.slice(0,6).join(', ')})`:''}, or open a page.`:undefined};
+}
+async function tuStudyPage(x,s,LIB){ // study_notes {source, doc, page[, as]}: pages of the player's own copy
+  if(!s) return {error:x.source?`No source called ${String(x.source).slice(0,80)}.`:'Give the source whose page to open.',sources:LIB.map(o=>o.id)};
+  const D=s.pdf||[]; if(!D.length) return {error:`No PDF is named for ${s.title}, so there's no page to open. Work from the notes.`};
   const d=x.doc?D.find(o=>[o.doc,o.title,o.file].some(v=>v&&v.toLowerCase()===String(x.doc).toLowerCase())):D.length===1?D[0]:null;
   if(!d) return {error:`${s.title} has ${D.length} PDFs; say which with doc.`,docs:D.map(o=>({doc:o.doc,title:o.title||undefined}))};
-  const m=/^\s*(\d{1,4})\s*(?:[-–]\s*(\d{1,4}))?\s*$/.exec(String(x.page)); if(!m) return {error:'page is a printed page number, or a range like 48-49.'};
+  const m=/^\s*(\d{1,4})\s*(?:[-–]\s*(\d{1,4}))?\s*$/.exec(String(x.page)); if(!m) return {error:'page is a page number, or a range like 48-49.'};
   const a=+m[1], b=m[2]?+m[2]:a; if(b<a||b-a+1>TU_PDF_MAXP) return {error:`At most ${TU_PDF_MAXP} pages at a time, first to last.`};
-  await tuPdfLoad(); const key=tuPdfKey(d.file);
-  if(!tuPdf.have.has(key)) return {source:s.id,doc:d.doc||undefined,file:d.file,opened:false,note:`The player hasn't added ${d.file} (Settings › Tutor › Study notes › Add PDFs…), so fretmap can't open the page. Work from the notes, and you may mention they can add it.`};
-  let P; try{ P=await tuPdfOpen(key); }catch(e){ return {error:`fretmap couldn't open ${d.file}: ${e.message||e}`}; }
+  const key=tuPdfKey(d.file), P=tuPdf.have.get(key);
+  if(!P) return {source:s.id,doc:d.doc||undefined,file:d.file,opened:false,note:`The player hasn't added ${d.file} (Settings › Tutor › Study notes › Add PDFs…), so fretmap can't open the page. Work from the notes, and you may mention they can add it.`};
+  let O; try{ O=await tuPdfOpen(key); }catch(e){ return {error:`fretmap couldn't open ${d.file}: ${e.message||e}`}; }
   const pages=[], images=[];
-  for(let n=a;n<=b;n++){ const pi=n+d.offset; if(pi<1||pi>P.pages){ pages.push({page:n,error:`not in the PDF (it has ${P.pages} pages)`}); continue; }
-    const t=await P.text(pi), pic=x.as==='image'||t.replace(/\s/g,'').length<80, o={page:n,pdf_page:pi};
-    if(t.replace(/\s/g,'').length>=80) o.text=t.slice(0,TU_PDF_TXT)+(t.length>TU_PDF_TXT?' …':'');
-    if(pic){ try{ images.push({page:n,data:await P.image(pi)}); o.image=`attached after this as a picture (${images.length})`; }catch(e){ o.image_error=String(e.message||e); } }
+  for(let n=a;n<=b;n++){ const pi=n+d.offset; if(pi<1||pi>O.pages){ pages.push({page:n,error:`not in the PDF (it has ${O.pages} pages${d.offset?`; printed page = PDF page ${d.offset>0?'−':'+'} ${Math.abs(d.offset)}`:''})`}); continue; }
+    const t=await O.text(pi), scan=t.replace(/\s/g,'').length<80, o={page:n,pdf_page:pi};
+    if(!scan) o.text=t.slice(0,TU_PDF_TXT)+(t.length>TU_PDF_TXT?' …':'');
+    if(scan||x.as==='image'){ try{ images.push({page:n,data:await O.image(pi)}); o.image=`attached after this as a picture (${images.length})`; }catch(e){ o.image_error=String(e.message||e); } }
     pages.push(o); }
   return {source:s.id,book:s.title,doc:d.title||d.doc||undefined,file:d.file,pages,
     about:'Pages of the player\'s own copy, opened for them. Use them to check details or to show an exercise exactly; explain in your own words with the page, and quote no more than a short phrase. Text from a PDF loses notation, tab and diagrams: ask again with as "image" to see them.',
     _images:images.length?images:undefined}; }
 function tuSNHTML(){ // Settings › Tutor › Study notes
-  const S=tuSN.src.filter(s=>!s.builtin), L=S.reduce((n,s)=>n+tuSNLines(s).length,0), m=S.reduce((n,s)=>n+tuSNLines(s).filter(x=>tuSN.vec.has(x.k)).length,0);
   if(!tuSN.loaded) tuSNLoad().then(()=>{ if(tuSN.src.length>1) tuVShow(); }); if(!tuPdf.loaded) tuPdfLoad().then(()=>{ if(tuPdf.have.size) tuVShow(); });
+  const LIB=tuLib(), S=LIB.filter(s=>!s.builtin), K=LIB.flatMap(s=>[...tuSNLines(s).map(x=>x.k),...(s.pdf||[]).flatMap(d=>tuPdfChunks(tuPdfKey(d.file)).map(c=>c.k))]), m=K.filter(k=>tuSN.vec.has(k)).length;
   const pdfs=s=>{ const D=s.pdf||[]; if(!D.length) return ''; const got=D.filter(d=>tuPdf.have.has(tuPdfKey(d.file)));
-    return `<br><span class="hint">PDF${D.length>1?'s':''}: ${D.map(d=>`${esc(d.doc||d.file)} ${tuPdf.have.has(tuPdfKey(d.file))?'✓':'not added'}`).join(', ')}</span>${got.length?` <button class="btn sm" data-tu="snpdfrm" data-s="${esc(s.id)}" data-tip="Remove ${got.length>1?'these PDFs':'this PDF'} from this browser. Your file${got.length>1?'s stay':' stays'} where ${got.length>1?'they are':'it is'}.">Remove PDF${got.length>1?'s':''}</button>`:''}`; };
-  const rows=S.map((s,i)=>`<li><b>${esc(s.title)}</b>${s.author?` · ${esc(s.author)}`:''} <span class="hint">· ${s.topics.length} topics, ${tuSNLines(s).length} lines</span> <button class="btn sm" data-tu="snrm" data-s="${esc(s.id)}" data-tip="Remove these notes from this browser. Your file stays where it is.">Remove</button>${pdfs(s)}</li>`).join('')
+    const one=d=>{ const P=tuPdf.have.get(tuPdfKey(d.file)); if(!P) return `${esc(d.doc||d.file)} not added`;
+      return `${esc(d.doc||(s.pdfOnly?'':d.file))}${d.doc||!s.pdfOnly?' ':''}${P.state?esc(P.state):P.err?esc(P.err):P.pages?`✓ ${P.pages.length} pages${P.ocr?`, ${P.ocr} scanned`:''}`:'waiting to be read'}`; };
+    return `<br><span class="hint">${s.pdfOnly?'':`PDF${D.length>1?'s':''}: `}${D.map(one).join(', ')}</span>${got.length?` <button class="btn sm" data-tu="snpdfrm" data-s="${esc(s.id)}" data-tip="Remove ${got.length>1?'these PDFs':'this PDF'} from this browser. Your file${got.length>1?'s stay':' stays'} where ${got.length>1?'they are':'it is'}.">Remove PDF${got.length>1?'s':''}</button>`:''}`; };
+  const rows=S.map(s=>`<li><b>${esc(s.title)}</b>${s.author?` · ${esc(s.author)}`:''} <span class="hint">· ${s.pdfOnly?'book, no notes':`${s.topics.length} topics, ${tuSNLines(s).length} lines`}</span>${s.pdfOnly?'':` <button class="btn sm" data-tu="snrm" data-s="${esc(s.id)}" data-tip="Remove these notes from this browser. Your file stays where it is.">Remove</button>`}${pdfs(s)}</li>`).join('')
     +`<li><b>${esc(TU_SN_GT.title)}</b> <span class="hint">· always here</span>${pdfs(TU_SN_GT)}</li>`;
-  const vec=!S.length?'':saved.tuVec?` ${m} of ${L} lines can be found by meaning${tuSN.busy?' (indexing…)':''}.`:' Turn on Search by meaning below to also find them by meaning.';
-  const body=`<p class="hint">Notes from the books and courses you study, one JSON file each, in fretmap’s notes format. The tutor looks them up when a question touches them, and before it suggests exercises or how to practice. Add the PDFs the notes name and it can open a page of your own copy when the notes aren’t enough. Notes and PDFs are kept only in this browser, never in Gist sync, a backup or the repo.${vec}</p>
-    ${S.length?`<ul class="tu-hist">${rows}</ul>`:''}${tuSN.msg?`<p class="hint" role="status">${esc(tuSN.msg)}</p>`:''}${tuSN.err?`<p class="tu-err" role="alert">${esc(tuSN.err)}</p>`:''}
-    <div class="tu-acts"><button class="btn" data-tu="snadd" data-tip="Pick one or more notes files (.json) on this computer. A file with the same source id replaces the old one.">Add notes files…</button>
-      <button class="btn" data-tu="snpdf" data-tip="Pick the PDFs your notes name (the GT-1000 manuals too). fretmap keeps a copy in this browser, so the tutor can open a page when it needs to.">Add PDFs…</button></div>`;
-  return fold('tusn',`Study notes <span class="hint">· ${S.length?`${S.length} source${S.length===1?'':'s'}`:'none'}</span>`,body);
+  const vec=saved.tuVec?` ${m} of ${K.length} notes lines and book passages can be found by meaning${tuSN.busy?' (indexing…)':''}.`:' Turn on Search by meaning below to also find them by meaning.';
+  const body=`<p class="hint">Your reference library: the books, courses and manuals you study. Add their PDFs and the tutor can search and read them whenever it needs to, and it consults them before it suggests exercises or how to practice. Notes files (fretmap’s notes format) are an optional quick index on top. Everything here stays only in this browser, never in Gist sync, a backup or the repo.${vec}</p>
+    <ul class="tu-lib">${rows}</ul>${tuSN.msg?`<p class="hint" role="status">${esc(tuSN.msg)}</p>`:''}${tuSN.err?`<p class="tu-err" role="alert">${esc(tuSN.err)}</p>`:''}
+    <div class="tu-acts"><button class="btn" data-tu="snpdf" data-tip="Pick book, course or manual PDFs on this computer (the GT-1000 manuals too). fretmap keeps a copy in this browser and reads it once, scanned pages too, so the tutor can search and open it.">Add PDFs…</button>
+      <button class="btn" data-tu="snadd" data-tip="Pick one or more notes files (.json) on this computer. A file with the same source id replaces the old one.">Add notes files…</button></div>`;
+  return fold('tusn',`Books and study notes <span class="hint">· ${S.length?`${S.length} source${S.length===1?'':'s'}`:'none added'}</span>`,body);
 }
 /* src/js/tutor/session-edit.js */
 // ---- changing what the player already has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to tune his
@@ -11586,7 +11655,7 @@ const TU_TOOLS_MORE=[
     input_schema:{type:'object',properties:{session:TU_STR,ops:{type:'array',items:{type:'object',properties:{op:{type:'string',enum:TU_SE_OPS},item:TU_INT,field:TU_STR,value:{},fields:{type:'object'},ex:TU_STR,to:TU_INT},required:['op']}},why:{type:'string',description:'A few words the player sees beside the change, like "smaller steps up to the F change".'}},required:['why']}},
   {name:'gear_info',description:'Facts about guitar gear from fretmap\'s own notes: the Boss GT-1000 multi-effects (condensed from Boss\'s Owner\'s Manual, Parameter Guide, Sound List and BOSS TONE STUDIO guide: its blocks, every parameter\'s name and range, menu paths, outputs and USB audio, SEND/RETURN, footswitch and pedal assigns, the presets) and general signal-chain practice. topic gives one whole topic; search gives the lines that match some words (a block, parameter, preset name or idea), each with its topic. With neither, the list of topics.',
     input_schema:{type:'object',properties:{topic:{type:'string',enum:TU_GEAR.map(t=>t.id)},search:TU_STR}}},
-  {name:'study_notes',description:'The player\'s study notes: short notes in fretmap\'s own words, organized by topic, from the guitar books and courses they study and added themselves (concepts, exercises, practice routines, how each author teaches them, with page or lesson numbers). With nothing, the list of sources; source alone, that source\'s topics; topic, one whole topic; search (words or a question, optionally within one source), the best-matching lines, each tagged with its topic and source, matched by words and, when the player has turned search by meaning on, by meaning. Source gt1000 is fretmap\'s built-in Boss GT-1000 reference (the same as gear_info), searchable the same way. source with page (a printed page number or a range of up to 3, e.g. "48-49"; doc picks the PDF when a source has several, e.g. "PG") opens those pages of the player\'s own PDF when they\'ve added it: the page text, or a picture of the page for a scan or when as is "image" (use image for notation, tab, chord boxes and diagrams). Open pages when the notes aren\'t enough, not for every answer.',
+  {name:'study_notes',description:'The player\'s reference library: the guitar books, courses and manuals they study, as PDFs they added (the books themselves, read by fretmap, scanned pages by OCR) and as optional notes files (short notes in fretmap\'s own words, organized by topic, with page or lesson numbers). With nothing, the list of sources; source alone, that source\'s topics or pages; topic, one whole notes topic; search (words or a question, optionally within one source), the best matches, each tagged with its notes topic or its source and page, matched by words and, when the player has turned search by meaning on, by meaning. Source gt1000 is fretmap\'s built-in Boss GT-1000 reference (the same as gear_info) and its manuals. source with page (a page number or a range of up to 3, e.g. "48-49": the printed page when notes give the book\'s page offset, otherwise the PDF\'s own; doc picks the PDF when a source has several, e.g. "PG") opens those pages of the player\'s own copy: the page text, or a picture of the page for a scan or when as is "image" (use image for notation, tab, chord boxes and diagrams).',
     input_schema:{type:'object',properties:{source:TU_STR,topic:TU_STR,search:TU_STR,doc:TU_STR,page:TU_STR,as:{type:'string',enum:['text','image']}}}},
   {name:'take_info',description:'The notes of bars of the jam the player sent (jam in the context), as fretmap transcribed them from the audio: per bar the chord it heard, then each note as "count = note {string,fret}, written length (time in the recording)". from_bar and to_bar are the jam\'s bar numbers; at most 16 bars a call.',
     input_schema:{type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT},required:['from_bar','to_bar']}}];
@@ -11876,7 +11945,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=30, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=31, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -12185,7 +12254,7 @@ const tuClick=e=>{
     case 'snadd': tuSNPick(); return;
     case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
     case 'snpdf': tuPdfPick(); return;
-    case 'snpdfrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
+    case 'snpdfrm':{const s=tuLib().find(x=>x.id===b.dataset.s); if(s){ tuSN.msg=`Removed the PDFs of ${s.title} from this browser.`; Promise.all((s.pdf||[]).map(d=>tuPdfRemove(d.file))).then(tuVShow); } break;}
     case 'hfile': tuFilePick(); return;
     case 'hask': tuFileAsk(); return;
     case 'hstop': tuFileStop(); break;
@@ -12361,7 +12430,7 @@ function tabBuilderHTML(){
   return `<div class="gprow"><span class="blab">Tab</span><b class="gpname">${esc(T.name||'Tab')}</b><span class="hint">${T.bars.length} bar${T.bars.length>1?'s':''} of ${esc(T.time||'4/4')} · ${T.tempo} bpm at 100% · ${esc(gpTuneName(gpTr()))}</span></div>
     ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
-tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
+tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(tuPdfLoad).then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
 if(saved.fold.tulog===undefined) saved.fold.tulog=true;
 // the column's width: drag its left edge (or arrow keys on it); double-click puts it back
 const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
@@ -12646,7 +12715,7 @@ window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token
