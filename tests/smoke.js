@@ -638,6 +638,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     LIB=[{...LIB[0],mtime:2},LIB[1]]; got=[]; await X.tuLibSync(); ok(got.includes('library/file/Shelf%20Book.pdf')&&!got.includes('library/file/shelf.json'),'folders: a changed file is copied again',got.join());
     LIB=[]; await X.tuLibSync(); ok(!X.tuPdf.have.size&&!X.tuSN.src.some(s=>s.id==='shelf')&&(w.localStorage.getItem(X.TU_LIBSYNC)||'{}')==='{}','folders: files gone from the folders are dropped');
     w.fetch=async()=>({ok:false,status:404}); X.tuLS.on=false; await X.tuLibSync(); ok(!X.tuLS.on,'folders: without serve.js nothing happens');
+    // the model runs in a worker, not on the page (Evan: loading books mustn't block the main thread)
+    { const PW=w.Worker, sent=[]; let src='';
+      w.Worker=function(url){ const me=this; setTimeout(()=>{},0); me.postMessage=m=>{ sent.push(m); setTimeout(()=>me.onmessage({data:m.texts?{id:m.id,v:m.texts.map(()=>new w.Float32Array([1,0]))}:{id:m.id,ok:true}}),0); }; me.terminate=()=>{}; src=String(url); };
+      const CO=w.URL.createObjectURL; w.URL.createObjectURL=()=>'blob:test'; const E=w.__fretEmbed; delete w.__fretEmbed; X.tuV.ext=null; X.tuV.loading=null;
+      const f=await X.tuVEmbedFn(), v=await f(['a','b']);
+      ok(sent.length===2&&sent[0].texts===null&&v.length===2&&v[0] instanceof w.Float32Array&&/^blob:/.test(src),'library: the meaning model runs in a worker',JSON.stringify(sent)+src);
+      X.tuV.ext=null; X.tuV.loading=null; w.Worker=PW; w.URL.createObjectURL=CO; if(E) w.__fretEmbed=E; }
     // folders picked in Settings (File System Access): every PDF and notes file, subfolders too; a folder waiting for an OK keeps its books
     w.fetch=async()=>({ok:false,status:404});
     const fileH=(name,body,t)=>({kind:'file',name,getFile:async()=>Object.defineProperty({name,size:body.length,lastModified:t||1},'text',{value:async()=>body,enumerable:false})}); // plain data, so the test IndexedDB keeps it

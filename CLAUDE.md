@@ -790,6 +790,10 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   plus meaning (vectors in the PDF's record, with a hash of its passages). `tuLibCtx` puts the library's titles in the context
   (`library`) so the tutor always knows what it can read; the prompt's library line has it consult them first. TU_PROMPT_V 31.
   smoke.js "library:".
+  Off the main thread (Evan, 2026-12-17: book and notes loading must not block it; measured: indexing a book stalled the page 14 s):
+  the meaning model runs in a module Worker started from a blob (TU_VWORKER in search.js; on the page only if no worker starts),
+  vectors are Float32Arrays, OCR pictures are encoded with toBlob, saved PDFs load one record at a time and library loops yield
+  (tuYield). Keep new library work in workers or small slices. smoke.js "runs in a worker".
   Library folders picked in Settings (Add a folder…, File System Access; Evan opens fretmap as file:///C:/code/fretmap/index.html in
   Chrome, where serve.js isn't there): handles in IndexedDB 'fretmap-files' key 'libdirs'; tuLibSync scans them (PDFs and notes files,
   4 levels down) at start and when fretmap is back in view after 5 minutes. Without the browser's OK (queryPermission) the copies stay

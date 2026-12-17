@@ -7,20 +7,37 @@ const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
 function tuVDb(mode,f){return idbDo('fretmap-tutor-vec','v','id',mode,f);}
 async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
 const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRender(); };
-async function tuVEmbedFn(){ // texts → unit vectors
+// The model runs in a worker (Evan, 2026-12-17: loading books mustn't block the main thread; loading the model and indexing a book
+// stalled the page for seconds). The worker starts from a same-origin blob that imports transformers.js, like pdf.js's (it works on
+// file:// too); where a worker can't start, the model runs here as before.
+const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null;
+self.onmessage=async e=>{ const {id,texts}=e.data;
+  try{ if(!pipe) pipe=await T.pipeline('feature-extraction','${TU_VMODEL}',{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) self.postMessage({progress:[p.file,p.loaded,p.total]}); }});
+    if(!texts) return self.postMessage({id,ok:true});
+    const t=await pipe(texts,{pooling:'mean',normalize:true}), n=t.dims[1], d=t.data, out=texts.map((_,i)=>new Float32Array(d.slice(i*n,(i+1)*n)));
+    self.postMessage({id,v:out},out.map(x=>x.buffer)); }catch(err){ self.postMessage({id,err:String(err&&err.message||err)}); } };`;
+async function tuVEmbedFn(){ // texts → unit vectors (Float32Arrays)
   if(typeof window.__fretEmbed==='function') return window.__fretEmbed;
   if(tuV.ext) return tuV.ext;
-  if(!tuV.loading) tuV.loading=(async()=>{ const T=await import(TU_VLIB), files={};
-    const pipe=await T.pipeline('feature-extraction',TU_VMODEL,{dtype:'q8',progress_callback:p=>{ if(p.status!=='progress'||!p.total) return; files[p.file]=[p.loaded,p.total];
-      const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} }});
-    tuV.ext=async texts=>(await pipe(texts,{pooling:'mean',normalize:true})).tolist(); return tuV.ext; })();
+  if(!tuV.loading) tuV.loading=(async()=>{ const files={}, prog=(f,l,t)=>{ files[f]=[l,t];
+      const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} };
+    try{ const w=new Worker(URL.createObjectURL(new Blob([TU_VWORKER],{type:'text/javascript'})),{type:'module'}), wait=new Map(); let n=0;
+      const fail=e=>{ wait.forEach(r=>r.no(new Error(e&&e.message||'the model’s worker stopped'))); wait.clear(); };
+      w.onmessage=e=>{ const o=e.data; if(o.progress) return prog(...o.progress); const r=wait.get(o.id); if(!r) return; wait.delete(o.id); o.err?r.no(new Error(o.err)):r.ok(o.v||true); };
+      w.onerror=e=>{ e.preventDefault&&e.preventDefault(); fail(e); };
+      const ask=texts=>new Promise((ok,no)=>{ const id=++n; wait.set(id,{ok,no}); w.postMessage({id,texts}); });
+      await ask(null); tuV.ext=ask; tuV.worker=w; return ask; }
+    catch(e){ if(tuV.worker){ try{tuV.worker.terminate();}catch(_){} tuV.worker=null; } } // no worker here: the model runs on this page
+    const T=await import(TU_VLIB);
+    const pipe=await T.pipeline('feature-extraction',TU_VMODEL,{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) prog(p.file,p.loaded,p.total); }});
+    tuV.ext=async texts=>(await pipe(texts,{pooling:'mean',normalize:true})).tolist().map(v=>Float32Array.from(v)); return tuV.ext; })();
   tuVShow(); try{ return await tuV.loading; }catch(e){ tuV.loading=null; throw e; }
 }
 async function tuVBackfill(){ // every exchange without a vector gets one, a few at a time
   if(!saved.tuVec||tuV.busy) return; tuV.busy=true;
   try{ const f=await tuVEmbedFn(); tuV.err='';
     for(let guard=0;guard<200&&saved.tuVec;guard++){ const todo=tuHist().filter(h=>h.k==='said'&&!tuV.vec.has(h.id)).slice(0,16); if(!todo.length) break;
-      const vs=await f(todo.map(tuDocText)), rows=todo.map((h,i)=>({id:h.id,m:TU_VMODEL,v:Array.from(vs[i]||[])})).filter(r=>r.v.length);
+      const vs=await f(todo.map(tuDocText)), rows=todo.map((h,i)=>({id:h.id,m:TU_VMODEL,v:Float32Array.from(vs[i]||[])})).filter(r=>r.v.length);
       if(!rows.length) break; rows.forEach(r=>tuV.vec.set(r.id,r.v)); try{await tuVDb('readwrite',s=>{rows.forEach(r=>s.put(r));});}catch(e){} }
   }catch(e){ tuV.err=`Couldn’t load the model: ${e.message||e}. Recall still matches words.`; }
   tuV.busy=false; tuVShow();

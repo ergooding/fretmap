@@ -65,11 +65,12 @@ function tuSNPick(){ // Add notes files…: one or more JSON files from this com
     tuSN.msg=[done.length?`Added ${done.join(', ')}.`:'',bad.length?`Not added: ${bad.join('; ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
   inp.click();
 }
+const tuYield=()=>new Promise(r=>setTimeout(r,0)); // let the page (and the metronome) have the thread between slices of library work
 async function tuSNEmbed(){ // with search by meaning on, every notes line and every PDF passage without a vector gets one, a source at a time
   if(!saved.tuVec||tuSN.busy) return; tuSN.busy=true; await tuSNLoad(); await tuPdfLoad();
   const run=async(L,text)=>{ const f=await tuVEmbedFn(); tuSN.err='';
     for(let i=0;i<L.length&&saved.tuVec;i+=16){ const part=L.slice(i,i+16).filter(x=>!tuSN.vec.has(x.k)); if(!part.length) continue;
-      const vs=await f(part.map(text)); part.forEach((x,j)=>{ if(vs[j]) tuSN.vec.set(x.k,Array.from(vs[j])); }); tuVShow(); } };
+      const vs=await f(part.map(text)); part.forEach((x,j)=>{ if(vs[j]) tuSN.vec.set(x.k,Float32Array.from(vs[j])); }); tuVShow(); await tuYield(); } };
   try{ for(const s of tuSN.src.slice()){ const L=tuSNLines(s); if(!saved.tuVec) break; if(L.every(x=>tuSN.vec.has(x.k))) continue;
       await run(L,x=>tuSNVecText(x.t,x.l));
       if(L.every(x=>tuSN.vec.has(x.k))) try{ const r=await tuSNDb('readonly',st0=>st0.get(s.id));
@@ -100,10 +101,10 @@ const tuPdfKey=n=>String(n||'').trim().replace(/^.*[\\/]/,'').toLowerCase();
 const tuPdfTitle=n=>String(n).replace(/^.*[\\/]/,'').replace(/\.pdf$/i,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
 async function tuPdfPut(key,f){ try{ const r=await tuPdfDb('readonly',s=>s.get(key)); if(!r) return; f(r); await tuPdfDb('readwrite',s=>s.put(r)); }catch(e){} }
 async function tuPdfLoad(){ if(tuPdf.loaded) return tuPdf.loaded;
-  tuPdf.loaded=(async()=>{ try{ const all=await tuPdfDb('readonly',s=>s.getAll());
-    (all||[]).forEach(r=>{ const P={file:r.file,size:r.size,title:r.title||tuPdfTitle(r.file),pages:r.pages||null,ocr:r.ocr||0,state:'',chunks:null}; tuPdf.have.set(r.key,P);
+  tuPdf.loaded=(async()=>{ try{ const keys=await tuPdfDb('readonly',s=>s.getAllKeys()); // one book at a time, the page getting the thread between
+    for(const k of keys||[]){ await tuYield(); const r=await tuPdfDb('readonly',s=>s.get(k)); if(!r) continue; const P={file:r.file,size:r.size,title:r.title||tuPdfTitle(r.file),pages:r.pages||null,ocr:r.ocr||0,state:'',chunks:null}; tuPdf.have.set(r.key,P);
       const L=tuPdfChunks(r.key); if(r.vec&&r.vec.m===TU_VMODEL&&r.vec.v&&r.vec.h===tuHash(L.map(x=>x.text).join('\n'))) L.forEach((x,i)=>{ if(r.vec.v[i]) tuSN.vec.set(x.k,r.vec.v[i]); });
-      if(!P.pages||P.pages.some(t=>t==null)) tuPdfQueue(r.key); }); }catch(e){} })();
+      if(!P.pages||P.pages.some(t=>t==null)) tuPdfQueue(r.key); } }catch(e){} })();
   return tuPdf.loaded; }
 function tuPdfChunks(key){ // a PDF's text as passages of about 700 characters, each with its PDF page
   const P=tuPdf.have.get(key); if(!P||!P.pages) return []; if(P.chunks) return P.chunks;
@@ -145,7 +146,8 @@ async function tuPdfOpen(key){ // a PDF in this browser → {pages, text(n), ima
       text:async n=>{ const c=await (await doc.getPage(n)).getTextContent(); return c.items.map(it=>(it.str||'')+(it.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').trim(); },
       image:async n=>{ const pg=await doc.getPage(n), v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:Math.min(3,TU_PDF_PX/Math.max(v0.width,v0.height))});
         const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
-        await pg.render({canvas:cv,canvasContext:ctx,viewport:vp}).promise; return cv.toDataURL('image/jpeg',0.8).split(',')[1]; }}; })();
+        await pg.render({canvas:cv,canvasContext:ctx,viewport:vp}).promise; // the JPEG is made off the thread (toBlob), not by toDataURL
+        const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.8)); cv.width=cv.height=0; return await new Promise((ok,no)=>{ const fr=new FileReader(); fr.onload=()=>ok(String(fr.result).split(',')[1]); fr.onerror=()=>no(fr.error); fr.readAsDataURL(b); }); }}; })();
   tuPdf.docs.set(key,p); p.catch(()=>tuPdf.docs.delete(key)); return p; }
 async function tuOcr(jpeg){ // a page picture → its words (Tesseract, English), one worker kept while PDFs are being read
   if(typeof window.__fretOcr==='function') return window.__fretOcr(jpeg); // tests
