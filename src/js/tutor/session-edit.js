@@ -142,3 +142,21 @@ function tuSessUndo(){
   if(openUid){const i=r1.items.findIndex(x=>x.uid===openUid); if(i>=0){setRun(r1,{at:i}); tuSeLive(r1.items[i],wasSet||{});}}
   T.msgs.push({who:'note',t:`Session “${r1.name}” put back as it was.`}); tuLog({kind:'player',action:'undid the session change',session:r1.name});
 }
+// ---- a new session or an update (Evan, 2026-12-17: before suggesting a session the tutor checks whether he wants a fresh set of
+// exercises or one he has expanded or updated, so he can try it, see whether it works and iterate). A proposal goes back unshown
+// until the player has said which; the tutor asks with "Choice: " lines (buttons). Their answer holds until a session is saved.
+function tuScopeWords(t){ const s=String(t||'').toLowerCase().trim();
+  if(/^(a |make (it )?a )?(new|fresh|separate)\b/.test(s)) return 'new';
+  if(/^(update|expand|extend|change|edit|tweak|adjust|add (it |them |this |these )?to|build on)\b/.test(s)) return 'edit';
+  const nw=/\b(new|fresh|another|separate|different)\b[^.?!]{0,30}\b(session|routine|set of exercises|exercises)\b|\bfrom scratch\b|\bstart (over|fresh)\b/.test(s);
+  const ed=/\b(update|expand|extend|tweak|adjust|edit|modify|build on|add (it |them |this |these )?to)\b[^.?!]{0,40}\b(session|routine|existing|current|the one|it)\b|\b(existing|current|same|my) (session|routine)\b/.test(s);
+  return nw&&!ed?'new':ed&&!nw?'edit':null; }
+function tuScopeList(){ // the saved sessions that most likely fit: the open one, then ones for the song open now, then the latest
+  const open=st.ex&&st.ex.rid, song=(()=>{try{return tuAbout().song||null;}catch(e){return null;}})();
+  return routines().map(r=>({r,w:(r.id===open?4:0)+(song&&routineSong(r)===song?2:0),t:r.updated||r.created||0})).sort((a,b)=>b.w-a.w||b.t-a.t).slice(0,4).map(x=>x.r); }
+function tuScopeGate(){ // why a proposal can't show yet, or null
+  const T=st.tu; if(T.scope==='new'||T.scope==='answered'||!routines().length) return null;
+  const L=tuScopeList(), song=r=>{const s=routineSong(r); return s&&LOG.skills[s]?`, for ${LOG.skills[s].name}`:'';};
+  const list=L.map(r=>`"${r.name}" (id ${r.id}, ${r.items.length} item${r.items.length===1?'':'s'}${song(r)}${st.ex&&st.ex.rid===r.id?', open now':''})`).join('; ');
+  if(T.scope==='edit') return `Not shown: the player asked to change a session they already have. Change it with edit_session (name it in session; ${list}) and say in a line what changed. Propose a new session only if they ask for one.`;
+  return `Not shown yet: before a new session, check with the player whether they want a fresh session or to expand or update one they already have. Reply with one short question, then one line per answer starting "Choice: ": "Choice: A new session", and "Choice: Update <session name>" for the saved sessions that fit what they asked (up to three). Their saved sessions, most likely first: ${list}. Don't propose or edit anything in this reply; fretmap shows a proposal once they've answered.`; }

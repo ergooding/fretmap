@@ -365,7 +365,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         ok(X.tuCheck({name:'x',items:[{ex:'prog',prog:'145',plan:'arp',rpat:'faithful',why:'x'}],claims:[]}).errs.some(e=>/rpat only applies/.test(e)),`${L} a strum on a picked item is refused`);
         X.tuDraftOps([{op:'clear'}]); }
     }
-    replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy'; click(q('[data-tu=send]')); await wait(30);
+    replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy, a new session please'; click(q('[data-tu=send]')); await wait(30);
     const c0=calls[0]; ok(c0&&c0.url==='https://api.anthropic.com/v1/messages'&&c0.h['x-api-key']==='sk-ant-test'&&c0.h['anthropic-dangerous-direct-browser-access']==='true'&&c0.b.tools[0].name==='propose_session',`${L} tutor request`,c0&&JSON.stringify(c0.h));
     const sent=c0&&c0.b.messages[0].content.map(x=>x.text||'').join(' ');
     ok(/"bar 5":"4\/4: 1 = \{1,8\} slur to next, 8th \| 1 & = \{1,5\}, 8th/.test(sent)&&/\{1,8\} slur to next/.test(sent)&&!/"bar 1"/.test(sent)&&/"bar 7":"F \(133211\)"/.test(sent)&&/works the key out from the notes and chords: A minor, sure/.test(sent)&&/"tuning":"standard, no capo"/.test(sent)&&/"sections":\["Riff: bars 1–4","Lick: bars 5–8"\]/.test(sent)&&/"playOrder":"bars 1–4, 1–8 \(repeats/.test(sent)&&/"tempo":"84 bpm"/.test(sent)&&/pull-offs in bar 5/.test(sent),`${L} tutor sends the loop only`,sent&&sent.slice(0,600));
@@ -420,13 +420,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(wide?!T().hidden:T().hidden,`${L} tutor after accept`); if(!wide) click(d.getElementById('tutorBtn'));
     // bad proposals: one retry with the errors, then refused
     const bad={content:[{type:'text',text:'Try this.'},{type:'tool_use',id:'tu2',name:'propose_session',input:{name:'X',items:[{ex:'box',pattern:'zigzag',pos:4,goal:70,why:'x'}],claims:[{kind:'inScale',notes:[[2,6],[1,4]]}]}}],stop_reason:'tool_use'};
-    const k0=calls.length; replies.push(bad,{...bad,content:[bad.content[0],{...bad.content[1],id:'tu3'}]}); q('#tuIn').value='something else'; click(q('[data-tu=send]')); await wait(30);
+    const k0=calls.length; replies.push(bad,{...bad,content:[bad.content[0],{...bad.content[1],id:'tu3'}]}); q('#tuIn').value='something else, a new session'; click(q('[data-tu=send]')); await wait(30);
     const retry=calls[k0+1], last=retry&&retry.b.messages[retry.b.messages.length-1].content[0];
     ok(calls.length===k0+2&&last&&last.type==='tool_result'&&last.is_error&&/zigzag/.test(last.content)&&/\{1,4\} is not in A Aeolian/.test(last.content)&&/pos 4/.test(last.content),`${L} tutor retries with the errors`,last&&last.content);
     ok(calls[k0].b.messages.at(-1).content[0].type==='tool_result'&&calls[k0].b.messages.at(-1).content[0].tool_use_id==='tu1',`${L} tutor reports the accept`);
     ok(!q('.tu-prop')&&q('.tu-err'),`${L} tutor refuses a bad proposal`);
     { const sentH=calls[k0].b.messages.at(-1).content.map(x=>x.text||'').join(' ');
-      ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop, bars 5–6 at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
+      ok(!/the player said/.test(sentH)&&/you proposed “Lick: pull-offs[^”]*” \(Picking technique, slurs, goal 70 bpm;[^)]*Song loop, bars 5–6, 60% to 85%\): accepted after editing\. Since then: Picking technique goal 75 bpm/.test(sentH)&&/Song loop, bars 5–6 at 65% of 85%/.test(sentH)&&X.tuHist().some(h=>h.x==='The pull-offs in bar 5 are sloppy, a new session please'),`${L} tutor sends its history`,(sentH.match(/"history":\[[^\]]*\]/)||[''])[0].slice(0,900));
       const lsH=JSON.parse(w.localStorage.getItem('fret-tutor-history-v1')||'{}');
       ok(lsH.items&&lsH.items.length===X.tuHist().length&&!('tuhist' in X.LOG)&&!/pull-offs in bar 5/.test(JSON.stringify(X.LOG)),`${L} tutor history stays out of the practice log`);
       { // the tutor's memory: each exchange tagged with what was open, its answer and Note kept; results linked both ways; recall and progress tools
@@ -434,7 +434,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const s0=X.tuHist().find(h=>h.k==='said'&&/pull-offs in bar 5/.test(h.x));
         ok(s0&&s0.c&&s0.about&&s0.about.file&&s0.about.bars&&s0.about.bars[0]===5&&s0.about.chords&&s0.about.chords.length&&/Bar 5 pulls off/.test(s0.a||''),`${L} memory: an exchange is tagged and its answer kept`,JSON.stringify(s0));
         replies.push({content:[{type:'text',text:'Keep the thumb low behind the neck.\nNote: F to C in bars 5–6 still slow at 60 bpm; thumb drags off the barre'}],stop_reason:'end_turn'});
-        q('#tuIn').value='the F to C change drags'; click(q('[data-tu=send]')); await wait(30);
+        q('#tuIn').value='the F to C change drags, make a new session'; click(q('[data-tu=send]')); await wait(30);
         const s1=X.tuHist().filter(h=>h.k==='said').pop(), rem=[...T().querySelectorAll('.tu-note')].pop();
         ok(s1&&/^F to C in bars 5–6 still slow/.test(s1.note||'')&&/Keep the thumb low/.test(s1.a)&&!/Note:/.test(s1.a),`${L} memory: the Note is kept`,JSON.stringify(s1));
         ok(rem&&/^Remembered: F to C/.test(rem.textContent)&&!/Note:/.test(T().textContent),`${L} memory: the Note shows as remembered`,rem&&rem.textContent);
@@ -536,7 +536,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     { // accepting it: one progression with each chord once, one per change to rock between, one in song order
       const np={name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'},{name:'D',frets:'xx0232'}]};
       replies.push({content:[{type:'text',text:'Chords first.'},{type:'tool_use',id:'tu9',name:'propose_session',input:{name:'Verse chords',how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',newProgression:np,items:[{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'The hardest change.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'The real order.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],claims:[]}}],stop_reason:'tool_use'});
-      q('#tuIn').value='verse chords'; click(q('[data-tu=send]')); await wait(40);
+      q('#tuIn').value='verse chords, a fresh session'; click(q('[data-tu=send]')); await wait(40);
       ok(/A → G5/.test(q('.tu-prop').textContent)&&/Em7 → A → G5 → D/.test(q('.tu-prop').textContent),`${L} the card names each item's chords`,q('.tu-prop').textContent.slice(0,300));
       click(q('[data-tu=accept]')); await wait(20); const r=X.LOG.routines[X.saved.rid], P=r.items.map(it=>X.LOG.progs[it.set.prog]);
       ok(P.every(Boolean)&&P[0].bars.map(b=>b.name).join()==='Em7,A,G5,D'&&P[1].bars.map(b=>b.name).join()==='A,G5'&&/Verse: A ↔ G5/.test(P[1].name)&&P[2].bars.length===8&&P[2].bars.map(b=>b.name).join()==='Em7,Em7,Em7,Em7,A,G5,D,D'&&r.items.every(it=>!('chords' in it.set))&&X.R.pat==='faithful',`${L} the session saves its progressions`,JSON.stringify(P.map(p=>p&&[p.name,p.bars.map(b=>b.name)])));
@@ -546,7 +546,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       replies.push({content:[{type:'tool_use',id:'tt1',name:'edit_draft',input:{ops:[{op:'name',value:'Verse shapes'},{op:'progression',name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'}]},{op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'eighths',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
       replies.push({content:[{type:'tool_use',id:'tt2',name:'edit_draft',input:{ops:[{op:'set',item:1,field:'rpat',value:'boom'}]}}],stop_reason:'tool_use'});
       replies.push({content:[{type:'text',text:'A slow boom-chuck, so the shapes sink in.'},{type:'tool_use',id:'tt3',name:'propose_session',input:{use_draft:true,how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',claims:[]}}],stop_reason:'tool_use'});
-      q('#tuIn').value='slow boom-chuck please'; click(q('[data-tu=send]')); await wait(60);
+      q('#tuIn').value='slow boom-chuck please, a new session'; click(q('[data-tu=send]')); await wait(60);
       const tr=calls[k0+1]&&calls[k0+1].b.messages.at(-1).content[0]; const back=tr&&JSON.parse(tr.content);
       ok(calls.length===k0+3&&tr&&tr.tool_use_id==='tt1'&&back.results.every(x=>x.ok)&&/Straight 8ths/.test(back.draft.items[0]),`${L} tutor tools answer in the loop`,tr&&tr.content.slice(0,300));
       const card=q('.tu-prop'); ok(card&&/Boom-chuck: the bass note on 1 and 3/.test(card.textContent)&&!/Straight 8ths/.test(card.textContent)&&/Em7 → A → G5/.test(card.textContent),`${L} the card shows the built strum`,card&&card.textContent.slice(0,300));
@@ -834,7 +834,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     replies.push({content:[{type:'tool_use',id:'tb1',name:'song_info',input:{what:'tab',from_bar:5,to_bar:6,simplify:['beats','no_effects']}}],stop_reason:'tool_use'});
     replies.push({content:[{type:'tool_use',id:'tb2',name:'edit_draft',input:{ops:[{op:'name',value:'Lick steps'},{op:'add',ex:'tab',fields:it},{op:'add',ex:'gploop',fields:{a:5,b:6,from:60,to:85,step:5,why:'The real part.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
     replies.push({content:[{type:'text',text:'On the beat first, then the real thing.'},{type:'tool_use',id:'tb3',name:'propose_session',input:{use_draft:true,how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',claims:[]}}],stop_reason:'tool_use'});
-    await X.tuSend('I can’t play the lick'); await wait(30);
+    await X.tuSend('I can’t play the lick, new session please'); await wait(30);
     const back=JSON.parse(calls[1].b.messages.at(-1).content[0].content), card=d.querySelector('.tu-prop'), pre=card&&card.querySelector('pre.tu-tab');
     ok(back.bars&&back.bars.length===2&&pre&&pre.textContent.split('\n').length===6&&/^e \|8-/.test(pre.textContent)&&/Lick, on the beat/.test(card.textContent)&&/2 bars of 4\/4, 84 bpm at 100%/.test(card.textContent),`${L} tab card drawn from the built tab`,card&&card.textContent.slice(0,300));
     ok(/^How to use it: Work down the list/.test(card.querySelector('.tu-how')?.textContent||'')&&[...card.querySelectorAll('.tu-grp')].map(e=>e.textContent).join()==='Lead,The song'&&/Focus: Each note on the click\.Move on when: it reaches the top speed/.test(card.textContent),`${L} the card says how to use the session`,card.textContent.slice(0,400));
@@ -849,7 +849,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&X.gp&&!X.gp.tab&&X.gp.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden,`${L} the song comes back after the tab`,JSON.stringify([X.gp&&X.gp.name,X.st.ex&&X.st.ex.ex]));
     { // a proposal without its own words is sent back once, then shown anyway
       const k0=calls.length, bare={content:[{type:'text',text:'Rock between them.'},{type:'tool_use',id:'tg1',name:'propose_session',input:{name:'Two chords',items:[{ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:70,why:'x'}],claims:[]}}],stop_reason:'tool_use'};
-      replies.push(bare,{...bare,content:[bare.content[0],{...bare.content[1],id:'tg2'}]}); await X.tuSend('something simple'); await wait(20);
+      replies.push(bare,{...bare,content:[bare.content[0],{...bare.content[1],id:'tg2'}]}); await X.tuSend('something simple, a new session'); await wait(20);
       const back=calls[k0+1]&&calls[k0+1].b.messages.at(-1).content[0];
       ok(calls.length===k0+2&&back&&back.is_error&&/how_to_use is missing/.test(back.content)&&/Item 1: give focus and move_on/.test(back.content)&&X.tu.prop&&!X.tu.prop.P.how_to_use,`${L} the session's words asked for once`,back&&back.content); }
     ok(!errs.length,`${L} tab errors`,errs.join(' | ')); w.close();
@@ -887,9 +887,39 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     d.getElementById('tutor').querySelector('#tuIn').value='why does F go to G?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
     ok(!X.tu.prop&&Object.keys(X.LOG.routines||{}).length===n0&&X.tu.pending&&X.tu.pending.id==='th6'&&/not for practice/.test(X.tu.pending.out),`a second try is refused too`,JSON.stringify(X.tu.pending));
     // taking the offer: now a session may be proposed, and still waits for Accept
+    // with no saved sessions there's nothing to update, so the proposal shows straight away
+    const keepR=X.LOG.routines; X.LOG.routines={};
     replies.push({content:[{type:'text',text:'Here it is.'},prop('th7')],stop_reason:'tool_use'});
     X.st.tu.msgs.push({who:'ai',t:'Offer: a slow tour.'}); X.tuRender(); click(d.querySelector('#tutor [data-tu=offer]')); await wait(40);
-    ok(X.tu.prop&&d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines||{}).length===n0,`Set it up proposes a session, shown for Accept and not saved yet`,d.getElementById('tutor').textContent.slice(-300));
+    ok(X.tu.prop&&d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines||{}).length===0,`Set it up proposes a session, shown for Accept and not saved yet`,d.getElementById('tutor').textContent.slice(-300));
+    X.LOG.routines=keepR; X.tu.prop=null;
+    // new or an update (Evan, 2026-12-17): with saved sessions, a proposal waits until the player says which
+    { const W=X.tuScopeWords; ok(W('A new session')==='new'&&W('make a fresh session for bars 5-8')==='new'&&W('start over from scratch')==='new'&&W('Update Lick drills')==='edit'&&W('can you expand my session with a warm-up')==='edit'&&W('add it to the existing session')==='edit'&&W('the F to C change drags')===null&&W('Yes, set that up as a session.')===null,`new or update: read from the player's words`);
+      ok(/check with the player whether they want a fresh session or to expand or update one/.test(X.tuSystem())&&/"Choice: /.test(X.tuSystem()),`new or update: the prompt says to ask, with Choice lines`);
+      const r0={id:'rq1',name:'Lick drills',created:1,updated:5,from:'tutor',items:[{uid:'q1',ex:'box',set:{pattern:'updown',goal:70}}]}, r1={id:'rq2',name:'Old warm-up',created:1,updated:2,items:[{uid:'q2',ex:'box',set:{pattern:'updown',goal:60}}]};
+      X.LOG.routines.rq1=r0; X.LOG.routines.rq2=r1; const nR=Object.keys(X.LOG.routines).length, k0=calls.length;
+      replies.push({content:[{type:'text',text:'Here.'},prop('sc1')],stop_reason:'tool_use'},
+        {content:[{type:'text',text:'A fresh session, or build on one you have?\nChoice: A new session\nChoice: Update Lick drills'}],stop_reason:'end_turn'});
+      X.st.tu.msgs.push({who:'ai',t:'Offer: a slow tour.'}); X.tuRender(); click(d.querySelector('#tutor [data-tu=offer]')); await wait(40);
+      const back=calls[k0+1]&&calls[k0+1].messages.at(-1).content[0];
+      ok(back&&back.tool_use_id==='sc1'&&back.is_error&&/fresh session or to expand or update/.test(back.content)&&/"Lick drills" \(id rq1/.test(back.content)&&back.content.indexOf('Lick drills')<back.content.indexOf('Old warm-up'),`new or update: the proposal goes back unshown, with the saved sessions newest first`,back&&back.content);
+      const chs=[...d.querySelectorAll('#tutor [data-tu=choice]')].map(b=>b.dataset.v);
+      ok(!X.tu.prop&&!d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines).length===nR&&chs.join('|')==='A new session|Update Lick drills'&&!/Choice:/.test(d.getElementById('tutor').textContent),`new or update: nothing shown or saved; the question's answers are buttons`,chs.join('|'));
+      // picking Update: a proposal is sent back toward edit_session
+      replies.push({content:[{type:'text',text:'Here.'},prop('sc2')],stop_reason:'tool_use'},{content:[{type:'text',text:'Changed.'}],stop_reason:'end_turn'});
+      const k1=calls.length; click(d.querySelector('#tutor [data-tu=choice][data-v="Update Lick drills"]')); await wait(40);
+      const back2=calls[k1+1]&&calls[k1+1].messages.at(-1).content[0];
+      ok(calls[k1]&&JSON.stringify(calls[k1].messages.at(-1).content).includes('Update Lick drills')&&X.tu.scope==='edit'&&back2&&back2.tool_use_id==='sc2'&&/edit_session/.test(back2.content)&&!X.tu.prop,`new or update: Update sends the pick, and a new proposal goes back toward edit_session`,back2&&back2.content);
+      ok(!d.querySelector('#tutor [data-tu=choice]'),`new or update: the buttons go once answered`);
+      // picking A new session: the proposal shows for Accept
+      replies.push({content:[{type:'text',text:'Here.'},prop('sc3')],stop_reason:'tool_use'});
+      await X.tuSend('A new session'); await wait(40);
+      ok(X.tu.prop&&X.tu.prop.id==='sc3'&&d.querySelector('#tutor .tu-prop')&&Object.keys(X.LOG.routines).length===nR,`new or update: after A new session the proposal shows`,d.getElementById('tutor').textContent.slice(-200));
+      // said up front: no question
+      X.tu.prop=null; X.tu.scope=null; replies.push({content:[{type:'text',text:'Here.'},prop('sc4')],stop_reason:'tool_use'});
+      await X.tuSend('make me a new session for the verse'); await wait(40);
+      ok(X.tu.prop&&X.tu.prop.id==='sc4',`new or update: a player who already said new isn't asked`);
+      ok(!X.tuScopeGate()===!!X.tu.scope,`new or update: the answer holds until a session is saved`); }
     ok(!errs.length,'theory errors',errs.join(' | ')); w.close(); }
   // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
   for(const wide of [true,false]){

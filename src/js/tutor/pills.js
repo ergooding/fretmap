@@ -168,7 +168,7 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -181,6 +181,7 @@ const tuClick=e=>{
     case 'vback': tuPgBack(); return;
     case 'tundo': tuTempoUndo(); break;
     case 'sundo': tuSessUndo(); break;
+    case 'choice': tuLog({kind:'player',action:'picked a choice',choice:b.dataset.v}); T.typing=true; tuSend(b.dataset.v); return;
     case 'offer': tuLog({kind:'player',action:'pressed Set it up'}); T.typing=true; tuSend('Yes, set that up as a session.'); return;
     case 'no': tuLog({kind:'player',action:'not now',proposal:p.id}); T.pending={id:p.id,out:'The player said not now. Nothing was saved.'}; tuHSet('p'+p.id,{out:'not now'}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:'Not saved.'}); break;
     default: return;

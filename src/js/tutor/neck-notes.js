@@ -5,7 +5,7 @@ const tuIv=(s,f)=>((tuMidi(s,f)-cur.key)%12+12)%12;
 function tuNoteHTML(s,f){const iv=tuIv(s,f), p=tuMidi(s,f)%12;
   return `<span class="tun" data-tip="${esc(`${noteName(p)}, the ${lab(iv)[0]} in ${keyName()} ${modeName()}: string ${s} (${STR_NAME[6-s]}), fret ${f}.`)}"><i class="${iv?'':'root'}${cur.set.has(iv)?'':' outk'}" style="--c:${COL[iv]}">${lab(iv)[0]}</i>${noteName(p)}</span>`;}
 const tuText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?tuNoteHTML(+s,+f):m);
-// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button (only on the latest reply);
+// a reply as paragraphs, "- " and "1. " lists and **bold**; a last "Offer: " line becomes a button, "Choice: " lines answer buttons (only on the latest reply);
 // "Shape: " lines are drawn as chord diagrams and "View: " lines become page links
 const tuInl=t=>tuText(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 // a "Shape:" line: frets low E to high e, an optional bar and a caption. fretmap draws it only if it checks out: playable
@@ -44,11 +44,12 @@ function tuShapeHTML(spec){ const k=tuShape(spec);
   if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Shape not drawn: ${esc(k.errs.join('; '))}.</p>`;
   return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
 function tuParas(t,live){
-  const out=[]; let list=null, para=[], offer='';
+  const out=[], choices=[]; let list=null, para=[], offer='';
   const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
   for(const raw of String(t||'').split('\n')){ const l=raw.trim(); let m;
     if(!l){endP(); endL(); continue;}
     if((m=/^offer:\s*(.+)$/i.exec(l))){endP(); endL(); offer=m[1]; continue;}
+    if((m=/^choice:\s*(.+)$/i.exec(l))){endP(); endL(); if(choices.length<4) choices.push(m[1].replace(/\*\*/g,'').trim().slice(0,80)); continue;}
     if((m=/^note:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(`<p class="hint tu-note" data-tip="Kept in your tutor history on this computer, so later conversations can find it.">Remembered: ${tuInl(m[1])}</p>`); continue;}
     if((m=/^shape:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuShapeHTML(m[1])); continue;}
     if((m=/^view:\s*(.+)$/i.exec(l))){endP(); endL(); out.push(tuPgHTML(m[1])); continue;}
@@ -57,6 +58,7 @@ function tuParas(t,live){
     endL(); para.push(l);
   }
   endP(); endL();
+  if(choices.length) out.push(live?`<div class="tu-choices">${choices.map(c=>`<button class="btn" data-tu="choice" data-v="${esc(c)}" data-tip="Answer the tutor with this.">${esc(c)}</button>`).join('')}</div>`:`<p class="hint">${choices.map(esc).join(' · ')}</p>`);
   if(offer) out.push(`<div class="tu-offer"><span class="lab">Suggested session</span><p>${tuInl(offer)}</p>${live?'<button class="btn primary" data-tu="offer" data-tip="Ask the tutor to put this session together. You still see it before anything is saved.">Set it up</button>':''}</div>`);
   return out.join('');
 }

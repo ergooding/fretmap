@@ -1,7 +1,7 @@
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=31, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=32, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -82,6 +82,10 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     tuLog({...lg,proposal:{id:tool.id,shown:false,next:st.tu.gated?'not shown':'asked to explain'}});
     if(!st.tu.gated){st.tu.gated=true; st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:msg}]}); return tuCall(tries,shapeTry,rounds+1);}
     if(text) st.tu.msgs.push({who:'ai',t:text}); st.tu.pending={id:tool.id,out:msg}; return; }
+  const sg=tuScopeGate(); if(sg){ // a new session or an update to one the player has: they say which first
+    tuLog({...lg,proposal:{id:tool.id,shown:false,next:st.tu.scopeHeld?'not shown':'ask new or update'}});
+    if(!st.tu.scopeHeld){st.tu.scopeHeld=true; if(st.tu.scope!=='edit') st.tu.scopeAsked=true; st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:sg}]}); return tuCall(tries,shapeTry,rounds+1);}
+    if(text) st.tu.msgs.push({who:'ai',t:text}); st.tu.pending={id:tool.id,out:sg}; return; }
   const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
@@ -111,7 +115,7 @@ async function tuSend(text){
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
-  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false;
+  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
   try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
@@ -131,7 +135,7 @@ function tuAccept(){
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(song?{song}:{}),...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
   T.pending={id:p.id,out:`The player accepted the session${T.edited?' after editing it':''} and started it. It's saved in fretmap's Exercises tab as "${LOG.routines[id].name}".`};
-  T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false; T.draft=null;
+  T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null; T.edited=false; T.draft=null; T.scope=null; // the next new session asks again
   T.msgs.push({who:'note',t:`Saved to Exercises as “${LOG.routines[id].name}”${pid?`, with your own progression “${LOG.progs[pid].name}”`:''}. Starting the first exercise.`});
   tuRender(); exGo(LOG.routines[id],0);
   if(!wide) tuShow(false); // on a phone the tutor covers the screen: show the exercise

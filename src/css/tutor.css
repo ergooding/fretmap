@@ -45,6 +45,7 @@ html.wide.tu-on .app.wide{padding-right:calc(var(--tuw,min(440px,34vw)) + 40px)}
 .tu-msg.ai p:first-child{font-weight:600}
 .tu-msg.ai ul,.tu-msg.ai ol{margin:0 0 9px;padding-left:20px}.tu-msg.ai li{margin:0 0 6px}.tu-msg.ai li::marker{color:var(--muted)}
 .tu-msg.ai b{font-weight:700}
+.tu-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .tu-offer{margin-top:4px;border:2px solid var(--gold);border-radius:10px;padding:9px 11px;background:var(--surface);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .tu-offer .lab{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .tu-offer p{margin:0!important;font-weight:500!important}

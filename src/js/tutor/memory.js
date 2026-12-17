@@ -16,7 +16,7 @@ function tuAbout(){ // what the player has open as they write: the tags a later 
 const tuAboutText=a=>!a?'':[a.songName&&`${a.songName}${a.bars?` bars ${a.bars[0]}–${a.bars[1]}`:''}`,a.chords&&a.chords.join(' '),a.skillName,a.session&&a.session.name].filter(Boolean).join(' · ');
 function tuHReply(hid,texts){ // the tutor's answer to one message: its gist and its takeaway go on that exchange
   const full=texts.join('\n'), notes=[...full.matchAll(/^\s*note:\s*(.+)$/gim)].map(m=>m[1].trim()).filter(Boolean);
-  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|shape|view|staff):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
+  const gist=full.split('\n').filter(l=>!/^\s*(note|offer|choice|shape|view|staff):/i.test(l)).join(' ').replace(/\*\*/g,'').replace(/\s+/g,' ').trim();
   const p={a:gist.slice(0,400)}; if(notes.length) p.note=notes.join('; ').slice(0,240);
   tuHSet(hid,p); tuEmbedSoon(hid);
 }
