@@ -390,6 +390,12 @@ layout button overrides it and the choice is kept in `saved.layout`. The tests f
   drawn paths (`GP_GL`, `gpAcc`, `gpRest`), no music font. Counts from `tuCount`. Click = `gpSheetQAt` → `gpSeek`. The tutor's
   screen gets `highway.notation` (`gpSheetText`) instead of the neck. smoke.js checks the model on highway-demo and an E minor tab
   (beams, triplet, dotted 8th, 16ths, ties, 6/8, accidentals, whole-bar rest); tuning.js checks drop D and whole step down.
+- Paper look for the notation (Evan, 2026-12-17: the dark wood and pale text were hard on his eyes; he asked for black on white like a
+  printed Guitar Pro tab, keeping every counting aid). `saved.gpSheet` 'paper' (default) | 'dark'; `gpSheetLook()` returns a palette from
+  `GP_LOOKS` that `gpSheetDraw` uses for every color (so the tutor's staff images follow it too). Paper: white page, black ink, grey
+  staff lines, white behind tab frets, red now line, orange count/lyric now, bands = chord color tint with a darker edge (`gpShade`) and a
+  colored chip with black text, heads and finger-colored frets darkened by `T.hi`, open-string finger color = ink. Toggle: **Tab**
+  Paper/Dark in the song header (`gpsheetlook`, `gpHeadHTML`) and Settings › Display. The highway canvas (#hw) keeps the dark look.
 - Select (Evan, 2026-12-14: click and drag on the highway to isolate smaller loops and to tell the tutor which part he means; block
   `// ---- Select`). The **Select** switch in `#hwh` (`gpSelHTML`, action `gpselon`, `st.gpSelOn`, this visit only; canvases get class
   `sel`). While on, a drag on `#hw` or either notation line (`gpSheetQx`: x → place, unsnapped) picks whole beats (`gpCell`, beats of

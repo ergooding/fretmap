@@ -94,7 +94,8 @@ function gpHeadHTML(){ // the top bar while the highway shows: the song, the key
     <label class="gpk2"><span class="lab">Tuning </span><select class="bsel" id="gpTune" aria-label="Tuning" data-tip="The tuning the neck is drawn in. Fretmap takes it from the file’s track; change it to your guitar’s if that’s different (the file’s frets stay as written).">${gpTuneOpts()}</select></label>
     ${gpTr().shift?`<span class="gpsound" data-tip="${esc(`The file is tuned ${tunLabel(gpTr().realTuning.slice().reverse())}. Fretmap names its chords, key and degrees by the shapes you fret, as a tab would; tune your guitar to match the recording.`)}">Tuned ${esc(tunLabel(gpTr().realTuning.slice().reverse()))} · sounds in ${esc(`${(F.mode===5?MIN_N:MAJ_N)[((F.key+gpTr().shift)%12+12)%12]} ${F.mode===5?'minor':'major'}`)}</span>`:''}
     ${seg('Dots show','gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab())}
-    ${seg('Finger colors','gpfing',[['0','Off'],['1','On']],gpFingOn()?'1':'0')}${gpFingOn()?gpFingLegend():''}`;
+    ${seg('Finger colors','gpfing',[['0','Off'],['1','On']],gpFingOn()?'1':'0')}${gpFingOn()?gpFingLegend():''}
+    ${seg('Tab','gpsheetlook',[['paper','Paper'],['dark','Dark']],saved.gpSheet==='dark'?'dark':'paper')}`;
 }
 function gpHwhHTML(){
   const z=gpZoom(), i=GP_ZS.indexOf(z);

@@ -4,6 +4,7 @@ function setDisplayHTML(){
     ${setRow('Layout',setSeg('layout',[['auto','Automatic','From the window’s shape.'],['wide','Desktop'],['compact','Phone']],saved.layout,'Layout'),setTag('Also the top bar’s layout button'))}
     ${setRow('Highway dots show',setSeg('gplab',[['key','Degrees'],['notes','Notes'],['fret','Frets']],gpLab(),'Highway dots show'),setTag('Also in the song header'))}
     ${setRow('Finger colors',setSw('gpfing',gpFingOn(),'Finger colors'),setTag('Also in the song header'))}
+    ${setRow('Notation and tab',setSeg('gpsheetlook',[['paper','Paper','Black on white, like a printed tab.'],['dark','Dark','Light ink on the dark wood.']],saved.gpSheet==='dark'?'dark':'paper','Notation and tab'),setTag('Also in the song header'))}
     <p class="hint">Key, tuning and position stay in the focus bar; zoom, speed and Select stay on the highway.</p></div>`;
 }
 setEl.addEventListener('click',e=>{
@@ -32,6 +33,7 @@ setEl.addEventListener('click',e=>{
     case 'layout': saved.layout=v; save(); applyLayout(); render(); return;
     case 'gplab': saved.gplab=v; save(); render(); return;
     case 'gpfing': saved.gpFing=!gpFingOn(); save(); render(); return;
+    case 'gpsheetlook': saved.gpSheet=v; save(); render(); return;
   }
 });
 setEl.addEventListener('change',e=>{

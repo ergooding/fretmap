@@ -96,6 +96,7 @@ function gpAct(act,b){
     case 'gpplayacc': gpOpenSong(b.dataset.id,saved.gpAcc||'strum'); return true;
     case 'gplab': saved.gplab=b.dataset.v; save(); render(); return true;
     case 'gpfing': saved.gpFing=b.dataset.v==='1'; save(); render(); return true;
+    case 'gpsheetlook': saved.gpSheet=b.dataset.v; save(); render(); return true;
     case 'gpslow': case 'gpfast': if(gpSyncOn()) return true; g.pend=null; saved.gpSpeed=Math.max(0.3,Math.min(1.5,Math.round((saved.gpSpeed+(act==='gpfast'?.05:-.05))*100)/100)); save();
       if(g.playing){const q=g.cur; g.lap={t0:ac.currentTime+0.05,q0:q,sq:q}; g.next=null; g.endAt=0; if(met.ending){met.ending=false; g.stopAt=0; met.endAt=ac.currentTime;}} render(); return true;
     case 'gprestart': gpSeek(gpStart()); render(); return true;

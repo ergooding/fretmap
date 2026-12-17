@@ -148,35 +148,46 @@ function gpSheet(){
   if(!on) c2.hidden=false;
   const M2=gpSheetGet(W,u2,'sheet2'), Y2=gpSheetDraw(c2,g,M2,W,c2.getBoundingClientRect().height||null); if(Y2) g.sheet2.Y=Y2; c2._Y=Y2; c2._arp=g.shArpHits; c2._ch=g.shChHits; g.shArpHits=c._arp; g.shChHits=c._ch;
 }
+// how the notation and tab look (Evan, 2026-12-17: the dark wood was hard on his eyes; he asked for black on white like a printed
+// Guitar Pro tab, keeping every counting aid). Paper is the default; Dark is the old look. saved.gpSheet = 'paper' | 'dark'.
+function gpShade(c,f){ const v=parseInt(c.slice(1,7),16), m=k=>Math.round(((v>>k)&255)*(1-f)).toString(16).padStart(2,'0'); return '#'+m(16)+m(8)+m(0); } // a #rrggbb color mixed toward black
+const GP_LOOKS={
+  paper:{paper:true,bg:'#FFFFFF',ink:'#111111',dim:'#4A4A4A',line:'#666666',tabBg:'#FFFFFF',fade:'rgba(0,0,0,.07)',bandA:'2E',bandS:c=>gpShade(c,.35),
+    chipBg:c=>c,chipT:()=>'#111111',v2:'#5A5A5A',now:'#C2410C',cRest:'#8A8A8A',cOff:'#2A2A2A',lyr:'#111111',loop:'#C98A00',
+    selF:'rgba(47,127,224,.12)',selS:'#2F7FE0',nowLine:'#D0342C',hi:c=>gpShade(c,.3)},
+  dark:{paper:false,ink:'#EFE7D6',dim:'rgba(239,231,214,.55)',line:'rgba(228,221,204,.8)',tabBg:'#41261A',fade:'rgba(0,0,0,.3)',bandA:'26',bandS:c=>c+'99',
+    chipBg:()=>'rgba(20,12,8,.75)',chipT:c=>c,v2:'#D9CDB6',now:'#E9A93A',cRest:'rgba(239,231,214,.4)',cOff:'rgba(239,231,214,.75)',lyr:'rgba(239,231,214,.85)',loop:'#E9A93A',
+    selF:'rgba(127,184,255,.16)',selS:'#7FB8FF',nowLine:'rgba(255,255,255,.85)',hi:c=>c}};
+const gpSheetLook=()=>GP_LOOKS[saved.gpSheet==='dark'?'dark':'paper'];
 function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W px wide; its height follows. → the layout (null with no canvas)
   const L=W<640?7:9, Y=gpSheetLay(M,W,L), H=Math.ceil(Y.H);
   if(h0==null||Math.abs(h0-H)>1) c.style.height=H+'px';
   const dpr=window.devicePixelRatio||1;
   if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);}
   const x=c.getContext&&c.getContext('2d'); if(!x) return null; x.setTransform(dpr,0,0,dpr,0,0);
-  const ink='#EFE7D6', dim='rgba(239,231,214,.55)', font=(w,px,it)=>`${it?'italic ':''}${w} ${px}px Sora,system-ui,sans-serif`, {y,yS,tabY,tabTop,tabBot,cy}=Y;
-  const wood=x.createLinearGradient(0,0,0,H); wood.addColorStop(0,'#3A2116'); wood.addColorStop(.5,'#45291B'); wood.addColorStop(1,'#3A2116');
-  x.fillStyle=wood; x.fillRect(0,0,W,H);
+  const T=gpSheetLook(), ink=T.ink, dim=T.dim, font=(w,px,it)=>`${it?'italic ':''}${w} ${px}px Sora,system-ui,sans-serif`, {y,yS,tabY,tabTop,tabBot,cy}=Y;
+  if(T.paper) x.fillStyle=T.bg; else { const wood=x.createLinearGradient(0,0,0,H); wood.addColorStop(0,'#3A2116'); wood.addColorStop(.5,'#45291B'); wood.addColorStop(1,'#3A2116'); x.fillStyle=wood; }
+  x.fillRect(0,0,W,H);
   const nowQ=g.cur, rx=.6*L, ry=.43*L, head=(X,Yh,open,dead,col)=>{ // a note head
     if(dead){x.strokeStyle=col; x.lineWidth=1.6; x.beginPath(); x.moveTo(X-rx*.8,Yh-ry); x.lineTo(X+rx*.8,Yh+ry); x.moveTo(X-rx*.8,Yh+ry); x.lineTo(X+rx*.8,Yh-ry); x.stroke(); return;}
     x.save(); x.translate(X,Yh); x.rotate(-.35); x.beginPath(); x.ellipse(0,0,rx,ry,0,0,7);
     if(open){x.strokeStyle=col; x.lineWidth=1.7; x.stroke();} else {x.fillStyle=col; x.fill();} x.restore(); };
   // the loop's bars: the rest of the page fades
-  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle='rgba(0,0,0,.3)';
+  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle=T.fade;
     if(qb<=Y.q0+1e-9||qa>=Y.q1-1e-9) x.fillRect(0,0,W,H);
     else{ if(qa>Y.q0+1e-9) x.fillRect(0,0,gpSheetEdge(Y,qa),H); if(qb<Y.q1-1e-9){const e=gpSheetEdge(Y,qb,true); x.fillRect(e,0,W-e,H);} } }
-  else if(g.loop){ const A=Y.bars.find(B=>B.u===g.loop[0]), Z=Y.bars.find(B=>B.u===g.loop[1]); x.fillStyle='rgba(0,0,0,.3)';
+  else if(g.loop){ const A=Y.bars.find(B=>B.u===g.loop[0]), Z=Y.bars.find(B=>B.u===g.loop[1]); x.fillStyle=T.fade;
     if(A&&A!==Y.bars[0]) x.fillRect(0,0,A.x0,H); if(Z) x.fillRect(Z.x1,0,W-Z.x1,H);
     if(!A&&!Z&&(Y.bars[0].u>g.loop[1]||Y.bars[Y.bars.length-1].u<g.loop[0])) x.fillRect(0,0,W,H); }
   // arpeggio bands, behind the notes, in their chord root's color
   g.shArpHits=[]; g.shChHits=[];
   for(const A of g.arps||[]){ if(A.b<Y.q0||A.a>=Y.q1) continue;
     const col=COL[((A.root-cur.key)%12+12)%12], a=Math.max(Y.hx,Y.xq(Math.max(A.a,Y.q0))-1.1*L), b=Math.min(W-2,Y.xq(Math.min(A.b,Y.q1-1e-6))+1.1*L), y0=yS-2.2*L, y1=tabBot+.8*L;
-    x.fillStyle=col+'26'; x.strokeStyle=col+'99'; x.lineWidth=1.5; x.beginPath(); x.roundRect?x.roundRect(a,y0,b-a,y1-y0,10):x.rect(a,y0,b-a,y1-y0); x.fill(); x.stroke();
+    x.fillStyle=col+T.bandA; x.strokeStyle=T.bandS(col); x.lineWidth=1.5; x.beginPath(); x.roundRect?x.roundRect(a,y0,b-a,y1-y0,10):x.rect(a,y0,b-a,y1-y0); x.fill(); x.stroke();
     x.font=font(700,11); x.textAlign='left'; x.textBaseline='alphabetic'; const t=`${A.name} arp.`, tw=x.measureText(t).width;
-    if(b-a>tw+6){x.fillStyle='rgba(20,12,8,.75)'; x.fillRect(a+3,y0-7,tw+8,14); x.fillStyle=col; x.fillText(t,a+7,y0+4); g.shArpHits.push({x0:a,y0:y0-9,x1:a+tw+14,y1:y0+9,A});} }
+    if(b-a>tw+6){x.fillStyle=T.chipBg(col); x.fillRect(a+3,y0-7,tw+8,14); x.fillStyle=T.chipT(col); x.fillText(t,a+7,y0+4); g.shArpHits.push({x0:a,y0:y0-9,x1:a+tw+14,y1:y0+9,A});} }
   // staff and tab lines, the system's start, bar lines
-  x.fillStyle='rgba(228,221,204,.8)';
+  x.fillStyle=T.line;
   for(let p=0;p<=8;p+=2) x.fillRect(4,y(p)-.5,W-4-(.8*L),1);
   for(let s=1;s<=M.strings;s++) x.fillRect(4,tabY(s)-.5,W-4-(.8*L),1);
   x.fillRect(4,y(8),1.5,tabBot-y(8));
@@ -204,7 +215,7 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       if(cx<right+8) continue; right=cx+w; x.fillStyle=ink; x.fillText(t,cx,16); g.shChHits.push({x0:cx-3,y0:2,x1:cx+w+4,y1:22,C:ch}); } }
   // the notes
   const ties=[]; let lastOn={}; // the last head on each string, voice by voice, for ties
-  const FG=gpFingOn(), FGc=(n,u)=>{const f=gpFgOf(n,u); return f==null?ink:GP_FC[f];}; // finger colors: the tab's frets and the note now take their finger's color
+  const FG=gpFingOn(), FGc=(n,u)=>{const f=gpFgOf(n,u); return f==null||(T.paper&&!f)?ink:GP_FC[f];}; // finger colors: the tab's frets and the note now take their finger's color
   const isNow=(B,it)=>{const q=B.q0+it.t/GP_TPQ; return nowQ>=q-1e-9&&nowQ<q+it.d/GP_TPQ-1e-9;};
   for(const B of Y.bars){
     x.font=font(600,Math.round(L*1.05)); x.textAlign='left'; x.textBaseline='alphabetic'; x.fillStyle=dim; x.fillText(String(B.bi+1),B.x0+3,y(8)-.7*L);
@@ -233,7 +244,7 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
         const cols=[]; it.heads.map((hd,i)=>({hd,i})).filter(o=>o.hd.show!=null).sort((a,b)=>it.y[b.i]-it.y[a.i]).forEach(o=>{
           let k=0; while(cols[k]!=null&&Math.abs(cols[k]-it.y[o.i])<6) k++; cols[k]=it.y[o.i];
           x.strokeStyle=x.fillStyle=ink; gpAcc(x,o.hd.show,Xi-rx-.9*L-(shift.some(v=>v<0)?2*rx:0)-k*1.1*L,ys[o.i],L); });
-        it.heads.forEach((hd,i)=>{ const col=now&&!hd.dead?(FG?FGc(hd.n,B.u):COL[gpIv(hd.n)]):it.b.voice?'#D9CDB6':ink, hx=Xi+shift[i];
+        it.heads.forEach((hd,i)=>{ const col=now&&!hd.dead?T.hi(FG?FGc(hd.n,B.u):COL[gpIv(hd.n)]):it.b.voice?T.v2:ink, hx=Xi+shift[i];
           head(hx,ys[i],it.v<=2,hd.dead,col);
           for(let k=0;k<it.dot;k++){x.fillStyle=ink; x.beginPath(); x.arc(Xi+Math.max(0,...shift)+rx+(.6+.55*k)*L,y(it.y[i]%2===0?it.y[i]+(up||!B.two?1:-1):it.y[i]),.2*L,0,7); x.fill();}
           if(hd.tie){const p=lastOn[V.voice+':'+hd.s]; ties.push({x0:p!=null?p:Y.bars[0].x0+.4*L,x1:hx,y:ys[i],up});}
@@ -269,8 +280,8 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       if(hd.tie) t=`(${t})`; else if(n.ghost) t=`(${t})`; else if(n.harm) t=`<${t}>`;
       if(!it.first&&hd.tie){prevTab[n.s]={x:Xi,n}; continue;} // a piece of a longer note: nothing new to fret
       x.font=font(700,Math.round(L*1.3)); x.textAlign='center'; x.textBaseline='middle'; const w=x.measureText(t).width+4;
-      if(now&&!hd.dead&&!hd.tie){x.fillStyle=FG?FGc(n,B.u):COL[gpIv(n)]; x.beginPath(); x.roundRect?x.roundRect(Xi-w/2-1,ty-.75*L,w+2,1.5*L,.7*L):x.rect(Xi-w/2-1,ty-.75*L,w+2,1.5*L); x.fill(); x.fillStyle='#14110d';}
-      else {x.fillStyle='#41261A'; x.fillRect(Xi-w/2,ty-.65*L,w,1.3*L); x.fillStyle=hd.tie?dim:FG&&!hd.dead&&gpFgOf(n,B.u)>0?FGc(n,B.u):ink;}
+      if(now&&!hd.dead&&!hd.tie){const cc=FG?FGc(n,B.u):COL[gpIv(n)]; x.fillStyle=cc; x.beginPath(); x.roundRect?x.roundRect(Xi-w/2-1,ty-.75*L,w+2,1.5*L,.7*L):x.rect(Xi-w/2-1,ty-.75*L,w+2,1.5*L); x.fill(); x.fillStyle=cc===ink&&T.paper?'#FFFFFF':'#14110d';}
+      else {x.fillStyle=T.tabBg; x.fillRect(Xi-w/2,ty-.65*L,w,1.3*L); x.fillStyle=hd.tie?dim:FG&&!hd.dead&&gpFgOf(n,B.u)>0?T.hi(FGc(n,B.u)):ink;}
       x.fillText(t,Xi,ty+.5); if(LS.R) lsTabMark(x,B.q0+it.t/GP_TPQ,n,Xi,ty,L);
       const P=prevTab[n.s]; x.strokeStyle=ink; x.fillStyle=ink; x.lineWidth=1.3;
       if(P&&P.n.hammer&&!hd.tie&&Xi>P.x){x.beginPath(); x.moveTo(P.x+.3*L,ty-.9*L); x.quadraticCurveTo((P.x+Xi)/2,ty-2*L,Xi-.3*L,ty-.9*L); x.stroke(); x.font=font(700,10); x.textBaseline='alphabetic'; x.fillText(n.f>P.n.f?'h':'p',(P.x+Xi)/2,ty-1.75*L);}
@@ -285,16 +296,16 @@ function gpSheetDraw(c,g,M,W,h0){ // a page of notation and tab on canvas c, W p
       const c_=it.count, m=/^(\d+)(?: (e|&|a|trip|let))?$/.exec(c_), held=!it.rest&&it.heads.every(h=>h.tie);
       if(!m) continue; const on=!m[2], t=on?m[1]:m[2], Xi=Y.xt(B,it.t);
       x.font=font(on?800:600,Math.round(L*1.25)); x.textAlign='center'; x.textBaseline='alphabetic';
-      x.fillStyle=isNow(B,it)?'#E9A93A':it.rest||held?'rgba(239,231,214,.4)':on?ink:'rgba(239,231,214,.75)';
+      x.fillStyle=isNow(B,it)?T.now:it.rest||held?T.cRest:on?ink:T.cOff;
       x.fillText(it.rest||held?`(${t})`:t,Xi,cy); } }
   // the loop's edges in gold, the now line in white
-  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle='#E9A93A';
+  if(g.loop&&gpLoopBeats()){ const [qa,qb]=gpLQ(); x.fillStyle=T.loop;
     if(qa>=Y.q0-1e-9&&qa<Y.q1-1e-9) x.fillRect(gpSheetEdge(Y,qa)-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(qb>Y.q0+1e-9&&qb<=Y.q1+1e-9) x.fillRect(gpSheetEdge(Y,qb,true)-1.5,yS-2.6*L,3,cy-yS+2.8*L); }
-  else if(g.loop){ x.fillStyle='#E9A93A'; for(const B of Y.bars){ if(B.u===g.loop[0]) x.fillRect(B.x0+.6*L-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(B.u===g.loop[1]) x.fillRect(B.x1-1.5,yS-2.6*L,3,cy-yS+2.8*L);} }
+  else if(g.loop){ x.fillStyle=T.loop; for(const B of Y.bars){ if(B.u===g.loop[0]) x.fillRect(B.x0+.6*L-1.5,yS-2.6*L,3,cy-yS+2.8*L); if(B.u===g.loop[1]) x.fillRect(B.x1-1.5,yS-2.6*L,3,cy-yS+2.8*L);} }
   if(g.sel&&g.sel.b>Y.q0+1e-9&&g.sel.a<Y.q1-1e-9&&Y.bars.length){ // Select's beats
     const a=g.sel.a>Y.q0+1e-9?gpSheetEdge(Y,g.sel.a):Y.bars[0].x0, b=g.sel.b<Y.q1-1e-9?gpSheetEdge(Y,g.sel.b,true):Y.bars[Y.bars.length-1].x1;
-    x.fillStyle='rgba(127,184,255,.16)'; x.fillRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); x.strokeStyle='#7FB8FF'; x.lineWidth=2; x.strokeRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); }
-  if(nowQ>=Y.q0-1e-9&&nowQ<Y.q1){ const nx=Y.xq(nowQ); x.fillStyle='rgba(255,255,255,.85)'; x.fillRect(nx-1,yS-2.6*L,2,cy-yS+3*L);
+    x.fillStyle=T.selF; x.fillRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); x.strokeStyle=T.selS; x.lineWidth=2; x.strokeRect(a,yS-2.6*L,b-a,cy-yS+3.2*L); }
+  if(nowQ>=Y.q0-1e-9&&nowQ<Y.q1){ const nx=Y.xq(nowQ); x.fillStyle=T.nowLine; x.fillRect(nx-1,yS-2.6*L,2,cy-yS+3*L);
     x.beginPath(); x.moveTo(nx-5,yS-3.3*L); x.lineTo(nx+5,yS-3.3*L); x.lineTo(nx,yS-2.6*L); x.closePath(); x.fill(); }
   return Y;
 }
