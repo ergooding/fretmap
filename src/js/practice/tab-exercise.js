@@ -97,7 +97,7 @@ function tabPutBack(){ // leaving a tab: the key and tuning from before, and the
 function tabBuilderHTML(){
   const g=st.gp, s=gpLoopS(), T=s&&s.tab; if(!T) return '';
   return `<div class="gprow"><span class="blab">Tab</span><b class="gpname">${esc(T.name||'Tab')}</b><span class="hint">${T.bars.length} bar${T.bars.length>1?'s':''} of ${esc(T.time||'4/4')} · ${T.tempo} bpm at 100% · ${esc(gpTuneName(gpTr()))}</span></div>
-    ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+    ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${lsPanelHTML()}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
 tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(tuPdfLoad).then(tuLibSync).then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
 if(saved.fold.tulog===undefined) saved.fold.tulog=true;

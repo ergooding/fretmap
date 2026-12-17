@@ -506,7 +506,7 @@ Plan Evan approved 2026-12-14: https://claude.ai/artifact/LZBijT7QRk1m1JfP4guZDB
 Guitar Pro loop, analyse it after it stops, marks on the highway, a suggested result). Phase 3 (feed take summaries to the
 tutor) and live marks are NOT built yet; drills got takes 2026-12-16 (see "Views and Drill's takes"). Block `// ---------- Listen` (just before the GP-files-as-songs block), all `ls*`.
 
-- Panel: `lsPanelHTML` in `gpBuilderHTML` (fold `listen`): **Record takes** switch (`saved.lsRec`), one line with the input,
+- Panel: `lsPanelHTML` in `gpBuilderHTML`, `tabBuilderHTML` (a tab exercise; Evan 2026-12-17: every exercise can switch Listen) and after Drill's rows (fold `listen`): **Record takes** switch (`saved.lsRec`), one line with the input,
   channel and latency and a **Settings ›** chip (action `gplsset`), the level meter (`lsMeter`, dB −54..0; one bar for a mono
   input), and the takes of this loop (`lsTakesHere`: view, play, star, delete with two clicks). The input picker, channel,
   monitor, **Check latency** and the note reader's state are in Settings › Audio input (see "Settings page").

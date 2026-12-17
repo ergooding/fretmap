@@ -226,6 +226,17 @@ function mk(opts={}){
      X.saved.dView=''; X.render();}
     ok(!/undefined|NaN|\[object/.test(d.querySelector('.app').textContent),'drill: no bad text');
     ok(!errs.length,'drill errors',errs.join(' | ')); w.close(); }
+  // ---- a tab exercise (Evan, 2026-12-17: the exercises that aren't songs must let you switch Listen on and off too)
+  { const {errs,w,d}=mk({input:true}); await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    click(d.querySelector('[data-mode=drill]')); await wait(20);
+    X.exStart({ex:'tab',set:{tab:{name:'Fingers',tempo:84,time:'4/4',tuning:[40,45,50,55,59,64],capo:0,bars:['4:2/7 4:2/7 4:6/8 4:6/6+5/6']}}}); await wait(20); X.render();
+    const sw=()=>d.querySelector('#exhead #lspanel [data-act=gplsrec]');
+    ok(X.st.gp&&X.st.gp.tab&&sw(),'tab exercise: Listen with its Record takes switch in the left panel');
+    ok(/against the tab\./.test(sw()?.dataset.tip||''),'tab exercise: the switch says it checks takes against the tab',sw()?.dataset.tip);
+    const was=!!X.saved.lsRec; click(sw()); await wait(10); ok(!!X.saved.lsRec===!was&&sw()&&sw().getAttribute('aria-pressed')===String(!was),'tab exercise: the switch turns Record takes on');
+    click(sw()); await wait(10); ok(!!X.saved.lsRec===was,'tab exercise: and off again');
+    ok(!errs.length,'tab exercise errors',errs.join(' | ')); w.close(); }
 
   // ---- with an input API: Record takes asks for the input; a refusal is explained
   {const {errs,w,d}=mk({mic:true}); await wait(60); const X=w.__fretDebug; X.saved.sound=true;
