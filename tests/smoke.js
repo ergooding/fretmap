@@ -59,6 +59,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(/1\/5760\/960:2\.8b2/.test(sig(R.gp5))&&/0\/1920\/480:5\.5h/.test(sig(R.gp5))&&/1\/3840\/960:3\.7s/.test(sig(R.gp5))&&/3\/11520\/3840:1\.5t/.test(sig(R.gp5)),'gp techniques',sig(R.gp5));
       const RR=X.gpRead(fx('test-riff-repeat.gp4')); ok(X.gpOrder(RR).join()==='0,1,0,1,2,3'&&RR.tempos.length===1&&RR.tempos[0].bpm===120,'gp repeats and tempo',X.gpOrder(RR).join()+JSON.stringify(RR.tempos));
       let thrown=''; try{X.gpRead(new Uint8Array([80,75,3,4,0,0]).buffer);}catch(e){thrown=e.message;} ok(/Guitar Pro 7 file is damaged/.test(thrown),'gp damaged .gp',thrown);
+      { // Guitar Pro 5.0 (not 5.1): its own track and mix layout, and the file can end without the last bar's line-break byte
+        const R50=X.gpRead(fx('test-riff-500.gp5')); ok(/v5\.00/.test(R50.version)&&R50.tempo===90&&R50.title===R.gp5.title&&R50.tracks.map(t=>t.name+t.tuning.join()).join()===R.gp5.tracks.map(t=>t.name+t.tuning.join()).join()&&sig(R50)===sig(R.gp5),'gp read 5.00',sig(R50));
+        const cut=new Uint8Array(fx('test-riff.gp5')).slice(0,-40); let why=''; try{X.gpRead(cut.buffer);}catch(e){why=e.message;} ok(/ends early \(bar 4 of 4, track 1 “Lead”\)/.test(why),'gp short file says where',why);
+      }
       { // Guitar Pro 6 (.gpx: BCFZ around BCFS) and 7 (.gp: a zip) hold one XML score; the test riff reads as its .gp5 does
         const R5=X.gpRead(fx('test-riff-repeat.gp5'));
         for(const f of ['test-riff.gpx','test-riff.gp']){const R6=X.gpRead(fx(f)); ok(R6.format===f.split('.')[1]&&R6.title===R5.title&&R6.tempo===90&&JSON.stringify(R6.tempos)===JSON.stringify(R5.tempos)&&X.gpOrder(R6).join()==='0,1,0,1,2,3'&&R6.tracks.map(t=>t.name+t.tuning.join()).join()===R5.tracks.map(t=>t.name+t.tuning.join()).join()&&sig(R6)===sig(R5)&&R6.tracks[0].beats.find(b=>b.tup===3),`gp read ${f}`,sig(R6)+' | '+X.gpOrder(R6).join()+JSON.stringify(R6.tempos));}

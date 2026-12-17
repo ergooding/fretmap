@@ -7447,8 +7447,8 @@ function gpReadContainer(u8){
 }
 function gpRead(buf){
   const u8=buf instanceof Uint8Array?buf:new Uint8Array(buf), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
-  let p=0;
-  const need=n=>{if(p+n>u8.length) throw new Error('the file ends early, so it may be damaged');};
+  let p=0, where=''; // where names the part being read, for the error a short file gives
+  const need=n=>{if(p+n>u8.length) throw new Error(`the file ends early${where}, so it may be damaged`);};
   const U8=()=>{need(1);return u8[p++];}, I8=()=>{need(1);return dv.getInt8(p++);}, BOOL=()=>U8()!==0;
   const I16=()=>{need(2);const v=dv.getInt16(p,true);p+=2;return v;}, I32=()=>{need(4);const v=dv.getInt32(p,true);p+=4;return v;};
   const SKIP=n=>{need(n);p+=n;};
@@ -7488,7 +7488,7 @@ function gpRead(buf){
   const nBars=I32(), nTracks=I32();
 
   // bar headers
-  let prev=null;
+  where=' (in its list of bars)'; let prev=null;
   for(let b=0;b<nBars;b++){
     if(V===5&&b>0) SKIP(1);
     const fl=U8(), h={num:prev?prev.num:4,den:prev?prev.den:4,open:!!(fl&4),close:0,alt:0,marker:'',feel:triplet?8:0};
@@ -7506,6 +7506,7 @@ function gpRead(buf){
   // GP3/4 alternative bits are a mask; keep them as given
 
   // tracks
+  where=' (in its list of tracks)';
   for(let t=0;t<nTracks;t++){
     if(V===5&&(t===0||v500)) SKIP(1);
     const fl=U8(), tr={name:BSTR(40).trim(),perc:!!(fl&1),beats:[]};
@@ -7530,7 +7531,7 @@ function gpRead(buf){
   for(let b=0;b<nBars;b++){
     const h=song.bars[b]; h.start=tick; h.len=Math.round(h.num*TPQ*4/h.den);
     for(let t=0;t<nTracks;t++){
-      const tr=song.tracks[t];
+      const tr=song.tracks[t]; where=` (bar ${b+1} of ${nBars}, track ${t+1} “${tr.name}”)`;
       for(let voice=0;voice<(V===5?2:1);voice++){
         let at=tick;
         for(let nb=I32(),k=0;k<nb;k++){
@@ -7597,7 +7598,7 @@ function gpRead(buf){
           tr.beats.push(beat); at+=dur;
         }
       }
-      if(V===5) U8(); // line break
+      if(V===5&&p<u8.length) U8(); // line break; Guitar Pro 5.0 files can end without the last one
     }
     tick+=h.len;
   }
