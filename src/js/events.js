@@ -302,6 +302,7 @@ const onClick=e=>{
     case 'iv': st.visible.has(i)?st.visible.delete(i):st.visible.add(i); break;
     case 'show': st.visible=new Set(b.dataset.v==='chord'?chordTones():cur.allowed); break;
     case 'labels': if(b.dataset.v==='fing'){saved.lkFing=saved.lkFlab=true; break;} fingOff(); saved.labels=b.dataset.v; break; // Fingers: finger numbers on the chord's dots, and its shapes up the neck
+    case 'xheard': saved.xHeard=!saved.xHeard; break; // Explore: with a chord on the neck, show only the notes it sounds
     case 'lktri': saved.lkTri=b.dataset.v==='tri'; st.lkFv=null; st.lkFh=null; break;
     case 'lktstr': saved.lkTstr=b.dataset.v; st.lkFv=null; st.lkFh=null; break;
     case 'lkfv':{const t=b.dataset.f; st.cbx.on=false; st.lkFv=st.lkFv&&fretText(st.lkFv)===t?null:JSON.parse(b.dataset.j); st.lkFh=null; if(st.lkFv&&saved.sound) hearFrets(st.lkFv); break;}

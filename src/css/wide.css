@@ -253,3 +253,4 @@ html.wide{font-size:19px}
 .cmapb.hold{outline:2.5px solid var(--gold);outline-offset:0}
 .cmapb .cm-t{margin-right:0}
 .cmov{pointer-events:none;z-index:2;border-left:2px dashed var(--ca);border-right:2px dashed var(--cb);margin:0 2px}
+.xtool .swl{margin-left:0}

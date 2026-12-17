@@ -834,6 +834,14 @@ const entries=X=>X.LOG.sessions.flatMap(s=>s.entries);
    click(d.querySelector('[data-act=labels][data-v=iv]')); ok(lbl(1,2)==='R'&&lbl(3,2)==='♭7','fc-degrees',[lbl(1,2),lbl(3,2)].join());
    click(d.querySelector('[data-act=lkch][data-k=A]')); ok(name()==='A'&&!X.st.lkPin,'fc-chord-card-loads',name());
    click(d.querySelector('[data-act=fcset][data-k=""]')); ok(X.fcNow().fr.every(f=>f===null)&&head().startsWith('–'),'fc-clear');
+   {const dt=(s,f)=>cell(s,f).querySelector('.dot'); // nothing fretted: the scale on its own, labeled, not faded and no × on the open strings
+    ok(lbl(0,0)==='R'&&!dt(0,0).classList.contains('under')&&lbl(3,2)==='4'&&!dt(3,2).classList.contains('under')&&!d.querySelector('.dot.mute'),'fc-empty-shows-scale',[lbl(0,0),lbl(3,2)].join());
+    click(cell(1,1)); ok(name()==='?'&&lbl(3,2)==='4'&&!dt(3,2).classList.contains('under'),'fc-not-a-chord-keeps-scale',lbl(3,2)); // B on the A string: no chord, the scale stays
+    click(d.querySelector('[data-act=fcset][data-k=E]')); ok(dt(3,2)&&dt(0,4),'fc-heard-off',''); // E: the scale fades behind and G♯ on the low E shows as a chord tone
+    click(d.querySelector('#panel [data-act=xheard]')); ok(X.saved.xHeard&&!dt(3,2)&&!dt(0,4)&&lbl(0,0)==='R'&&lbl(1,2)==='5','fc-heard-only',[!!dt(3,2),!!dt(0,4),lbl(0,0),lbl(1,2)].join());
+    click(d.querySelector('#panel [data-act=xheard]')); ok(!X.saved.xHeard&&dt(0,4),'fc-heard-back');
+    ok(d.querySelector('#voiceCard .fc-done [data-act=lock][data-v=on]'),'fc-done-button');
+    click(d.querySelector('[data-act=fcset][data-k=""]'));}
    const nm=fr=>{X.saved.fcFr=fr; return name();};
    ok(nm([null,2,0,0,0,3])==='G/B'&&nm([null,3,2,2,3,3])==='C6/9'&&nm([null,0,2,2,1,0])==='Am'&&nm([null,null,0,2,1,1])==='Dm7'&&nm([null,null,0,2,1,2])==='D7'&&nm([0,null,null,null,null,null])==='?','fc-names',[nm([null,2,0,0,0,3]),nm([null,3,2,2,3,3]),nm([null,null,0,2,1,1])].join());
    click(d.querySelector('#panel [data-act=lock][data-v=on]')); ok(!X.saved.lkChg&&X.saved.lkLock!==false,'fc-off');}

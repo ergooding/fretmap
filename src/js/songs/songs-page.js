@@ -213,6 +213,7 @@ function renderPanel(){
   if(st.mode==='explore'){
     // one toolbar under the neck: how the neck looks on the left, what a click does on the right; then the degrees shown
     panel.innerHTML=`<div class="toolbar xtool"><div class="tl">${seg('Show','show',[['all','Whole scale'],['chord','Chord tones']],showChord()?'chord':'all')}
+      <span class="swl">Only heard notes<button class="sw sm" data-act="xheard" aria-pressed="${!!saved.xHeard}" aria-label="Only heard notes" data-tip="<b>Only heard notes</b>: while a chord is on the neck, show just the notes its shape plays (and the × on muted strings). The chord's other notes and the rest of the scale hide. No chord on the neck: the scale shows as usual."></button></span>
       ${seg('Labels','labels',[['iv','Degrees'],['notes','Notes'],['fing','Fingers']],saved.lkFing&&saved.lkFlab?'fing':saved.labels==='notes'?'notes':'iv')}</div>
       <div class="tr">${seg('Click a note','lock',[['on','Explain it'],['off','Make it the key'],['chord','Change the chord']],saved.lkChg?'chord':saved.lkLock===false?'off':'on')}</div></div>
       <div class="row degrow">${degRowHTML()}</div>${wide?'':`<div class="xkey">${fcOn()?fcCardHTML():lkSel()!==null?lkNoteHTML(lkSel()):(()=>{const PX=st.lkPin&&lkPinned(); return PX?lkChordCardHTML(PX):keyCardHTML()+exploreKey();})()}</div>`}${xTabsHTML()}`;

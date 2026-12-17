@@ -447,6 +447,7 @@ html.wide{font-size:19px}
 .cmapb.hold{outline:2.5px solid var(--gold);outline-offset:0}
 .cmapb .cm-t{margin-right:0}
 .cmov{pointer-events:none;z-index:2;border-left:2px dashed var(--ca);border-right:2px dashed var(--cb);margin:0 2px}
+.xtool .swl{margin-left:0}
 /* src/css/tab-loop.css */
 /* loop a section of the tab: two gold edges you drag, the rest of the tab fades */
 .tabin{position:relative}
@@ -3798,8 +3799,11 @@ function drawBoard(){
           if(!FC.ch){dot(c,{t:cbSp(n),cls:'fcq'+ok}); continue;} // not a chord: plain dots with their note names
           const civ=(n-FC.ch.root+12)%12, FL=saved.lkFing&&saved.lkFlab, t=saved.labels==='notes'?fcNote(FC.ch,n):chordIv(FC.ch,civ)[0];
           dot(c,f===0?{t:FL?'':t,c:COL[civ],cls:'openv'+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}:{t:FL?(FCF?FCF.fing[s]:''):t,c:COL[civ],cls:'fing'+(civ===0?' root':'')+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}); continue;}
+        if(!FC.N.length){dot(c,exploreDot(s,f)); continue;} // nothing fretted: the scale on its own, as Explore always draws it
         if(f===0&&FC.fr[s]==null){dot(c,{t:'×',cls:'mute'}); continue;}
+        if(FC.ch&&saved.xHeard){dot(c,null); continue;} // Only heard notes: nothing but what the shape sounds
         if(FC.ch&&(cur.whole||inWin(f))){const ct=xToneDot(s,f,FC.ch); if(ct){dot(c,ct); continue;}} // the chord's notes elsewhere, a step quieter than the ones you hold
+        if(!FC.ch){dot(c,exploreDot(s,f)); continue;} // not a chord: the scale stays as it is, the notes you hold sit on top
         dot(c,(cur.whole||inWin(f))&&cur.set.has(kiv)?{t:'',c:COL[kiv],cls:'under'}:null); continue;
       }
       if(!st.lkHov&&cbXRing(s,f)){const x=st.cbx.b, on=x.spot&&x.spot.s===s&&x.spot.f===f; dot(c,{t:saved.labels==='notes'?noteName(pc(s,f)):cbSp(x.root),cls:'rpick'+(on?' root':'')}); continue;} // step 1 of the chord builder: the root's spots on the 6th, 5th and 4th strings
@@ -4291,12 +4295,12 @@ function fcCardHTML(){
   const X=fcNow(), fr=X.fr, tap=wide?'Click':'Tap', FL=!!(saved.lkFing&&saved.lkFlab);
   const starts=lkChords().filter(x=>x.v).map(x=>`<button class="chip" data-act="fcset" data-k="${esc(x.ch.name)}" aria-pressed="${fretText(x.v.frets)===fretText(fr)}">${esc(x.ch.name)}</button>`).join('')
     +`<button class="chip" data-act="fcset" data-k="">Clear</button>`;
-  const tail=`<p class="hint">${tap} a fret to move that string’s note there. ${tap} a sounding note to mute its string.</p><div class="fc-from"><p class="xn-lab">Start from</p><div class="row">${starts}</div></div>`;
+  const tail=`<p class="hint">${tap} a fret to move that string’s note there. ${tap} a sounding note to mute its string.</p><div class="fc-from"><p class="xn-lab">Start from</p><div class="row">${starts}</div></div><div class="row fc-done"><button class="chip" data-act="lock" data-v="on" data-tip="Leave Change the chord (Click a note › Explain it). The neck shows just the scale again.">✓ Done, show the scale</button></div>`;
   if(X.ch){
     const outs=[...new Set(X.N)].filter(p=>!cur.set.has((p-cur.key+12)%12)).map(p=>fcNote(X.ch,p));
     return lkChordCardHTML({ch:X.ch,v:{frets:fr}},{sub:outs.length?`outside ${esc(lkScale())}: ${outs.map(esc).join(', ')}`:null,hear:'fchear'})+tail;
   }
-  if(!X.N.length) return `<div class="vc-head"><b>–</b><span>every string is muted</span></div>${tail}`;
+  if(!X.N.length) return `<div class="vc-head"><b>–</b><span>every string is muted</span></div><p class="hint">Nothing is fretted, so the neck shows the whole scale.</p>${tail}`;
   const S=fr.map((f,s)=>f==null?null:{s,f}).filter(Boolean);
   const kd=n=>{const iv=(n-cur.key+12)%12; return cur.set.has(iv)?lab(iv)[0]:'–';};
   return `<div class="vc-head"><b>?</b><span>not a chord</span></div>
@@ -4379,6 +4383,7 @@ function lkDot(s,f,{p,X}){
       return {t,c:COL[ci],cls:(f===0?'openv':ci===0?'root':'')+(sel?' pick':'')+ok+m,tag:FN?chordIv(X.ch,ci)[0]:''};}
     if(X.others){const o=X.others.find(v=>v.frets[s]===f); if(o){const ci=(q-X.ch.root+12)%12; return {t:chordIv(X.ch,ci)[0],c:COL[ci],cls:'tring'};}} // the chord's other triads on these strings
     if(f===0&&fr===null&&!X.tri) return {t:'×',cls:'mute'};
+    if(saved.xHeard) return null; // Only heard notes: nothing but what the shape sounds
     const ct=xToneDot(s,f,X.ch); if(ct) return {...ct,cls:ct.cls+ghost};
     const iv=ivOf({s,f},cur.key); if(!cur.set.has(iv)) return null; // the rest of the key: small, faded and unlabeled, so the chord stands out
     const mc=modeColor(); return {t:'',cls:'kfade'+ghost+(mc&&mc.iv===iv?' mcol':'')};
@@ -4408,7 +4413,7 @@ function degRowHTML(){ // under the neck: the key's degrees to show or hide, or,
     return `<span class="seglab">Degrees</span><button class="ivchip" style="--c:${COL[0]}" aria-pressed="true" disabled aria-label="root, always shown" data-tip="R, the root, always shows.">R</button>${ivs}`;}
   const ch=S.ch, mc=modeColor();
   const chips=ch.rel.map(r=>{const y=chordIv(ch,r); return `<span class="ivchip lg" style="--c:${COL[r]}" data-tip="${esc(y[1])} of ${esc(ch.name)}: ${noteName((ch.root+r)%12)}">${y[0]}</span>`;}).join('');
-  return `<span class="seglab cn">${esc(ch.name)}</span>${chips}<span class="lgkey" data-tip="The other notes of ${esc(keyName())} ${esc(modeName())}, small and faded behind the chord."><i class="lgsw"></i>rest of ${esc(keyName())} ${esc(modeName())}</span>`+
+  return `<span class="seglab cn">${esc(ch.name)}</span>${chips}${saved.xHeard?'':`<span class="lgkey" data-tip="The other notes of ${esc(keyName())} ${esc(modeName())}, small and faded behind the chord."><i class="lgsw"></i>rest of ${esc(keyName())} ${esc(modeName())}</span>`}`+
     (mc?`<span class="lgkey" data-tip="The note that gives ${esc(mc.mode)} its sound. It keeps its ring wherever it is on the neck."><i class="lgsw mc" style="--mc:${COL[mc.iv]}"></i>${noteName((cur.key+mc.iv)%12)}, the ${esc(mc.mode)} color note (${mc.sym} of ${esc(keyName())})</span>`:'');
 }
 function lkPairs(){ // each R in the window joined to each copy of the note that a How to find it shape reaches
@@ -6003,6 +6008,7 @@ function renderPanel(){
   if(st.mode==='explore'){
     // one toolbar under the neck: how the neck looks on the left, what a click does on the right; then the degrees shown
     panel.innerHTML=`<div class="toolbar xtool"><div class="tl">${seg('Show','show',[['all','Whole scale'],['chord','Chord tones']],showChord()?'chord':'all')}
+      <span class="swl">Only heard notes<button class="sw sm" data-act="xheard" aria-pressed="${!!saved.xHeard}" aria-label="Only heard notes" data-tip="<b>Only heard notes</b>: while a chord is on the neck, show just the notes its shape plays (and the × on muted strings). The chord's other notes and the rest of the scale hide. No chord on the neck: the scale shows as usual."></button></span>
       ${seg('Labels','labels',[['iv','Degrees'],['notes','Notes'],['fing','Fingers']],saved.lkFing&&saved.lkFlab?'fing':saved.labels==='notes'?'notes':'iv')}</div>
       <div class="tr">${seg('Click a note','lock',[['on','Explain it'],['off','Make it the key'],['chord','Change the chord']],saved.lkChg?'chord':saved.lkLock===false?'off':'on')}</div></div>
       <div class="row degrow">${degRowHTML()}</div>${wide?'':`<div class="xkey">${fcOn()?fcCardHTML():lkSel()!==null?lkNoteHTML(lkSel()):(()=>{const PX=st.lkPin&&lkPinned(); return PX?lkChordCardHTML(PX):keyCardHTML()+exploreKey();})()}</div>`}${xTabsHTML()}`;
@@ -6325,6 +6331,7 @@ const onClick=e=>{
     case 'iv': st.visible.has(i)?st.visible.delete(i):st.visible.add(i); break;
     case 'show': st.visible=new Set(b.dataset.v==='chord'?chordTones():cur.allowed); break;
     case 'labels': if(b.dataset.v==='fing'){saved.lkFing=saved.lkFlab=true; break;} fingOff(); saved.labels=b.dataset.v; break; // Fingers: finger numbers on the chord's dots, and its shapes up the neck
+    case 'xheard': saved.xHeard=!saved.xHeard; break; // Explore: with a chord on the neck, show only the notes it sounds
     case 'lktri': saved.lkTri=b.dataset.v==='tri'; st.lkFv=null; st.lkFh=null; break;
     case 'lktstr': saved.lkTstr=b.dataset.v; st.lkFv=null; st.lkFh=null; break;
     case 'lkfv':{const t=b.dataset.f; st.cbx.on=false; st.lkFv=st.lkFv&&fretText(st.lkFv)===t?null:JSON.parse(b.dataset.j); st.lkFh=null; if(st.lkFv&&saved.sound) hearFrets(st.lkFv); break;}

@@ -15,12 +15,12 @@ function fcCardHTML(){
   const X=fcNow(), fr=X.fr, tap=wide?'Click':'Tap', FL=!!(saved.lkFing&&saved.lkFlab);
   const starts=lkChords().filter(x=>x.v).map(x=>`<button class="chip" data-act="fcset" data-k="${esc(x.ch.name)}" aria-pressed="${fretText(x.v.frets)===fretText(fr)}">${esc(x.ch.name)}</button>`).join('')
     +`<button class="chip" data-act="fcset" data-k="">Clear</button>`;
-  const tail=`<p class="hint">${tap} a fret to move that string’s note there. ${tap} a sounding note to mute its string.</p><div class="fc-from"><p class="xn-lab">Start from</p><div class="row">${starts}</div></div>`;
+  const tail=`<p class="hint">${tap} a fret to move that string’s note there. ${tap} a sounding note to mute its string.</p><div class="fc-from"><p class="xn-lab">Start from</p><div class="row">${starts}</div></div><div class="row fc-done"><button class="chip" data-act="lock" data-v="on" data-tip="Leave Change the chord (Click a note › Explain it). The neck shows just the scale again.">✓ Done, show the scale</button></div>`;
   if(X.ch){
     const outs=[...new Set(X.N)].filter(p=>!cur.set.has((p-cur.key+12)%12)).map(p=>fcNote(X.ch,p));
     return lkChordCardHTML({ch:X.ch,v:{frets:fr}},{sub:outs.length?`outside ${esc(lkScale())}: ${outs.map(esc).join(', ')}`:null,hear:'fchear'})+tail;
   }
-  if(!X.N.length) return `<div class="vc-head"><b>–</b><span>every string is muted</span></div>${tail}`;
+  if(!X.N.length) return `<div class="vc-head"><b>–</b><span>every string is muted</span></div><p class="hint">Nothing is fretted, so the neck shows the whole scale.</p>${tail}`;
   const S=fr.map((f,s)=>f==null?null:{s,f}).filter(Boolean);
   const kd=n=>{const iv=(n-cur.key+12)%12; return cur.set.has(iv)?lab(iv)[0]:'–';};
   return `<div class="vc-head"><b>?</b><span>not a chord</span></div>
@@ -103,6 +103,7 @@ function lkDot(s,f,{p,X}){
       return {t,c:COL[ci],cls:(f===0?'openv':ci===0?'root':'')+(sel?' pick':'')+ok+m,tag:FN?chordIv(X.ch,ci)[0]:''};}
     if(X.others){const o=X.others.find(v=>v.frets[s]===f); if(o){const ci=(q-X.ch.root+12)%12; return {t:chordIv(X.ch,ci)[0],c:COL[ci],cls:'tring'};}} // the chord's other triads on these strings
     if(f===0&&fr===null&&!X.tri) return {t:'×',cls:'mute'};
+    if(saved.xHeard) return null; // Only heard notes: nothing but what the shape sounds
     const ct=xToneDot(s,f,X.ch); if(ct) return {...ct,cls:ct.cls+ghost};
     const iv=ivOf({s,f},cur.key); if(!cur.set.has(iv)) return null; // the rest of the key: small, faded and unlabeled, so the chord stands out
     const mc=modeColor(); return {t:'',cls:'kfade'+ghost+(mc&&mc.iv===iv?' mcol':'')};
@@ -132,7 +133,7 @@ function degRowHTML(){ // under the neck: the key's degrees to show or hide, or,
     return `<span class="seglab">Degrees</span><button class="ivchip" style="--c:${COL[0]}" aria-pressed="true" disabled aria-label="root, always shown" data-tip="R, the root, always shows.">R</button>${ivs}`;}
   const ch=S.ch, mc=modeColor();
   const chips=ch.rel.map(r=>{const y=chordIv(ch,r); return `<span class="ivchip lg" style="--c:${COL[r]}" data-tip="${esc(y[1])} of ${esc(ch.name)}: ${noteName((ch.root+r)%12)}">${y[0]}</span>`;}).join('');
-  return `<span class="seglab cn">${esc(ch.name)}</span>${chips}<span class="lgkey" data-tip="The other notes of ${esc(keyName())} ${esc(modeName())}, small and faded behind the chord."><i class="lgsw"></i>rest of ${esc(keyName())} ${esc(modeName())}</span>`+
+  return `<span class="seglab cn">${esc(ch.name)}</span>${chips}${saved.xHeard?'':`<span class="lgkey" data-tip="The other notes of ${esc(keyName())} ${esc(modeName())}, small and faded behind the chord."><i class="lgsw"></i>rest of ${esc(keyName())} ${esc(modeName())}</span>`}`+
     (mc?`<span class="lgkey" data-tip="The note that gives ${esc(mc.mode)} its sound. It keeps its ring wherever it is on the neck."><i class="lgsw mc" style="--mc:${COL[mc.iv]}"></i>${noteName((cur.key+mc.iv)%12)}, the ${esc(mc.mode)} color note (${mc.sym} of ${esc(keyName())})</span>`:'');
 }
 function lkPairs(){ // each R in the window joined to each copy of the note that a How to find it shape reaches

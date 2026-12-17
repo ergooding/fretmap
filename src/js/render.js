@@ -178,8 +178,11 @@ function drawBoard(){
           if(!FC.ch){dot(c,{t:cbSp(n),cls:'fcq'+ok}); continue;} // not a chord: plain dots with their note names
           const civ=(n-FC.ch.root+12)%12, FL=saved.lkFing&&saved.lkFlab, t=saved.labels==='notes'?fcNote(FC.ch,n):chordIv(FC.ch,civ)[0];
           dot(c,f===0?{t:FL?'':t,c:COL[civ],cls:'openv'+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}:{t:FL?(FCF?FCF.fing[s]:''):t,c:COL[civ],cls:'fing'+(civ===0?' root':'')+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}); continue;}
+        if(!FC.N.length){dot(c,exploreDot(s,f)); continue;} // nothing fretted: the scale on its own, as Explore always draws it
         if(f===0&&FC.fr[s]==null){dot(c,{t:'×',cls:'mute'}); continue;}
+        if(FC.ch&&saved.xHeard){dot(c,null); continue;} // Only heard notes: nothing but what the shape sounds
         if(FC.ch&&(cur.whole||inWin(f))){const ct=xToneDot(s,f,FC.ch); if(ct){dot(c,ct); continue;}} // the chord's notes elsewhere, a step quieter than the ones you hold
+        if(!FC.ch){dot(c,exploreDot(s,f)); continue;} // not a chord: the scale stays as it is, the notes you hold sit on top
         dot(c,(cur.whole||inWin(f))&&cur.set.has(kiv)?{t:'',c:COL[kiv],cls:'under'}:null); continue;
       }
       if(!st.lkHov&&cbXRing(s,f)){const x=st.cbx.b, on=x.spot&&x.spot.s===s&&x.spot.f===f; dot(c,{t:saved.labels==='notes'?noteName(pc(s,f)):cbSp(x.root),cls:'rpick'+(on?' root':'')}); continue;} // step 1 of the chord builder: the root's spots on the 6th, 5th and 4th strings
