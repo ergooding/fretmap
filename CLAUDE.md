@@ -599,7 +599,7 @@ the session or its progression. `itemLabel` names a step by its own progression,
 Tidy up (Evan, 2026-12-17; mockup https://claude.ai/artifact/NmgeKjEDQFEFZbAiofGisn, `src/js/exercises/tidy.js`): **Tidy up…** under
 + New session sets `st.tidy`, and `.exmain` shows `tidyHTML()` in place of the session and library. `tdItems()` lists sessions (`r:`),
 your exercises (`u:`), your progressions (`p:`) and jams (`j:`, from `jmList`) with maker (`from:'tutor'`), last played (log entries'
-`rid`/`uid`, a progression's id inside the skill id) and sessions using it. Filters `st.tdF` (kind, by, when), picks `st.tdSel`, actions
+`rid`/`uid`, a progression's id inside the skill id) and sessions using it. Search `st.tdQ` (`#tdFind`, every word in the row; typing redraws only `#tdBody` = `tdBodyHTML()`, so the box keeps focus), filters `st.tdF` (kind, by, when), picks `st.tdSel` (Select all `.tdsel` picks every row shown, or unpicks them when all are; aria-pressed true/mixed/false), actions
 `td*` (`tdAct`, called from `onClick`). `tdDelete` does what the single deletes do (session `gone` + items cleared, exercise `gone` and its
 steps taken out, `mineDelete`, `lsDel` for a jam) and keeps copies in `st.tdUndo` (a jam's audio bytes too) for **Undo** this visit.
 tests/jam.js "tidy:" checks.

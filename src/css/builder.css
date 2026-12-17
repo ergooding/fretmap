@@ -193,3 +193,9 @@ span.blab::before{content:none}
 .tdrow[aria-pressed="true"] .tdbox::after{content:'✓';color:var(--bg);font-size:.75rem;font-weight:700}
 .app:not(.wide) .tdrow{grid-template-columns:22px minmax(0,1fr) auto auto}
 .app:not(.wide) .tdrow>:nth-child(n+5):not(:nth-child(7)),.app:not(.wide) .tdrow>:nth-child(4){display:none}
+.tdsel{display:flex;align-items:center;gap:8px;font:inherit;font-size:.88rem;font-weight:600;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 9px;cursor:pointer}
+.tdsel:disabled{opacity:.5;cursor:default}
+.tdsel[aria-pressed="true"] .tdbox,.tdsel[aria-pressed="mixed"] .tdbox{background:var(--gold);border-color:var(--gold)}
+.tdsel[aria-pressed="true"] .tdbox::after{content:'✓';color:var(--bg);font-size:.75rem;font-weight:700}
+.tdsel[aria-pressed="mixed"] .tdbox::after{content:'';width:8px;height:2px;background:var(--bg)}
+.tidy #tdFind{max-width:420px}

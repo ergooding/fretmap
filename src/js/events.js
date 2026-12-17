@@ -316,7 +316,8 @@ const onClick=e=>{
 };
 [panel,sheetEl,exHeadEl,exStripEl,document.getElementById('setpage')].forEach(el=>el.addEventListener('click',onClick));
 panel.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('.sl-t tbody tr'); if(tr&&!e.target.closest('button')){const b=tr.querySelector('.sl-b'); if(b) b.click();}});
-panel.addEventListener('input',e=>{if(e.target.id==='exFind'){st.exQ=e.target.value; const t=document.getElementById('exGroups'); if(t) t.innerHTML=exGroupsHTML(openRoutine()); return;}
+panel.addEventListener('input',e=>{if(e.target.id==='tdFind'){st.tdQ=e.target.value; st.tdAsk=false; const t=document.getElementById('tdBody'); if(t) t.innerHTML=tdBodyHTML(); return;}
+  if(e.target.id==='exFind'){st.exQ=e.target.value; const t=document.getElementById('exGroups'); if(t) t.innerHTML=exGroupsHTML(openRoutine()); return;}
   if(e.target.id!=='slFind') return; st.songQ=e.target.value; const t=document.getElementById('slRows'); if(t) t.innerHTML=songRows(songSteps());});
 function hearFrets(f){ try{ensureAC(); let j=0; f.forEach((x,s)=>{if(x!==null) toneAt(MIDI[s]+capo()+x,ac.currentTime+0.02+(j++)*0.03,0.16);});}catch(err){} }
 function strumNow(){ if(!cur.voicing) return; try{ensureAC(); strum(ac.currentTime+0.02,0.2);}catch(err){} st.flashUntil=Date.now()+1600; renderBoard(); setTimeout(renderBoard,1650); }

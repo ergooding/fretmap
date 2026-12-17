@@ -117,6 +117,14 @@ const jit=ms=>(rnd()*2-1)*ms;
     ok(!X.LS.metas.some(m=>m.id==='kjamtest')&&!(st.gp&&st.gp.jam)&&!keys().length,'tidy: a jam and its audio go, and it closes',keys().join());
     click(q('[data-act=tdundo]')); await wait(80);
     ok(X.LS.metas.some(m=>m.id==='kjamtest')&&keys().join()==='j:kjamtest','tidy: Undo brings the jam back',keys().join());
+    // search as you type, then Select all picks exactly what shows, and unpicks it again
+    click(q('[data-act=tdf][data-f=kind][data-v=all]')); q('#tdFind').focus();
+    const type=v=>{const f=q('#tdFind'); f.value=v; f.dispatchEvent(new w.Event('input',{bubbles:true}));}; // a click redraws the page, so find the box each time
+    type('tutor TRY'); ok(keys().join()==='r:ttidy'&&d.activeElement===q('#tdFind'),'tidy: search matches as you type and keeps the box',keys().join());
+    type('zzz'); ok(!keys().length&&/Nothing matches this search/.test(q('#tdBody').textContent)&&q('[data-act=tdall]').disabled,'tidy: no match');
+    type('prog'); click(q('[data-act=tdall]')); ok(q('[data-act=tdall]').getAttribute('aria-pressed')==='true'&&keys().length&&keys().every(k=>q(`.tdrow[data-k="${k}"]`).getAttribute('aria-pressed')==='true')&&/^\d+ picked: \d+ progression/.test(q('.tdbar b').textContent),'tidy: Select all picks what shows',q('.tdbar b').textContent);
+    type(''); ok(q('[data-act=tdall]').getAttribute('aria-pressed')==='mixed'&&q('.tdrow[data-k="r:ttidy"]').getAttribute('aria-pressed')==='false','tidy: rows the search hid stay unpicked',q('[data-act=tdall]').getAttribute('aria-pressed')+' '+keys().join());
+    type('prog'); click(q('[data-act=tdall]')); ok(q('[data-act=tdall]').getAttribute('aria-pressed')==='false'&&!/picked/.test(q('.tdbar b').textContent),'tidy: Select all again unpicks them');
     click(q('[data-act=tdclose]')); ok(!q('.tidy')&&q('.exlib'),'tidy: Done goes back to the session'); }
   ok(!errs.length,'no page errors',errs.join(' | '));
   console.log(bad?`jam: ${bad} failed`:'jam: all passed'); process.exit(bad?1:0);
