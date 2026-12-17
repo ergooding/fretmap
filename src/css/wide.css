@@ -216,3 +216,33 @@ html.wide{font-size:19px}
 .tcol.strumcol.acc .dg{color:var(--gold)}
 .app.wide .tcol.strumcol .dg{font-size:16px}
 
+/* faster to scan (Evan, 2026-12-17): three levels of loudness when a chord shows, finger + degree, landmarks, spotlight */
+.dot.ctone{transform:scale(.68);opacity:.92;font-size:calc(var(--dot,30px)*.52)}
+.dot.ctone.mcol{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--mc,#E0A8EE)}
+.dot.kfade{transform:scale(.38);opacity:.45}
+.dot.kfade.mcol{background:var(--pearl);opacity:.9;box-shadow:0 0 0 4px var(--surface),0 0 0 9px var(--mc,#E0A8EE)}
+.dot[data-tag]{position:relative}
+.dot[data-tag]::after{content:attr(data-tag);position:absolute;right:-.55em;bottom:-.5em;min-width:1.6em;height:1.4em;padding:0 .3em;box-sizing:border-box;border-radius:.45em;background:var(--surface);color:var(--ink);border:1px solid var(--ink);font-size:calc(var(--dot,30px)*.3);font-weight:800;line-height:1;display:grid;place-items:center}
+.neck .inlay::after,.neck.h .inlay::after{width:48%;height:28%;border-radius:3px;opacity:.15}
+.neck:not(.h) .inlay::after{width:28%;height:48%}
+.neck.h .fnum.mark{font-size:1.05rem;font-weight:800;color:var(--ink)}
+.neck.h .fnum:not(.mark){font-size:.68rem}
+.fnum.inband{box-shadow:inset 0 -3px var(--gold)}
+.neck.h .fret.nut::after{width:10px;right:-6px}
+.dot.mute{font-weight:700;opacity:1;font-size:calc(var(--dot,30px)*.7)}
+.olane{background:var(--surface);border:1px solid var(--line);border-radius:6px;z-index:0;pointer-events:none}
+.cell.open .dot.kfade{background:var(--muted)}
+.cell.open .dot.pass{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.strlab{display:none}
+.neck.h{padding-left:20px}
+.neck.h .strlab{display:grid;position:absolute;left:-20px;top:0;bottom:0;width:18px;place-items:center;font-size:.8rem;font-weight:700;color:var(--ink);pointer-events:none}
+.spot{z-index:4;pointer-events:none;border:2.5px solid var(--gold);border-radius:7px;margin:-2px}
+.spot[hidden]{display:none}
+.cell.sdim{background:rgba(11,6,4,.32)}
+.cell.open.sdim{background:var(--dim)}
+.cell.sdim>.dot{filter:opacity(.6)}
+.lgkey{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:0 9px;height:34px;font-size:.78rem;font-weight:600;background:var(--surface);white-space:nowrap}
+.lgkey .lgsw{width:9px;height:9px;border-radius:50%;background:#cfc6b3}
+.lgkey .lgsw.mc{width:13px;height:13px;background:transparent;border:2.5px solid var(--mc)}
+.ivchip.lg{display:inline-grid;place-items:center;background:var(--c);color:#14110d;border-color:transparent;cursor:default}
+.seglab.cn{text-transform:none;font-size:.95rem}

@@ -143,11 +143,16 @@ function drawBoard(){
   // a box picked in Explore's key view: the home chord's shape inside it, big dots in their degree colors, the rest of the box pearl
   const BS=st.mode==='explore'&&!E&&!LK&&!FC&&!picking()&&cur.bshape&&!cbXShown()&&!fingPickAny()?cur.bshape:null, BSF=BS?fingering(BS.frets):null;
   const BA=FA||XF||BSF||FCF;
+  const SP=st.mode==='explore'&&!E?xSpot():null; // Whole neck with a chord shown: light the frets its shape spans, dim the rest a little
+  spotEl.hidden=!SP; if(SP){if(horiz) place(spotEl,`${SP[0]+1}/${SP[1]+2}`,'1/7'); else place(spotEl,'2/8',`${SP[0]+1}/${SP[1]+2}`);}
+  fnums.forEach((n,f)=>n.classList.toggle('inband',!!SP&&f>=SP[0]&&f<=SP[1]));
+  if(st.mode==='explore'&&!E){const dr=document.querySelector('#panel .degrow'), h=degRowHTML(); if(dr&&dr.dataset.h!==h){dr.innerHTML=h; dr.dataset.h=h;}}
   updNextTag(!!PV); barreEl.classList.toggle('fadeprev',!!PV);
   barreEl.style.display=BA&&BA.barre&&!hideAll?'':'none';
   if(BA&&BA.barre){const B=BA.barre; if(horiz) place(barreEl,String(B.f+1),`${6-B.b}/${7-B.a}`); else place(barreEl,`${B.a+2}/${B.b+3}`,String(B.f+1));}
   for(let s=0;s<6;s++)for(let f=0;f<=NF;f++){
     const c=cells[s][f];
+    c.classList.toggle('sdim',!!SP&&(f<SP[0]||f>SP[1]));
     if(E){ // a song: the chosen chord's notes, the rest of the key, and the shape you play
       c.classList.toggle('out',!cur.whole&&!inWin(f));
       const n=pc(s,f), ghost=(!cur.whole&&!inWin(f))?' ghost':'', kiv=(n-E.key+12)%12, inK=E.scale.includes(kiv);
@@ -172,8 +177,9 @@ function drawBoard(){
         if(FC.fr[s]===f){
           if(!FC.ch){dot(c,{t:cbSp(n),cls:'fcq'+ok}); continue;} // not a chord: plain dots with their note names
           const civ=(n-FC.ch.root+12)%12, FL=saved.lkFing&&saved.lkFlab, t=saved.labels==='notes'?fcNote(FC.ch,n):chordIv(FC.ch,civ)[0];
-          dot(c,f===0?{t:FL?'':t,c:COL[civ],cls:'openv'+ok}:{t:FL?(FCF?FCF.fing[s]:''):t,c:COL[civ],cls:'fing'+(civ===0?' root':'')+ok}); continue;}
+          dot(c,f===0?{t:FL?'':t,c:COL[civ],cls:'openv'+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}:{t:FL?(FCF?FCF.fing[s]:''):t,c:COL[civ],cls:'fing'+(civ===0?' root':'')+ok,tag:FL?chordIv(FC.ch,civ)[0]:''}); continue;}
         if(f===0&&FC.fr[s]==null){dot(c,{t:'×',cls:'mute'}); continue;}
+        if(FC.ch&&(cur.whole||inWin(f))){const ct=xToneDot(s,f,FC.ch); if(ct){dot(c,ct); continue;}} // the chord's notes elsewhere, a step quieter than the ones you hold
         dot(c,(cur.whole||inWin(f))&&cur.set.has(kiv)?{t:'',c:COL[kiv],cls:'under'}:null); continue;
       }
       if(!st.lkHov&&cbXRing(s,f)){const x=st.cbx.b, on=x.spot&&x.spot.s===s&&x.spot.f===f; dot(c,{t:saved.labels==='notes'?noteName(pc(s,f)):cbSp(x.root),cls:'rpick'+(on?' root':'')}); continue;} // step 1 of the chord builder: the root's spots on the 6th, 5th and 4th strings

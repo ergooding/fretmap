@@ -34,7 +34,9 @@ function dot(cell,d){
   const el=cell.firstElementChild;
   if(!d){if(el) cell.textContent=''; return;}
   const cls='dot '+(d.cls||''), c=d.c||'var(--pearl)', t=String(d.t);
-  if(!el){cell.innerHTML=`<span class="${cls}" style="--c:${c}">${t}</span>`; return;}
+  const g=d.tag||'';
+  if(!el){cell.innerHTML=`<span class="${cls}" style="--c:${c}"${g?` data-tag="${g}"`:''}>${t}</span>`; return;}
+  if((el.dataset.tag||'')!==g){if(g) el.dataset.tag=g; else delete el.dataset.tag;}
   if(el.className!==cls) el.className=cls;
   if(el.style.getPropertyValue('--c')!==c) el.style.setProperty('--c',c);
   if(el.textContent!==t) el.textContent=t;

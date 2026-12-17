@@ -212,11 +212,10 @@ function renderPanel(){
   if(st.mode==='explore'&&exSong()){panel.innerHTML=exploreSongHTML(exSong()); return;}
   if(st.mode==='explore'){
     // one toolbar under the neck: how the neck looks on the left, what a click does on the right; then the degrees shown
-    const ivs=cur.allowed.map(i=>`<button class="ivchip" style="--c:${COL[i]}" data-act="iv" data-i="${i}" aria-pressed="${st.visible.has(i)}" aria-label="${lab(i)[1]}">${lab(i)[0]}</button>`).join('');
     panel.innerHTML=`<div class="toolbar xtool"><div class="tl">${seg('Show','show',[['all','Whole scale'],['chord','Chord tones']],showChord()?'chord':'all')}
       ${seg('Labels','labels',[['iv','Degrees'],['notes','Notes'],['fing','Fingers']],saved.lkFing&&saved.lkFlab?'fing':saved.labels==='notes'?'notes':'iv')}</div>
       <div class="tr">${seg('Click a note','lock',[['on','Explain it'],['off','Make it the key'],['chord','Change the chord']],saved.lkChg?'chord':saved.lkLock===false?'off':'on')}</div></div>
-      <div class="row degrow"><span class="seglab">Degrees</span><button class="ivchip" style="--c:${COL[0]}" aria-pressed="true" disabled aria-label="root, always shown" data-tip="R, the root, always shows.">R</button>${ivs}</div>${wide?'':`<div class="xkey">${fcOn()?fcCardHTML():lkSel()!==null?lkNoteHTML(lkSel()):(()=>{const PX=st.lkPin&&lkPinned(); return PX?lkChordCardHTML(PX):keyCardHTML()+exploreKey();})()}</div>`}${xTabsHTML()}`;
+      <div class="row degrow">${degRowHTML()}</div>${wide?'':`<div class="xkey">${fcOn()?fcCardHTML():lkSel()!==null?lkNoteHTML(lkSel()):(()=>{const PX=st.lkPin&&lkPinned(); return PX?lkChordCardHTML(PX):keyCardHTML()+exploreKey();})()}</div>`}${xTabsHTML()}`;
   }else if(st.mode==='name'){
     const n=cur.allowed.length+1, cols=Math.min(n,n>8?6:n);
     const btns=cur.allowed.map(i=>{let cls='ans';

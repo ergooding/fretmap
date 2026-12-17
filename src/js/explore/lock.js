@@ -100,15 +100,40 @@ function lkDot(s,f,{p,X}){
     const fr=X.v.frets[s];
     if(fr===f){const ci=(q-X.ch.root+12)%12, FN=saved.lkFing&&saved.lkFlab?fingering(X.v.frets):null, t=FN?(f===0?'0':String(FN.fing[s]??'')):saved.labels==='notes'?noteName(q):chordIv(X.ch,ci)[0], ok=F.fam!=='chrom'&&!cur.set.has((q-cur.key+12)%12)?' outk':'';
       const mc=modeColor(), m=mc&&mc.iv===(q-cur.key+12)%12?' mcol':'';
-      return {t,c:COL[ci],cls:(f===0?'openv':ci===0?'root':'')+(sel?' pick':'')+ok+m};}
+      return {t,c:COL[ci],cls:(f===0?'openv':ci===0?'root':'')+(sel?' pick':'')+ok+m,tag:FN?chordIv(X.ch,ci)[0]:''};}
     if(X.others){const o=X.others.find(v=>v.frets[s]===f); if(o){const ci=(q-X.ch.root+12)%12; return {t:chordIv(X.ch,ci)[0],c:COL[ci],cls:'tring'};}} // the chord's other triads on these strings
     if(f===0&&fr===null&&!X.tri) return {t:'×',cls:'mute'};
+    const ct=xToneDot(s,f,X.ch); if(ct) return {...ct,cls:ct.cls+ghost};
     const iv=ivOf({s,f},cur.key); if(!cur.set.has(iv)) return null; // the rest of the key: small, faded and unlabeled, so the chord stands out
     const mc=modeColor(); return {t:'',cls:'kfade'+ghost+(mc&&mc.iv===iv?' mcol':'')};
   }
   let d=exploreDot(s,f);
   if(!d&&sel){const iv=(q-cur.key+12)%12; d={t:saved.labels==='notes'?noteName(q):lab(iv)[0],c:COL[iv],cls:(iv===0?'root':'')+ghost};} // a hidden degree still shows the note you clicked
   return d?{...d,cls:(d.cls||'')+(sel?' pick':' dim')}:null;
+}
+function xToneDot(s,f,ch){ // the chord's own notes away from its shape: medium dots in the chord's colours with their degree, between the shape and the rest of the key
+  const q=pc(s,f), ci=(q-ch.root+12)%12; if(!ch.rel.includes(ci)) return null;
+  const kiv=(q-cur.key+12)%12, mc=modeColor(), ok=F.fam!=='chrom'&&!cur.set.has(kiv)?' outk':'';
+  return {t:saved.labels==='notes'?noteName(q):chordIv(ch,ci)[0],c:COL[ci],cls:'ctone'+ok+(mc&&mc.iv===kiv?' mcol':'')};
+}
+function xShownChord(){ // the chord drawn on Explore's neck, if any: the one you fretted, else the one shown from the chord list
+  if(st.mode!=='explore'||exSong()) return null;
+  if(fcOn()){const X=fcNow(); return X.ch?{ch:X.ch,fr:X.fr}:null;}
+  const L=lkShown(); return L?{ch:L.ch,fr:L.v.frets}:null;
+}
+function xSpot(){ // the frets the shown chord's shape spans on a whole neck (the nut too when it rings an open string), or null
+  const X=cur.whole&&xShownChord(); if(!X) return null;
+  const fz=X.fr.filter(f=>f!=null&&f>0); if(!fz.length) return null;
+  return [X.fr.includes(0)?0:Math.min(...fz),Math.max(...fz)];
+}
+function degRowHTML(){ // under the neck: the key's degrees to show or hide, or, while a chord shows, that chord's degrees in the colours its dots use
+  const S=xShownChord();
+  if(!S){const ivs=cur.allowed.map(i=>`<button class="ivchip" style="--c:${COL[i]}" data-act="iv" data-i="${i}" aria-pressed="${st.visible.has(i)}" aria-label="${lab(i)[1]}">${lab(i)[0]}</button>`).join('');
+    return `<span class="seglab">Degrees</span><button class="ivchip" style="--c:${COL[0]}" aria-pressed="true" disabled aria-label="root, always shown" data-tip="R, the root, always shows.">R</button>${ivs}`;}
+  const ch=S.ch, mc=modeColor();
+  const chips=ch.rel.map(r=>{const y=chordIv(ch,r); return `<span class="ivchip lg" style="--c:${COL[r]}" data-tip="${esc(y[1])} of ${esc(ch.name)}: ${noteName((ch.root+r)%12)}">${y[0]}</span>`;}).join('');
+  return `<span class="seglab cn">${esc(ch.name)}</span>${chips}<span class="lgkey" data-tip="The other notes of ${esc(keyName())} ${esc(modeName())}, small and faded behind the chord."><i class="lgsw"></i>rest of ${esc(keyName())} ${esc(modeName())}</span>`+
+    (mc?`<span class="lgkey" data-tip="The note that gives ${esc(mc.mode)} its sound. It keeps its ring wherever it is on the neck."><i class="lgsw mc" style="--mc:${COL[mc.iv]}"></i>${noteName((cur.key+mc.iv)%12)}, the ${esc(mc.mode)} color note (${mc.sym} of ${esc(keyName())})</span>`:'');
 }
 function lkPairs(){ // each R in the window joined to each copy of the note that a How to find it shape reaches
   const p=lkSel(); if(p===null||lkShown()) return [];

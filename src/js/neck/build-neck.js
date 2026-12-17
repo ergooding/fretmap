@@ -1,9 +1,13 @@
 // ---------- build neck ----------
 const neck=document.getElementById('neck');
 const cells=[], fnums=[], frets=[], inlays=[];
-let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, lineEl=null;
+let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, lineEl=null, laneEl, spotEl;
+const strLabs=[]; // the string letters at the nut (wide neck)
 (function build(){
+  laneEl=document.createElement('div'); laneEl.className='olane'; neck.appendChild(laneEl); // the open strings' lane, left of the nut
   woodEl=document.createElement('div'); woodEl.className='wood'; neck.appendChild(woodEl);
+  spotEl=document.createElement('div'); spotEl.className='spot'; spotEl.hidden=true; neck.appendChild(spotEl);
+  for(let s=0;s<6;s++){const l=document.createElement('div'); l.className='strlab'; l.setAttribute('aria-hidden','true'); neck.appendChild(l); strLabs[s]=l;}
   barreEl=document.createElement('div'); barreEl.className='barre'; barreEl.style.display='none'; barreEl.innerHTML='<i></i>'; neck.appendChild(barreEl);
   for(let f=0;f<=NF;f++){
     const n=document.createElement('div');
@@ -20,7 +24,7 @@ let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, l
   for(let s=0;s<6;s++){cells[s]=[];
     for(let f=0;f<=NF;f++){
       const b=document.createElement('button');
-      b.className='cell'; b.dataset.s=s; b.dataset.f=f;
+      b.className='cell'+(f===0?' open':''); b.dataset.s=s; b.dataset.f=f;
       b.setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+NOTES[pc(s,f)]);
       neck.appendChild(b); cells[s][f]=b;
     }}
@@ -30,6 +34,7 @@ let zoom=[0,NF], wide=false, land=false, horiz=false, woodEl, strsEl, barreEl, l
 let labelKey=''; // the spelling the cells' names were written in
 function relabelNeck(){ // each cell's spoken name: its string, fret and note, spelled in the key as the dots are (G♭ in D♭ major, not F♯)
   const nm=p=>cur.A7?noteName(p):NOTES[p]; labelKey=NOTES.map((_,p)=>nm(p)).join()+STR_NAME.join();
+  strLabs.forEach((l,s)=>{const n=STR_NAME[s].replace(/^(low|high) /,''); l.textContent=s===5?n.toLowerCase():n;});
   for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) cells[s][f].setAttribute('aria-label',STR_NAME[s]+' string, '+(f?'fret '+f:'open')+', '+nm(pc(s,f)));}
 function place(el,col,row){el.style.gridColumn=col; el.style.gridRow=row;}
 function layoutNeck(){
@@ -37,13 +42,15 @@ function layoutNeck(){
   neck.style.gridTemplateRows=''; neck.style.gridTemplateColumns='';
   if(!horiz){
     neck.style.gridTemplateColumns='26px repeat(6,minmax(0,1fr))';
-    place(woodEl,'2/8',`2/${NF+2}`); place(strsEl,'2/8',`1/${NF+2}`);
+    place(woodEl,'2/8',`2/${NF+2}`); place(strsEl,'2/8',`1/${NF+2}`); place(laneEl,'2/8','1');
+    strLabs.forEach(l=>place(l,'',''));
     for(let f=0;f<=NF;f++){place(fnums[f],'1',String(f+1)); place(frets[f],'2/8',String(f+1));}
     inlays.forEach(i=>place(i.el,`${i.a+2}/${i.b+3}`,String(i.f+1)));
     for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) place(cells[s][f],String(s+2),String(f+1));
   }else{
     neck.style.gridTemplateRows='repeat(6,minmax(0,1fr)) 26px'+(neck.classList.contains('map')?` 6px repeat(${cmapN},22px)`:'');
-    place(woodEl,`2/${NF+2}`,'1/7'); place(strsEl,`1/${NF+2}`,'1/7');
+    place(woodEl,`2/${NF+2}`,'1/7'); place(strsEl,`1/${NF+2}`,'1/7'); place(laneEl,'1','1/7');
+    strLabs.forEach((l,s)=>place(l,'1',`${6-s}/${7-s}`));
     for(let f=0;f<=NF;f++){place(fnums[f],String(f+1),'7'); place(frets[f],String(f+1),'1/7');}
     inlays.forEach(i=>place(i.el,String(i.f+1),`${6-i.b}/${7-i.a}`));
     for(let s=0;s<6;s++)for(let f=0;f<=NF;f++) place(cells[s][f],String(f+1),String(6-s));
@@ -64,7 +71,7 @@ function setZoom(a,b,force){
   if(horiz) neck.style.gridTemplateColumns=tpl; else neck.style.gridTemplateRows=tpl;
   const hide=(el,f)=>el.classList.toggle('hid',f<a||f>b);
   for(let f=0;f<=NF;f++){hide(fnums[f],f);hide(frets[f],f);for(let s=0;s<6;s++)hide(cells[s][f],f);}
-  inlays.forEach(i=>hide(i.el,i.f));
+  inlays.forEach(i=>hide(i.el,i.f)); hide(laneEl,0);
   sizeDots();
 }
 let cmapK='', cmapN=2;
