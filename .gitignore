@@ -2,3 +2,5 @@ node_modules/
 # the tutor's local files, if saved in this folder: never committed
 fretmap-tutor-log*.jsonl
 fretmap-tutor-history*.json
+# the folders of your own books and manuals that serve.js offers the tutor (library.json): yours, never committed
+library.json

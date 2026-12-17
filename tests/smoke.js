@@ -623,6 +623,22 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     dom3.window.close(); delete w.__fretEmbed; await X.tuSNVecClear(); delete X.saved.tuVec;
     await X.tuSNRemove('test-book'); ok(X.tuPdf.have.has('test-book.pdf')&&(await run({})).sources.some(s=>s.source==='pdf-test-book'),'library: removing notes keeps their PDF, as a book of its own');
     for(const k of [...X.tuPdf.have.keys()]) await X.tuPdfRemove(k); ok(!X.tuPdf.have.size,'library: PDFs removed'); delete w.__fretPdf; delete w.__fretOcr;
+    // library folders: served by serve.js at /library/, copied in at start, kept in step (changed, gone)
+    for(const k of [...X.tuPdf.have.keys()]) await X.tuPdfRemove(k);
+    w.__fretPdf=async blob=>({pages:3,text:async n=>`Page ${n}. `+'Legato phrasing with hammer-ons and pull-offs, slow and even. '.repeat(2),image:async n=>`JPEG${n}`});
+    let LIB=[{name:'Shelf Book.pdf',size:10,mtime:1,kind:'pdf'},{name:'shelf.json',size:5,mtime:1,kind:'notes'}], got=[];
+    const notesF={format:'fretmap-notes-1',source:{id:'shelf',title:'Shelf Notes',pdf:{file:'Shelf Book.pdf',offset:0}},topics:[{id:'t',title:'T',lines:['A note (p.2).']}]};
+    w.fetch=async u=>{ u=String(u); got.push(u); if(u==='library/') return {ok:true,json:async()=>({folders:1,files:LIB})};
+      if(u==='library/file/Shelf%20Book.pdf') return {ok:true,blob:async()=>new w.Blob(['%PDF'])}; if(u==='library/file/shelf.json') return {ok:true,json:async()=>notesF}; return {ok:false,status:404}; };
+    const PF=w.File; w.File=function(parts,name){ return {name,size:4}; }; // jsdom's File won't go into the test IndexedDB
+    w.localStorage.removeItem(X.TU_LIBSYNC); await X.tuLibSync(); await idle();
+    r=await run({}); const sh=r.sources.find(s=>s.source==='shelf');
+    ok(sh&&sh.pdf[0].added&&sh.pdf[0].searchable===true&&X.tuLS.on&&X.tuLS.files===2&&X.tuSN.src.find(s=>s.id==='shelf').file==='shelf.json','folders: a library folder\'s notes and PDF come in at start, the PDF read',JSON.stringify(r.sources));
+    got=[]; await X.tuLibSync(); ok(got.length===1,'folders: nothing unchanged is copied again',got.join());
+    LIB=[{...LIB[0],mtime:2},LIB[1]]; got=[]; await X.tuLibSync(); ok(got.includes('library/file/Shelf%20Book.pdf')&&!got.includes('library/file/shelf.json'),'folders: a changed file is copied again',got.join());
+    LIB=[]; await X.tuLibSync(); ok(!X.tuPdf.have.size&&!X.tuSN.src.some(s=>s.id==='shelf')&&(w.localStorage.getItem(X.TU_LIBSYNC)||'{}')==='{}','folders: files gone from the folders are dropped');
+    w.fetch=async()=>({ok:false,status:404}); X.tuLS.on=false; await X.tuLibSync(); ok(!X.tuLS.on,'folders: without serve.js nothing happens');
+    w.File=PF; delete w.fetch; delete w.__fretPdf;
     ok(!errs.length,'notes errors',errs.join(' | ')); w.close();
   }
   // the tutor sets the tempo (Evan, 2026-12-16): Drill's bpm and ramp, a file's or tab's speed, checked, shown with Undo

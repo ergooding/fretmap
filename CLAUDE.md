@@ -782,6 +782,11 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   plus meaning (vectors in the PDF's record, with a hash of its passages). `tuLibCtx` puts the library's titles in the context
   (`library`) so the tutor always knows what it can read; the prompt's library line has it consult them first. TU_PROMPT_V 31.
   smoke.js "library:".
+  Library folders (Evan, 2026-12-17: the books there every time, not picked by hand): serve.js reads `library.json` ({"folders":[...]},
+  gitignored, the player's own) or FRETMAP_LIBRARY (folders split by ;) and serves `/library/` (the PDFs and fretmap-notes-1 .json files
+  in them, 3 levels deep, with size and mtime) and `/library/file/<name>` (only those files). At start `tuLibSync` copies new or changed
+  ones in (notes first), drops ones gone, and records what came from the folders under localStorage `fretmap-library-sync`; it also
+  asks for persistent storage. On GitHub Pages /library/ 404s and nothing happens. smoke.js "folders:", hosted.js "serve lists".
 - Staff in a reply (Evan, 2026-12-14; block `// ---- notation and tab in a reply`). A reply line `Staff: {json} | caption`
   (`TU_ST_F`: time, tempo, bars, chord_names, key, notes, degrees, capo) is checked by `tuStaff`: bars as tab exercise beats through
   `tabParse` (1-8 bars), `key` through `tuStaffSig` (else the page's `gpSig`), and the `notes`/`degrees` claims against what is written

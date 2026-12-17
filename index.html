@@ -11354,13 +11354,13 @@ const tuSNSort=()=>tuSN.src.sort((a,b)=>(a.builtin?1:0)-(b.builtin?1:0)||a.title
 async function tuSNLoad(){ // the notes kept in this browser, and their vectors for the recall model
   if(tuSN.loaded) return tuSN.loaded;
   tuSN.loaded=(async()=>{ try{ const all=await tuSNDb('readonly',s=>s.getAll());
-    (all||[]).forEach(r=>{ try{ const s=r.id===TU_SN_GT.id?TU_SN_GT:tuSNParse(r.file); s.added=r.added; if(!tuSN.src.some(x=>x.id===s.id)) tuSN.src.push(s);
+    (all||[]).forEach(r=>{ try{ const s=r.id===TU_SN_GT.id?TU_SN_GT:tuSNParse(r.file); s.added=r.added; if(r.name) s.file=r.name; if(!tuSN.src.some(x=>x.id===s.id)) tuSN.src.push(s);
       if(r.vec&&r.vec.m===TU_VMODEL&&r.vec.v&&(!r.vec.h||r.vec.h===tuSNHashOf(s))) tuSNLines(s).forEach((x,i)=>{ if(r.vec.v[i]) tuSN.vec.set(x.k,r.vec.v[i]); }); }catch(e){} });
     tuSNSort(); }catch(e){} })();
   return tuSN.loaded;
 }
 async function tuSNAdd(o,file){ // one parsed file in: replaces a source with the same id
-  const s=tuSNParse(o); if(s.id===TU_SN_GT.id) throw new Error(`the source id ${s.id} is fretmap’s built-in GT-1000 reference`); s.added=Date.now(); await tuSNLoad();
+  const s=tuSNParse(o); if(file) s.file=file; if(s.id===TU_SN_GT.id) throw new Error(`the source id ${s.id} is fretmap’s built-in GT-1000 reference`); s.added=Date.now(); await tuSNLoad();
   tuSN.src=tuSN.src.filter(x=>x.id!==s.id); [...tuSN.vec.keys()].forEach(k=>{ if(k.startsWith(s.id+'/')) tuSN.vec.delete(k); });
   tuSN.src.push(s); tuSNSort();
   try{ await tuSNDb('readwrite',st0=>st0.put({id:s.id,file:o,added:s.added,name:file||''})); }catch(e){ tuSN.err='This browser wouldn’t keep the notes; they’re here until the page closes.'; }
@@ -11482,7 +11482,29 @@ function tuLibCtx(){ // the library in the context: what the tutor can look up, 
   const L=tuLib(); if(L.length<=1&&!tuPdf.have.size) return null;
   return {about:'The player\'s reference library: their books, courses and manuals, which study_notes searches and reads. Consult it as reference before setting exercises or advising how to practice, and for theory, technique and gear details; cite source and page.',
     sources:L.map(s=>{ const D=(s.pdf||[]).map(tuPdfInfo).filter(d=>d.added), np=D.reduce((n,d)=>n+(d.pages||0),0);
-      return `${s.id}: ${s.title}${s.topics.length?`, notes (${s.topics.length} topics)`:''}${D.length?`, ${D.length>1?`${D.length} PDFs`:'PDF'}${np?` (${np} pages)`:''}`:''}`; })}; }
+      return `${s.id}: ${s.title}${s.topics.length?`, notes (${s.topics.length} topics)`:''}${D.length?`, ${D.length>1?`${D.length} PDFs`:'PDF'}${np?` (${np} pages)`:''}${D.some(d=>d.searchable!==true)?', still being read: search covers what\'s read so far':''}`:''}`; })}; }
+// ---- the library folders (Evan, 2026-12-17: the books and manuals there at all times, not picked by hand each time). When fretmap
+// runs from serve.js (npm start, fretmap.vbs), /library/ lists the PDFs and notes files in the folders library.json names; at every
+// start the new or changed ones are copied in, and ones gone from the folders are dropped. What came from the folders, with each
+// file's size and time, is kept under TU_LIBSYNC (local only). Elsewhere (GitHub Pages) /library/ isn't there and Add PDFs… does it.
+const TU_LIBSYNC='fretmap-library-sync', tuLS={on:false,folders:0,files:0,state:'',err:''};
+async function tuLibSync(){
+  if(tuLS.busy) return; let L; try{ const r=await fetch('library/',{cache:'no-store'}); if(!r.ok) return; L=await r.json(); }catch(e){ return; }
+  if(!L||!Array.isArray(L.files)) return; tuLS.busy=true; tuLS.on=true; tuLS.folders=L.folders||0; tuLS.files=L.files.length; tuLS.err='';
+  try{ await tuSNLoad(); await tuPdfLoad(); if(L.files.length&&navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); // ask the browser not to clear them under storage pressure
+    let meta={}; try{ meta=JSON.parse(localStorage.getItem(TU_LIBSYNC)||'{}')||{}; }catch(e){}
+    const keep=()=>{ try{ localStorage.setItem(TU_LIBSYNC,JSON.stringify(meta)); }catch(e){} };
+    for(const f of L.files.slice().sort((a,b)=>(a.kind==='notes'?0:1)-(b.kind==='notes'?0:1))){ const m=meta[f.name]; // notes first, so their PDFs join them
+      const there=f.kind==='pdf'?tuPdf.have.has(tuPdfKey(f.name)):tuSN.src.some(s=>s.file===f.name);
+      if(m&&m.size===f.size&&m.mtime===f.mtime&&there) continue;
+      tuLS.state=`copying ${f.name}`; tuVShow();
+      try{ const r=await fetch('library/file/'+encodeURIComponent(f.name),{cache:'no-store'}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+        if(f.kind==='pdf') await tuPdfAdd(new File([await r.blob()],f.name,{type:'application/pdf'})); else await tuSNAdd(await r.json(),f.name);
+        meta[f.name]={size:f.size,mtime:f.mtime,kind:f.kind}; keep(); }catch(e){ tuLS.err=`Couldn’t copy ${f.name}: ${e.message||e}`; } }
+    for(const [n,m] of Object.entries(meta)) if(!L.files.some(f=>f.name===n)){ // gone from the folders
+      if(m.kind==='pdf') await tuPdfRemove(n); else { const s=tuSN.src.find(x=>x.file===n&&!x.builtin); if(s) await tuSNRemove(s.id); }
+      delete meta[n]; keep(); }
+  }finally{ tuLS.busy=false; tuLS.state=''; tuVShow(); } }
 async function tuStudy(x){ // study_notes: the library, one source, one notes topic, passages that match a search, or pages of a PDF
   x=x||{}; await tuSNLoad(); await tuPdfLoad(); const LIB=tuLib();
   const list=()=>LIB.map(s=>({source:s.id,title:s.title,author:s.author||undefined,kind:s.kind,topics:s.topics.length||undefined,pdf:tuPdfState(s)}));
@@ -11548,6 +11570,7 @@ function tuSNHTML(){ // Settings › Tutor › Study notes
     +`<li><b>${esc(TU_SN_GT.title)}</b> <span class="hint">· always here</span>${pdfs(TU_SN_GT)}</li>`;
   const vec=saved.tuVec?` ${m} of ${K.length} notes lines and book passages can be found by meaning${tuSN.busy?' (indexing…)':''}.`:' Turn on Search by meaning below to also find them by meaning.';
   const body=`<p class="hint">Your reference library: the books, courses and manuals you study. Add their PDFs and the tutor can search and read them whenever it needs to, and it consults them before it suggests exercises or how to practice. Notes files (fretmap’s notes format) are an optional quick index on top. Everything here stays only in this browser, never in Gist sync, a backup or the repo.${vec}</p>
+    ${tuLS.on?`<p class="hint">${tuLS.folders?`From your library folders (library.json): ${tuLS.files} file${tuLS.files===1?'':'s'}, checked each time fretmap starts${tuLS.state?` · ${esc(tuLS.state)}…`:''}.`:'To have your books here every time without picking them, list their folders in library.json next to serve.js: {"folders": ["C:/…/books"]}, then restart fretmap.'}</p>`:''}${tuLS.err?`<p class="tu-err" role="alert">${esc(tuLS.err)}</p>`:''}
     <ul class="tu-lib">${rows}</ul>${tuSN.msg?`<p class="hint" role="status">${esc(tuSN.msg)}</p>`:''}${tuSN.err?`<p class="tu-err" role="alert">${esc(tuSN.err)}</p>`:''}
     <div class="tu-acts"><button class="btn" data-tu="snpdf" data-tip="Pick book, course or manual PDFs on this computer (the GT-1000 manuals too). fretmap keeps a copy in this browser and reads it once, scanned pages too, so the tutor can search and open it.">Add PDFs…</button>
       <button class="btn" data-tu="snadd" data-tip="Pick one or more notes files (.json) on this computer. A file with the same source id replaces the old one.">Add notes files…</button></div>`;
@@ -12499,7 +12522,7 @@ function tabBuilderHTML(){
   return `<div class="gprow"><span class="blab">Tab</span><b class="gpname">${esc(T.name||'Tab')}</b><span class="hint">${T.bars.length} bar${T.bars.length>1?'s':''} of ${esc(T.time||'4/4')} · ${T.tempo} bpm at 100% · ${esc(gpTuneName(gpTr()))}</span></div>
     ${fold('tabtxt','The tab',`<pre class="tu-tab">${esc(tabAscii(T))}</pre>`)}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
-tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(tuPdfLoad).then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
+tuFileLoad(); tuLogLoad(); if(saved.tuVec) tuVLoadVecs().then(()=>setTimeout(tuVBackfill,3000)); tuSNLoad().then(tuPdfLoad).then(tuLibSync).then(()=>{ if(saved.tuVec) setTimeout(tuSNEmbed,4000); }); // the model comes from the browser's cache after the first time
 if(saved.fold.tulog===undefined) saved.fold.tulog=true;
 // the column's width: drag its left edge (or arrow keys on it); double-click puts it back
 const tuWMax=()=>Math.max(320,Math.min(760,innerWidth-520));
@@ -12784,7 +12807,7 @@ window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 fillSelects();
 render();
 setTimeout(syncNow,300); // does nothing without a token

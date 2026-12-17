@@ -34,12 +34,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   }
   // serve.js
   const {spawn}=require('child_process'), port=8000+Math.floor(Math.random()*900)+50;
-  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe'});
+  const lib=fs.mkdtempSync(path.join(require('os').tmpdir(),'fretmap-lib-')); fs.mkdirSync(path.join(lib,'manuals'));
+  fs.writeFileSync(path.join(lib,'A Book.pdf'),'%PDF-1.4 test'); fs.writeFileSync(path.join(lib,'manuals','m.pdf'),'%PDF m'); fs.writeFileSync(path.join(lib,'notes.json'),JSON.stringify({format:'fretmap-notes-1'}));
+  fs.writeFileSync(path.join(lib,'other.json'),'{"x":1}'); fs.writeFileSync(path.join(lib,'secret.txt'),'no');
+  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe',env:{...process.env,FRETMAP_LIBRARY:lib}});
   await new Promise(r=>{srv.stdout.once('data',r); setTimeout(r,2000);});
   const get=p=>new Promise(r=>require('http').get({host:'127.0.0.1',port,path:p},res=>{let n=0; res.on('data',c=>n+=c.length); res.on('end',()=>r({code:res.statusCode,type:res.headers['content-type'],n}));}).on('error',e=>r({code:0,err:e.message})));
   const a=await get('/'); ok(a.code===200&&/text\/html/.test(a.type)&&a.n===Buffer.byteLength(html),'serve index.html',JSON.stringify(a));
   const g=await get('/.git/config'); ok(g.code===404,'serve refuses .git',g.code);
   const u=await get('/%2e%2e/%2e%2e/package.json'); ok(u.code===404||u.n===fs.statSync(path.join(__dirname,'..','package.json')).size,'serve stays in its folder',JSON.stringify(u));
-  srv.kill();
+  const getJ=p=>new Promise(r=>require('http').get({host:'127.0.0.1',port,path:p},res=>{let b=''; res.on('data',c=>b+=c); res.on('end',()=>{ try{r(JSON.parse(b));}catch(e){r(null);} });}).on('error',()=>r(null)));
+  const L=await getJ('/library/'), nm=L&&L.files.map(f=>f.name).sort().join();
+  ok(L&&L.folders===1&&nm==='A Book.pdf,m.pdf,notes.json','serve lists the library folder\'s PDFs and notes files only',JSON.stringify(L));
+  const b=await get('/library/file/A%20Book.pdf'); ok(b.code===200&&/pdf/.test(b.type)&&b.n===13,'serve sends a library file',JSON.stringify(b));
+  ok((await get('/library/file/secret.txt')).code===404&&(await get('/library/file/..%2Fsecret.txt')).code===404,'serve sends nothing else from the folders');
+  srv.kill(); fs.rmSync(lib,{recursive:true,force:true});
   console.log(bad?`${bad} hosted checks failed`:'hosted checks passed'); process.exit(bad?1:0);
 })();
