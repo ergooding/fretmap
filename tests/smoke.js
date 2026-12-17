@@ -630,6 +630,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const notesF={format:'fretmap-notes-1',source:{id:'shelf',title:'Shelf Notes',pdf:{file:'Shelf Book.pdf',offset:0}},topics:[{id:'t',title:'T',lines:['A note (p.2).']}]};
     w.fetch=async u=>{ u=String(u); got.push(u); if(u==='library/') return {ok:true,json:async()=>({folders:1,files:LIB})};
       if(u==='library/file/Shelf%20Book.pdf') return {ok:true,blob:async()=>new w.Blob(['%PDF'])}; if(u==='library/file/shelf.json') return {ok:true,json:async()=>notesF}; return {ok:false,status:404}; };
+    await X.tuLibSync(); ok(!got.some(u=>u.startsWith('library/')),'folders: away from this computer (Pages, a file) library/ is never asked for',got.join()); w.__fretServed=true; got=[];
     const PF=w.File; w.File=function(parts,name){ return {name,size:4}; }; // jsdom's File won't go into the test IndexedDB
     w.localStorage.removeItem(X.TU_LIBSYNC); await X.tuLibSync(); await idle();
     r=await run({}); const sh=r.sources.find(s=>s.source==='shelf');

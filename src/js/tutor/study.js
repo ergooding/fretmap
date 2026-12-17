@@ -198,10 +198,12 @@ async function tuLibScan(h){ // a picked folder's PDFs and notes files, 4 levels
     if(f.size>4e6) continue; let o; try{ o=JSON.parse(await f.text()); }catch(_){ continue; }
     if(o&&o.format==='fretmap-notes-1') out.push({name:e.name,size:f.size,mtime:f.lastModified,kind:'notes',get:async()=>o}); } };
   await walk(h,0); return out; }
+// serve.js answers library/ only on this computer; anywhere else (GitHub Pages, a file:// copy) fretmap asks no address for it
+const tuServed=()=>typeof window.__fretServed==='boolean'?window.__fretServed:/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); // __fretServed: tests
 async function tuLibSync(gesture){ // gesture: a click, so the browser may ask for its OK to read the folders again
   if(tuLS.busy) return; tuLS.busy=true; tuLS.t=Date.now();
   try{ const all=[], read=new Set(); tuLS.err='';
-    try{ const r=await fetch('library/',{cache:'no-store'}); const L=r.ok?await r.json():null;
+    if(tuServed()) try{ const r=await fetch('library/',{cache:'no-store'}); const L=r.ok?await r.json():null;
       if(L&&Array.isArray(L.files)){ tuLS.folders=L.folders||0; read.add('serve');
         L.files.forEach(f=>all.push({...f,from:'serve',get:async()=>{ const r=await fetch('library/file/'+encodeURIComponent(f.name),{cache:'no-store'}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
           return f.kind==='pdf'?new File([await r.blob()],f.name,{type:'application/pdf'}):r.json(); }})); } }catch(e){} // not from serve.js (file://, GitHub Pages)
