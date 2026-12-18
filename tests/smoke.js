@@ -713,6 +713,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const f=await X.tuVEmbedFn(), v=await f(['a','b']);
       ok(sent.length===2&&sent[0].texts===null&&v.length===2&&v[0] instanceof w.Float32Array&&/^blob:/.test(src),'library: the meaning model runs in a worker',JSON.stringify(sent)+src);
       X.tuV.ext=null; X.tuV.loading=null; w.Worker=PW; w.URL.createObjectURL=CO; if(E) w.__fretEmbed=E; }
+    // a PDF that can't be read says why, with Read again, instead of "reading, 0 of ? pages" for ever
+    { const PF=w.__fretPdf; w.__fretPdf=async()=>{ throw new Error('broken file'); };
+      await X.tuPdfAdd({name:'Broken Book.pdf',size:3}); await idle(); await wait(30);
+      const br=(await run({})).sources.find(s=>s.source==='pdf-broken-book'), st0=br&&br.pdf[0].searchable;
+      ok(/^not readable: Couldn.t read it: broken file/.test(st0||''),'library: an unreadable PDF says why',JSON.stringify(br));
+      X.setOpen('tutor'); await wait(30); ok(w.document.querySelector('[data-tu=snpdfagain]'),'library: Settings offers Read again for it'); X.setClose();
+      await X.tuPdfRemove('Broken Book.pdf'); if(PF) w.__fretPdf=PF; else delete w.__fretPdf; }
     // folders picked in Settings (File System Access): every PDF and notes file, subfolders too; a folder waiting for an OK keeps its books
     w.fetch=async()=>({ok:false,status:404});
     const fileH=(name,body,t)=>({kind:'file',name,getFile:async()=>Object.defineProperty({name,size:body.length,lastModified:t||1},'text',{value:async()=>body,enumerable:false})}); // plain data, so the test IndexedDB keeps it

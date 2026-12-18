@@ -10,7 +10,11 @@ const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRende
 // The model runs in a worker (Evan, 2026-12-17: loading books mustn't block the main thread; loading the model and indexing a book
 // stalled the page for seconds). The worker starts from a same-origin blob that imports transformers.js, like pdf.js's (it works on
 // file:// too); where a worker can't start, the model runs here as before.
-const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null;
+// Where a worker comes from (Evan opens fretmap as file:///…/index.html): there Chrome refuses a worker made from a blob: URL
+// (blob:null, "Refused to cross-origin redirects of the top-level worker script") and the reader hung at "0 of ? pages", so a page
+// opened as a file starts its workers from data: URLs. Elsewhere a blob keeps the page's origin, so the browser caches the model.
+const tuWorkerURL=code=>location.protocol==='file:'?'data:text/javascript,'+encodeURIComponent(code):URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null; try{ await caches.keys(); }catch(e){ T.env.useBrowserCache=false; } // a data: worker has no cache of its own
 self.onmessage=async e=>{ const {id,texts}=e.data;
   try{ if(!pipe) pipe=await T.pipeline('feature-extraction','${TU_VMODEL}',{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) self.postMessage({progress:[p.file,p.loaded,p.total]}); }});
     if(!texts) return self.postMessage({id,ok:true});
@@ -21,7 +25,7 @@ async function tuVEmbedFn(){ // texts → unit vectors (Float32Arrays)
   if(tuV.ext) return tuV.ext;
   if(!tuV.loading) tuV.loading=(async()=>{ const files={}, prog=(f,l,t)=>{ files[f]=[l,t];
       const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} };
-    try{ const w=new Worker(URL.createObjectURL(new Blob([TU_VWORKER],{type:'text/javascript'})),{type:'module'}), wait=new Map(); let n=0;
+    try{ const w=new Worker(tuWorkerURL(TU_VWORKER),{type:'module'}), wait=new Map(); let n=0;
       const fail=e=>{ wait.forEach(r=>r.no(new Error(e&&e.message||'the model’s worker stopped'))); wait.clear(); };
       w.onmessage=e=>{ const o=e.data; if(o.progress) return prog(...o.progress); const r=wait.get(o.id); if(!r) return; wait.delete(o.id); o.err?r.no(new Error(o.err)):r.ok(o.v||true); };
       w.onerror=e=>{ e.preventDefault&&e.preventDefault(); fail(e); };

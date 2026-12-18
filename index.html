@@ -11382,7 +11382,11 @@ const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRende
 // The model runs in a worker (Evan, 2026-12-17: loading books mustn't block the main thread; loading the model and indexing a book
 // stalled the page for seconds). The worker starts from a same-origin blob that imports transformers.js, like pdf.js's (it works on
 // file:// too); where a worker can't start, the model runs here as before.
-const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null;
+// Where a worker comes from (Evan opens fretmap as file:///…/index.html): there Chrome refuses a worker made from a blob: URL
+// (blob:null, "Refused to cross-origin redirects of the top-level worker script") and the reader hung at "0 of ? pages", so a page
+// opened as a file starts its workers from data: URLs. Elsewhere a blob keeps the page's origin, so the browser caches the model.
+const tuWorkerURL=code=>location.protocol==='file:'?'data:text/javascript,'+encodeURIComponent(code):URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null; try{ await caches.keys(); }catch(e){ T.env.useBrowserCache=false; } // a data: worker has no cache of its own
 self.onmessage=async e=>{ const {id,texts}=e.data;
   try{ if(!pipe) pipe=await T.pipeline('feature-extraction','${TU_VMODEL}',{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) self.postMessage({progress:[p.file,p.loaded,p.total]}); }});
     if(!texts) return self.postMessage({id,ok:true});
@@ -11393,7 +11397,7 @@ async function tuVEmbedFn(){ // texts → unit vectors (Float32Arrays)
   if(tuV.ext) return tuV.ext;
   if(!tuV.loading) tuV.loading=(async()=>{ const files={}, prog=(f,l,t)=>{ files[f]=[l,t];
       const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} };
-    try{ const w=new Worker(URL.createObjectURL(new Blob([TU_VWORKER],{type:'text/javascript'})),{type:'module'}), wait=new Map(); let n=0;
+    try{ const w=new Worker(tuWorkerURL(TU_VWORKER),{type:'module'}), wait=new Map(); let n=0;
       const fail=e=>{ wait.forEach(r=>r.no(new Error(e&&e.message||'the model’s worker stopped'))); wait.clear(); };
       w.onmessage=e=>{ const o=e.data; if(o.progress) return prog(...o.progress); const r=wait.get(o.id); if(!r) return; wait.delete(o.id); o.err?r.no(new Error(o.err)):r.ok(o.v||true); };
       w.onerror=e=>{ e.preventDefault&&e.preventDefault(); fail(e); };
@@ -11995,6 +11999,7 @@ function tuSNPick(){ // Add notes files…: one or more JSON files from this com
     tuSN.msg=[done.length?`Added ${done.join(', ')}.`:'',bad.length?`Not added: ${bad.join('; ')}.`:''].filter(Boolean).join(' '); tuVShow(); };
   inp.click();
 }
+const tuSoon=(p,s,why)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(why)),s*1000))]); // a reader that never answers is an error, not "0 of ?" forever
 const tuYield=()=>new Promise(r=>setTimeout(r,0)); // let the page (and the metronome) have the thread between slices of library work
 async function tuSNEmbed(){ // with search by meaning on, every notes line and every PDF passage without a vector gets one, a source at a time
   if(!saved.tuVec||tuSN.busy) return; tuSN.busy=true; await tuSNLoad(); await tuPdfLoad();
@@ -12049,7 +12054,8 @@ function tuLib(){ // every source the tutor can read: notes (the built-in GT-100
   return [...tuSN.src.filter(s=>!s.builtin),...loose,...tuSN.src.filter(s=>s.builtin)]; }
 const tuPdfInfo=d=>{ const P=tuPdf.have.get(tuPdfKey(d.file)); if(!P) return {doc:d.doc||undefined,file:d.file,added:false};
   const done=P.pages&&P.pages.filter(t=>t!=null).length;
-  return {doc:d.doc||undefined,title:d.title||undefined,file:d.file,added:true,pages:P.pages?P.pages.length:undefined,searchable:P.pages&&done===P.pages.length?true:`reading, ${done||0} of ${P.pages?P.pages.length:'?'} pages`}; };
+  return {doc:d.doc||undefined,title:d.title||undefined,file:d.file,added:true,pages:P.pages?P.pages.length:undefined,
+    searchable:P.pages&&done===P.pages.length?true:P.err&&!tuPdf.queue.includes(tuPdfKey(d.file))?`not readable: ${P.err}${done?` (${done} pages read, those are searchable)`:''}`:P.state||(tuPdf.queue.includes(tuPdfKey(d.file))&&!P.pages?'waiting to be read':`reading, ${done||0} of ${P.pages?P.pages.length:'?'} pages`)}; };
 const tuPdfState=s=>(s.pdf||[]).length?s.pdf.map(tuPdfInfo):undefined;
 async function tuPdfAdd(f){ // one PDF in: kept, then read into page texts in the background
   await tuSNLoad(); await tuPdfLoad(); const key=tuPdfKey(f.name); if(!/\.pdf$/.test(key)) throw new Error('it isn’t a .pdf');
@@ -12070,8 +12076,8 @@ async function tuPdfOpen(key){ // a PDF in this browser → {pages, text(n), ima
   const p=(async()=>{ const r=await tuPdfDb('readonly',s=>s.get(key)); if(!r||!r.blob) throw new Error('the PDF isn’t in this browser');
     if(typeof window.__fretPdf==='function') return window.__fretPdf(r.blob); // tests
     if(!tuPdf.lib){ const L=await import(TU_PDFLIB+'pdf.min.mjs'); // the worker is cross-origin, so it starts from a same-origin blob that imports it
-      L.GlobalWorkerOptions.workerPort=new Worker(URL.createObjectURL(new Blob([`import "${TU_PDFLIB}pdf.worker.min.mjs";`],{type:'text/javascript'})),{type:'module'}); tuPdf.lib=L; }
-    const doc=await tuPdf.lib.getDocument({data:new Uint8Array(await r.blob.arrayBuffer())}).promise;
+      L.GlobalWorkerOptions.workerPort=new Worker(tuWorkerURL(`import "${TU_PDFLIB}pdf.worker.min.mjs";`),{type:'module'}); tuPdf.lib=L; }
+    const doc=await tuSoon(tuPdf.lib.getDocument({data:new Uint8Array(await r.blob.arrayBuffer())}).promise,120,'the PDF reader didn’t start (no answer in 2 minutes)');
     return {pages:doc.numPages,
       text:async n=>{ const c=await (await doc.getPage(n)).getTextContent(); return c.items.map(it=>(it.str||'')+(it.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').trim(); },
       image:async n=>{ const pg=await doc.getPage(n), v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:Math.min(3,TU_PDF_PX/Math.max(v0.width,v0.height))});
@@ -12081,7 +12087,8 @@ async function tuPdfOpen(key){ // a PDF in this browser → {pages, text(n), ima
   tuPdf.docs.set(key,p); p.catch(()=>tuPdf.docs.delete(key)); return p; }
 async function tuOcr(jpeg){ // a page picture → its words (Tesseract, English), one worker kept while PDFs are being read
   if(typeof window.__fretOcr==='function') return window.__fretOcr(jpeg); // tests
-  if(!tuPdf.ocr){ const T=await import(TU_OCRLIB), m=T.createWorker?T:T.default; tuPdf.ocr=await m.createWorker('eng'); }
+  if(!tuPdf.ocr){ const T=await import(TU_OCRLIB), m=T.createWorker?T:T.default; // as a file, its worker starts from a data: URL (tuWorkerURL)
+    tuPdf.ocr=await tuSoon(m.createWorker('eng',1,location.protocol==='file:'?{workerBlobURL:false,workerPath:tuWorkerURL(`importScripts("${TU_OCRLIB.replace(/tesseract\.esm\.min\.js$/,'worker.min.js')}")`)}:{}),120,'text recognition didn’t start (no answer in 2 minutes)'); }
   const r=await tuPdf.ocr.recognize('data:image/jpeg;base64,'+jpeg,{},{blocks:true,text:true}), B=r&&r.data&&r.data.blocks;
   return B?B.flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).map(l=>({text:l.text,conf:l.confidence})))):String(r&&r.data&&r.data.text||''); }
 const tuOcrClean=o=>(Array.isArray(o)?o:String(o).split('\n').map(text=>({text,conf:100}))).map(l=>({t:String(l.text||'').trim(),c:l.conf}))
@@ -12089,13 +12096,16 @@ const tuOcrClean=o=>(Array.isArray(o)?o:String(o).split('\n').map(text=>({text,c
 function tuPdfQueue(key){ if(!tuPdf.queue.includes(key)) tuPdf.queue.push(key); setTimeout(tuPdfWork,0); }
 async function tuPdfWork(){ // read the waiting PDFs one at a time, saving every few pages so a closed tab picks up where it stopped
   if(tuPdf.busy) return; tuPdf.busy=true;
+  tuPdf.ocrBad='';
   try{ while(tuPdf.queue.length){ const key=tuPdf.queue[0], P=tuPdf.have.get(key); if(!P){ tuPdf.queue.shift(); continue; }
-      try{ const D=await tuPdfOpen(key); if(!P.pages||P.pages.length!==D.pages) P.pages=Array(D.pages).fill(null);
+      try{ P.err=''; P.state='opening'; tuVShow(); const D=await tuPdfOpen(key); if(!P.pages||P.pages.length!==D.pages) P.pages=Array(D.pages).fill(null);
         for(let n=1;n<=D.pages;n++){ if(!tuPdf.have.has(key)) break; if(P.pages[n-1]!=null) continue;
-          let t=await D.text(n); if(t.replace(/\s/g,'').length<80){ P.state=`reading scanned page ${n} of ${D.pages}`; tuVShow(); try{ t=tuOcrClean(await tuOcr(await D.image(n))); P.ocr++; }catch(e){ P.err=`Couldn’t read the scanned pages: ${e.message||e}`; t=t||''; } }
+          let t=await D.text(n); if(t.replace(/\s/g,'').length<80){ P.state=`reading scanned page ${n} of ${D.pages}`; tuVShow();
+            if(tuPdf.ocrBad){ P.err=tuPdf.ocrBad; t=null; } // text recognition failed once: the rest wait for the next try, not 2 minutes each
+            else try{ t=tuOcrClean(await tuOcr(await D.image(n))); P.ocr++; }catch(e){ P.err=tuPdf.ocrBad=`Couldn’t read the scanned pages: ${e.message||e}`; t=null; } }
           else P.state=`reading page ${n} of ${D.pages}`;
           P.pages[n-1]=t; if(n%10===0||n===D.pages){ const pg=P.pages.slice(), oc=P.ocr; await tuPdfPut(key,r=>{ r.pages=pg; r.ocr=oc; }); tuVShow(); } }
-        P.state=''; P.chunks=null; }catch(e){ P.state=''; P.err=`Couldn’t read it: ${e.message||e}`; }
+        P.state=''; P.chunks=null; if(P.pages.some(t=>t==null)){ const pg=P.pages.slice(); await tuPdfPut(key,r=>{ r.pages=pg; }); } }catch(e){ P.state=''; P.err=`Couldn’t read it: ${e.message||e}`; }
       tuPdf.queue.shift(); }
   }finally{ tuPdf.busy=false; if(tuPdf.ocr){ try{ await tuPdf.ocr.terminate(); }catch(e){} tuPdf.ocr=null; } }
   tuVShow(); if(saved.tuVec) setTimeout(tuSNEmbed,0); }
@@ -12169,6 +12179,8 @@ async function tuLibDirRemove(name){ // the folder's books leave with it; the fi
   let meta={}; try{ meta=JSON.parse(localStorage.getItem(TU_LIBSYNC)||'{}')||{}; }catch(e){}
   for(const [n,m] of Object.entries(meta)) if(m.from==='dir:'+name) await tuLibDrop(meta,n);
   try{ localStorage.setItem(TU_LIBSYNC,JSON.stringify(meta)); }catch(e){} tuLS.dirs=D.map(h=>h.name); if(!D.length) tuLS.ask=false; tuSN.msg=`Stopped using the folder ${name}.`; tuVShow(); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tu=snpdfagain]'); if(!b) return; // Read again (Settings › Tutor)
+  const P=tuPdf.have.get(b.dataset.k); if(P){ P.err=''; tuPdf.docs.delete(b.dataset.k); tuPdfQueue(b.dataset.k); tuVShow(); } });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&tuLS.on&&Date.now()-tuLS.t>3e5) tuLibSync(); }); // back after a while: new books?
 async function tuStudy(x){ // study_notes: the library, one source, one notes topic, passages that match a search, or pages of a PDF
   x=x||{}; await tuSNLoad(); await tuPdfLoad(); const LIB=tuLib();
@@ -12229,7 +12241,7 @@ function tuSNHTML(){ // Settings › Tutor › Study notes
   const LIB=tuLib(), S=LIB.filter(s=>!s.builtin), K=LIB.flatMap(s=>[...tuSNLines(s).map(x=>x.k),...(s.pdf||[]).flatMap(d=>tuPdfChunks(tuPdfKey(d.file)).map(c=>c.k))]), m=K.filter(k=>tuSN.vec.has(k)).length;
   const pdfs=s=>{ const D=s.pdf||[]; if(!D.length) return ''; const got=D.filter(d=>tuPdf.have.has(tuPdfKey(d.file)));
     const one=d=>{ const P=tuPdf.have.get(tuPdfKey(d.file)); if(!P) return `${esc(d.doc||d.file)} not added`;
-      return `${esc(d.doc||(s.pdfOnly?'':d.file))}${d.doc||!s.pdfOnly?' ':''}${P.state?esc(P.state):P.err?esc(P.err):P.pages?`✓ ${P.pages.length} pages${P.ocr?`, ${P.ocr} scanned`:''}`:'waiting to be read'}`; };
+      return `${esc(d.doc||(s.pdfOnly?'':d.file))}${d.doc||!s.pdfOnly?' ':''}${P.state?esc(P.state):P.err?`<b>${esc(P.err)}</b> <button class="btn sm" data-tu="snpdfagain" data-k="${esc(tuPdfKey(d.file))}" data-tip="Try reading it again now.">Read again</button>`:P.pages&&P.pages.some(t=>t==null)?`${P.pages.filter(t=>t!=null).length} of ${P.pages.length} pages read`:P.pages?`✓ ${P.pages.length} pages${P.ocr?`, ${P.ocr} scanned`:''}`:'waiting to be read'}`; };
     return `<br><span class="hint">${s.pdfOnly?'':`PDF${D.length>1?'s':''}: `}${D.map(one).join(', ')}</span>${got.length?` <button class="btn sm" data-tu="snpdfrm" data-s="${esc(s.id)}" data-tip="Remove ${got.length>1?'these PDFs':'this PDF'} from this browser. Your file${got.length>1?'s stay':' stays'} where ${got.length>1?'they are':'it is'}.">Remove PDF${got.length>1?'s':''}</button>`:''}`; };
   const rows=S.map(s=>`<li><b>${esc(s.title)}</b>${s.author?` · ${esc(s.author)}`:''} <span class="hint">· ${s.pdfOnly?'book, no notes':`${s.topics.length} topics, ${tuSNLines(s).length} lines`}</span>${s.pdfOnly?'':` <button class="btn sm" data-tu="snrm" data-s="${esc(s.id)}" data-tip="Remove these notes from this browser. Your file stays where it is.">Remove</button>`}${pdfs(s)}</li>`).join('')
     +`<li><b>${esc(TU_SN_GT.title)}</b> <span class="hint">· always here</span>${pdfs(TU_SN_GT)}</li>`;

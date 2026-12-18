@@ -902,6 +902,10 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   plus meaning (vectors in the PDF's record, with a hash of its passages). `tuLibCtx` puts the library's titles in the context
   (`library`) so the tutor always knows what it can read; the prompt's library line has it consult them first. TU_PROMPT_V 31.
   smoke.js "library:".
+  Workers on file:// (how Evan opens fretmap): Chrome refuses workers from blob: URLs there (blob:null), so pdf.js, Tesseract and the
+  meaning model start from data: URLs on file:// (tuWorkerURL in search.js) and from blobs elsewhere. Headless tests must not pass
+  --allow-file-access-from-files (even =false), which hides this. Opening a PDF and starting OCR time out (tuSoon) into an error that
+  study_notes reports as "not readable: …" and Settings shows with Read again. smoke.js "unreadable PDF".
   Off the main thread (Evan, 2026-12-17: book and notes loading must not block it; measured: indexing a book stalled the page 14 s):
   the meaning model runs in a module Worker started from a blob (TU_VWORKER in search.js; on the page only if no worker starts),
   vectors are Float32Arrays, OCR pictures are encoded with toBlob, saved PDFs load one record at a time and library loops yield
