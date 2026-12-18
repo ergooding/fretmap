@@ -1077,10 +1077,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     // a session step: removed in Edit, then Undo puts it back in its place
     click(d.querySelector('[data-mode=practice]')); X.LOG.routines={}; click(d.querySelector('[data-act=exnew]'));
     click(d.querySelector('[data-act=exdone]')); for(let k=0;k<3;k++){click(d.querySelector('[data-act=pmenu][data-m=exqa]')); click(d.querySelectorAll('[data-act=exadd]')[k]);}
-    const r=X.openRoutine(); ok(r&&r.items.length===3,`${L} session made`,r&&r.items.length); const ids=r.items.map(x=>x.uid);
+    let r=X.openRoutine(); ok(r&&r.items.length===3,`${L} session made`,r&&r.items.length); const ids=r.items.map(x=>x.uid);
     click(d.querySelector('[data-act=exedit]')); click(d.querySelector('[data-act=exdel][data-i="1"]'));
     ok(r.items.length===2&&d.querySelector('[data-act=exundo]'),`${L} step removed, Undo shown`);
     click(d.querySelector('[data-act=exundo]')); ok(r.items.map(x=>x.uid).join()===ids.join()&&!d.querySelector('[data-act=exundo]'),`${L} Undo puts the step back`,r.items.map(x=>x.uid));
+    { // outside Edit: a ✕ on every step and a red trashcan in the session header, each with Undo (Evan, 2026-12-18)
+      click(d.querySelector('[data-act=exdone]'));
+      ok(!X.st.exEdit&&d.querySelectorAll('.exi [data-act=exdel]').length===3,`${L} every step has a ✕ outside Edit`,d.querySelectorAll('.exi [data-act=exdel]').length);
+      click(d.querySelector('.exi [data-act=exdel][data-i="2"]')); ok(r.items.length===2&&!X.st.exEdit&&d.querySelector('[data-act=exundo]'),`${L} ✕ outside Edit removes the step, Undo shown`);
+      click(d.querySelector('[data-act=exundo]')); ok(r.items.map(x=>x.uid).join()===ids.join(),`${L} its Undo puts it back`,r.items.map(x=>x.uid));
+      const tr=d.querySelector('.exs-head [data-act=exrm].extrash'); ok(tr&&tr.querySelector('svg')&&tr.nextElementSibling?.classList.contains('exqa-w'),`${L} red trashcan in the session header`);
+      click(tr); ok(d.querySelector('.exconfirm [data-act=exrmyes]')&&!r.gone,`${L} trashcan asks first`);
+      click(d.querySelector('[data-act=exrmno]')); ok(!d.querySelector('.exconfirm')&&!r.gone,`${L} Cancel keeps the session`);
+      click(d.querySelector('.exs-head [data-act=exrm]')); click(d.querySelector('[data-act=exrmyes]'));
+      ok(X.LOG.routines[r.id].gone&&!X.routines().some(x=>x.id===r.id)&&/Deleted/.test(d.querySelector('.exundo')?.textContent||''),`${L} trashcan deletes the session, Undo shown`);
+      click(d.querySelector('[data-act=exrmundo]')); const back=X.LOG.routines[r.id];
+      ok(back&&!back.gone&&back.items.map(x=>x.uid).join()===ids.join()&&X.openRoutine().id===r.id&&!d.querySelector('[data-act=exrmundo]'),`${L} Undo brings the session back with its steps`);
+      r=back; click(d.querySelector('[data-act=exedit]'));
+    }
     { // the page: sessions by song, pick up where you stopped, this session's practice, steps named by their own progression
       const fire=(el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true})), redraw=()=>{click(d.querySelector('[data-mode=drill]')); click(d.querySelector('[data-mode=practice]'));};
       const nm=d.querySelector('#exName'); nm.value='Keep me: the chords'; fire(nm,'change');

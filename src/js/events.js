@@ -176,7 +176,7 @@ const onClick=e=>{
     case 'exgo': case 'exprev': case 'exnext':{const r=st.ex&&LOG.routines[st.ex.rid]; if(!r) return; const k=r.items.findIndex(x=>x.uid===st.ex.uid);
       exGo(r,act==='exgo'?i:act==='exprev'?k-1:k+1); return;}
     case 'exleave': exEnd(); setMode('practice'); return;
-    case 'exsel': saved.rid=b.dataset.id; st.exEdit=false; st.exUndo=null; st.exConfirm=false; st.cedit=null; save(); render(); return;
+    case 'exsel': saved.rid=b.dataset.id; st.exEdit=false; st.exUndo=null; st.exRmUndo=null; st.exConfirm=false; st.cedit=null; save(); render(); return;
     case 'exnew':{exNewRoutine(`Session ${routines().length+1}`); st.exEdit=true; st.exConfirm=false; render(); const el=document.getElementById('exName'); if(el){el.focus(); el.select();} return;}
     case 'exedit': st.exEdit=true; st.exConfirm=false; render(); return;
     case 'exdone': st.exEdit=false; st.exUndo=null; st.exConfirm=false; st.cedit=null; render(); return;
@@ -187,8 +187,9 @@ const onClick=e=>{
     case 'exdup':{const r=openRoutine(); if(!r) return; exNewRoutine(`${r.name} copy`,r.items.map(it=>({uid:newUid(),ex:it.ex,set:JSON.parse(JSON.stringify(it.set||{}))}))); render(); return;}
     case 'exrm': st.exConfirm=true; render(); return;
     case 'exrmno': st.exConfirm=false; render(); return;
-    case 'exrmyes':{const r=openRoutine(); if(!r) return; r.gone=true; r.items=[]; touch(r); // kept as a marker, so a sync doesn't bring it back
+    case 'exrmyes':{const r=openRoutine(); if(!r) return; st.exRmUndo={id:r.id,r:JSON.parse(JSON.stringify(r))}; st.exUndo=null; r.gone=true; r.items=[]; touch(r); // kept as a marker, so a sync doesn't bring it back
       if(st.ex&&st.ex.rid===r.id) st.ex=null; st.exConfirm=false; st.exEdit=false; saved.rid=null; save(); render(); return;}
+    case 'exrmundo':{const u=st.exRmUndo; st.exRmUndo=null; if(u&&LOG.routines[u.id]&&LOG.routines[u.id].gone){LOG.routines[u.id]={...u.r,gone:false,updated:now()}; saved.rid=u.id; st.exEdit=false; saveLog(); save();} render(); return;} // the session trashcan's Undo (Evan, 2026-12-18)
     case 'exitem': exGo(openRoutine(),i); return;
     case 'expick':{const r=LOG.routines[b.dataset.id]; if(r){st.exEdit=false; exGo(r,Math.min(runOf(r).at||0,r.items.length-1));} return;}
     case 'exsong':{const id=b.dataset.id; if(!isSong(id)) return; setMode('songs'); st.song=id; st.newSong=false; st.vpick=null; st.songPane=null; render(); return;}

@@ -696,6 +696,11 @@ your exercises (`u:`), your progressions (`p:`) and jams (`j:`, from `jmList`) w
 steps taken out, `mineDelete`, `lsDel` for a jam) and keeps copies in `st.tdUndo` (a jam's audio bytes too) for **Undo** this visit.
 tests/jam.js "tidy:" checks.
 
+Single deletes on the session page (Evan, 2026-12-18): a red trashcan `.extrash` (`exrm`) in the session header asks first
+(`st.exConfirm`, the same `.exconfirm` as Edit's Delete session); `exrmyes` keeps a copy in `st.exRmUndo`, and the top of the page
+shows "Deleted X. Undo" (`exrmundo` puts it back, not gone, and opens it). Every step card has a ✕ (`exdel`) outside Edit too,
+with the same `st.exUndo` / `exundo` line under the list. smoke.js "outside Edit" checks.
+
 To add an exercise type: give it an entry in `EXS` (or an `exOf` case like `GPLOOP_EX`/`TAB_EX`), log its runs as `LOG` entries with
 `bpm` (or `pct`), `secs` and `passes`, show `resultHTML` in its play bar with its own action calling `gradeEntry`, and add a
 branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit it.
