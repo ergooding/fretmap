@@ -883,6 +883,15 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   song's chords. edit_session (`tuSeOps` gets `routineSong(r)`): `tuSeSongErr` refuses a song loop or tab added to a session for
   another song than the one open (or a loop from a different file than the session's loops), another song's chords, and
   `tuSongNameErrs` a name or tab title naming another song; the column's note names the session's song. TU_PROMPT_V 35. smoke.js "song guard".
+- A song session's key (Evan's log, 2026-12-18: Box Elder's A, E, D drilled in A minor and E Mixolydian, scale lines on E). `tuSongKeyOf`
+  = the open file's `gpKeyOf` (player's pick, else detected), else the song's saved `key`/`minor`. `tuKeyFits`: same tonic and same 3rd
+  (`tuKeyIvs`), so a mode or scale on the song's own root is kept (E Mixolydian on an E major song). `tuSongKeySet` (now also for the
+  open song) gives the song's key (major or Aeolian) when the top bar doesn't fit; proposals (`tuPropCheck`/`tuPropBuild`) and
+  edit_session's added items are built and checked in it. `tuOutKey` warns (check line ⚠, card `.tu-warn`, `p.warn`) when a new
+  progression's chords have notes outside the session's key. `tuRekeyAll` (boot.js, once per session) moves items of a song session
+  whose key doesn't fit (not gploop/tab) to the song's key, pos to the nearest position; `r.rekey` {state new|ok|undone, from, to, was}
+  shows in Exercises (`tuRekeyHTML`, the page's "Moved to their song's key" line) with OK (`exrekeyok`) and Undo (`exrekeyundo`,
+  `tuRekeyUndo`); an undone session is left alone. smoke.js "song key".
 - Gear (Evan, 2026-12-17: advise on his Boss GT-1000 and on signal chains; `src/js/tutor/gear.js`). `TU_GEAR` holds 12 topics
   (`gt1000`, `-io`, `-send-return`, `-drive`, `-eq`, `-time`, `-fx`, `-routing`, `-control`, `-utility`, `-presets`, and
   `signal-chain`), each a list of self-contained lines, read on demand by the tool `gear_info` {topic | search} (`tuGear`: a whole

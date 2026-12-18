@@ -87,9 +87,9 @@ function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's 
         if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
         {const se=tuSeSongErr(sid,it,r0), ne=it.ex==='tab'?tuSongNameErrs([['The title',it.title]],sid):[]; if(se||ne.length){r={ok:false,errors:[se,...ne].filter(Boolean)}; break;}}
         const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
-        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuCheck({name:'x',items:[v],claims:[]}).errs.map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
+        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuSeIn(tuSongKeySet(sid),()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
         if(e.length){r={ok:false,errors:e}; break;}
-        const t=tuItems({items:[it]})[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
+        const t=tuSeIn(tuSongKeySet(sid),()=>tuItems({items:[it]}))[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
         what.push(`added item ${items.length}`); r={ok:true,item:items.length}; break; }
       case 'remove': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;} if(items.length<2){r={ok:false,errors:['That\'s the session\'s only item.']}; break;}
         items.splice(i,1); what.push(`removed item ${i+1}`); r={ok:true}; break; }
@@ -195,15 +195,35 @@ function tuPropSong(P){ // the song a proposal is for. A song loop plays the ope
 function tuAskText(){ // what the player asked for this proposal: their message, or the one before when they pressed Set it up
   const T=st.tu||{}, me=(T.msgs||[]).filter(m=>m.who==='me').map(m=>m.t);
   return /^Yes, set that up as a session\.?$/.test(String(T.ask||'').trim())?me[me.length-2]||'':T.ask||''; }
-function tuSongKeySet(sid){ // the key a session for another song than the open one is built and checked in: that song's own
-  if(!sid||sid===tuSongOpen()) return null; const sk=LOG.skills[sid]; if(!sk||sk.key==null) return null;
-  const set={key:+sk.key,fam:'major',mode:sk.minor?5:0}; return set.key===F.key&&set.fam===F.fam&&set.mode===F.mode?null:set; }
+// a song's own key (Evan's log, 2026-12-18: song sessions were saved in whatever key was at the top, so Box Elder's A, E and D drilled
+// in A minor and E Mixolydian, and its scale lines started and ended on E): the open file's (the player's pick, else what fretmap
+// worked out), else the song's saved key. A builder key fits it when it has the same tonic and the same 3rd, so a mode or scale the
+// player picked on the song's own root (E Mixolydian for an E major song, A minor pentatonic for A minor) is kept.
+function tuSongKeyOf(sid){
+  if(!sid||!LOG.skills[sid]) return null;
+  if(sid===tuSongOpen()){ try{ const K=gpKeyOf(tuSongGp()); if(K&&K.key!=null) return {key:+K.key,minor:!!K.minor}; }catch(e){} }
+  const sk=LOG.skills[sid]; return sk.key==null?null:{key:+sk.key,minor:!!sk.minor}; }
+function tuKeyIvs(set){ const f=FAMS[set&&set.fam]||FAMS.major, n=f.steps.length, m=+(set&&set.mode)||0; return new Set(f.steps.map((_,i)=>(f.steps[(i+m)%n]-f.steps[m%n]+12)%12)); }
+const tuKeyFits=(set,K)=>!!set&&!!K&&set.key!=null&&+set.key===K.key&&tuKeyIvs(set).has(K.minor?3:4);
+const tuKeySetOf=K=>({key:K.key,fam:'major',mode:K.minor?5:0});
+function tuKeyLabel(set){ const f=FAMS[set.fam]||FAMS.major, m=(f.modes.find(x=>x[1]===+set.mode)||f.modes[0])[0];
+  const name=set.fam==='major'&&+set.mode===0?'major':set.fam==='major'&&+set.mode===5?'minor':m.replace(/ \(.*\)$/,'');
+  return `${noteName(+set.key,+set.key)} ${name}`; }
+function tuSongKeySet(sid){ // the key a session for this song is built and checked in, when the top bar's doesn't fit the song
+  const K=tuSongKeyOf(sid); if(!K||tuKeyFits({key:F.key,fam:F.fam,mode:F.mode},K)) return null; return tuKeySetOf(K); }
+function tuOutKey(bars,set){ // chords of a new progression with notes outside the session's key: a warning, not a refusal (borrowed chords are real)
+  const iv=tuKeyIvs(set), out=[];
+  (Array.isArray(bars)?bars:[]).forEach((b,i)=>{ const fr=parseFrets(b&&b.frets); if(!fr) return;
+    const xs=[...new Set(fr.map((f,s)=>f==null?null:(MIDI[s]+f)%12).filter(p=>p!=null&&!iv.has(((p-set.key)%12+12)%12)))];
+    if(xs.length) out.push(`${b.name} (chord ${i+1}) has ${xs.map(p=>noteName(p,+set.key)).join(', ')}`); });
+  return out.length?`Outside ${tuKeyLabel(set)}: ${out.join('; ')}. Fine for a borrowed chord; otherwise the key or the chord is wrong.`:''; }
 function tuPropCheck(P){ // tuCheck in the session's song's key, plus the song checks
   const sid=tuPropSong(P), ks=tuSongKeySet(sid), k=tuSeIn(ks,()=>tuCheck(P)); k.errs.push(...tuPropSongErrs(P));
-  if(ks){ const say=`This session is for "${tuSongName(sid)}", so fretmap builds and checks it in that song's key, ${songKey(LOG.skills[sid])}, not the ${keyName()} ${modeName()} at the top.`;
+  if(ks){ const say=`This session is for "${tuSongName(sid)}", so fretmap builds and checks it in that song's key, ${tuKeyLabel(ks)}, not the ${keyName()} ${modeName()} at the top.`;
     if(k.errs.length) k.errs.unshift(say); else k.checks.unshift(esc(say)); }
+  const warn=P&&P.newProgression?tuOutKey(P.newProgression.bars,ks||{key:F.key,fam:F.fam,mode:F.mode}):''; if(warn) k.checks.push(esc('⚠ '+warn));
   return k; }
-function tuPropBuild(P){ const sid=tuPropSong(P), ks=tuSongKeySet(sid); return {items:tuSeIn(ks,()=>tuItems(P)),song:sid,songKey:ks}; }
+function tuPropBuild(P){ const sid=tuPropSong(P), ks=tuSongKeySet(sid), warn=P&&P.newProgression?tuOutKey(P.newProgression.bars,ks||{key:F.key,fam:F.fam,mode:F.mode}):''; return {items:tuSeIn(ks,()=>tuItems(P)),song:sid,songKey:ks,...(warn?{warn}:{})}; }
 function tuPropSongErrs(P){
   if(!P||typeof P!=='object') return []; const sid=tuPropSong(P), items=Array.isArray(P.items)?P.items:[], errs=[];
   if(sid) items.forEach((it,i)=>{ if(it&&isSong(it.prog)&&it.prog!==sid) errs.push(`Item ${i+1}: prog plays the chords of "${tuSongName(it.prog)}", but the song open is "${tuSongName(sid)}". A session is for one song: open "${tuSongName(it.prog)}" first, or use "${tuSongName(sid)}"'s chords.`); });
@@ -215,3 +235,20 @@ function tuSeSongErr(sid,it,r){ // a new or changed item in a saved session must
     if(!sid&&it.ex==='gploop'&&g&&files.length&&!files.includes(g.name)) return `This session's song loops play ${files[0]}, but the file open is ${g.name}; a song loop from it can't go in this session. Propose a new session for it instead.`; }
   if(sid&&isSong(it.prog)&&it.prog!==sid) return `This session is for "${tuSongName(sid)}"; prog can't be the chords of "${tuSongName(it.prog)}".`;
   return ''; }
+// ---- song sessions saved in another key are moved to the song's (Evan's log, 2026-12-18). Once, at start: each item of a session for a
+// song (routineSong) whose key doesn't fit the song's (tuKeyFits) takes the song's key, its position the nearest one in the new key. The
+// old values stay on the session (r.rekey.was) so Exercises shows the change with Undo; after Undo the session is left as it is.
+function tuRekeyAll(){ const done=[];
+  for(const r of routines()){ if(r.rekey) continue; const sid=routineSong(r), K=sid&&tuSongKeyOf(sid); if(!K) continue;
+    const was={}, to=tuKeySetOf(K); let from=null;
+    r.items.forEach(it=>{ const s=it.set; if(!s||s.key==null||it.ex==='gploop'||it.ex==='tab'||tuKeyFits(s,K)) return;
+      const old={key:s.key,fam:s.fam,mode:s.mode,...(s.pos!=null?{pos:s.pos}:{})}; from=from||old;
+      let pos=s.pos; if(pos!=null&&pos!==-1){ const L=tuSeIn(to,()=>positions(F.key).map(p=>p.lo)); pos=L.length?L.reduce((a,b)=>Math.abs(b-s.pos)<Math.abs(a-s.pos)?b:a):-1; }
+      was[it.uid]=old; Object.assign(s,to,pos!=null?{pos}:{}); });
+    if(from){ r.rekey={t:now(),state:'new',song:sid,from:tuKeyLabel(from),to:tuKeyLabel(to),was}; touch(r); done.push(r.name); } }
+  return done; }
+function tuRekeyUndo(r){ if(!r||!r.rekey||!r.rekey.was) return;
+  r.items.forEach(it=>{ const o=r.rekey.was[it.uid]; if(!o) return; const s=it.set; ['key','fam','mode','pos'].forEach(k=>{if(o[k]!==undefined) s[k]=o[k]; else delete s[k];}); });
+  r.rekey={state:'undone',t:now()}; touch(r); }
+function tuRekeyHTML(r){ const k=r&&r.rekey; if(!k||k.state!=='new') return '';
+  return `<p class="hint exundo" role="status">Moved to ${esc(k.to)}, ${esc(tuSongName(k.song)||'the song')}’s key (it was saved in ${esc(k.from)}), so scale lines start and end on its root. <button class="chip" data-act="exrekeyok" data-tip="Keep ${esc(k.to)}.">OK</button><button class="chip" data-act="exrekeyundo" data-tip="Put this session back in ${esc(k.from)}.">Undo</button></p>`; }

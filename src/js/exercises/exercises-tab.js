@@ -98,6 +98,7 @@ function exPageHTML(){
       <small>${dayText(runOf(pick).t)} · stopped at ${pat+1} of ${pick.items.length}, ${esc(itemLabel(pick,pick.items[pat]))}</small>
       <span><button class="btn primary" data-act="expick" data-id="${esc(pick.id)}" data-tip="Open step ${pat+1} of ${esc(pick.name)}, where you stopped.">▶ Resume at ${pat+1}</button></span></div>`:''}
     <input type="search" class="sl-find" id="exFind" placeholder="Find a session or song (${list.length})" value="${esc(st.exQ||'')}" aria-label="Find a session or song" autocomplete="off">
+    ${(()=>{const R=list.filter(x=>x.rekey&&x.rekey.state==='new'); return R.length?`<p class="hint" role="status">Moved to their song’s key: ${R.map(x=>`${esc(x.name)} (${esc(x.rekey.from)} → ${esc(x.rekey.to)})`).join('; ')}. Open one to keep it or undo it.</p>`:'';})()}
     <p class="st-lab">Practice sessions, by song</p><div class="exgroups" id="exGroups">${exGroupsHTML(r)}</div>
     <button class="exsess-item add" data-act="exnew" data-tip="Start a new practice session and name it.">+ New session</button>
     <button class="exsess-item add" data-act="tdopen" aria-pressed="${!!st.tidy}" data-tip="List everything you’ve made (sessions, exercises, progressions, jams) to pick many and delete them at once.">Tidy up…</button>
@@ -123,6 +124,7 @@ function exPageHTML(){
       ${st.exConfirm?`<div class="exconfirm" role="alertdialog" aria-label="Delete ${esc(r.name)}"><span><b>Delete ${esc(r.name)}?</b> Your ✓ progress stays.</span><span class="row"><button class="btn" data-act="exrmno" data-tip="Keep the session.">Cancel</button><button class="btn danger" data-act="exrmyes" data-tip="Delete ${esc(r.name)} on every device that syncs.">Delete</button></span></div>`:''}
       <p class="hint">${sub.charAt(0).toUpperCase()+sub.slice(1)}.${sid?` <button class="chip sm" data-act="exsong" data-id="${esc(sid)}" data-tip="Open ${esc(LOG.skills[sid].name)} in the Songs tab.">Open the song</button>`:''}</p>
       ${r.how?fold('exhow','How to use this session',`<p class="hint">${talkText(r.how)}</p>`):''}
+      ${tuRekeyHTML(r)}
       <p class="hint">Exercises set to Follow the focus play in the key and position in the bar above.</p>
       <div class="exlist">${exStepsHTML(r,started?at:-1)||'<p class="hint">No exercises yet. Add some with the + up here.</p>'}</div>
       ${st.exUndo&&st.exUndo.rid===r.id&&exOf(st.exUndo.it.ex)?`<p class="hint exundo" role="status">Removed ${exOf(st.exUndo.it.ex).name}. <button class="chip" data-act="exundo" data-tip="Put ${exOf(st.exUndo.it.ex).name} back where it was.">Undo</button></p>`:''}</section>`;

@@ -189,6 +189,8 @@ const onClick=e=>{
     case 'exrmno': st.exConfirm=false; render(); return;
     case 'exrmyes':{const r=openRoutine(); if(!r) return; st.exRmUndo={id:r.id,r:JSON.parse(JSON.stringify(r))}; st.exUndo=null; r.gone=true; r.items=[]; touch(r); // kept as a marker, so a sync doesn't bring it back
       if(st.ex&&st.ex.rid===r.id) st.ex=null; st.exConfirm=false; st.exEdit=false; saved.rid=null; save(); render(); return;}
+    case 'exrekeyok':{const r=openRoutine(); if(r&&r.rekey){r.rekey={...r.rekey,state:'ok'}; delete r.rekey.was; touch(r);} render(); return;}
+    case 'exrekeyundo':{const r=openRoutine(); tuRekeyUndo(r); render(); return;}
     case 'exrmundo':{const u=st.exRmUndo; st.exRmUndo=null; if(u&&LOG.routines[u.id]&&LOG.routines[u.id].gone){LOG.routines[u.id]={...u.r,gone:false,updated:now()}; saved.rid=u.id; st.exEdit=false; saveLog(); save();} render(); return;} // the session trashcan's Undo (Evan, 2026-12-18)
     case 'exitem': exGo(openRoutine(),i); return;
     case 'expick':{const r=LOG.routines[b.dataset.id]; if(r){st.exEdit=false; exGo(r,Math.min(runOf(r).at||0,r.items.length-1));} return;}

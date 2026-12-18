@@ -1103,6 +1103,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(X.tuPropSong({name:'Chords',items:[pr]})===A,'song guard: after Set it up, the request before it counts');
     X.st.tu.ask='something for this one';
     ok(X.tuPropSong({name:'Chords',items:[pr]})===B&&X.tuPropSong({name:'Box Elder loop',items:[loop]})===B&&X.tuPropSongErrs({name:'Box Elder loop',items:[loop]}).length===1,'song guard: no song named, or a song loop of the open file: the open song (and a loop named for another song is refused)');
+    // song sessions use the song's key (Evan's log, 2026-12-18): a top bar on another tonic or 3rd is replaced, a mode on the song's own
+    // root is kept; chords outside the key are warned about; sessions saved in another key are moved to the song's, with Undo
+    X.F.key=9; X.F.fam='major'; X.F.mode=5; X.render();
+    ok(JSON.stringify(X.tuSongKeySet(A))==='{"key":9,"fam":"major","mode":0}','song key: Box Elder (A major) with A minor at the top is built in A major');
+    X.F.mode=0; X.render(); ok(X.tuSongKeySet(A)===null,'song key: with A major at the top nothing changes');
+    X.LOG.skills[B].key=4; X.LOG.skills[B].minor=false; X.LOG.skills[B].keyBy='you'; X.F.key=4; X.F.mode=4; X.render();
+    ok(X.tuSongKeySet(B)===null&&X.tuKeyFits({key:4,fam:'pent',mode:0},{key:4,minor:false})&&!X.tuKeyFits({key:4,fam:'pent',mode:1},{key:4,minor:false}),'song key: E Mixolydian or E major pentatonic on an E major song is kept');
+    const ow=X.tuOutKey([{name:'D',frets:'xx0232'},{name:'Am',frets:'x02210'}],{key:9,fam:'major',mode:5});
+    ok(/^Outside A minor: D \(chord 1\) has F♯\. /.test(ow),'song key: a chord outside the key is warned about',ow);
+    { const kd=X.tuPropCheck({name:'Box Elder chords',how_to_use:'x',newProgression:{name:'Verse',bars:[{name:'A',frets:'x02220'},{name:'E',frets:'022100'},{name:'D',frets:'xx0232'}]},items:[{ex:'prog',prog:'new',plan:'strum',rpat:'eighths',goal:60,why:'x',focus:'x',move_on:'x'}],claims:[]});
+      ok(!kd.checks.some(c=>/Outside/.test(c))&&/in that song's key, A major, not the E Mixolydian/.test(kd.checks[0]||''),'song key: Box Elder\'s A, E and D are in A major, and the check says which key',JSON.stringify(kd).slice(0,400)); }
+    const rk={id:'rK',name:'Box Elder: chords to first solo',created:1,updated:1,song:A,items:[{uid:'k1',ex:'prog',set:{key:4,fam:'major',mode:4,prog:'145',plan:'line',pattern:'g3',pos:4,goal:66}},{uid:'k2',ex:'gploop',set:{file:'highway-demo.gp5',a:1,b:2,from:60,to:85,step:5,now:60}}]};
+    X.LOG.routines.rK=rk; const moved=X.tuRekeyAll(), s1=X.LOG.routines.rK.items[0].set;
+    ok(moved.includes('Box Elder: chords to first solo')&&s1.key===9&&s1.mode===0&&s1.fam==='major'&&Number.isInteger(s1.pos)&&X.LOG.routines.rK.rekey.from==='E Mixolydian'&&X.LOG.routines.rK.rekey.to==='A major'&&!('key' in X.LOG.routines.rK.items[1].set),'song key: a Box Elder session saved in E Mixolydian moves to A major',JSON.stringify([moved,s1,X.LOG.routines.rK.rekey]));
+    X.saved.rid='rK'; d.querySelector('[data-mode=practice]').click(); await wait(20);
+    ok(/Moved to A major, Box Elder’s key \(it was saved in E Mixolydian\)/.test(d.querySelector('.exopen')?.textContent||'')&&/Moved to their song’s key: Box Elder: chords to first solo \(E Mixolydian → A major\)/.test(d.querySelector('.exsess')?.textContent||''),'song key: Exercises shows the move',d.querySelector('.exopen')?.textContent.slice(0,300));
+    click(d.querySelector('[data-act=exrekeyundo]')); await wait(10); const s2=X.LOG.routines.rK.items[0].set;
+    ok(s2.key===4&&s2.mode===4&&s2.pos===4&&!/Moved to/.test(d.querySelector('.exopen')?.textContent||'')&&!X.tuRekeyAll().length&&X.LOG.routines.rK.items[0].set.key===4,'song key: Undo puts it back, and it stays as the player left it',JSON.stringify(s2));
     ok(!errs.length,'song guard errors',errs.join(' | ')); w.close(); }
   // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
   for(const wide of [true,false]){
