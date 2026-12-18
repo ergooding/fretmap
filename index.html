@@ -11453,7 +11453,7 @@ function tuNotesHere(){ // takeaways from earlier conversations about what's ope
 // and run here; nothing the player writes leaves the browser for this. Each exchange's text becomes a vector kept in
 // IndexedDB 'fretmap-tutor-vec' (local only, like the history). Tests set window.__fretEmbed in place of the model.
 const TU_VLIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2', TU_VMODEL='Xenova/all-MiniLM-L6-v2', TU_VMIN=0.3;
-const tuV={ext:null,loading:null,pct:0,err:'',vec:new Map(),busy:false};
+const tuV={ext:null,loading:null,pct:0,mb:null,err:'',vec:new Map(),busy:false,stallMs:60000};
 function tuVDb(mode,f){return idbDo('fretmap-tutor-vec','v','id',mode,f);}
 async function tuVLoadVecs(){ try{ const all=await tuVDb('readonly',s=>s.getAll()); (all||[]).forEach(o=>{if(o&&o.m===TU_VMODEL&&!tuV.vec.has(o.id)) tuV.vec.set(o.id,o.v);}); }catch(e){} }
 const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRender(); };
@@ -11464,29 +11464,44 @@ const tuVShow=()=>{ if(st.tu.view==='set'||st.setOn&&setSec()==='tutor') tuRende
 // (blob:null, "Refused to cross-origin redirects of the top-level worker script") and the reader hung at "0 of ? pages", so a page
 // opened as a file starts its workers from data: URLs. Elsewhere a blob keeps the page's origin, so the browser caches the model.
 const tuWorkerURL=code=>location.protocol==='file:'?'data:text/javascript,'+encodeURIComponent(code):URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-const TU_VWORKER=`import * as T from "${TU_VLIB}"; let pipe=null; try{ await caches.keys(); }catch(e){ T.env.useBrowserCache=false; } // a data: worker has no cache of its own
+// The worker's message handler is set before anything is awaited (Evan, 2026-12-18: the model never downloaded, "0%" for ever). It used
+// to import transformers.js at the top with a static import and set onmessage after; the page's first message ("load the model")
+// arrived while that import was still loading and Chrome dropped it, so nothing was ever fetched and nothing failed.
+const TU_VWORKER=`let T=null, lib=null, pipe=null;
+const load=()=>lib||(lib=(async()=>{ T=await import("${TU_VLIB}"); try{ await caches.keys(); }catch(e){ T.env.useBrowserCache=false; T.env.useWasmCache=false; } return T; })()); // a data: worker has no cache of its own
 self.onmessage=async e=>{ const {id,texts}=e.data;
-  try{ if(!pipe) pipe=await T.pipeline('feature-extraction','${TU_VMODEL}',{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) self.postMessage({progress:[p.file,p.loaded,p.total]}); }});
-    if(!texts) return self.postMessage({id,ok:true});
-    const t=await pipe(texts,{pooling:'mean',normalize:true}), n=t.dims[1], d=t.data, out=texts.map((_,i)=>new Float32Array(d.slice(i*n,(i+1)*n)));
-    self.postMessage({id,v:out},out.map(x=>x.buffer)); }catch(err){ self.postMessage({id,err:String(err&&err.message||err)}); } };`;
+  try{ await load(); if(!pipe) pipe=T.pipeline('feature-extraction','${TU_VMODEL}',{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) self.postMessage({progress:[p.file,p.loaded,p.total]}); }});
+    const P=await pipe; if(!texts) return self.postMessage({id,ok:true});
+    const t=await P(texts,{pooling:'mean',normalize:true}), n=t.dims[1], d=t.data, out=texts.map((_,i)=>new Float32Array(d.slice(i*n,(i+1)*n)));
+    self.postMessage({id,v:out},out.map(x=>x.buffer)); }catch(err){ lib=null; pipe=null; self.postMessage({id,err:String(err&&err.message||err)}); } };
+self.postMessage({hello:true});`;
 async function tuVEmbedFn(){ // texts → unit vectors (Float32Arrays)
   if(typeof window.__fretEmbed==='function') return window.__fretEmbed;
   if(tuV.ext) return tuV.ext;
   if(!tuV.loading) tuV.loading=(async()=>{ const files={}, prog=(f,l,t)=>{ files[f]=[l,t];
-      const v=Object.values(files), pct=Math.round(100*v.reduce((n,x)=>n+x[0],0)/v.reduce((n,x)=>n+x[1],0)); if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} };
-    try{ const w=new Worker(tuWorkerURL(TU_VWORKER),{type:'module'}), wait=new Map(); let n=0;
-      const fail=e=>{ wait.forEach(r=>r.no(new Error(e&&e.message||'the model’s worker stopped'))); wait.clear(); };
-      w.onmessage=e=>{ const o=e.data; if(o.progress) return prog(...o.progress); const r=wait.get(o.id); if(!r) return; wait.delete(o.id); o.err?r.no(new Error(o.err)):r.ok(o.v||true); };
-      w.onerror=e=>{ e.preventDefault&&e.preventDefault(); fail(e); };
+      const v=Object.values(files), got=v.reduce((n,x)=>n+x[0],0), all=v.reduce((n,x)=>n+x[1],0), pct=Math.round(100*got/all);
+      tuV.mb=[got/1048576,all/1048576]; if(pct!==tuV.pct){tuV.pct=pct; tuVShow();} };
+    tuV.pct=0; tuV.mb=null; tuV.err='';
+    let w=null, started=false; const stop=()=>{ if(w){ try{w.terminate();}catch(_){} } if(tuV.worker===w) tuV.worker=null; };
+    try{ w=new Worker(tuWorkerURL(TU_VWORKER),{type:'module'}); }catch(e){ w=null; } // no worker here: the model runs on this page
+    if(w){ const wait=new Map(); let n=0, heard=Date.now(), dog=0;
+      const fail=e=>{ clearInterval(dog); wait.forEach(r=>r.no(e)); wait.clear(); stop(); if(tuV.ext===ask){ tuV.ext=null; tuV.loading=null; } };
+      w.onmessage=e=>{ const o=e.data; heard=Date.now(); started=true; if(o.hello) return; if(o.progress) return prog(...o.progress);
+        const r=wait.get(o.id); if(!r) return; wait.delete(o.id); o.err?r.no(new Error(o.err)):r.ok(o.v||true); };
+      w.onerror=e=>{ e.preventDefault&&e.preventDefault(); fail(new Error(e&&e.message||'the model’s worker stopped')); };
       const ask=texts=>new Promise((ok,no)=>{ const id=++n; wait.set(id,{ok,no}); w.postMessage({id,texts}); });
-      await ask(null); tuV.ext=ask; tuV.worker=w; return ask; }
-    catch(e){ if(tuV.worker){ try{tuV.worker.terminate();}catch(_){} tuV.worker=null; } } // no worker here: the model runs on this page
-    const T=await import(TU_VLIB);
+      // a download that goes quiet is an error with Retry, not "Downloading… 0%" for ever
+      dog=setInterval(()=>{ if(!wait.size){ heard=Date.now(); return; } if(Date.now()-heard>tuV.stallMs) fail(new Error(started?`the download stopped (nothing for ${Math.round(tuV.stallMs/1000)} s)`:'the model’s worker never started')); },Math.min(1000,tuV.stallMs/4));
+      tuV.worker=w;
+      try{ await ask(null); tuV.ext=ask; return ask; }
+      catch(e){ if(started) throw e; } } // a worker that never ran (blocked here): try on this page
+    const T=await tuSoon(import(TU_VLIB),Math.max(1,tuV.stallMs/1000),'transformers.js didn’t load');
     const pipe=await T.pipeline('feature-extraction',TU_VMODEL,{dtype:'q8',progress_callback:p=>{ if(p.status==='progress'&&p.total) prog(p.file,p.loaded,p.total); }});
     tuV.ext=async texts=>(await pipe(texts,{pooling:'mean',normalize:true})).tolist().map(v=>Float32Array.from(v)); return tuV.ext; })();
   tuVShow(); try{ return await tuV.loading; }catch(e){ tuV.loading=null; throw e; }
+  finally{ tuVShow(); }
 }
+function tuVRetry(){ tuV.err=''; tuSN.err=''; tuV.loading=null; tuV.ext=null; tuVBackfill(); tuSNEmbed(); } // Settings › Tutor › Retry
 async function tuVBackfill(){ // every exchange without a vector gets one, a few at a time
   if(!saved.tuVec||tuV.busy) return; tuV.busy=true;
   try{ const f=await tuVEmbedFn(); tuV.err='';
@@ -11504,7 +11519,7 @@ async function tuRecallRun(x){ // the recall tool: words, plus meaning when it's
 }
 function tuVecHTML(){
   const S=tuHist().filter(h=>h.k==='said'), m=S.filter(h=>tuV.vec.has(h.id)).length, ready=tuV.ext||typeof window.__fretEmbed==='function';
-  const body=saved.tuVec?`<p class="hint">On. ${ready?`The model runs in this browser. ${m} of ${S.length} conversation messages can be found by meaning.`:tuV.loading?`Downloading the model… ${tuV.pct}%`:'The model loads the next time the tutor needs it.'}</p>${tuV.err?`<p class="tu-err" role="alert">${esc(tuV.err)}</p>`:''}<div class="tu-acts"><button class="btn" data-tu="voff" data-tip="Go back to matching words only. The vectors kept in this browser are deleted; your history stays.">Turn off</button></div>`
+  const body=saved.tuVec?`<p class="hint">On. ${ready?`The model runs in this browser. ${m} of ${S.length} conversation messages can be found by meaning.`:tuV.loading?(tuV.mb?`Downloading the model… ${tuV.pct}% (${tuV.mb[0].toFixed(1)} of ${tuV.mb[1].toFixed(1)} MB)`:'Starting the model…'):tuV.err?'The model isn’t loaded.':'The model loads the next time the tutor needs it.'}</p>${tuV.err?`<p class="tu-err" role="alert">${esc(tuV.err)}</p>`:''}<div class="tu-acts">${tuV.err&&!tuV.loading?`<button class="btn primary" data-tu="vretry" data-tip="Try downloading the model again.">Retry</button>`:''}<button class="btn" data-tu="voff" data-tip="Go back to matching words only. The vectors kept in this browser are deleted; your history stays.">Turn off</button></div>`
     :`<p class="hint">The tutor’s recall finds earlier conversations by matching words. To also find them by meaning (“my barre chord buzzes” finds “F sounds muted”), fretmap downloads a small language model once (about 23 MB, from Hugging Face) and runs it in this browser. What you write isn’t sent anywhere for this.</p><div class="tu-acts"><button class="btn" data-tu="von" data-tip="Download the model once, then search past conversations by meaning as well as words.">Turn on</button></div>`;
   return fold('tuvec','Search by meaning <span class="hint">· '+(saved.tuVec?'on':'off')+'</span>',body);
 }
@@ -13536,6 +13551,7 @@ const tuClick=e=>{
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
     case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); tuVClear(); break;
     case 'von': saved.tuVec=true; save(); tuVBackfill(); tuSNEmbed(); break;
+    case 'vretry': tuVRetry(); break;
     case 'voff': delete saved.tuVec; save(); tuVClear(); tuSNVecClear(); tuV.err=''; break;
     case 'snadd': tuSNPick(); return;
     case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
@@ -14370,7 +14386,7 @@ window.__fretDebug={TV,tvSpoken,tvListen,tvStop,tvHush,tvTimes,tvSetHTML,tuBarCh
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuQzMake,tuQzGrade,tuQzSame,tuQzIv,tuQzNote,tuQzChord,tuQzHistory,tuQzNeck,tuQzOpen,TU_QZ_TOOL,tuScopeWords,tuScopeGate,tuScopeList,tuSongsNamed,tuSongNameErrs,tuPropSong,tuPropSongErrs,tuPropCheck,tuPropBuild,tuSongKeySet,tuSongKeyOf,tuKeyFits,tuOutKey,tuRekeyAll,tuRekeyUndo,tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuVEmbedFn,tuLibDirsPut,tuLibDirRemove,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuQzMake,tuQzGrade,tuQzSame,tuQzIv,tuQzNote,tuQzChord,tuQzHistory,tuQzNeck,tuQzOpen,TU_QZ_TOOL,tuScopeWords,tuScopeGate,tuScopeList,tuSongsNamed,tuSongNameErrs,tuPropSong,tuPropSongErrs,tuPropCheck,tuPropBuild,tuSongKeySet,tuSongKeyOf,tuKeyFits,tuOutKey,tuRekeyAll,tuRekeyUndo,tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuVEmbedFn,tuVRetry,TU_VWORKER,tuLibDirsPut,tuLibDirRemove,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 try{tuRekeyAll();}catch(e){} // song sessions saved in another key take the song's (shown in Exercises with Undo)
 fillSelects();
 render();

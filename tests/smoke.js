@@ -548,7 +548,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
           w.__fretEmbed=async ts=>ts.map(vecOf); click(q('[data-tu=von]')); await wait(80);
           const nS=X.tuHist().filter(h=>h.k==='said').length; ok(X.saved.tuVec&&X.tuV.vec.size===nS&&new RegExp(`${nS} of ${nS} conversation messages`).test(TS()),`${L} meaning: every message gets a vector`,`${X.tuV.vec.size} of ${nS}: ${q('.tu-acts [data-tu=voff]')?'':'no off'}`);
           const mv=await X.tuRecallRun({query:'muffled'}); ok(mv.found&&/muted on string 3/.test(mv.results[0].note||'')&&/meaning/.test(mv.how),`${L} meaning: recall finds it by meaning`,JSON.stringify(mv).slice(0,400));
-          click(q('[data-tu=voff]')); ok(!X.tuV.vec.size&&!X.saved.tuVec&&q('[data-tu=von]'),`${L} meaning: turned off, vectors gone`); X.setClose(); await wait(30); delete w.__fretEmbed; }
+          click(q('[data-tu=voff]')); ok(!X.tuV.vec.size&&!X.saved.tuVec&&q('[data-tu=von]'),`${L} meaning: turned off, vectors gone`); delete w.__fretEmbed;
+          { // the real model never downloaded (Evan, 2026-12-18): a download that goes quiet is an error with Retry; Retry starts it again
+            const PW=w.Worker, CO=w.URL.createObjectURL; let mode='silent'; w.URL.createObjectURL=()=>'blob:test';
+            w.Worker=function(){ const me=this; me.terminate=()=>{}; me.postMessage=m=>{ if(mode==='ok') setTimeout(()=>me.onmessage({data:m.texts?{id:m.id,v:m.texts.map(t=>new w.Float32Array(vecOf(t)))}:{id:m.id,ok:true}}),0); }; setTimeout(()=>me.onmessage&&me.onmessage({data:{hello:true}}),0); };
+            X.tuV.ext=null; X.tuV.loading=null; X.tuV.stallMs=60; click(q('[data-tu=von]')); await wait(20);
+            ok(/Starting the model|Downloading the model/.test(TS()),`${L} meaning: Settings shows the model loading`,TS().slice(-300));
+            await wait(300); ok(/download stopped/.test(TS())&&q('[data-tu=vretry]')&&!X.tuV.loading,`${L} meaning: a stalled download says so, with Retry`,TS().slice(-300));
+            mode='ok'; click(q('[data-tu=vretry]')); await wait(150);
+            ok(X.tuV.ext&&!X.tuV.err&&!q('[data-tu=vretry]')&&/can be found by meaning/.test(TS()),`${L} meaning: Retry loads the model`,TS().slice(-300));
+            click(q('[data-tu=voff]')); X.tuV.ext=null; X.tuV.loading=null; X.tuV.stallMs=60000; w.Worker=PW; w.URL.createObjectURL=CO; }
+          { // the worker answers a message that arrives while transformers.js is still loading (it used to be dropped)
+            const out=[], me={postMessage:m=>out.push(m)}; let go; const gate=new Promise(r=>go=r);
+            const T={env:{},pipeline:async()=>async texts=>({dims:[texts.length,2],data:new Float32Array(texts.length*2).fill(0.5)})};
+            const AF=Object.getPrototypeOf(async function(){}).constructor;
+            await new AF('self','__imp','caches',X.TU_VWORKER.replace(/\bimport\(/,'__imp('))(me,async()=>{ await gate; return T; },{keys:async()=>[]});
+            ok(typeof me.onmessage==='function'&&out.some(m=>m.hello),`${L} meaning: the worker listens before it loads anything`);
+            me.onmessage({data:{id:1,texts:null}}); go(); await wait(20); me.onmessage({data:{id:2,texts:['a']}}); await wait(20);
+            ok(out.some(m=>m.id===1&&m.ok)&&out.some(m=>m.id===2&&m.v&&m.v.length===1),`${L} meaning: the first message is answered once the library loads`,JSON.stringify(out)); }
+          X.setClose(); await wait(30); }
         X.LOG.sessions=X.LOG.sessions.filter(s=>s.id!=='stest'&&s.id!=='sold'); X.tu.pending=pend; }
       let wrote=''; const hnd={name:'fretmap-tutor-history.json',getFile:async()=>({text:async()=>JSON.stringify({v:1,items:[{id:'hold',k:'said',x:'from the file',t0:1,t:1}]})}),createWritable:async()=>({write:async t=>{wrote=t;},close:async()=>{}})};
       w.showSaveFilePicker=async()=>hnd; click(q('[data-tu=set]')); ok(/the player said/.test(q('.tu-hist').textContent)&&q('[data-tu=hfile]'),`${L} tutor history in settings`);

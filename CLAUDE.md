@@ -857,6 +857,12 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   The recall tool runs `tuRecallRun`: the query's vector, cosine against each message, added to the BM25 score scaled to
   0-1; a message with no matching word needs cosine ≥ `TU_VMIN`. Tests set `window.__fretEmbed` (texts → unit vectors)
   in place of the model; jsdom can't fetch it, so the real model is checked only in a browser.
+  Model loading (2026-12-18, Evan: the model never downloaded): TU_VWORKER sets `self.onmessage` before it awaits anything and
+  imports transformers.js with a dynamic `import()`. With the old static import at the top, the page's first message arrived while
+  the library was still loading and Chrome dropped it, so nothing was fetched and Settings said "Downloading… 0%" for ever. The worker
+  says `hello` when it runs; a watchdog fails a request after `tuV.stallMs` (60 s) of silence. Settings › Tutor › Search by meaning shows
+  "Starting the model…", then % and MB (`tuV.mb`), and on failure the error with Retry (`data-tu=vretry`, `tuVRetry`). smoke.js
+  "meaning: a stalled download", "the first message is answered".
 - Page links (Evan, 2026-12-14: the tutor can set any set of controls in bulk and give clickable links; block
   `// ---- page links`). A reply line `View: {json} | caption` (`tuParas` → `tuPgHTML`). Fields (`TU_PG_F`): tab (`TU_PG_TAB`),
   key, scale, mode, position, labels, Explore's show/degrees/note/chord, drill (one session item, checked by `tuCheck`, built by

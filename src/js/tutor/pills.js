@@ -155,6 +155,7 @@ const tuClick=e=>{
     case 'forget': try{localStorage.removeItem(TU_KEY);}catch(_){} break;
     case 'hclear': TUH.items=[]; TUH.links={}; tuHSave(); tuVClear(); break;
     case 'von': saved.tuVec=true; save(); tuVBackfill(); tuSNEmbed(); break;
+    case 'vretry': tuVRetry(); break;
     case 'voff': delete saved.tuVec; save(); tuVClear(); tuSNVecClear(); tuV.err=''; break;
     case 'snadd': tuSNPick(); return;
     case 'snrm':{const s=tuSN.src.find(x=>x.id===b.dataset.s&&!x.builtin); if(s){ tuSN.msg=`Removed ${s.title}.`; tuSNRemove(s.id).then(tuVShow); } break;}
