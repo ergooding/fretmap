@@ -78,6 +78,7 @@ html:not(.wide) .tu-grip{display:none}
 .tu-ih{display:flex;align-items:center;gap:6px}.tu-ih b{flex:1}
 .tu-n{width:20px;height:20px;border-radius:50%;background:var(--wood);color:var(--pearl);font-size:.66rem;display:grid;place-items:center;flex:none}
 .tu-item .sumc{display:flex;flex-wrap:wrap;gap:4px}
+.tu-item .sumc .chip{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere} /* a long progression wraps inside the card, never past the panel */
 .tu-item .hint{font-size:.76rem;line-height:1.45}
 .tu-adj{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:.76rem}
 .tu-adj .icon.sm{width:26px;height:26px}

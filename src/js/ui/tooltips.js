@@ -184,8 +184,10 @@ function showTip(el){
   if(m){const M=m.getBoundingClientRect(); x=M.right+8+t.width<=innerWidth-8?M.right+8:M.left-8-t.width; y=Math.max(8,Math.min(innerHeight-t.height-8,r.top+r.height/2-t.height/2));}
   x=Math.max(8,Math.min(innerWidth-t.width-8,x));
   tipEl.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+  clearTimeout(tipBrief); if(el.hasAttribute('data-tip-brief')) tipBrief=setTimeout(()=>{if(tipTarget===el) hideTip();},2500);
 }
-function hideTip(){clearTimeout(tipTimer); tipTarget=null; tipEl.classList.remove('on');}
+let tipBrief=null; // a data-tip-brief tip (the tutor box's Enter hint) shows for a moment, then gets out of the way
+function hideTip(){clearTimeout(tipTimer); clearTimeout(tipBrief); tipTarget=null; tipEl.classList.remove('on');}
 const noHover=matchMedia('(hover: none)').matches; // a touch screen: a tip shows on a long press, never from a tap
 let lpTimer=null, lpShown=false;
 document.addEventListener('pointerdown',e=>{
@@ -204,8 +206,9 @@ document.addEventListener('pointerover',e=>{
   tipTarget=t; tipTimer=setTimeout(()=>showTip(t),tipEl.classList.contains('on')?0:380);
 });
 document.addEventListener('pointerout',e=>{if(e.pointerType&&e.pointerType!=='mouse') return; if(tipTarget&&!tipTarget.contains(e.relatedTarget)) hideTip();});
-document.addEventListener('pointerdown',e=>{ if(!tipTarget||lpShown) return; if(!tipTarget.contains(e.target)){ hideTip(); return;} setTimeout(()=>{if(tipTarget&&document.body.contains(tipTarget)) showTip(tipTarget); else hideTip();},30); });
-document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest(TIP_SEL); if(t&&t.matches(':focus-visible')){tipTarget=t; showTip(t);}});
+document.addEventListener('pointerdown',e=>{ if(!tipTarget||lpShown) return; if(!tipTarget.contains(e.target)||tipTarget.hasAttribute('data-tip-brief')){ hideTip(); return;} setTimeout(()=>{if(tipTarget&&document.body.contains(tipTarget)) showTip(tipTarget); else hideTip();},30); });
+const briefSeen=new Set(); // a brief tip comes up on focus once a visit (the tutor box gets focus back after every answer); hover still shows it
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest(TIP_SEL); if(t&&t.matches(':focus-visible')){ if(t.hasAttribute('data-tip-brief')){ if(briefSeen.has(t.dataset.tip)) return; briefSeen.add(t.dataset.tip); } tipTarget=t; showTip(t);}});
 document.addEventListener('focusout',e=>{ if(!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('[data-term]'))) hideTip(); });
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-term]'); if(!t) return;
@@ -216,6 +219,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('[data-term]'); if(t&&e.key==='Enter') openGloss(t.dataset.term);});
 addEventListener('scroll',hideTip,true);
+document.addEventListener('input',e=>{if(e.target.hasAttribute&&e.target.hasAttribute('data-tip-brief')&&tipEl.classList.contains('on')) hideTip();},true); // typing hides the hint at once
 addEventListener('resize',hideTip);
 
 

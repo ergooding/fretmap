@@ -403,6 +403,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     }
     w.localStorage.removeItem('fret-tutor-log-v1'); click(q('[data-tu=lmem]')); ok(X.saved.tuLog==='mem',`${L} developer log turns on`);
     q('#tuKeyIn').value='sk-ant-test'; click(q('[data-tu=setok]')); ok(w.localStorage.getItem('fret-claude-key')==='sk-ant-test'&&q('#tuIn'),`${L} tutor key saved`);
+    if(wide){ // the tutor box's Enter hint shows for a moment, never lingers over the cards, and typing hides it
+      const tip=d.getElementById('tip'), box=q('#tuIn'), on=()=>tip.classList.contains('on'), show=()=>X.showTip(box);
+      box.blur(); box.focus(); const first=on(); await wait(2600); const gone=!on(); box.blur(); box.focus(); const again=on(); box.blur();
+      ok(first&&gone&&!again,`${L} tutor Enter hint is brief, once on focus`,JSON.stringify({first,gone,again}));
+      show(); const shown=on(); box.value='x'; box.dispatchEvent(new w.Event('input',{bubbles:true})); ok(shown&&!on(),`${L} tutor Enter hint gone on typing`,JSON.stringify({shown,after:on()})); box.value='';
+      ok(/\.tu-item \.sumc \.chip\{[^}]*min-width:0[^}]*overflow-wrap:anywhere/.test([...d.querySelectorAll('style')].map(x=>x.textContent).join('')),`${L} tutor card chips wrap inside the panel`);
+    }
     ok(!/sk-ant-test/.test(JSON.stringify(X.LOG))&&!/sk-ant-test/.test(w.localStorage.getItem('fret-iv-v1')||''),`${L} key kept apart`);
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
     X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.gpLoopPart(1);

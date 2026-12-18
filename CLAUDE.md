@@ -258,7 +258,7 @@ Exercises) and `songs`. Quiz has two kinds, Name it and Find it (`data-act=quiz`
 | Exercise library | `EXS`, `function exStart(`, `function exGo(` |
 | Chord diagrams | `function cbBox(` (upright chord box), `function cbNeckSVG(` (small sideways neck) |
 | Shared helpers (use them, don't copy them) | `cbNamePcs(` (pitch classes → chord name), `cbNameIt(` (frets → name), `cbChordIn(` (frets → chord in the focus key), `voicingsUp(` (a chord's shapes up the neck), `idbDo(` (a one-store IndexedDB database), `tabMount(` (a tab-shaped song on the highway) |
-| Tooltips and glossary | `function tipFor(`, `TIP_SEL`, `const GLOSS=` |
+| Tooltips and glossary | `function tipFor(`, `TIP_SEL`, `const GLOSS=`; `data-tip-brief` on an element makes its tip short-lived (2.5 s, hidden on click or typing, shown on focus once a visit), used by the tutor box's Enter hint |
 | Folds | `fold(` and `data-fold=` |
 | Guitar Pro | functions prefixed `gp` (`gpRead`, `gpOpenFile`, `gpBuild`, `gpPlay`, `gpHighway`, `gpNeck`, `gpBuilderHTML`, `gpPanelHTML`, `gpAct`) |
 
