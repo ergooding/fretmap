@@ -5,11 +5,13 @@
 // live in the box as you talk; on this computer when Chrome has its language model (processLocally), else Chrome's online
 // service. It ends when you pause (saved.tuVEnd s with no new words), or when you let go of the held button. The text waits in
 // the box unless "Send when I stop talking" is on. Text to speech: speechSynthesis, sentence by sentence while the reply streams
-// in (tuPost's stream), only the reply's opening answer (and its Offer as a question), never lists, shapes, links or staffs.
+// in (tuPost's stream): the whole answer, list lines as sentences, never shapes, links, staffs or notes (tvFeedRun).
 // Nothing is spoken while fretmap plays, playing stops the speech, and the microphone is off while it speaks (no echo); the
 // mic button or Stop interrupts it. Each spoken turn's timings show under the box and go to the developer log (kind 'voice').
+// More fluid (Evan, 2026-12-18): a spoken message heard spoken asks for a spoken-style answer (tvNote); with headphones (saved.tuVPhones) the microphone stays open while it speaks and talking cuts it off
+// (how 'barge'); the pause that ends a turn is shorter after a finished sentence and longer after a trailing word (tvEndWait).
 // Names tv*, state TV, settings saved.tuMic {id,label}, tuVLocal ('auto'|'local'|'cloud'), tuVEnd, tuVSend, tuSpeak, tuVoice,
-// tuVRate, tuVAgain, tuVModel.
+// tuVRate, tuVAgain, tuVModel, tuVPhones.
 const TV={on:false,rec:null,stream:null,track:null,an:null,src:null,base:'',heard:'',last:0,t0:0,how:'',err:'',errAct:'',msg:'',errCode:'',
   q:[],speaking:false,feed:null,timer:0,wt:0,closeT:0,test:false,testText:'',vt:null,lastVt:null,turn:null,noTrack:false,noPh:false,local:'',devErr:''};
 const TV_MIC=ICO('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>');
@@ -64,7 +66,7 @@ function tvRec(){
 async function tvListen(how){
   if(TV.on) return; const R=tvSR();
   if(!R){ tvFail('none'); return; }
-  tvHush(); // anything being said stops: you're talking now
+  if(how!=='barge') tvHush(); // anything being said stops: you're talking now (with headphones it stops once you do)
   Object.assign(TV,{on:true,how,test:how==='test',heard:'',last:0,t0:performance.now(),err:'',errAct:'',msg:'',errCode:'',testText:''});
   const inp=document.getElementById('tuIn'); TV.base=TV.test?'':(inp&&inp.value.trim()?inp.value.replace(/\s+$/,'')+' ':'');
   tvShow();
@@ -75,7 +77,10 @@ async function tvListen(how){
 }
 function tvStart(){
   const r=TV.rec=tvRec(); TV.withTrack=false; TV.errCode='';
-  r.onresult=e=>{ if(r!==TV.rec) return; let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; TV.heard=s.replace(/\s+/g,' ').trim(); TV.last=performance.now(); tvPut(); };
+  r.onresult=e=>{ if(r!==TV.rec) return; let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; const h=s.replace(/\s+/g,' ').trim(), L=e.results[e.results.length-1];
+    TV.fin=!!(L&&L.isFinal); if(h===TV.heard&&!TV.fin) return; TV.heard=h; TV.last=performance.now();
+    if(TV.how==='barge'&&h.replace(/[^a-z]/gi,'').length>=2){ tvHush(); TV.how='click'; } // you started talking: it stops and listens
+    tvPut(); };
   r.onerror=e=>{ if(r===TV.rec) TV.errCode=e.error||'other'; };
   r.onend=()=>{ if(r!==TV.rec) return; TV.rec=null; tvEnded(); };
   try{ if(TV.track&&!TV.noTrack){ r.start(TV.track); TV.withTrack=true; } else r.start(); }
@@ -93,8 +98,8 @@ function tvTick(){
   const lv=tvLevel(); document.querySelectorAll('.tu-mic.on,#tvLv').forEach(el=>el.style.setProperty('--lv',lv.toFixed(3)));
   if(!TV.on) return; const t=performance.now();
   if(tvDown&&t-tvDown>350&&!TV.test) TV.how='hold'; // still held down: push to talk, ended by letting go
-  if(TV.heard&&TV.how!=='hold'&&!tvDown&&t-TV.last>=tvEndMs()) tvStop('pause');
-  else if(!TV.heard&&t-TV.t0>(TV.how==='again'?8000:12000)) tvStop('silence');
+  if(TV.heard&&TV.how!=='hold'&&TV.how!=='barge'&&!tvDown&&t-TV.last>=tvEndWait()) tvStop('pause');
+  else if(!TV.heard&&TV.how!=='barge'&&t-TV.t0>(TV.how==='again'?8000:12000)) tvStop('silence');
 }
 // the words so far go into the box, after what was there already
 function tvPut(){ if(TV.test){ TV.testText=TV.heard; const h=document.getElementById('tvHeard'); if(h) h.textContent=TV.heard?`Heard: ${TV.heard}`:'Listening… say something'; return; }
@@ -112,7 +117,7 @@ function tvStop(why){
   else { const inp=document.getElementById('tuIn'); if(inp){ st.tu.typing=true; inp.focus(); } tvShow(); }
 }
 function tvSendNow(){
-  const inp=document.getElementById('tuIn'); if(!inp||st.tu.busy){ tvShow(); return; }
+  const inp=document.getElementById('tuIn'); if(!inp) return; if(st.tu.busy){ TV.waitSend={heard:TV.last,end:TV.endAt}; tvShow(); return; } // the last answer is still arriving: sent once it's in
   const v=inp.value; if(!v.trim()) return; inp.value='';
   TV.turn={heard:TV.last,end:TV.endAt}; st.tu.typing=true; tuSend(v);
 }
@@ -148,38 +153,55 @@ function tvSpoken(t){
   let s=String(t||'').replace(/\*\*|__|`/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[→⟶]/g,' to ').replace(/↔/g,' and ').replace(/(\d)\s*[–—]\s*(\d)/g,'$1 to $2').replace(/\s*[–—]\s*/g,', ');
   s=s.replace(/(^|[^\w#♯♭])([A-G])([#♯b♭]?)((?:maj|min|dim|aug|sus|add|M|m|°|ø|\+|[#♯b♭]?\d{1,2}|\((?:[#♯b♭]?\d{1,2},?)+\))*)(?:\/([A-G])([#♯b♭]?))?(?![\w#♯♭'’])/g,
     (all,pre,root,acc,suf,bass,bacc)=>(!acc&&!suf&&!bass)?all:pre+tvChord(root,acc,suf,bass,bacc));
+  s=s.replace(/https?:\/\/\S+/g,'').replace(/(\d)\s?ms\b/g,'$1 milliseconds').replace(/(\d)\s?bpm\b/gi,'$1 BPM').replace(/(\d)\s?s\b(?![’'])/g,'$1 seconds')
+    .replace(/(\d)\s?×/g,'$1 times').replace(/×\s?(\d)/g,'times $1').replace(/~\s?(\d)/g,'about $1').replace(/\s&\s/g,' and ').replace(/\bvs\.?\s/g,'versus ');
   s=s.replace(/(^|[^\w])([#♯b♭])(\d{1,2})\b/g,(a,p,x,n)=>p+tvAcc(x).trim()+' '+n).replace(/♯/g,' sharp').replace(/♭/g,' flat');
   return s.replace(/\s+/g,' ').trim(); }
 function tvSay(text){ const S=tvSynth(), say=tvSpoken(text); if(!S||!say) return;
   const u=new window.SpeechSynthesisUtterance(say), v=tvVoice(); if(v){ u.voice=v; u.lang=v.lang; } u.rate=saved.tuVRate||1.1;
-  u.onstart=()=>{ if(TV.vt&&!TV.vt.audio){ TV.vt.audio=performance.now(); tvShow(); } TV.speaking=true; tvShow(); };
+  u.onstart=()=>{ if(TV.vt&&!TV.vt.audio){ TV.vt.audio=performance.now(); tvShow(); } TV.speaking=true; tvShow(); if(saved.tuVPhones&&!TV.on&&tvSR()) tvListen('barge'); };
   u.onend=u.onerror=()=>{ TV.q=TV.q.filter(x=>x!==u); if(!TV.q.length){ TV.speaking=false; clearInterval(TV.wt); tvShow(); tvSpoke(); } };
   TV.q.push(u); TV.speaking=true; S.speak(u);
   clearInterval(TV.wt); TV.wt=setInterval(()=>{ if(tvPlaying()) tvHush(); },250); } // fretmap started playing: the music wins
 function tvHush(){ const S=tvSynth(), had=TV.q.length; TV.q=[]; TV.speaking=false; clearInterval(TV.wt); if(TV.feed) TV.feed.off=true; if(S&&had) try{ S.cancel(); }catch(e){} if(had) tvShow(); }
 function tvSpoke(){ // the queue ran out: listen again if asked, once the reply is done and nothing plays
+  if(TV.on&&TV.how==='barge'){ if(st.tu.busy) return; TV.how=saved.tuVAgain&&TV.again?'again':'click'; TV.again=false; TV.t0=performance.now(); if(TV.how==='click'&&!TV.heard){ tvStop('cancel'); } tvShow(); return; } // the barge-in microphone carries on as the next turn
   if(!saved.tuVAgain||!saved.tuSpeak||!TV.again||st.tu.busy||TV.on||tvPlaying()||(st.tu.msgs[st.tu.msgs.length-1]||{}).who!=='ai') return; TV.again=false; setTimeout(()=>{ if(!TV.on&&!st.tu.busy&&!TV.q.length) tvListen('again'); },250); }
-// a reply streaming in: speak its opening answer sentence by sentence, as each one ends
-const TV_STOP=/\n[ \t]*\n|\n[ \t]*(?:[-*•]|\d+[.)])\s|\n[ \t]*(?:shape|view|staff|note|choice|offer|remembered)\s*:|^[ \t]*(?:shape|view|staff|note|choice|offer)\s*:/i;
+// a reply streaming in: the whole answer is spoken (Evan, 2026-12-18), sentence by sentence as each one ends. A list line is said
+// without its dash ("New tendency: passes 5 to 7 came in 50 to 75 milliseconds late"); what can't be said is skipped: Shape, View,
+// Staff, Note (Remembered), Choice lines, tables and code; an Offer is asked at the end. A line still arriving waits until it can't be
+// one of those. Past TV_CAP characters it stops at a sentence and says the rest is on screen.
+const TV_MARK=/^\s*(?:shape|view|staff|note|choice|offer|remembered)\s*:|^\s*\|/i, TV_CAP=1400;
 function tvFeedText(d){ const f=TV.feed; if(!f||f.off) return; if(TV.vt&&!TV.vt.first) TV.vt.first=performance.now(); f.buf+=d; tvFeedRun(f,false); }
-function tvFeedCall(){ const f=TV.feed; if(!f||f.off) return; tvFeedRun(f,true); f.all+=f.buf+'\n\n'; f.buf=''; f.done=0; f.lead=false; } // a call's text is over; the next call (after a lookup) starts its own
+function tvFeedCall(){ const f=TV.feed; if(!f||f.off) return; tvFeedRun(f,true); f.all+=f.buf+'\n\n'; f.buf=''; f.done=0; } // a call's text is over; the next call (after a lookup) starts its own
 function tvFeedRun(f,end){
-  const b=f.buf, m=TV_STOP.exec(b), lead=m?b.slice(0,m.index):b; if(m) f.lead=true;
-  let s=lead.slice(f.done);
-  for(;;){ const k=/[.!?]["”’)]*\s|\n/.exec(s); if(!k) break; const piece=s.slice(0,k.index+k[0].length); f.done+=piece.length; s=s.slice(piece.length); if(piece.trim()) tvSay(piece.trim()); }
-  if((end||f.lead)&&s.trim()){ f.done+=s.length; tvSay(s.trim()); }
-  if(end){ const o=/^[ \t]*offer\s*:\s*(.+)$/im.exec(b); if(o&&!f.offer){ f.offer=true; tvSay(`Want me to set up ${o[1].replace(/[.?!]\s*$/,'')}?`); } }
+  const all=f.buf.split('\n'), tail=end?null:all.pop(), lines=[]; let code=false;
+  for(const l of all){ if(/^\s*```/.test(l)){ code=!code; continue; } if(!code&&!TV_MARK.test(l)) lines.push(l); }
+  if(tail!=null&&!code&&!/^\s*(?:[a-z]{0,10}|`{0,3}|\|.*)$/i.test(tail)&&!TV_MARK.test(tail)) lines.push(tail); // past any markup word: it can be said
+  const text=lines.map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').replace(/^\s*#+\s*/,'')).join('\n');
+  let s=text.slice(f.done);
+  const say=p=>{ if(f.capped) return; f.said=(f.said||0)+p.length; if(f.said>TV_CAP&&f.said-p.length>0){ f.capped=true; tvSay('That’s the gist. The rest is on screen.'); return; } tvSay(p); };
+  for(;;){ const k=/[.!?]["”’)]*\s|\n/.exec(s); if(!k) break; const piece=s.slice(0,k.index+k[0].length); f.done+=piece.length; s=s.slice(piece.length); if(piece.trim()) say(piece.trim()); }
+  if(end&&s.trim()){ f.done+=s.length; say(s.trim()); }
+  if(end){ const o=/^[ \t]*offer\s*:\s*(.+)$/im.exec(f.buf); if(o&&!f.offer&&!f.capped){ f.offer=true; tvSay(`Want me to set up ${o[1].replace(/[.?!]\s*$/,'')}?`); } }
 }
+// a spoken message, heard spoken: the tutor is asked to answer the way you'd talk (this message only; the cached prompt is untouched)
+function tvNote(){ return TV.turn&&saved.tuSpeak&&tvSynth()?'(From fretmap, not the player.) The player said this out loud and will hear your answer spoken. Answer the way you would talk: one to three short sentences, no lists, headings or bold, and no Shape, View or Staff lines unless they ask to see something. Tools and an Offer line are fine.':''; }
+// how long a pause ends what you're saying: sooner when the recognizer calls it a finished sentence, later after a word that leads on
+const TV_ON=/\b(?:and|or|but|so|the|a|an|to|of|with|from|for|because|if|when|then|um|uh|er|my|your|than|into)$/i;
+function tvEndWait(){ const b=tvEndMs(); return TV.fin?Math.max(350,Math.round(b*0.6)):TV_ON.test(TV.heard)?Math.min(3000,Math.max(b*2,1500)):b; }
+
 // tuSend's hooks: before the first call, and once the message is answered
 function tvBegin(){ const T=st.tu, v=TV.turn; TV.turn=null; TV.again=!!v;
   TV.vt={...(v||{}),sent:performance.now(),voice:!!v}; T.vModel=v&&TU_MODELS.some(m=>m[0]===saved.tuVModel)?saved.tuVModel:'';
   const say=saved.tuSpeak&&tvSynth()&&!tvPlaying(); if(say) tvHush();
-  TV.feed=say?{buf:'',all:'',done:0,lead:false,off:false,offer:false}:null; }
+  TV.feed=say?{buf:'',all:'',done:0,off:false,offer:false}:null; }
 function tvDone(){ const T=st.tu, f=TV.feed, vt=TV.vt; T.vModel='';
   if(f&&!f.off) tvFeedCall();
   if(vt){ TV.lastVt=vt; const r=x=>x?Math.round(x):undefined;
     if(vt.voice||f) tuLog({kind:'voice',spoken:!!f,model:tuModel(),...(vt.voice?{endpoint:r(vt.end-vt.heard),send:r(vt.sent-vt.end)}:{}),firstWords:vt.first?r(vt.first-vt.sent):null}); }
   TV.feed=null; tvShow();
+  if(TV.waitSend){ const w=TV.waitSend; TV.waitSend=null; const inp=document.getElementById('tuIn'); if(inp&&inp.value.trim()){ const v=inp.value; inp.value=''; TV.turn=w; setTimeout(()=>tuSend(v),0); return; } }
   if(!TV.q.length) tvSpoke(); }
 // tuPost streams only while something listens: this is what tuCall passes
 const tvStreamTo=()=>TV.feed&&!TV.feed.off?tvFeedText:null;
@@ -222,9 +244,10 @@ function tvSetHTML(){
     ${setRow('Recognition',`<select id="tvLocal" data-tip="Where speech is turned into text. On this computer keeps your voice here and is usually quickest; Chrome’s online service sends it to Google.">${[['auto','Quickest available'],['local','On this computer'],['cloud','Chrome’s online service']].map(([v,l])=>`<option value="${v}"${tvMode()===v?' selected':''}>${l}</option>`).join('')}</select>${loc?` <span class="hint">Model: ${loc}</span>`:''}${TV.local==='downloadable'?' <button class="btn sm" data-tv="install" data-tip="Download Chrome’s speech model for this language once, so speech is recognized on this computer.">Download</button>':''}`)}
     ${setRow('Ends after a pause of',`<input id="tvEnd" type="range" min="0.4" max="2.5" step="0.1" value="${saved.tuVEnd||0.8}" data-tip="How long a pause ends what you’re saying. Shorter answers sooner; longer lets you think mid-sentence."> <span class="sval" id="tvEndV">${(saved.tuVEnd||0.8).toFixed(1)} s</span>`)}
     ${setRow('Send when I stop talking',sw('tuVSend','Send when I stop talking','Off: your words wait in the box for you to check and send. On: they’re sent as soon as you pause.'))}
-    ${setRow('Speak replies',sw('tuSpeak','Speak replies','The tutor says the opening of each answer out loud, as it arrives. Lists, shapes and links stay on screen. Also the speaker button in the tutor.'),setTag('Also in the tutor'))}
+    ${setRow('Speak replies',sw('tuSpeak','Speak replies','The tutor reads each answer out loud as it arrives, bullets included. Diagrams, links and notes stay on screen. Also the speaker button in the tutor.'),setTag('Also in the tutor'))}
     ${setRow('Voice',`<select id="tvVoice" data-tip="Voices marked online are spoken by a web service and start a little later.">${vlist.map(v=>`<option value="${esc(v.voiceURI)}"${cv&&v.voiceURI===cv.voiceURI?' selected':''}>${esc(v.name)}${v.localService?'':' (online)'}</option>`).join('')||'<option>None found</option>'}</select><button class="btn sm" data-tv="hear" data-tip="Hear this voice.">Hear it</button>`)}
     ${setRow('Speed',`<input id="tvRate" type="range" min="0.8" max="2" step="0.05" value="${saved.tuVRate||1.1}" data-tip="How fast the tutor talks."> <span class="sval" id="tvRateV">${(saved.tuVRate||1.1).toFixed(2)}×</span>`)}
+    ${setRow('I use headphones',sw('tuVPhones','I use headphones','On: the microphone stays open while the tutor speaks, and it stops as soon as you start talking. Leave it off with speakers, or it would hear itself.'))}
     ${setRow('Listen again after a spoken reply',sw('tuVAgain','Listen again after a spoken reply','After the tutor answers what you said out loud, the microphone opens again so you can just keep talking: what you say then is sent when you pause. It closes after 8 s of quiet.'))}
     ${setRow('Model when talking',`<select id="tvModel" data-tip="A faster model answers sooner. Switching model starts its own cache, so the first message after a switch costs more.">${[['','Same as typing'],...TU_MODELS.map(([v,n])=>[v,n])].map(([v,n])=>`<option value="${v}"${(saved.tuVModel||'')===v?' selected':''}>${esc(n)}</option>`).join('')}</select>`)}
     ${TV.lastVt?`<p class="hint">Last reply: ${esc(tvTimes(TV.lastVt))}</p>`:''}`;
@@ -243,7 +266,7 @@ function tvClick(e){
     case 'spk': saved.tuSpeak=!saved.tuSpeak; save(); if(!saved.tuSpeak) tvHush(); break;
     case 'hush': tvHush(); break;
     case 'errx': TV.err=''; TV.errAct=''; break;
-    case 'say':{ const m=st.tu.msgs[+b.dataset.i]; if(!m) return; tvHush(); const f={buf:String(m.t)+'\n',all:'',done:0,lead:false,off:false,offer:false}; TV.feed=f; tvFeedRun(f,true); TV.feed=null; return; }
+    case 'say':{ const m=st.tu.msgs[+b.dataset.i]; if(!m) return; tvHush(); const f={buf:String(m.t)+'\n',all:'',done:0,off:false,offer:false}; TV.feed=f; tvFeedRun(f,true); TV.feed=null; return; }
     case 'test': if(TV.on&&TV.test) tvStop('test'); else { if(TV.on) tvStop('cancel'); tvListen('test'); } break;
     case 'devs': lsDevices().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); return;
     case 'install': tvInstall().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); return;

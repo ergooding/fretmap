@@ -1022,10 +1022,12 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   the open file's title, its grips' chord names as said (`tvSpoken`) and `TV_WORDS`; 'phrases-not-supported' retries without them. Errors
   (`TV_ERR`) say what to do; nothing is sent unless `saved.tuVSend` (Send when I stop talking). Text to speech is `speechSynthesis`:
   `tuPost(body,sig,onText)` streams the reply (`stream:true`, `tuSSE` puts the server-sent events back into the same message a plain
-  request returns, tool input JSON included) only while something will be spoken (`tvStreamTo`), and `tvFeedRun` speaks the opening
-  answer of each call's text sentence by sentence as it arrives (up to a blank line, a list line or a Shape/View/Staff/Note/Choice/Offer line;
-  an Offer becomes "Want me to set up …?"); the retry calls (shapeTry, tries) aren't spoken. `tvSpoken` says chord symbols and degrees as
-  words (E/G♯ "E over G sharp", F#m7b5, ♭3). `saved.tuSpeak` (the speaker button `data-tv=spk` in the tutor's top bar, and Settings),
+  request returns, tool input JSON included) only while something will be spoken (`tvStreamTo`), and `tvFeedRun` speaks the whole
+  answer (Evan, 2026-12-18: bullets were left out) sentence by sentence as it arrives: list lines without their dash, headings without #,
+  Shape/View/Staff/Note/Choice lines, tables and code skipped (`TV_MARK`; a line still arriving waits until it can't be one), an Offer asked
+  at the end ("Want me to set up …?"), and past `TV_CAP` (1,400 characters, about a minute and a half) it stops at a sentence and says the
+  rest is on screen; the retry calls (shapeTry, tries) aren't spoken. `tvSpoken` says chord symbols and degrees as words (E/G♯ "E over G
+  sharp", F#m7b5, ♭3), ranges and units (2–4 "2 to 4", ms, s, bpm, ×, ~) and drops links. `saved.tuSpeak` (the speaker button `data-tv=spk` in the tutor's top bar, and Settings),
   `saved.tuVoice` (default: the browser's own default local English voice), `saved.tuVRate` (1.1). Nothing is spoken while fretmap plays
   (`tvPlaying`), playing stops it, and the microphone is off while it speaks; the mic button, ■ Stop (`data-tv=hush`) or switching it off
   cut it off. `saved.tuVAgain` opens the microphone again after a spoken reply to a spoken message (closes after 8 s of quiet).
@@ -1034,6 +1036,13 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   `#tuVMsg` under the box and in Settings, and go to the developer log as `kind:'voice'`. Settings › Tutor › Voice is `tvSetHTML`
   (fold `tuvoice`; Test listens with a level meter `#tvLv` and shows the words without touching the box). Tests: `tests/voice.js`
   (in npm test) fakes the microphone, recognizer, voices and a streamed reply. The browser can't pick where speechSynthesis plays.
+  More fluid (Evan, 2026-12-18, chose all three): a spoken message with Speak replies on gets a note before its text (`tvNote`, in the
+  message only, so the cached prompt is unchanged) asking for a spoken-style answer (one to three sentences, no lists or markup lines).
+  `saved.tuVPhones` (I use headphones): the microphone opens as the voice starts (how 'barge', no silence timeout), the first words heard
+  stop the voice (`tvHush`) and become the next turn; if the voice ends first it carries on as Listen again (or closes). Words heard
+  while the last answer still arrives are sent once it's in (`TV.waitSend`). `tvEndWait`: the pause that ends a turn is 0.6× (at least
+  0.35 s) when the recognizer marks the last result final, at least 1.5 s (up to 3 s) after a word that leads on (`TV_ON`: and, the, to,
+  um…), else `saved.tuVEnd`.
 - Quick checks (Evan, 2026-12-18: the tutor once asked him a question to see if he understood, and the challenge helped; "formalize
   that ... a quiz tool that takes an explicit answer"; `src/js/tutor/quiz.js`, loaded before tools.js). Tool `quiz` (`TU_QZ_TOOL`, in
   `TU_TOOLS_MORE`) {question, format choice|type|neck, answer_type note|chord|interval|number|count|text|place, choices, answers, cells,

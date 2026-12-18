@@ -60796,7 +60796,7 @@
    "ms": 7094
   },
   "tests/voice.js": {
-   "key": "74609744208c3571",
+   "key": "2b93d95ad3523af0",
    "files": [
     "src/js/chords/chord-builder.js",
     "src/js/chords/explore-builder.js",
@@ -60849,8 +60849,10 @@
     "src/js/tutor/history.js",
     "src/js/tutor/memory.js",
     "src/js/tutor/neck-notes.js",
+    "src/js/tutor/page-links.js",
     "src/js/tutor/pills.js",
     "src/js/tutor/progress.js",
+    "src/js/tutor/quiz.js",
     "src/js/tutor/screen.js",
     "src/js/tutor/search.js",
     "src/js/tutor/session-edit.js",
@@ -61034,6 +61036,7 @@
     "steps7",
     "stoBoot",
     "stopMet",
+    "strumKey",
     "syncNow",
     "syncStrum",
     "term",
@@ -61103,12 +61106,20 @@
     "tuPdfInfo",
     "tuPdfKey",
     "tuPdfLoad",
+    "tuPg",
+    "tuPgHTML",
+    "tuPgLab",
+    "tuPgParse",
+    "tuPgPut",
+    "tuPgSnap",
     "tuPillHTML",
     "tuPills",
     "tuPillsHTML",
     "tuPillsOff",
     "tuPlain",
     "tuPost",
+    "tuQzOpen",
+    "tuQzSkip",
     "tuRekeyAll",
     "tuRender",
     "tuRunTool",
@@ -61153,6 +61164,7 @@
     "tvCloseSoon",
     "tvDone",
     "tvEndMs",
+    "tvEndWait",
     "tvEnded",
     "tvFail",
     "tvFeedCall",
@@ -61166,6 +61178,7 @@
     "tvMicHTML",
     "tvMode",
     "tvMsgHTML",
+    "tvNote",
     "tvOpen",
     "tvPlaying",
     "tvPress",
@@ -61199,7 +61212,7 @@
     "xSpot",
     "xTabsHTML"
    ],
-   "ms": 9186
+   "ms": 15643
   }
  }
 }

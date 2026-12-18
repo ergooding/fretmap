@@ -145,6 +145,7 @@ async function tuSend(text,o={}){
   const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=o.quiz?null:rid('h'); if(hid) tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
+  const vn=tvNote(); if(vn) content.push({type:'text',text:vn}); // said out loud, heard spoken: answer as you'd talk
   content.push({type:'text',text});
   T.song=tuSongNow()||T.song; T.lastAt=now(); T.lastSaid=text;
   const n0=T.api.length, m0=T.msgs.length+1; T.turn++; if(o.quiz) T.quizTurn=T.turn; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;

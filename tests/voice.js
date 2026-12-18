@@ -93,11 +93,24 @@ function mk(o={}){
     await wait(40);
     ok(firstAt>0&&firstAt<F.total*0.6,'the first sentence is spoken before the reply has finished arriving',`${firstAt} of ${F.total}`);
     const said=F.spoken.map(u=>u.text);
-    ok(said.join(' | ')==='Keep your ring finger planted going from E over G sharp to A add 9. | Move the other fingers as one. | Want me to set up a five-minute session on that change?','only the opening and the offer, chords as words',said.join(' | '));
-    ok(F.spoken[0].voice&&F.spoken[0].voice.voiceURI==='v-local'&&F.spoken[0].rate===1.1,'a voice on this computer by default');
+    ok(said.join(' | ')==='Keep your ring finger planted going from E over G sharp to A add 9. | Move the other fingers as one. | Bar 5: slow it down | Bar 6: the change | Want me to set up a five-minute session on that change?','the whole answer, chords as words, the shape skipped, the offer asked',said.join(' | '));
     const ai=X.tu.msgs.filter(m=>m.who==='ai').at(-1); ok(ai&&ai.t===reply&&JSON.stringify(X.tu.api.at(-1).content)===JSON.stringify([{type:'text',text:reply}]),'the streamed reply is shown and kept whole',ai&&ai.t);
     ok(X.tu.last&&X.tu.last.out===7&&X.tu.last.cr===100,'usage from the stream is counted',JSON.stringify(X.tu.last));
     ok(T().querySelector('.tu-msg.ai [data-tv=say]'),'each answer can be heard again');
+    // Evan's answer (screenshot, 2026-12-18): a headline, four bullets, a closing line and a Note; all of it read, units said, the note skipped
+    { const ev='It was better: you\'ve stopped rushing. In the second half, though, you started hanging behind the click.\n- **The rushing is gone:** only 10 early chords this time, against 80 last run. Passes 2–4 were on or just ahead of the click and very even.\n- **New tendency:** passes 5–7 came in 50–75 ms late, and the last third averaged 37 ms behind. That\'s probably "hold back" turning into dragging, or your attention drifting the other way.\n- **Your hands are fine:** only 6 notes missed. What\'s left is your sense of the beat, not the chord change.\n- **Next:** do one more one-minute run. Aim to strum so the click disappears under your strum, neither ahead of it nor after it. Then move to item 2 (G5 ↔ C5) and bring the same focus.\n\nMark this run "Mostly".\nNote: Gadd11/C↔G5 at 72: rushing fixed, but dragged 50–75 ms late mid-take; notes clean.';
+      F.spoken.length=0; F.replies.push({content:[{type:'text',text:ev}],stop_reason:'end_turn'}); let at=-1;
+      d.getElementById('tuIn').value='that was a little better i think'; T().querySelector('[data-tu=send]').click(); for(let i=0;i<600&&X.tu.busy;i++){ await wait(1); if(at<0&&F.spoken.length) at=F.sent; } await wait(40);
+      const got=F.spoken.map(u=>u.text), want=['It was better: you’ve stopped rushing.','In the second half, though, you started hanging behind the click.','The rushing is gone: only 10 early chords this time, against 80 last run.','Passes 2 to 4 were on or just ahead of the click and very even.',
+        'New tendency: passes 5 to 7 came in 50 to 75 milliseconds late, and the last third averaged 37 milliseconds behind.','That’s probably "hold back" turning into dragging, or your attention drifting the other way.','Your hands are fine: only 6 notes missed.','What’s left is your sense of the beat, not the chord change.',
+        'Next: do one more one-minute run.','Aim to strum so the click disappears under your strum, neither ahead of it nor after it.','Then move to item 2 (G 5 and C 5) and bring the same focus.','Mark this run "Mostly".'];
+      ok(got.map(t=>t.replace(/'/g,'’')).join(' | ')===want.join(' | '),'Evan’s answer: headline, every bullet as sentences, the closing line; the note skipped',got.join(' | '));
+      ok(at>0&&at<F.total*0.3,'Evan’s answer: speaking starts on the first sentence',`${at} of ${F.total}`); }
+    // a very long answer stops at a sentence past the cap and says so
+    { F.spoken.length=0; const long=Array.from({length:40},(_,i)=>`Sentence number ${i+1} is here to make this long.`).join(' '); F.replies.push({content:[{type:'text',text:long}],stop_reason:'end_turn'});
+      d.getElementById('tuIn').value='long one'; T().querySelector('[data-tu=send]').click(); for(let i=0;i<900&&X.tu.busy;i++) await wait(1); await wait(40);
+      const t=F.spoken.map(u=>u.text); ok(t.length>15&&t.length<40&&t.at(-1)==='That’s the gist. The rest is on screen.'&&t.slice(0,-1).join(' ').length<=1500,'a long answer stops past the cap and says the rest is on screen',t.length+' '+t.at(-1)); }
+    ok(F.spoken[0].voice&&F.spoken[0].voice.voiceURI==='v-local'&&F.spoken[0].rate===1.1,'a voice on this computer by default');
     // a lookup round streams too: the tool's input is put back together and the answer follows
     F.replies.push({content:[{type:'text',text:'Let me look.'},{type:'tool_use',id:'t1',name:'exercise_options',input:{ex:'box'}}],stop_reason:'tool_use'},{content:[{type:'text',text:'Box drills fit. Try one.'}],stop_reason:'end_turn'});
     F.spoken.length=0; d.getElementById('tuIn').value='what can box do?'; T().querySelector('[data-tu=send]').click(); for(let i=0;i<500&&X.tu.busy;i++) await wait(2); await wait(40);
@@ -141,6 +154,31 @@ function mk(o={}){
     ok(m&&m.disabled&&/Chrome and Edge can/.test(m.dataset.tip),'no speech recognition: the button says which browsers can');
     ok(!errs.length,'no-SR errors',errs.join(' | ')); w.close(); }
 
+  // more fluid (Evan chose all three, 2026-12-18): spoken-style answers read whole, talking over it with headphones, a smarter end of turn
+  { const {w,d,errs,F}=mk({store:{tuSpeak:true,tuVSend:true,tuVEnd:0.4}}); await wait(60); const X=w.__fretDebug, T=()=>d.getElementById('tutor'); X.tuShow(true);
+    const talk=async(words,final=true)=>{ T().querySelector('.tu-mic').dispatchEvent(pe(w,'pointerdown')); d.dispatchEvent(pe(w,'pointerup')); await wait(20); F.recs.at(-1).say(words,final); };
+    const idle=async()=>{ for(let i=0;i<500&&(X.tu.busy||X.TV.speaking);i++) await wait(2); await wait(20); };
+    F.replies.push({content:[{type:'text',text:'Keep the ring finger down.\nShape: x-0-2-2-1-0 | bar 5 | Am\n- Then move the other two together.\nView: {"tab":"explore"} | the neck\nOffer: a short session on it'}],stop_reason:'end_turn'});
+    await talk('how do I get from E to A minor'); await wait(450); await idle();
+    const sent=F.calls[0].messages.at(-1).content.map(c=>c.text||'').join('\n');
+    ok(/The player said this out loud and will hear your answer spoken\. Answer the way you would talk/.test(sent)&&/how do I get from E to A minor$/.test(sent),'a spoken message asks for a spoken answer',sent.slice(-300));
+    ok(F.spoken.map(u=>u.text).join(' | ')==='Keep the ring finger down. | Then move the other two together. | Want me to set up a short session on it?','the whole answer is read, markup skipped',F.spoken.map(u=>u.text).join(' | '));
+    d.getElementById('tuIn').value='typed one'; T().querySelector('[data-tu=send]').click(); await idle();
+    ok(!/out loud/.test(F.calls[1].messages.at(-1).content.map(c=>c.text||'').join(' ')),'a typed message has no spoken-answer note');
+    // headphones: the microphone stays open while it speaks, and talking cuts it off and is sent as the next turn
+    X.saved.tuVPhones=true; F.speakMs=3000; F.spoken.length=0; F.replies.push({content:[{type:'text',text:'Here is a long answer. It keeps going.'}],stop_reason:'end_turn'},{content:[{type:'text',text:'Sure.'}],stop_reason:'end_turn'});
+    await talk('tell me about it'); await wait(450); for(let i=0;i<300&&!X.TV.speaking;i++) await wait(2); await wait(10);
+    ok(X.TV.speaking&&X.TV.on&&X.TV.how==='barge','with headphones it listens while it speaks',JSON.stringify([X.TV.speaking,X.TV.on,X.TV.how]));
+    const c0=F.cancels, n0=F.calls.length; F.recs.at(-1).say('wait, slower',true); await wait(5);
+    ok(F.cancels>c0&&!X.TV.speaking&&X.TV.on&&X.TV.how==='click','talking over it stops the voice',JSON.stringify([F.cancels-c0,X.TV.speaking,X.TV.how]));
+    F.speakMs=5; await wait(500); await idle(); ok(F.calls.length===n0+1&&/wait, slower$/.test(F.calls.at(-1).messages.at(-1).content.at(-1).text),'what you said over it is sent',F.calls.length-n0);
+    X.saved.tuVPhones=false; if(X.TV.on) X.tvStop('cancel'); await wait(10);
+    // end of turn: longer after a word that leads on, shorter after a finished sentence
+    X.saved.tuVSend=false; X.saved.tuSpeak=false;
+    await talk('play the A to the',false); await wait(700); ok(X.TV.on,'a trailing word waits longer than the pause'); await wait(1000); ok(!X.TV.on,'…but still ends');
+    X.saved.tuVEnd=1.2; d.getElementById('tuIn').value=''; await talk('what key is this',true); await wait(850); ok(!X.TV.on,'a finished sentence ends sooner than the pause (1.2 s)',X.TV.on);
+    ok(!errs.length,'fluid errors',errs.join(' | ')); w.close(); }
+
   // Settings › Tutor › Voice: microphone list, test with a level and the words, switches, voice, speed, model
   { const {w,d,errs,F}=mk(); await wait(60); const X=w.__fretDebug; X.setOpen('tutor'); await wait(30); const S=()=>d.getElementById('setpage');
     const sel=S().querySelector('#tvMic'); ok(sel&&[...sel.options].map(o=>o.textContent).join('|')==='Default (the computer’s)|Line In 1 (USB Audio Interface)|Microphone (USB Podcast Mic)','every input is listed, outputs aren’t',sel&&[...sel.options].map(o=>o.textContent).join('|'));
@@ -150,7 +188,7 @@ function mk(o={}){
     F.recs.at(-1).say('testing one two'); await wait(5); ok(/Heard: testing one two/.test(S().querySelector('#tvTest').textContent)&&d.getElementById('tuIn')?.value!=='testing one two','Test shows the words, not in the box',S().querySelector('#tvTest').textContent);
     S().querySelector('[data-tv=test]').click(); await wait(5); ok(!X.TV.on&&/Heard: testing one two/.test(S().querySelector('#tvTest').textContent),'Test stops and keeps what it heard');
     ok(/Model: on this computer/.test(S().textContent),'whether the speech model is on this computer',S().querySelector('#tvLocal')?.parentNode.textContent);
-    const swb=k=>S().querySelector(`[data-tv=sw][data-v=${k}]`); for(const k of ['tuVSend','tuSpeak','tuVAgain']){ const a=X.saved[k]; swb(k).click(); ok(X.saved[k]===!a&&swb(k).getAttribute('aria-pressed')===String(!a),`switch ${k}`); }
+    const swb=k=>S().querySelector(`[data-tv=sw][data-v=${k}]`); for(const k of ['tuVSend','tuSpeak','tuVPhones','tuVAgain']){ const a=X.saved[k]; swb(k).click(); ok(X.saved[k]===!a&&swb(k).getAttribute('aria-pressed')===String(!a),`switch ${k}`); }
     const v=S().querySelector('#tvVoice'); ok([...v.options].map(o=>o.textContent).join('|')==='Local voice|Web voice (online)','voices: this computer’s first, online marked'); v.value='v-web'; v.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.tuVoice==='v-web','voice remembered');
     const r=S().querySelector('#tvRate'); r.value='1.4'; r.dispatchEvent(new w.Event('input',{bubbles:true})); ok(S().querySelector('#tvRateV').textContent==='1.40×','speed shows as it moves'); r.dispatchEvent(new w.Event('change',{bubbles:true})); ok(X.saved.tuVRate===1.4,'speed remembered');
     S().querySelector('[data-tv=hear]').click(); await wait(5); ok(F.spoken.at(-1)&&F.spoken.at(-1).voice.voiceURI==='v-web'&&F.spoken.at(-1).rate===1.4&&/E over G sharp to A add 9/.test(F.spoken.at(-1).text),'Hear it uses the voice and speed');
