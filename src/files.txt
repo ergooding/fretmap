@@ -137,6 +137,7 @@ js/tutor/api.js
 js/tutor/dev-log.js
 js/tutor/column.js
 js/tutor/pills.js
+js/tutor/voice.js
 js/practice/song-loop.js
 js/practice/tab-exercise.js
 js/settings/page.js

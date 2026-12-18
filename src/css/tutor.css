@@ -105,3 +105,21 @@ html:not(.wide) .tu-grip{display:none}
 .tu-shok{color:var(--good);font-size:.85em;font-weight:600}
 .tu-msg.ai p.tu-shx{font-size:.82em;margin:0 0 9px;color:var(--muted);font-weight:400}
 .tu-shape svg{user-select:none;-webkit-user-select:none} /* copying a reply copies its words, not the diagram's labels */
+/* talking to the tutor (voice) */
+.tu-in .tu-mic{flex:none;width:40px;height:40px;border-radius:50%;padding:0}
+.tu-mic svg{width:20px;height:20px}
+.tu-mic.on{color:#fff;background:var(--bad);border-color:var(--bad);box-shadow:0 0 0 calc(2px + var(--lv,0)*9px) color-mix(in srgb,var(--bad) 30%,transparent)}
+.tu-mic[disabled]{opacity:.4;cursor:not-allowed}
+.tu-vmsg{margin:0;padding:0 10px 8px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}
+.tu-vmsg:empty{display:none}
+.tu-vmsg .tu-err{padding:4px 8px}
+.tv-live{color:var(--bad);font-weight:600}
+.tu-msg.ai{position:relative}
+.tu-say{position:absolute;top:4px;right:4px;border:0;background:none;color:var(--muted);width:24px;height:24px;padding:2px;cursor:pointer;opacity:.6}
+.tu-say:hover,.tu-say:focus-visible{opacity:1;color:var(--ink)}
+.tu-say svg{width:18px;height:18px}
+.tu-top [data-tv=spk] svg{width:18px;height:18px}
+.tv-meter{display:inline-block;width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;vertical-align:middle}
+.tv-meter i{display:block;height:100%;width:calc(var(--lv,0)*100%);background:var(--good)}
+.tu-msg.ai:has(>.tu-say){padding-right:30px}
+.tu-vmsg .tu-err{flex:1 1 0;min-width:0}

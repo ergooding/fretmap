@@ -122,7 +122,7 @@ Run `npm install` once. The tests load `index.html` in jsdom and drive it throug
 
 | Command | What | Time | When |
 | --- | --- | --- | --- |
-| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
+| `npm test` (same as `npm run test:smoke`) | `tests/smoke.js`, `tests/tuning.js`, `tests/key.js` (the song's key from synthetic note lists: F♯ minor riff with no signature, C major, A minor, a modulating chorus; the Key picker's override and Detected, the Songs editor, Explore's key change), `tests/listen.js` (Listen's matcher, recorder and take store; see Listen below), `tests/voice.js` (talking to the tutor, see Voice in the Tutor section), then `tests/hosted.js` (the app at a github.io and a localhost address: every tab, a Guitar Pro read, the tutor opening and sending nothing without a key; `serve.js` serving index.html and refusing `.git`). tuning.js: drop D, DADGAD, open G, half step down, standard (names, positions, GP track tuning, pickers). smoke.js: boots from saved Drill setups, every tab renders in both layouts with no errors or missing text, core actions work (scale line, progression, strum step edit, Explore click, quiz answer), and the Guitar Pro reader and highway against the fixtures | about 3 s | before every commit |
 | `npm run test:regression` | `boot`, `tips`, `rhythm`, `log`, `audit`, `listen-model`, `features` in turn | about 15 min | after a deploy |
 | `npm run test:features` | `tests/features.js`: the deterministic feature checks (see below) | about 3 min | with any change to what they cover |
 | `npm run test:reach` | the same with coverage, writing each entry's mark into features.json | about 15 min | rarely: `npm run test:tags` writes the marks too |
@@ -298,7 +298,8 @@ on this computer (see "The store on this computer" above).
   whenever `tuSystem` or `TU_TOOL` changes.
 - `fret-gist-token` (`TOKEN_KEY`): the GitHub token for gist sync. Sync (`// ---- gist sync`, `syncNow`,
   `syncSoon`) stores the log in a private gist as `fretmap-log.json` through `api.github.com`. With the tutor's key
-  set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls. The UI is in Settings › Sync and storage (`syncHTML`); the Exercises tab keeps a one-line status with a Settings › link. Never put a token in the repo.
+  set, the tutor also calls `api.anthropic.com` (see below); those are the app's only network calls (besides Chrome's own online speech
+  service when the tutor's Voice uses it). The UI is in Settings › Sync and storage (`syncHTML`); the Exercises tab keeps a one-line status with a Settings › link. Never put a token in the repo.
 - `st` holds the page's unsaved state for this visit (open exercise, sketch, open Guitar Pro file, which `gpKeepPlace` also keeps); `cur` holds what
   is derived from the focus (key, positions, chord, voicing) and is rebuilt by `refresh()`.
 - Collapsible sections: build them with `fold(key, summary, body)`. A `toggle` listener writes `saved.fold[key]`,
@@ -1003,6 +1004,30 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   (`tuGripsHTML`, `tuSongGrips` cached on st.gp) shows them as chord tiles, stock ones in red. Shape lines accept the chord track's notes
   and say when a shape is the song's grip. Page links take `grip` (one of `tuSongGrips`' frets): Explore, Click a note › Change the chord
   holding it (`saved.fcFr`), Fingers on, whole neck if it's outside the position; Back restores fcFr. TU_PROMPT_V 34. smoke.js "grips".
+- Voice (Evan, 2026-12-18: talk to the tutor through a USB microphone and hear it answer, as quickly as possible; `src/js/tutor/voice.js`,
+  names `tv*`, state `TV`). Speech to text is the browser's `SpeechRecognition` (Chrome/Edge; Firefox has none, so the mic button is
+  disabled with a tip): interim results show live in `#tuIn` after what was typed (`TV.base`), `continuous`, ended by a pause of
+  `saved.tuVEnd` s with no new words (default 0.8), by letting go when the button is held over 350 ms (`tvDown`, push to talk), or a second
+  click. It's fed the picked microphone: `tvOpen` opens `saved.tuMic` {id,label} (echo cancelling and noise suppression on, unlike the
+  guitar input) and passes the track to `start(track)`; a browser that refuses it falls back to `start()` (default microphone, `TV.noTrack`).
+  The stream stays open 60 s after use (3 min with Listen again) so the next press starts at once. `processLocally` is set when
+  `saved.tuVLocal` is 'local', or 'auto' (Quickest available) and `SpeechRecognition.available()` says Chrome's model is on this computer
+  (Settings offers Download via `install()`); 'cloud' sends audio to Google. `phrases` (contextual biasing) get the saved songs and artists,
+  the open file's title, its grips' chord names as said (`tvSpoken`) and `TV_WORDS`; 'phrases-not-supported' retries without them. Errors
+  (`TV_ERR`) say what to do; nothing is sent unless `saved.tuVSend` (Send when I stop talking). Text to speech is `speechSynthesis`:
+  `tuPost(body,sig,onText)` streams the reply (`stream:true`, `tuSSE` puts the server-sent events back into the same message a plain
+  request returns, tool input JSON included) only while something will be spoken (`tvStreamTo`), and `tvFeedRun` speaks the opening
+  answer of each call's text sentence by sentence as it arrives (up to a blank line, a list line or a Shape/View/Staff/Note/Choice/Offer line;
+  an Offer becomes "Want me to set up …?"); the retry calls (shapeTry, tries) aren't spoken. `tvSpoken` says chord symbols and degrees as
+  words (E/G♯ "E over G sharp", F#m7b5, ♭3). `saved.tuSpeak` (the speaker button `data-tv=spk` in the tutor's top bar, and Settings),
+  `saved.tuVoice` (default: the browser's own default local English voice), `saved.tuVRate` (1.1). Nothing is spoken while fretmap plays
+  (`tvPlaying`), playing stops it, and the microphone is off while it speaks; the mic button, ■ Stop (`data-tv=hush`) or switching it off
+  cut it off. `saved.tuVAgain` opens the microphone again after a spoken reply to a spoken message (closes after 8 s of quiet).
+  `saved.tuVModel` is the model for spoken messages (`st.tu.vModel`, priced right in `tuAddUsage`). Each answer has a 🔊 (`data-tv=say`).
+  `tvBegin`/`tvDone` wrap `tuCall` in `tuSend`; timings (`TV.vt`: pause heard, Claude's first words, voice start, in all) show in
+  `#tuVMsg` under the box and in Settings, and go to the developer log as `kind:'voice'`. Settings › Tutor › Voice is `tvSetHTML`
+  (fold `tuvoice`; Test listens with a level meter `#tvLv` and shows the words without touching the box). Tests: `tests/voice.js`
+  (in npm test) fakes the microphone, recognizer, voices and a streamed reply. The browser can't pick where speechSynthesis plays.
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

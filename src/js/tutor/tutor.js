@@ -17,7 +17,7 @@ function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'),
 function tuAddUsage(u){
   // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
   // what's new this turn is written to the cache for an hour, at twice the input price, so the next message reads it
-  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
+  const p=TU_PRICE[st.tu.vModel||tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
   const w1=c.ephemeral_1h_input_tokens??(c.ephemeral_5m_input_tokens==null?u.cache_creation_input_tokens||0:0), w5=c.ephemeral_5m_input_tokens||0;
   const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
   L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;

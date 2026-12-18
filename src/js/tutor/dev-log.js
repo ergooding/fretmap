@@ -38,13 +38,13 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
   // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
   // cache, since you play between messages and 5 minutes would often run out.
-  const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL,...TU_TOOLS_MORE],tool_choice:{type:'auto'},
+  const body={model:st.tu.vModel||tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL,...TU_TOOLS_MORE],tool_choice:{type:'auto'},
     output_config:{effort:'medium'},cache_control:{type:'ephemeral',ttl:'1h'},messages:st.tu.api};
   const t0=performance.now(), lg={kind:'call',call:++st.tu.calls,retry:shapeTry?'shape':tries?'proposal':rounds?'tools':null,model:body.model,prompt:{v:TU_PROMPT_V,hash:tuHash(body.system[0].text+JSON.stringify([TU_TOOL,...TU_TOOLS_MORE])),chars:body.system[0].text.length},
     sent:tuLogSent(st.tu.api[st.tu.api.length-1]),state:tuLogCtx()};
   let j; const tm=setTimeout(()=>{T.why='stall'; if(T.ctl) T.ctl.abort();},T.stallMs||TU_STALL);
-  try{j=await tuPost(body,T.ctl&&T.ctl.signal);}catch(e){clearTimeout(tm); tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.kind==='abort'?(T.why==='stall'?'no reply in time':'stopped by the player'):e.message||String(e)}); throw e;}
-  clearTimeout(tm);
+  try{j=await tuPost(body,T.ctl&&T.ctl.signal,!shapeTry&&!tries?tvStreamTo():null);}catch(e){clearTimeout(tm); tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.kind==='abort'?(T.why==='stall'?'no reply in time':'stopped by the player'):e.message||String(e)}); throw e;}
+  clearTimeout(tm); if(!shapeTry&&!tries) tvFeedCall(); // voice: this call's text is over
   if(j.usage) tuAddUsage(j.usage);
   const u=j.usage||{}; Object.assign(lg,{ms:Math.round(performance.now()-t0),stop:j.stop_reason,usage:{input:u.input_tokens||0,output:u.output_tokens||0,cacheRead:u.cache_read_input_tokens||0,cacheWrite:u.cache_creation_input_tokens||0},
     reply:j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n'),tools:j.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))});
@@ -138,13 +138,14 @@ async function tuSend(text){
   const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
   T.busy=true; T.ctl=new AbortController(); T.why=null; T.since=performance.now(); T.stage='Waiting for Claude’s reply'; tuRender(); tuBusyTick();
+  tvBegin(); // voice: timings, and the reply spoken as it streams in when Speak replies is on
   try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){ // that message didn't happen: the conversation is as it was, the message is back in the box and Retry sends it again
     if(e.kind==='abort') e=T.why==='stall'?tuErr('stall',`No answer from Claude after ${Math.round((T.stallMs||TU_STALL)/1000)} s, so fretmap stopped waiting; nothing more is spent on it. Retry, or ask something shorter.`):tuErr('stop','Stopped. Nothing more is spent on it.');
     if(e.kind==='stop') tuLog({kind:'player',action:'stopped',after:Math.round(performance.now()-T.since)});
     T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};
     T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}
-  T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender();
+  T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender(); tvDone();
 }
 function tuAccept(){
   const T=st.tu, p=T.prop; if(!p) return;

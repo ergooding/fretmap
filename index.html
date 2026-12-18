@@ -1441,6 +1441,24 @@ html:not(.wide) .tu-grip{display:none}
 .tu-shok{color:var(--good);font-size:.85em;font-weight:600}
 .tu-msg.ai p.tu-shx{font-size:.82em;margin:0 0 9px;color:var(--muted);font-weight:400}
 .tu-shape svg{user-select:none;-webkit-user-select:none} /* copying a reply copies its words, not the diagram's labels */
+/* talking to the tutor (voice) */
+.tu-in .tu-mic{flex:none;width:40px;height:40px;border-radius:50%;padding:0}
+.tu-mic svg{width:20px;height:20px}
+.tu-mic.on{color:#fff;background:var(--bad);border-color:var(--bad);box-shadow:0 0 0 calc(2px + var(--lv,0)*9px) color-mix(in srgb,var(--bad) 30%,transparent)}
+.tu-mic[disabled]{opacity:.4;cursor:not-allowed}
+.tu-vmsg{margin:0;padding:0 10px 8px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}
+.tu-vmsg:empty{display:none}
+.tu-vmsg .tu-err{padding:4px 8px}
+.tv-live{color:var(--bad);font-weight:600}
+.tu-msg.ai{position:relative}
+.tu-say{position:absolute;top:4px;right:4px;border:0;background:none;color:var(--muted);width:24px;height:24px;padding:2px;cursor:pointer;opacity:.6}
+.tu-say:hover,.tu-say:focus-visible{opacity:1;color:var(--ink)}
+.tu-say svg{width:18px;height:18px}
+.tu-top [data-tv=spk] svg{width:18px;height:18px}
+.tv-meter{display:inline-block;width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;vertical-align:middle}
+.tv-meter i{display:block;height:100%;width:calc(var(--lv,0)*100%);background:var(--good)}
+.tu-msg.ai:has(>.tu-say){padding-right:30px}
+.tu-vmsg .tu-err{flex:1 1 0;min-width:0}
 /* src/css/settings.css */
 /* the Settings page (#setpage): one section at a time beside its links */
 .app.m-set>*:not(header):not(.modes):not(#setpage){display:none!important}
@@ -10509,7 +10527,7 @@ function tuUsage(){try{const u=JSON.parse(localStorage.getItem(TU_USE)||'null'),
 function tuAddUsage(u){
   // the cached prefix (instructions, the tool, the conversation so far) is read at a twentieth of the input price;
   // what's new this turn is written to the cache for an hour, at twice the input price, so the next message reads it
-  const p=TU_PRICE[tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
+  const p=TU_PRICE[st.tu.vModel||tuModel()]||TU_PRICE['claude-opus-5-5'], o=tuUsage(), c=u.cache_creation||{};
   const w1=c.ephemeral_1h_input_tokens??(c.ephemeral_5m_input_tokens==null?u.cache_creation_input_tokens||0:0), w5=c.ephemeral_5m_input_tokens||0;
   const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
   L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;
@@ -12873,19 +12891,20 @@ function tuRunTool(b){
 // busy (5xx/529), net (offline or no answer), stall (no reply in TU_STALL), loop (too many lookup rounds), stop (Stop).
 const TU_STALL=150000, TU_TOOL_MS=60000, TU_ROUNDS=12, TU_ROUNDS_MAX=16;
 function tuErr(kind,msg,x){ const e=new Error(msg); e.kind=kind; return Object.assign(e,x||{}); }
-async function tuPost(body,sig){
+async function tuPost(body,sig,onText){ // onText: the reply is streamed and each piece of its text handed over as it comes (voice)
   if(typeof navigator!=='undefined'&&navigator.onLine===false) throw tuErr('net','This computer looks offline, so the tutor can’t reach Claude. Retry once you’re back online.');
   const key=tuKey(); if(!key) throw tuErr('key','There’s no API key any more (it was removed in Settings › Tutor). Add one there, then Retry.');
-  const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
+  const fb=!st.tu.noFb, b0=fb?{...body,fallbacks:'default'}:body, b=onText?{...b0,stream:true}:b0;
   const h={'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
   if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';
   let r, j=null;
   try{ r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b),...(sig?{signal:sig}:{})}); }
   catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); throw tuErr('net','Couldn’t reach Claude: the connection failed. Check this computer’s internet, then Retry.'); }
-  try{j=await r.json();}catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); }
+  if(onText&&r.ok&&r.body&&r.body.getReader){ try{ j=await tuSSE(r,onText); }catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); if(e.kind) throw e; throw tuErr('busy',`Claude’s answer broke off part way (${e.message||e}). Retry in a moment.`); } }
+  else try{j=await r.json();}catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); }
   if(!r.ok){
     const s=r.status, msg=j&&j.error&&j.error.message||`HTTP ${s}`, ra=r.headers&&r.headers.get&&+r.headers.get('retry-after');
-    if(fb&&s===400&&/fallback|beta/i.test(msg)){st.tu.noFb=true; return tuPost(body,sig);} // an account without server-side fallbacks
+    if(fb&&s===400&&/fallback|beta/i.test(msg)){st.tu.noFb=true; return tuPost(body,sig,onText);} // an account without server-side fallbacks
     if(s===401) throw tuErr('key','Claude didn’t accept the API key: it may have been changed, revoked or mistyped. Check it in Settings › Tutor, then Retry.');
     if(s===402||/credit balance|billing|purchase credits/i.test(msg)) throw tuErr('credit',`The account behind this key is out of credit (${msg}). Add credit at platform.claude.com, then Retry.`);
     if(s===403) throw tuErr('perm',`The key isn’t allowed to do that: ${msg}. Check the key’s workspace and limits at platform.claude.com.`);
@@ -12897,6 +12916,29 @@ async function tuPost(body,sig){
   }
   if(!j||!Array.isArray(j.content)) throw tuErr('busy','Claude’s answer came back empty or garbled. Retry in a moment.');
   return j;
+}
+// a streamed reply (server-sent events) put back together as the same message a plain request returns; text pieces go to onText as they come
+async function tuSSE(r,onText){
+  const rd=r.body.getReader(), dec=new TextDecoder(), sep=/\r?\n\r?\n/; let buf='', msg=null, m;
+  const ev=d=>{ switch(d.type){
+    case 'message_start': msg={...d.message,content:[]}; break;
+    case 'content_block_start': if(!msg) break; msg.content[d.index]={...d.content_block}; if(/tool_use$/.test(d.content_block.type)) msg.content[d.index]._j=''; break;
+    case 'content_block_delta':{ const b=msg&&msg.content[d.index], x=d.delta||{}; if(!b) break;
+      if(x.type==='text_delta'){ b.text=(b.text||'')+x.text; onText(x.text); }
+      else if(x.type==='input_json_delta') b._j+=x.partial_json||'';
+      else if(x.type==='thinking_delta') b.thinking=(b.thinking||'')+x.thinking;
+      else if(x.type==='signature_delta') b.signature=(b.signature||'')+x.signature;
+      else if(x.type==='citations_delta') (b.citations=b.citations||[]).push(x.citation); break; }
+    case 'content_block_stop':{ const b=msg&&msg.content[d.index]; if(b&&'_j' in b){ b.input=b._j?JSON.parse(b._j):(b.input||{}); delete b._j; } break; }
+    case 'message_delta': if(!msg) break; if(d.delta){ if(d.delta.stop_reason!==undefined) msg.stop_reason=d.delta.stop_reason; if(d.delta.stop_sequence!==undefined) msg.stop_sequence=d.delta.stop_sequence; } if(d.usage) msg.usage={...(msg.usage||{}),...d.usage}; break;
+    case 'error':{ const e=d.error||{}; throw tuErr('busy',`Claude ${e.type==='overloaded_error'?'is overloaded right now':`stopped part way (${e.message||e.type||'error'})`}. Retry in a minute; status.claude.com shows any outage.`); }
+  } };
+  for(;;){ const {value,done}=await rd.read(); if(value) buf+=dec.decode(value,{stream:true}); if(done) buf+='\n\n';
+    while((m=sep.exec(buf))){ const chunk=buf.slice(0,m.index); buf=buf.slice(m.index+m[0].length);
+      const data=chunk.split(/\r?\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).replace(/^ /,'')).join('\n'); if(data) ev(JSON.parse(data)); }
+    if(done) break; }
+  if(!msg||!msg.stop_reason) throw tuErr('busy','Claude’s answer stopped before it was finished. Retry in a moment.');
+  msg.content=msg.content.filter(Boolean); return msg;
 }
 // a promise that also ends on Stop (rejects 'abort') and, given ms, settles with onTime() when it runs too long
 function tuAbortable(p,ms,onTime){ const s=st.tu.ctl&&st.tu.ctl.signal;
@@ -12947,13 +12989,13 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
   // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
   // cache, since you play between messages and 5 minutes would often run out.
-  const body={model:tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL,...TU_TOOLS_MORE],tool_choice:{type:'auto'},
+  const body={model:st.tu.vModel||tuModel(),max_tokens:8000,system:[{type:'text',text:tuSystem(),cache_control:{type:'ephemeral',ttl:'1h'}}],tools:[TU_TOOL,...TU_TOOLS_MORE],tool_choice:{type:'auto'},
     output_config:{effort:'medium'},cache_control:{type:'ephemeral',ttl:'1h'},messages:st.tu.api};
   const t0=performance.now(), lg={kind:'call',call:++st.tu.calls,retry:shapeTry?'shape':tries?'proposal':rounds?'tools':null,model:body.model,prompt:{v:TU_PROMPT_V,hash:tuHash(body.system[0].text+JSON.stringify([TU_TOOL,...TU_TOOLS_MORE])),chars:body.system[0].text.length},
     sent:tuLogSent(st.tu.api[st.tu.api.length-1]),state:tuLogCtx()};
   let j; const tm=setTimeout(()=>{T.why='stall'; if(T.ctl) T.ctl.abort();},T.stallMs||TU_STALL);
-  try{j=await tuPost(body,T.ctl&&T.ctl.signal);}catch(e){clearTimeout(tm); tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.kind==='abort'?(T.why==='stall'?'no reply in time':'stopped by the player'):e.message||String(e)}); throw e;}
-  clearTimeout(tm);
+  try{j=await tuPost(body,T.ctl&&T.ctl.signal,!shapeTry&&!tries?tvStreamTo():null);}catch(e){clearTimeout(tm); tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.kind==='abort'?(T.why==='stall'?'no reply in time':'stopped by the player'):e.message||String(e)}); throw e;}
+  clearTimeout(tm); if(!shapeTry&&!tries) tvFeedCall(); // voice: this call's text is over
   if(j.usage) tuAddUsage(j.usage);
   const u=j.usage||{}; Object.assign(lg,{ms:Math.round(performance.now()-t0),stop:j.stop_reason,usage:{input:u.input_tokens||0,output:u.output_tokens||0,cacheRead:u.cache_read_input_tokens||0,cacheWrite:u.cache_creation_input_tokens||0},
     reply:j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n'),tools:j.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))});
@@ -13047,13 +13089,14 @@ async function tuSend(text){
   const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
   T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
   T.busy=true; T.ctl=new AbortController(); T.why=null; T.since=performance.now(); T.stage='Waiting for Claude’s reply'; tuRender(); tuBusyTick();
+  tvBegin(); // voice: timings, and the reply spoken as it streams in when Speak replies is on
   try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){ // that message didn't happen: the conversation is as it was, the message is back in the box and Retry sends it again
     if(e.kind==='abort') e=T.why==='stall'?tuErr('stall',`No answer from Claude after ${Math.round((T.stallMs||TU_STALL)/1000)} s, so fretmap stopped waiting; nothing more is spent on it. Retry, or ask something shorter.`):tuErr('stop','Stopped. Nothing more is spent on it.');
     if(e.kind==='stop') tuLog({kind:'player',action:'stopped',after:Math.round(performance.now()-T.since)});
     T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};
     T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}
-  T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender();
+  T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender(); tvDone();
 }
 function tuAccept(){
   const T=st.tu, p=T.prop; if(!p) return;
@@ -13198,6 +13241,7 @@ function tuSetHTML(){ // Settings › Tutor (the tutor's ⚙ opens it)
     ${setRow('About you',`<textarea id="tuAbout" rows="2" maxlength="600" data-tip="Anything the tutor should know about your playing." placeholder="How long you’ve played, what’s easy, what you want to get better at">${esc(saved.tuAbout||'')}</textarea>`)}
     ${setRow('This month',`<span class="sval" data-tip="The tutor caches its instructions and the conversation for an hour, so each message after the first reads them at a twentieth of the price.">${u.n} message${u.n===1?'':'s'}, about $${u.usd.toFixed(2)}. ${tuNum(u.cr)} tokens came from the cache and ${tuNum(u.cw+u.inp)} didn’t.${st.tu.last?` ${tuLastText(st.tu.last)}`:''}</span>`)}
     <div class="tu-acts"><button class="btn primary" data-tu="setok" data-tip="Save the key, the model and what you wrote about yourself.">Save</button></div>
+    ${tvSetHTML()}
     ${(()=>{const H=tuHist(); return fold('tuhist',`History <span class="hint">· ${H.length} entr${H.length===1?'y':'ies'}, the last 12 go with each message</span>`,H.length?`<ul class="tu-hist">${H.slice().reverse().map(h=>`<li>${esc(tuHLine(h))}</li>`).join('')}</ul><div class="tu-acts"><button class="btn" data-tu="hclear" data-tip="Forget what you told the tutor and what it proposed, here and, after the next sync, on your other devices. Your sessions and progress stay.">Clear history</button></div>`:'<p class="hint">Nothing yet. What you tell the tutor, what it proposes and how far you get go here.</p>')+tuFileHTML();})()}
     ${tuSNHTML()}
     ${tuVecHTML()}
@@ -13209,10 +13253,11 @@ function tuRender(){
   const T=st.tu, set=!tuKey();
   const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last)+(T.conv?' '+tuConvText(T.conv):''))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])+(T.conv&&T.conv.n?` · ${tuCost(T.conv.usd)}`:'')}</span><span class="sp"></span>
     ${T.msgs.length&&!set&&!T.busy?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
+    ${tvSpkHTML()}
     <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="Settings › Tutor: your API key, the model, and what the tutor is sent.">⚙</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
   if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">${T.msgs.length?'The API key was removed in Settings › Tutor. Add one there to carry on: this conversation'+(T.refill?' and your unsent message':'')+' will still be here.':'Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.'}</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
-  const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
+  const log=T.msgs.map((m,i)=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}${tvSynth()?`<button class="tu-say" data-tv="say" data-i="${i}" aria-label="Say it" data-tip="Hear the opening of this answer.">${ICONS.sound}</button>`:''}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${tuErrActs(m)}</div>`).join('');
   const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
@@ -13223,7 +13268,7 @@ function tuRender(){
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.sedit?`<div class="tu-back" role="status"><span>${T.sedit.rid?`Session “${esc(T.sedit.name)}”`:'Drill'} changed by the tutor: ${esc(T.sedit.say.join('; '))}</span><button class="btn" data-tu="sundo" data-tip="Put ${T.sedit.rid?'the session':'Drill’s setup'} back as it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
-    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line." data-tip-brief>${esc(draft)}</textarea>${T.busy?'<button class="btn" data-tu="stop" data-tip="Stop waiting for this answer. Nothing more is spent on it, and your message comes back to the box.">Stop</button>':'<button class="btn primary" data-tu="send" data-tip="Send it to the tutor.">Send</button>'}</div>`; T.refill=null;
+    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line." data-tip-brief>${esc(draft)}</textarea>${tvMicHTML()}${T.busy?'<button class="btn" data-tu="stop" data-tip="Stop waiting for this answer. Nothing more is spent on it, and your message comes back to the box.">Stop</button>':'<button class="btn primary" data-tu="send" data-tip="Send it to the tutor.">Send</button>'}</div><p class="tu-vmsg" id="tuVMsg" role="status">${tvMsgHTML()}</p>`; T.refill=null;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
@@ -13299,6 +13344,275 @@ function tuErrActs(m){ if(!m.kind) return ''; const i=st.tu.msgs.indexOf(m), b=[
   if(['credit','perm','rate'].includes(m.kind)) b.push('<a class="btn" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" data-tip="Your Claude account: credit, limits and keys.">platform.claude.com</a>');
   if(m.kind==='long') b.push('<button class="btn" data-tu="clear" data-tip="Start a new conversation. The tutor forgets this one.">New conversation</button>');
   return b.length?`<div class="tu-acts">${b.join('')}</div>`:''; }
+/* src/js/tutor/voice.js */
+// ---- talking to the tutor (voice)
+// Evan, 2026-12-18: talk to the tutor through a USB microphone and hear it answer, with as little delay as possible. A USB
+// microphone needs no cable: the browser lists it as an input like any other, picked in Settings › Tutor › Voice.
+// Speech to text: the browser's SpeechRecognition (Chrome, Edge), fed the picked microphone's track (start(track)), words shown
+// live in the box as you talk; on this computer when Chrome has its language model (processLocally), else Chrome's online
+// service. It ends when you pause (saved.tuVEnd s with no new words), or when you let go of the held button. The text waits in
+// the box unless "Send when I stop talking" is on. Text to speech: speechSynthesis, sentence by sentence while the reply streams
+// in (tuPost's stream), only the reply's opening answer (and its Offer as a question), never lists, shapes, links or staffs.
+// Nothing is spoken while fretmap plays, playing stops the speech, and the microphone is off while it speaks (no echo); the
+// mic button or Stop interrupts it. Each spoken turn's timings show under the box and go to the developer log (kind 'voice').
+// Names tv*, state TV, settings saved.tuMic {id,label}, tuVLocal ('auto'|'local'|'cloud'), tuVEnd, tuVSend, tuSpeak, tuVoice,
+// tuVRate, tuVAgain, tuVModel.
+const TV={on:false,rec:null,stream:null,track:null,an:null,src:null,base:'',heard:'',last:0,t0:0,how:'',err:'',errAct:'',msg:'',errCode:'',
+  q:[],speaking:false,feed:null,timer:0,wt:0,closeT:0,test:false,testText:'',vt:null,lastVt:null,turn:null,noTrack:false,noPh:false,local:'',devErr:''};
+const TV_MIC=ICO('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>');
+const tvSR=()=>window.SpeechRecognition||window.webkitSpeechRecognition||null;
+const tvSynth=()=>window.speechSynthesis||null;
+const tvLang=()=>(navigator.language||'en-US');
+const tvEndMs=()=>Math.round((saved.tuVEnd||0.8)*1000);
+const tvPlaying=()=>!!(st.playing||st.gp&&st.gp.playing);
+const tvMode=()=>['local','cloud'].includes(saved.tuVLocal)?saved.tuVLocal:'auto';
+
+// the voice microphone, kept open a minute after use so the next press starts at once
+async function tvOpen(){
+  clearTimeout(TV.closeT);
+  if(TV.stream&&TV.track&&TV.track.readyState==='live') return TV.stream;
+  const want=saved.tuMic||{}; let id=want.id;
+  if(want.label){ await lsDevices(); const D=LS.devs||[], d=D.find(d=>d.deviceId===want.id)||D.find(d=>d.label===want.label); if(d) id=d.deviceId; }
+  const cons=x=>({audio:{...(x?{deviceId:{exact:x}}:{}),channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  let s; TV.devErr='';
+  try{ s=await navigator.mediaDevices.getUserMedia(cons(id)); }
+  catch(e){ if(!id||e.name==='NotAllowedError'||e.name==='SecurityError') throw e; s=await navigator.mediaDevices.getUserMedia(cons(null)); TV.devErr=`${want.label||'The microphone you picked'} wasn’t found, so the default microphone is used.`; }
+  TV.stream=s; TV.track=s.getAudioTracks()[0]||null;
+  lsDevices().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); // the names show once the browser allows the microphone
+  try{ ensureAC(); const src=ac.createMediaStreamSource(s), an=ac.createAnalyser(); an.fftSize=1024; src.connect(an); TV.src=src; TV.an=an; }catch(e){ TV.an=null; TV.src=null; }
+  return s;
+}
+function tvClose(){ clearTimeout(TV.closeT); try{ if(TV.src) TV.src.disconnect(); }catch(e){} if(TV.stream) TV.stream.getTracks().forEach(t=>t.stop()); TV.stream=TV.track=TV.an=TV.src=null; }
+function tvCloseSoon(){ clearTimeout(TV.closeT); TV.closeT=setTimeout(()=>{ if(!TV.on) tvClose(); },saved.tuVAgain&&saved.tuSpeak?180000:60000); }
+function tvLevel(){ const an=TV.an; if(!an||!an.getFloatTimeDomainData) return 0; const b=new Float32Array(an.fftSize); an.getFloatTimeDomainData(b);
+  let p=0; for(let i=0;i<b.length;i++) p=Math.max(p,Math.abs(b[i])); return p>0?Math.max(0,Math.min(1,(20*Math.log10(p)+54)/54)):0; } // −54..0 dB as 0..1, as Settings' meters
+
+// is Chrome's own speech model on this computer? ('available', 'downloadable', 'downloading', 'unavailable', or '' if it can't say)
+async function tvLocalState(){ const R=tvSR(); if(!R||typeof R.available!=='function') return TV.local='';
+  try{ TV.local=String(await R.available({langs:[tvLang()],processLocally:true})); }catch(e){ TV.local=''; } return TV.local; }
+async function tvInstall(){ const R=tvSR(); if(!R||typeof R.install!=='function') return;
+  TV.local='downloading'; tvShow(); let ok=false; try{ ok=await R.install({langs:[tvLang()],processLocally:true}); }catch(e){}
+  await tvLocalState(); if(!ok&&TV.local!=='available') TV.err='Chrome couldn’t download its speech model just now. Try again later; meanwhile the online service is used.'; tvShow(); }
+
+// words to listen out for: the songs, the open file, the song's chords as you'd say them, and guitar words
+const TV_WORDS=['CAGED','pentatonic','Mixolydian','Dorian','Phrygian','Lydian','Aeolian','Locrian','arpeggio','hammer-on','pull-off','palm mute','barre chord','power chord','triad','capo','DADGAD','drop D','strum pattern','boom-chuck','bpm','fretmap'];
+function tvWords(){ const w=new Set(TV_WORDS);
+  try{ for(const s of Object.values(LOG.skills||{})) if(s&&s.kind==='song'&&!s.gone){ if(s.name) w.add(s.name); if(s.artist) w.add(s.artist); } }catch(e){}
+  try{ const g=st.gp; if(g&&g.song){ if(g.song.title) w.add(g.song.title); if(g.song.artist) w.add(g.song.artist); } }catch(e){}
+  try{ for(const x of tuSongGrips()) if(x.c&&x.c.name) w.add(tvSpoken(x.c.name)); }catch(e){}
+  return [...w].filter(Boolean).slice(0,120); }
+function tvRec(){
+  const R=tvSR(), r=new R(); r.lang=tvLang(); r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
+  const m=tvMode(); if('processLocally' in r) r.processLocally=m==='local'||m==='auto'&&TV.local==='available';
+  if(!TV.noPh&&'phrases' in r&&typeof window.SpeechRecognitionPhrase==='function'){ try{ r.phrases=tvWords().map(x=>new window.SpeechRecognitionPhrase(x,5)); }catch(e){} }
+  return r; }
+
+// listen: how = 'click' (ends when you pause, or on a second click), 'hold' (ends when you let go), 'again' (after a spoken reply), 'test'
+async function tvListen(how){
+  if(TV.on) return; const R=tvSR();
+  if(!R){ tvFail('none'); return; }
+  tvHush(); // anything being said stops: you're talking now
+  Object.assign(TV,{on:true,how,test:how==='test',heard:'',last:0,t0:performance.now(),err:'',errAct:'',msg:'',errCode:'',testText:''});
+  const inp=document.getElementById('tuIn'); TV.base=TV.test?'':(inp&&inp.value.trim()?inp.value.replace(/\s+$/,'')+' ':'');
+  tvShow();
+  if(tvMode()==='auto'&&!TV.local) await tvLocalState();
+  try{ await tvOpen(); }catch(e){ TV.on=false; tvFail(e.name==='NotAllowedError'||e.name==='SecurityError'?'not-allowed':e.name==='NotFoundError'||e.name==='OverconstrainedError'?'audio-capture':'mic',e.message); return; }
+  if(!TV.on) return; // stopped while the microphone opened
+  tvStart();
+}
+function tvStart(){
+  const r=TV.rec=tvRec(); TV.withTrack=false; TV.errCode='';
+  r.onresult=e=>{ if(r!==TV.rec) return; let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; TV.heard=s.replace(/\s+/g,' ').trim(); TV.last=performance.now(); tvPut(); };
+  r.onerror=e=>{ if(r===TV.rec) TV.errCode=e.error||'other'; };
+  r.onend=()=>{ if(r!==TV.rec) return; TV.rec=null; tvEnded(); };
+  try{ if(TV.track&&!TV.noTrack){ r.start(TV.track); TV.withTrack=true; } else r.start(); }
+  catch(e){ if(TV.withTrack||!TV.noTrack){ try{ TV.noTrack=true; TV.withTrack=false; r.start(); }catch(e2){ TV.rec=null; TV.on=false; tvFail('start',e2.message); return; } } else { TV.rec=null; TV.on=false; tvFail('start',e.message); return; } }
+  clearInterval(TV.timer); TV.timer=setInterval(tvTick,60);
+}
+function tvEnded(){ // the recognizer stopped by itself: an error to retry without phrases or the track, or Chrome ended it
+  if(!TV.on) return; const c=TV.errCode;
+  if(c==='phrases-not-supported'&&!TV.noPh){ TV.noPh=true; tvStart(); return; }
+  if(TV.withTrack&&(c==='audio-capture'||c==='not-allowed'&&TV.track)&&!TV.noTrack){ TV.noTrack=true; tvStart(); return; } // this browser can't listen to a picked track: the default microphone
+  if(tvMode()==='auto'&&c==='service-not-allowed'&&TV.local==='available'){ TV.local='unavailable'; tvStart(); return; }
+  tvStop('ended');
+}
+function tvTick(){
+  const lv=tvLevel(); document.querySelectorAll('.tu-mic.on,#tvLv').forEach(el=>el.style.setProperty('--lv',lv.toFixed(3)));
+  if(!TV.on) return; const t=performance.now();
+  if(tvDown&&t-tvDown>350&&!TV.test) TV.how='hold'; // still held down: push to talk, ended by letting go
+  if(TV.heard&&TV.how!=='hold'&&!tvDown&&t-TV.last>=tvEndMs()) tvStop('pause');
+  else if(!TV.heard&&t-TV.t0>(TV.how==='again'?8000:12000)) tvStop('silence');
+}
+// the words so far go into the box, after what was there already
+function tvPut(){ if(TV.test){ TV.testText=TV.heard; const h=document.getElementById('tvHeard'); if(h) h.textContent=TV.heard?`Heard: ${TV.heard}`:'Listening… say something'; return; }
+  const inp=document.getElementById('tuIn'); if(inp){ inp.value=TV.base+TV.heard; inp.scrollTop=inp.scrollHeight; } tvShow(); }
+function tvStop(why){
+  if(!TV.on) return; TV.on=false; TV.endAt=performance.now(); clearInterval(TV.timer);
+  const r=TV.rec; TV.rec=null; if(r){ try{ r.abort(); }catch(e){} }
+  tvCloseSoon();
+  const text=TV.heard, c=TV.errCode;
+  if(TV.test){ TV.testText=text; if(!text&&c&&c!=='aborted'&&c!=='no-speech') tvFail(c); tvShow(); return; }
+  if(!text){ if(why==='cancel'||c==='aborted'){ tvShow(); return; }
+    if(c&&c!=='no-speech') tvFail(c); else if(TV.how!=='again') tvFail('no-speech'); else tvShow(); return; }
+  tvPut();
+  if(saved.tuVSend||TV.how==='again') tvSendNow();
+  else { const inp=document.getElementById('tuIn'); if(inp){ st.tu.typing=true; inp.focus(); } tvShow(); }
+}
+function tvSendNow(){
+  const inp=document.getElementById('tuIn'); if(!inp||st.tu.busy){ tvShow(); return; }
+  const v=inp.value; if(!v.trim()) return; inp.value='';
+  TV.turn={heard:TV.last,end:TV.endAt}; st.tu.typing=true; tuSend(v);
+}
+const TV_ERR={
+  none:['This browser can’t turn speech into text. Chrome and Edge can.',''],
+  'not-allowed':['The microphone is blocked for this page. Click the icon at the left of the address bar, set Microphone to Allow, then press the microphone again.',''],
+  'audio-capture':['No microphone was found. Plug it in, then pick it in Settings › Tutor › Voice.','set'],
+  mic:['The microphone wouldn’t open. Check it’s plugged in and not in use by another app, then try again.','set'],
+  'no-speech':['Didn’t hear anything. Check the microphone in Settings › Tutor › Voice: Test shows its level.','set'],
+  network:['Chrome couldn’t reach its online speech service. Check the internet, or set Recognition to “On this computer” in Settings › Tutor › Voice.','set'],
+  'service-not-allowed':['Chrome won’t run speech recognition here. Settings › Tutor › Voice: Recognition says whether its model is on this computer.','set'],
+  'language-not-supported':['Chrome can’t recognize this language here. Try Recognition set to Chrome’s online service.','set'],
+  start:['Speech recognition wouldn’t start. Try again in a moment.',''],
+};
+function tvFail(code,detail){ const e=TV_ERR[code]||[`Speech recognition stopped (${code}).`,''];
+  TV.err=e[0]; TV.errAct=e[1]; TV.errCode=code; tuLog({kind:'voice',error:code,...(detail?{detail:String(detail).slice(0,200)}:{})}); tvShow(); }
+
+// ---- speaking
+function tvVoices(){ const S=tvSynth(); let v=[]; try{ v=S?S.getVoices()||[]:[]; }catch(e){} return v; }
+function tvVoice(){ const vs=tvVoices(), en=v=>/^en/i.test(v.lang||'');
+  return vs.find(v=>v.voiceURI===saved.tuVoice)||vs.find(v=>v.localService&&en(v)&&v.default)||vs.find(v=>v.localService&&en(v))||vs.find(en)||vs[0]||null; }
+// how a line is said: chord symbols and degrees as words (E/G♯ "E over G sharp", Am7 "A minor 7", ♭3 "flat 3"), no markdown
+const TV_SUF=[['maj','major '],['min','minor '],['dim','diminished '],['aug','augmented '],['sus','sus '],['add','add '],['M','major '],['m','minor '],['°','diminished '],['ø','half-diminished '],['+','augmented ']];
+function tvAcc(a){ return a==='#'||a==='♯'?' sharp':a==='b'||a==='♭'?' flat':''; }
+function tvChord(root,acc,suf,bass,bacc){
+  let s=suf||'', out=root+tvAcc(acc)+' ';
+  while(s){ const k=TV_SUF.find(([x])=>s.startsWith(x)); if(k){ out+=k[1]; s=s.slice(k[0].length); continue; }
+    const m=/^([#♯b♭]?)(\d+)/.exec(s); if(m){ out+=(m[1]?tvAcc(m[1]).trim()+' ':'')+m[2]+' '; s=s.slice(m[0].length); continue; }
+    const p=/^[(),/]/.exec(s); if(p){ s=s.slice(1); continue; } out+=s; break; }
+  if(bass) out+='over '+bass+tvAcc(bacc);
+  return out.replace(/\s+/g,' ').trim(); }
+function tvSpoken(t){
+  let s=String(t||'').replace(/\*\*|__|`/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[→⟶]/g,' to ').replace(/↔/g,' and ').replace(/(\d)\s*[–—]\s*(\d)/g,'$1 to $2').replace(/\s*[–—]\s*/g,', ');
+  s=s.replace(/(^|[^\w#♯♭])([A-G])([#♯b♭]?)((?:maj|min|dim|aug|sus|add|M|m|°|ø|\+|[#♯b♭]?\d{1,2}|\((?:[#♯b♭]?\d{1,2},?)+\))*)(?:\/([A-G])([#♯b♭]?))?(?![\w#♯♭'’])/g,
+    (all,pre,root,acc,suf,bass,bacc)=>(!acc&&!suf&&!bass)?all:pre+tvChord(root,acc,suf,bass,bacc));
+  s=s.replace(/(^|[^\w])([#♯b♭])(\d{1,2})\b/g,(a,p,x,n)=>p+tvAcc(x).trim()+' '+n).replace(/♯/g,' sharp').replace(/♭/g,' flat');
+  return s.replace(/\s+/g,' ').trim(); }
+function tvSay(text){ const S=tvSynth(), say=tvSpoken(text); if(!S||!say) return;
+  const u=new window.SpeechSynthesisUtterance(say), v=tvVoice(); if(v){ u.voice=v; u.lang=v.lang; } u.rate=saved.tuVRate||1.1;
+  u.onstart=()=>{ if(TV.vt&&!TV.vt.audio){ TV.vt.audio=performance.now(); tvShow(); } TV.speaking=true; tvShow(); };
+  u.onend=u.onerror=()=>{ TV.q=TV.q.filter(x=>x!==u); if(!TV.q.length){ TV.speaking=false; clearInterval(TV.wt); tvShow(); tvSpoke(); } };
+  TV.q.push(u); TV.speaking=true; S.speak(u);
+  clearInterval(TV.wt); TV.wt=setInterval(()=>{ if(tvPlaying()) tvHush(); },250); } // fretmap started playing: the music wins
+function tvHush(){ const S=tvSynth(), had=TV.q.length; TV.q=[]; TV.speaking=false; clearInterval(TV.wt); if(TV.feed) TV.feed.off=true; if(S&&had) try{ S.cancel(); }catch(e){} if(had) tvShow(); }
+function tvSpoke(){ // the queue ran out: listen again if asked, once the reply is done and nothing plays
+  if(!saved.tuVAgain||!saved.tuSpeak||!TV.again||st.tu.busy||TV.on||tvPlaying()||(st.tu.msgs[st.tu.msgs.length-1]||{}).who!=='ai') return; TV.again=false; setTimeout(()=>{ if(!TV.on&&!st.tu.busy&&!TV.q.length) tvListen('again'); },250); }
+// a reply streaming in: speak its opening answer sentence by sentence, as each one ends
+const TV_STOP=/\n[ \t]*\n|\n[ \t]*(?:[-*•]|\d+[.)])\s|\n[ \t]*(?:shape|view|staff|note|choice|offer|remembered)\s*:|^[ \t]*(?:shape|view|staff|note|choice|offer)\s*:/i;
+function tvFeedText(d){ const f=TV.feed; if(!f||f.off) return; if(TV.vt&&!TV.vt.first) TV.vt.first=performance.now(); f.buf+=d; tvFeedRun(f,false); }
+function tvFeedCall(){ const f=TV.feed; if(!f||f.off) return; tvFeedRun(f,true); f.all+=f.buf+'\n\n'; f.buf=''; f.done=0; f.lead=false; } // a call's text is over; the next call (after a lookup) starts its own
+function tvFeedRun(f,end){
+  const b=f.buf, m=TV_STOP.exec(b), lead=m?b.slice(0,m.index):b; if(m) f.lead=true;
+  let s=lead.slice(f.done);
+  for(;;){ const k=/[.!?]["”’)]*\s|\n/.exec(s); if(!k) break; const piece=s.slice(0,k.index+k[0].length); f.done+=piece.length; s=s.slice(piece.length); if(piece.trim()) tvSay(piece.trim()); }
+  if((end||f.lead)&&s.trim()){ f.done+=s.length; tvSay(s.trim()); }
+  if(end){ const o=/^[ \t]*offer\s*:\s*(.+)$/im.exec(b); if(o&&!f.offer){ f.offer=true; tvSay(`Want me to set up ${o[1].replace(/[.?!]\s*$/,'')}?`); } }
+}
+// tuSend's hooks: before the first call, and once the message is answered
+function tvBegin(){ const T=st.tu, v=TV.turn; TV.turn=null; TV.again=!!v;
+  TV.vt={...(v||{}),sent:performance.now(),voice:!!v}; T.vModel=v&&TU_MODELS.some(m=>m[0]===saved.tuVModel)?saved.tuVModel:'';
+  const say=saved.tuSpeak&&tvSynth()&&!tvPlaying(); if(say) tvHush();
+  TV.feed=say?{buf:'',all:'',done:0,lead:false,off:false,offer:false}:null; }
+function tvDone(){ const T=st.tu, f=TV.feed, vt=TV.vt; T.vModel='';
+  if(f&&!f.off) tvFeedCall();
+  if(vt){ TV.lastVt=vt; const r=x=>x?Math.round(x):undefined;
+    if(vt.voice||f) tuLog({kind:'voice',spoken:!!f,model:tuModel(),...(vt.voice?{endpoint:r(vt.end-vt.heard),send:r(vt.sent-vt.end)}:{}),firstWords:vt.first?r(vt.first-vt.sent):null}); }
+  TV.feed=null; tvShow();
+  if(!TV.q.length) tvSpoke(); }
+// tuPost streams only while something listens: this is what tuCall passes
+const tvStreamTo=()=>TV.feed&&!TV.feed.off?tvFeedText:null;
+
+// ---- what shows
+function tvTimes(v){ if(!v||!v.sent) return ''; const s=x=>`${(x/1000).toFixed(1)} s`, p=[];
+  if(v.voice&&v.end) p.push(`pause heard ${s(v.end-v.heard)}`);
+  if(v.first) p.push(`Claude’s first words ${s(v.first-v.sent)}`);
+  if(v.audio&&v.first) p.push(`speaking ${s(v.audio-v.first)} later`);
+  const t0=v.voice&&v.heard?v.heard:v.sent, t1=v.audio||v.first; if(t1&&p.length>1) p.push(`${s(t1-t0)} in all`);
+  return p.join(' · '); }
+function tvMicHTML(){ const can=!!tvSR();
+  return `<button class="icon tu-mic${TV.on&&!TV.test?' on':''}" data-tv="mic" aria-pressed="${TV.on&&!TV.test}" aria-label="${TV.on?'Stop listening':'Talk'}"${can?'':' disabled'} data-tip="${can?(TV.on?'Listening: stops when you pause. Click to stop now.':'Click and talk: your words go into the box and it stops when you pause. Or hold it while you talk and let go to stop.'):'This browser can’t turn speech into text. Chrome and Edge can.'}">${TV_MIC}</button>`; }
+function tvMsgHTML(){
+  if(TV.err) return `<span class="tu-err">${esc(TV.err)}</span>${TV.errAct==='set'?' <button class="btn sm" data-tu="set">Settings › Tutor</button>':''} <button class="icon sm" data-tv="errx" aria-label="Dismiss">✕</button>`;
+  if(TV.on&&!TV.test) return `<span class="tv-live">● Listening${TV.how==='hold'?' while you hold':''}${TV.devErr?` · ${esc(TV.devErr)}`:''}</span>`;
+  if(TV.speaking) return `<span>Speaking…</span> <button class="btn sm" data-tv="hush" data-tip="Stop speaking. The microphone button does too.">■ Stop</button>`;
+  const v=TV.vt&&st.tu.busy?TV.vt:TV.lastVt; return v?`<span class="hint">${esc(tvTimes(v))}</span>`:''; }
+function tvShow(){
+  const b=document.querySelector('#tutor .tu-mic'); if(b) b.outerHTML=tvMicHTML();
+  const m=document.getElementById('tuVMsg'); if(m) m.innerHTML=tvMsgHTML();
+  const k=document.querySelector('#tutor [data-tv=spk]'); if(k) k.outerHTML=tvSpkHTML();
+  const t=document.getElementById('tvTest'); if(t) t.innerHTML=tvTestHTML();
+}
+const tvSpkHTML=()=>`<button class="icon sm" data-tv="spk" aria-pressed="${!!saved.tuSpeak}" aria-label="${saved.tuSpeak?'Spoken replies on':'Spoken replies off'}" data-tip="${saved.tuSpeak?'The tutor says its answers out loud. Click to stop that.':'Click to hear the tutor’s answers out loud.'}">${saved.tuSpeak?ICONS.sound:ICONS.mute}</button>`;
+
+// Settings › Tutor › Voice
+function tvTestHTML(){ return TV.on&&TV.test?`<button class="btn sm" data-tv="test">Stop</button> <span class="tv-meter"><i id="tvLv"></i></span> <span id="tvHeard">${TV.testText?`Heard: ${esc(TV.testText)}`:'Listening… say something'}</span>`
+  :`<button class="btn sm" data-tv="test" data-tip="Listen through this microphone: a level meter and the words it hears.">Test</button>${TV.testText?` <span id="tvHeard">Heard: ${esc(TV.testText)}</span>`:''}`; }
+function tvSetHTML(){
+  const devs=LS.devs||[], pick=saved.tuMic||{}, R=tvSR(), sw=(k,lab,tip)=>`<button class="sw" data-tv="sw" data-v="${k}" aria-pressed="${!!saved[k]}" aria-label="${lab}" data-tip="${tip}"></button>`;
+  if(!LS.devs&&navigator.mediaDevices) lsDevices().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); });
+  if(R&&TV.local===''&&!TV.asked){ TV.asked=true; tvLocalState().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); }
+  const opts=`<option value="">Default (the computer’s)</option>`+devs.map((d,i)=>`<option value="${esc(d.deviceId)}"${d.deviceId===pick.id||!devs.some(x=>x.deviceId===pick.id)&&d.label&&d.label===pick.label?' selected':''}>${esc(d.label||`Input ${i+1}`)}</option>`).join('');
+  const loc=TV.local==='available'?'on this computer':TV.local==='downloadable'?'not downloaded':TV.local==='downloading'?'downloading…':TV.local==='unavailable'?'not offered':'';
+  const vs=tvVoices(), cv=tvVoice(), vlist=[...vs.filter(v=>v.localService),...vs.filter(v=>!v.localService)];
+  const body=!R?'<p class="hint">This browser can’t turn speech into text. Chrome and Edge can.</p>':`
+    ${setRow('Microphone',`<select id="tvMic" data-tip="The microphone you talk into. Pick your voice microphone, not the guitar input.">${opts}</select><button class="icon sm" data-tv="devs" aria-label="Look for inputs again" data-tip="Read the list of inputs again.">↻</button>`)}
+    ${setRow('Test',`<span id="tvTest">${tvTestHTML()}</span>`)}
+    ${setRow('Recognition',`<select id="tvLocal" data-tip="Where speech is turned into text. On this computer keeps your voice here and is usually quickest; Chrome’s online service sends it to Google.">${[['auto','Quickest available'],['local','On this computer'],['cloud','Chrome’s online service']].map(([v,l])=>`<option value="${v}"${tvMode()===v?' selected':''}>${l}</option>`).join('')}</select>${loc?` <span class="hint">Model: ${loc}</span>`:''}${TV.local==='downloadable'?' <button class="btn sm" data-tv="install" data-tip="Download Chrome’s speech model for this language once, so speech is recognized on this computer.">Download</button>':''}`)}
+    ${setRow('Ends after a pause of',`<input id="tvEnd" type="range" min="0.4" max="2.5" step="0.1" value="${saved.tuVEnd||0.8}" data-tip="How long a pause ends what you’re saying. Shorter answers sooner; longer lets you think mid-sentence."> <span class="sval" id="tvEndV">${(saved.tuVEnd||0.8).toFixed(1)} s</span>`)}
+    ${setRow('Send when I stop talking',sw('tuVSend','Send when I stop talking','Off: your words wait in the box for you to check and send. On: they’re sent as soon as you pause.'))}
+    ${setRow('Speak replies',sw('tuSpeak','Speak replies','The tutor says the opening of each answer out loud, as it arrives. Lists, shapes and links stay on screen. Also the speaker button in the tutor.'),setTag('Also in the tutor'))}
+    ${setRow('Voice',`<select id="tvVoice" data-tip="Voices marked online are spoken by a web service and start a little later.">${vlist.map(v=>`<option value="${esc(v.voiceURI)}"${cv&&v.voiceURI===cv.voiceURI?' selected':''}>${esc(v.name)}${v.localService?'':' (online)'}</option>`).join('')||'<option>None found</option>'}</select><button class="btn sm" data-tv="hear" data-tip="Hear this voice.">Hear it</button>`)}
+    ${setRow('Speed',`<input id="tvRate" type="range" min="0.8" max="2" step="0.05" value="${saved.tuVRate||1.1}" data-tip="How fast the tutor talks."> <span class="sval" id="tvRateV">${(saved.tuVRate||1.1).toFixed(2)}×</span>`)}
+    ${setRow('Listen again after a spoken reply',sw('tuVAgain','Listen again after a spoken reply','After the tutor answers what you said out loud, the microphone opens again so you can just keep talking: what you say then is sent when you pause. It closes after 8 s of quiet.'))}
+    ${setRow('Model when talking',`<select id="tvModel" data-tip="A faster model answers sooner. Switching model starts its own cache, so the first message after a switch costs more.">${[['','Same as typing'],...TU_MODELS.map(([v,n])=>[v,n])].map(([v,n])=>`<option value="${v}"${(saved.tuVModel||'')===v?' selected':''}>${esc(n)}</option>`).join('')}</select>`)}
+    ${TV.lastVt?`<p class="hint">Last reply: ${esc(tvTimes(TV.lastVt))}</p>`:''}`;
+  return fold('tuvoice',`Voice <span class="hint">· ${saved.tuSpeak?'talking and spoken replies':'talking'}</span>`,body);
+}
+
+// ---- events
+let tvDown=0;
+function tvPress(e){ const b=e.target.closest('[data-tv=mic]'); if(!b||b.disabled) return; e.preventDefault();
+  if(TV.on&&!TV.test){ tvStop('click'); return; } tvDown=performance.now(); tvListen('click'); }
+function tvRelease(e){ if(!tvDown) return; const held=performance.now()-tvDown; tvDown=0; if((held>350||TV.how==='hold')&&TV.on&&!TV.test){ TV.how='hold'; tvStop('release'); } }
+function tvClick(e){
+  const b=e.target.closest('[data-tv]'); if(!b) return; const a=b.dataset.tv;
+  switch(a){
+    case 'mic': return; // pointer events do it (a click from the keyboard comes with no pointerdown)
+    case 'spk': saved.tuSpeak=!saved.tuSpeak; save(); if(!saved.tuSpeak) tvHush(); break;
+    case 'hush': tvHush(); break;
+    case 'errx': TV.err=''; TV.errAct=''; break;
+    case 'say':{ const m=st.tu.msgs[+b.dataset.i]; if(!m) return; tvHush(); const f={buf:String(m.t)+'\n',all:'',done:0,lead:false,off:false,offer:false}; TV.feed=f; tvFeedRun(f,true); TV.feed=null; return; }
+    case 'test': if(TV.on&&TV.test) tvStop('test'); else { if(TV.on) tvStop('cancel'); tvListen('test'); } break;
+    case 'devs': lsDevices().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); return;
+    case 'install': tvInstall().then(()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); return;
+    case 'hear': tvHush(); tvSay('Here’s how I sound. Try the E over G sharp to A add 9 change at 60 B P M.'); return;
+    case 'sw':{ const k=b.dataset.v; saved[k]=!saved[k]; save(); if(k==='tuSpeak'&&!saved[k]) tvHush(); if(st.setOn&&setSec()==='tutor') setRender(); tvShow(); return; }
+    default: return;
+  }
+  tvShow(); if(st.setOn&&setSec()==='tutor'&&a!=='test') setRender();
+}
+function tvKey(e){ if(e.key===' '||e.key==='Enter'){ const b=e.target.closest&&e.target.closest('[data-tv=mic]'); if(!b||b.disabled) return; e.preventDefault(); if(TV.on&&!TV.test) tvStop('click'); else tvListen('click'); } }
+function tvChange(e){ const t=e.target, id=t.id;
+  if(id==='tvMic'){ const d=(LS.devs||[]).find(d=>d.deviceId===t.value); saved.tuMic=t.value?{id:t.value,label:d?d.label:''}:{}; save(); const was=TV.on&&TV.test; if(TV.on) tvStop('cancel'); tvClose(); TV.noTrack=false; if(was) tvListen('test'); }
+  else if(id==='tvLocal'){ saved.tuVLocal=t.value; save(); }
+  else if(id==='tvEnd'){ saved.tuVEnd=+t.value; const v=document.getElementById('tvEndV'); if(v) v.textContent=`${(+t.value).toFixed(1)} s`; if(e.type==='input') return; save(); return; }
+  else if(id==='tvRate'){ saved.tuVRate=+t.value; const v=document.getElementById('tvRateV'); if(v) v.textContent=`${(+t.value).toFixed(2)}×`; if(e.type==='input') return; save(); return; }
+  else if(id==='tvVoice'){ saved.tuVoice=t.value; save(); }
+  else if(id==='tvModel'){ if(t.value) saved.tuVModel=t.value; else delete saved.tuVModel; save(); }
+  else return;
+  if(e.type==='change'&&st.setOn&&setSec()==='tutor') setRender(); }
+[tuEl,document.getElementById('setpage')].forEach(el=>{ el.addEventListener('click',tvClick); el.addEventListener('pointerdown',tvPress); el.addEventListener('keydown',tvKey); el.addEventListener('change',tvChange); el.addEventListener('input',tvChange); });
+document.addEventListener('pointerup',tvRelease); document.addEventListener('pointercancel',tvRelease);
+if(tvSynth()) try{ tvSynth().addEventListener('voiceschanged',()=>{ if(st.setOn&&setSec()==='tutor') setRender(); }); }catch(e){}
 /* src/js/practice/song-loop.js */
 // ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean stretch ----------
 function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.base:null;}
@@ -13803,7 +14117,7 @@ if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElem
 if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElementById('exstrip'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-current']});
 pfApply();
 /* src/js/boot.js */
-window.__fretDebug={tuBarChordList,tuPowerName,cbChordIn,tuChordPlan,tuGripOf,tuSongGrips,tuGripsHTML,gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,showTip,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={TV,tvSpoken,tvListen,tvStop,tvHush,tvTimes,tvSetHTML,tuBarChordList,tuPowerName,cbChordIn,tuChordPlan,tuGripOf,tuSongGrips,tuGripsHTML,gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,showTip,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
