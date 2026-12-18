@@ -141,15 +141,49 @@ async function stoDump(secrets){ // → the file's parts (Uint8Arrays)
     for(const k of keys){ const v=await stoTx(db,s,'readonly',o=>o.get(k)); if(v===undefined) continue; bins.push(await stoPack(v)); recs.push({db,s,k:JSON.stringify(k)}); } }
   return stoParts({format:STO_BACKUP,at:Date.now(),ls,recs},bins);
 }
-async function stoRestore(buf){ // replaces what this address keeps (and the folder's copy) with the file's; the key and token stay unless the file has them
-  const {head,bins}=stoRead(buf); if(head.format!==STO_BACKUP) throw new Error('not a fretmap backup');
+// What a backup holds, by store, in words (Restore's progress and summary)
+const STO_WHAT={'fretmap-gp/files':'Guitar Pro files','fretmap-takes/meta':'takes','fretmap-takes/audio':'takes’ audio','fretmap-tutor-notes/n':'study notes',
+  'fretmap-tutor-pdfs/p':'books','fretmap-tutor-vec/v':'the tutor’s search index'};
+const stoMB=x=>x>=1048576?`${(x/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(x/1024))} KB`;
+const stoBlobBuf=b=>b.arrayBuffer?b.arrayBuffer():new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsArrayBuffer(b); });
+async function stoBytes(src,a,b){ // bytes a..b of a backup: a File/Blob is read a piece at a time, so a big file never sits in memory whole
+  return new Uint8Array(typeof Blob!=='undefined'&&src instanceof Blob?await stoBlobBuf(src.slice(a,b)):src.slice(a,b)); }
+async function stoBackupHead(src){ // → {head, n, size}: checks the whole file is there before anything is replaced
+  const size=src.size!==undefined?src.size:src.byteLength, pre=await stoBytes(src,0,8);
+  if(pre.length<8||pre[0]!==70||pre[1]!==77||pre[2]!==82||pre[3]!==49) throw new Error('this isn’t a fretmap backup file');
+  const n=new DataView(pre.buffer,pre.byteOffset,8).getUint32(4); if(8+n>size) throw new Error(`the file is cut short (${stoMB(size)})`);
+  let head; try{ head=JSON.parse(new TextDecoder().decode(await stoBytes(src,8,8+n))); }catch(e){ throw new Error('the file’s list of contents is damaged'); }
+  if(head.format!==STO_BACKUP) throw new Error('this isn’t a fretmap backup file');
+  const lens=head.b||[], recs=head.recs||[]; if(lens.length!==recs.length||!head.ls) throw new Error('the file’s list of contents is damaged');
+  const end=lens.reduce((a,x)=>a+x,8+n); if(end>size) throw new Error(`the file is cut short: ${stoMB(size)} of ${stoMB(end)}`);
+  return {head,n,size};
+}
+function stoCounts(head){ // what the file holds: {settings, key, token, 'Guitar Pro files':n, takes:n, …}
+  const c={settings:Object.keys(head.ls).length,key:'fret-claude-key' in head.ls,token:'fret-gist-token' in head.ls};
+  (head.recs||[]).forEach(r=>{ const w=STO_WHAT[r.db+'/'+r.s]; if(w) c[w]=(c[w]||0)+1; }); return c;
+}
+async function stoRestore(src,prog){ // replaces what this address keeps (and the folder's copy) with the file's; the key and token stay unless the file has them
+  // src: the backup File (or an ArrayBuffer). prog({what,i,n,done,size}) is told as each record goes in (and reaches the folder).
+  prog=prog||(()=>{});
+  const {head,n,size}=await stoBackupHead(src); // nothing is touched until the file checks out
+  if(sto.on){ await stoIdle(); sto.err=''; }
+  try{ return await stoRestoreAll(src,head,n,size,prog); }catch(e){ e.partway=true; throw e; } // from here on, a failure leaves a part restored
+}
+async function stoRestoreAll(src,head,n,size,prog){
   const gone=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(stoKey(k)&&!STO_SECRET.includes(k)&&!(k in head.ls)) gone.push(k); }
   gone.forEach(k=>localStorage.removeItem(k)); for(const [k,v] of Object.entries(head.ls)) localStorage.setItem(k,v);
+  prog({what:'settings',i:0,n:head.recs.length,done:8+n,size});
   for(const [db,stores] of Object.entries(STO_DBS)) for(const s of Object.keys(stores)) await stoTx(db,s,'readwrite',o=>{ o.clear(); });
-  for(let i=0;i<head.recs.length;i++){ const r=head.recs[i]; if(!STO_DBS[r.db]||!STO_DBS[r.db][r.s]) continue;
-    const v=stoUnpack(bins[i]).v; await stoTx(r.db,r.s,'readwrite',o=>{ o.put(v); }); }
+  let o=8+n;
+  for(let i=0;i<head.recs.length;i++){ const r=head.recs[i], len=head.b[i], what=STO_WHAT[r.db+'/'+r.s]||'other';
+    prog({what,i,n:head.recs.length,done:o,size});
+    if(STO_DBS[r.db]&&STO_DBS[r.db][r.s]){ const part=await stoBytes(src,o,o+len), v=stoUnpack(part.buffer).v;
+      await stoTx(r.db,r.s,'readwrite',x=>{ x.put(v); });
+      if(sto.on){ await stoIdle(); if(sto.err) throw new Error(`the data folder didn’t take ${what}: ${sto.err}`); } } // one at a time, so the progress is real
+    o+=len; }
   if(sto.on) await stoIdle();
-  return {keys:Object.keys(head.ls).length,recs:head.recs.length,at:head.at};
+  prog({what:'done',i:head.recs.length,n:head.recs.length,done:size,size});
+  return {keys:Object.keys(head.ls).length,recs:head.recs.length,at:head.at,counts:stoCounts(head),size};
 }
 stoBoot();
-if(window.__fretStoreTest!==undefined) window.__fretStore={save:()=>save(),saved:()=>saved,sto,stoDirty,stoIdle,stoSync,stoDump,stoRestore,stoRead,idbDo,lsPut,lsDel}; // tests/store.js
+if(window.__fretStoreTest!==undefined) window.__fretStore={save:()=>save(),saved:()=>saved,sto,stoDirty,stoIdle,stoSync,stoDump,stoRestore,stoRead,stoCounts,idbDo,lsPut,lsDel}; // tests/store.js

@@ -18,7 +18,7 @@ function stoCardHTML(){ // where everything is kept, and one file that carries a
       ${sto.err&&sto.on?`<p class="hint" role="alert">The data folder: ${esc(sto.err)}. What it missed is sent the next time fretmap starts.</p>`:''}
       ${setRow('Back up everything',`<button class="btn" data-sa="stoback" data-tip="One file with your settings, practice log, songs, sessions, tutor memory, Guitar Pro files, takes, study notes and books’ texts.">Save a file…</button>
         <label class="sval"><input type="checkbox" data-sa="stosec"${st.stoSec?' checked':''}> with the tutor’s API key and GitHub token</label>`)}
-      ${setRow('Restore',`<button class="btn" data-sa="storest" data-tip="Replaces everything this address keeps with a backup file’s.">${st.stoAsk?'Pick the file: this replaces everything here':'From a file…'}</button><input type="file" id="stoFile" accept=".fretmap" hidden>`)}
+      ${setRow('Restore',`<button class="btn" data-sa="storest"${st.stoBusy?' disabled':''} data-tip="Replaces everything this address keeps with a backup file’s.">${st.stoBusy?'Restoring…':st.stoAsk?'Pick the file: this replaces everything here':'From a file…'}</button>`)}
       ${st.stoMsg?`<p class="hint" role="status">${st.stoMsg}</p>`:''}
       <p class="hint">Move to another address or computer: save a file here, then Restore it there. The key and token are left out unless ticked.</p></div>`;
 }
@@ -31,10 +31,26 @@ async function stoSave(){ // Back up everything: the file downloads as fretmap-b
   catch(e){ st.stoMsg=`Couldn’t back up: ${esc(e.message)}`; }
   setRender();
 }
+function stoPick(){ // a fresh file box each time: Settings re-renders right after the click, which would take a box in the page away (and its choice with it)
+  const i=document.createElement('input'); i.type='file'; i.accept='.fretmap';
+  i.addEventListener('change',()=>{ const f=i.files&&i.files[0]; if(f) stoLoad(f); },{once:true}); i.click();
+}
+function stoLoadMsg(p){ // "Restoring books… 45.1 MB of 73.9 MB (item 150 of 204)" and a bar
+  const pct=p.size?Math.min(100,p.done/p.size*100):0;
+  return `Restoring ${esc(p.what)}… ${stoMB(p.done)} of ${stoMB(p.size)} (item ${Math.min(p.i+1,p.n)} of ${p.n}). Keep this page open.<span class="sbar"><i style="width:${pct.toFixed(1)}%"></i></span>`;
+}
+function stoDoneMsg(r){ const c=r.counts, k=(n,one,many)=>n?`${n} ${n===1?one:many}`:'', parts=[];
+  parts.push(k(c['Guitar Pro files']||0,'song file','song files'),k(c.takes||0,'take','takes'),k(c.books||0,'book','books'),k(c['study notes']||0,'study notes file','study notes files'));
+  for(let i=parts.length-1;i>=0;i--) if(!parts[i]) parts.splice(i,1);
+  if(c.settings) parts.push('your settings, practice log and tutor history');
+  return `Restored ${parts.join(', ')}${c.key?', the tutor’s API key':''}${c.token?', the GitHub token':''} (${stoMB(r.size)}, backed up ${new Date(r.at).toLocaleString()}). Starting again…`;
+}
 async function stoLoad(f){ // Restore: everything this address keeps becomes the file's, then fretmap starts again with it
-  st.stoMsg='Restoring…'; setRender();
-  try{ const buf=f.arrayBuffer?await f.arrayBuffer():await new Response(f).arrayBuffer(), r=await stoRestore(buf);
-    st.stoMsg=`Restored ${r.keys} settings and ${r.recs} stored items from ${new Date(r.at).toLocaleString()}. Starting again…`; setRender();
-    setTimeout(()=>(window.__fretStoreReload||(()=>location.reload()))(),600); }
-  catch(e){ st.stoMsg=`Couldn’t restore: ${esc(e.message)}`; setRender(); }
+  if(st.stoBusy) return; st.stoBusy=true; st.stoMsg=`Reading ${esc(f.name||'the file')} (${stoMB(f.size||0)})…`; setRender();
+  let last=0;
+  try{ const r=await stoRestore(f,p=>{ st.stoMsg=stoLoadMsg(p); const t=Date.now(); if(t-last>150){ last=t; setRender(); } });
+    st.stoMsg=stoDoneMsg(r); setRender();
+    setTimeout(()=>(window.__fretStoreReload||(()=>location.reload()))(),1500); }
+  catch(e){ st.stoBusy=false; st.stoMsg=e.partway?`Restore stopped partway: ${esc(e.message)}. Some of what was here is already replaced, so restore the file again.`
+    :`Couldn’t restore: ${esc(e.message)}. Nothing here was changed.`; setRender(); }
 }

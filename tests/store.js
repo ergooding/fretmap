@@ -5,6 +5,8 @@
 // 3. a new browser at the same address starts with the folder's settings and gets the records (then starts again once).
 // 4. a write while the server is down is remembered and wins at the next start.
 // 5. Back up everything / Restore: one file carries it all; the key only when asked; restore replaces.
+// 5b. Restore from the Settings card: the picked file isn't lost when the card re-renders (Evan 2026-12-18: nothing happened);
+//     a big backup is read a piece at a time with progress, the folder gets every record, a cut-short file changes nothing.
 // 6. anywhere else (GitHub Pages, a page with no store) nothing is fetched and nothing breaks.
 const {JSDOM}=require('jsdom'), fs=require('fs'), path=require('path'), os=require('os'), http=require('http'), {spawn}=require('child_process');
 const FIDB=require('fake-indexeddb');
@@ -119,6 +121,28 @@ const file=f=>path.join(data,f), readJ=f=>{ try{ return JSON.parse(fs.readFileSy
   const head=b=>S(D2.w).stoRead(new Uint8Array(b).buffer).head;
   ok(head(plain).format==='fretmap-backup-1'&&!('fret-claude-key' in head(plain).ls)&&head(withKey).ls['fret-claude-key']==='sk-secret','backup: the key only when asked');
   ok(head(plain).recs.some(r=>r.db==='fretmap-gp'&&r.k==='"g2"')&&head(plain).recs.some(r=>r.db==='fretmap-takes'&&r.s==='audio'),'backup: Guitar Pro files and takes in it',JSON.stringify(head(plain).recs));
+  // 5c. a big backup (40 MB take) restored a piece at a time into a page with the store: progress, the folder gets it all
+  { const big=new Uint8Array(40*1048576); for(let i=0;i<big.length;i+=4096) big[i]=i>>>12&255;
+    await S(D2.w).idbDo('fretmap-takes','audio','id','readwrite',o=>o.put({id:'bigtake',bytes:big}));
+    await S(D2.w).idbDo('fretmap-takes','meta','id','readwrite',o=>o.put({id:'bigtake',at:1}));
+    await S(D2.w).stoIdle();
+    const file=new D2.w.Blob(await S(D2.w).stoDump(true)); ok(file.size>40*1048576,'big backup: over 40 MB',file.size);
+    const prog=[]; D2.w.localStorage.setItem('fret-iv-v1',JSON.stringify({bpm:77})); await S(D2.w).stoIdle();
+    // cut short: refused before anything changes
+    let err=null; try{ await S(D2.w).stoRestore(file.slice(0,file.size-1000)); }catch(e){ err=e; }
+    ok(err&&/cut short/.test(err.message)&&!err.partway,'cut-short file: refused, said plainly',err&&err.message);
+    ok(JSON.parse(D2.w.localStorage.getItem('fret-iv-v1')).bpm===77,'cut-short file: nothing here changed');
+    err=null; try{ await S(D2.w).stoRestore(new D2.w.Blob([new Uint8Array([1,2,3,4,5,6,7,8,9])])); }catch(e){ err=e; }
+    ok(err&&/isn’t a fretmap backup/.test(err.message),'not a backup: said plainly',err&&err.message);
+    const t0=Date.now(), r=await S(D2.w).stoRestore(file,p=>prog.push(p));
+    ok(r.counts.takes>=2&&r.counts['Guitar Pro files']>=1&&r.counts.key,'big backup: counts',JSON.stringify(r.counts));
+    ok(prog.length>=r.recs&&prog.every((p,i)=>!i||p.done>=prog[i-1].done)&&prog[prog.length-1].done===file.size,'big backup: progress through the whole file',prog.length);
+    ok(prog.some(p=>p.what==='takes’ audio'),'big backup: progress names what it restores');
+    const ix=JSON.parse((await raw('GET','/api/idb/fretmap-takes/audio')).body).find(x=>x.k==='"bigtake"');
+    ok(ix&&ix.n>40*1048576,'big backup: the folder has the 40 MB take',JSON.stringify(ix));
+    const back=await idbGet(D2.w,'fretmap-takes','audio','bigtake'); ok(back&&back.bytes.length===big.length&&back.bytes[4096*7]===7,'big backup: the take comes back whole');
+    ok(JSON.parse(D2.w.localStorage.getItem('fret-iv-v1')).bpm===123,'big backup: settings restored');
+    ok(Date.now()-t0<60000,'big backup: restored in under a minute',Date.now()-t0); }
   // restore into a page on GitHub Pages (no store): it replaces what was there
   const P=page('https://ergooding.github.io/fretmap/',{store:false}); await wait(150);
   ok(!S(P.w)||!S(P.w).sto.on,'Pages: no store');
@@ -133,6 +157,18 @@ const file=f=>path.join(data,f), readJ=f=>{ try{ return JSON.parse(fs.readFileSy
   P.w.__fretDebug.st.setOn=true; P.w.__fretDebug.saved.setSec='data'; P.w.__fretDebug.render();
   const card=P.w.document.getElementById('setpage').textContent;
   ok(/Everything fretmap keeps/.test(card)&&/In this browser, for this address only/.test(card)&&/Back up everything/.test(card),'Settings: the card says where things are kept',card.slice(0,300));
+  // 5b. Restore from the card (the file box used to be re-rendered away, so a picked file did nothing)
+  { let box=null; const clk=P.w.HTMLInputElement.prototype.click; P.w.HTMLInputElement.prototype.click=function(){ if(this.type==='file') box=this; else clk.call(this); };
+    const btn=()=>P.w.document.querySelector('[data-sa="storest"]');
+    btn().click(); ok(/replaces everything/.test(btn().textContent),'Restore card: asks first',btn().textContent);
+    btn().click(); ok(box&&box.accept==='.fretmap','Restore card: the second click opens a file picker');
+    await S(P.w).idbDo('fretmap-gp','files','id','readwrite',o=>o.put({...gp,id:'old2'}));
+    const f=new P.w.File([withKey],'fretmap-backup.fretmap'); Object.defineProperty(box,'files',{value:[f]}); box.dispatchEvent(new P.w.Event('change'));
+    let msg=''; for(let i=0;i<100&&!/Starting again|Couldn/.test(msg);i++){ await wait(30); msg=P.w.__fretDebug.st.stoMsg||''; }
+    ok(/Restored \d+ song files?, 1 take/.test(msg)&&!/ 0 /.test(msg)&&/the tutor’s API key/.test(msg),'Restore card: the picked file is restored, with a summary',msg);
+    ok(!(await idbGet(P.w,'fretmap-gp','files','old2'))&&(await idbGet(P.w,'fretmap-gp','files','g2')),'Restore card: what was there is replaced');
+    const r0=P.w.__reloads||0; await wait(1700); ok((P.w.__reloads||0)>r0,'Restore card: fretmap starts again afterwards');
+    P.w.HTMLInputElement.prototype.click=clk; }
   P.dom.window.close();
 
   await stop(); fs.rmSync(data,{recursive:true,force:true});

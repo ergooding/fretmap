@@ -84,9 +84,13 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   Maps, Sets survive). `stoSync` (1.2 s after start) uploads records only the browser has and downloads those only the folder
   has, then reloads once. Writes the folder missed are kept in localStorage `_fretmap-dirty` and win at the next start. Nothing
   runs on GitHub Pages, file:// or in jsdom (unless `__fretStoreTest`). Settings › Sync and storage › "Everything fretmap keeps"
-  (`stoCardHTML`, `data-sa` stoback/stosec/storest, `#stoFile`): where it's kept, **Back up everything** (`stoSave` →
-  `stoDump`: one `.fretmap` file, the key and token only when ticked) and **Restore** (`stoLoad` → `stoRestore`: replaces
-  localStorage and every STO_DBS store, then reloads). `tests/store.js` (in `npm test`, about 5 s) runs a real serve.js with
+  (`stoCardHTML`, `data-sa` stoback/stosec/storest): where it's kept, **Back up everything** (`stoSave` →
+  `stoDump`: one `.fretmap` file, the key and token only when ticked) and **Restore** (`stoPick` makes a fresh file box each
+  time, because the card re-renders right after the click and a box inside it lost the pick: Evan's restore did nothing,
+  2026-12-18; `stoLoad` → `stoRestore(file,prog)`: `stoBackupHead` checks the whole file first (a bad or cut-short file
+  changes nothing), then replaces localStorage and every STO_DBS store, reading the File a record at a time (`stoBytes`, never
+  the whole file in memory) and waiting for the folder after each record, so `stoLoadMsg` shows real progress (what, MB of MB,
+  item n of N); `stoDoneMsg` sums it up from `stoCounts`; a failure after replacing began says "stopped partway"; then reloads). `tests/store.js` (in `npm test`, about 5 s) runs a real serve.js with
   a temp data folder; tests/hosted.js runs serve.js with `FRETMAP_DATA=off`. Never point a test at the real data folder.
 - Sharing (Evan, 2026-12-14): `.claude/skills/setup-fretmap/SKILL.md` is the `/setup-fretmap` skill a new player runs after
   cloning (Node check, `npm start`, Claude API key in its own Console workspace with a spend limit, pasted only into the
