@@ -882,6 +882,64 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       click(T().querySelector('[data-tu=clear]')); ok(!X.st.tu.off.size&&!Object.keys(X.st.tu.pins).length&&!seg('screen').classList.contains('off'),`${L} pills: a new conversation sends everything again`); }
     ok(!errs.length,`${L} link errors`,errs.join(' | ')); w.close();
   }
+  // a message can't hang or run on (Evan, 2026-12-18): Stop, a stall timeout, a cap on lookup rounds, a progress line and
+  // this conversation's cost; every way the API can fail says what happened and what to do, and the message comes back
+  for(const wide of [true]){
+    const L='tutor hang', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug, T=()=>d.getElementById('tutor');
+    let mode='ok', n=0; const ans=[];
+    w.fetch=(url,o)=>{ n++; const sig=o.signal;
+      if(mode==='hang') return new Promise((res,rej)=>{ if(sig) sig.addEventListener('abort',()=>rej(new w.DOMException('aborted','AbortError'))); });
+      if(mode==='net') return Promise.reject(new TypeError('Failed to fetch'));
+      if(typeof mode==='object') return Promise.resolve({ok:false,status:mode.s,headers:{get:k=>k==='retry-after'&&mode.ra?String(mode.ra):null},json:async()=>({type:'error',error:{type:'x',message:mode.m||'boom'}})});
+      const r=ans.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'};
+      if(r==='hang'){ mode='hang'; return w.fetch(url,o).finally(()=>{}); }
+      return Promise.resolve({ok:true,status:200,json:async()=>({usage:{input_tokens:1000,output_tokens:500,cache_read_input_tokens:20000},...r})}); };
+    X.tuShow(true); const send=async(t,ms=30)=>{ d.getElementById('tuIn').value=t; T().querySelector('[data-tu=send]').click(); await wait(ms); };
+    const last=()=>X.tu.msgs.at(-1)||{}, box=()=>d.getElementById('tuIn').value;
+    await send('hello'); const pill=T().querySelector('.tu-pill').textContent;
+    ok(/· 1\.\d¢$/.test(pill)&&X.tu.conv.n===1&&/This conversation: 1 call/.test(T().querySelector('.tu-pill').dataset.tip||''),`${L}: the pill shows this conversation's cost`,pill);
+    // Stop: the request is aborted, the message comes back to the box and the conversation is as it was
+    const a0=X.tu.api.length, m0=X.tu.msgs.length; mode='hang'; await send('make me a session',30);
+    const busy=d.getElementById('tuBusy'); ok(X.tu.busy&&busy&&/^Waiting for Claude’s reply… 0:0\d · this conversation about 1\.\d¢$/.test(busy.textContent)&&T().querySelector('[data-tu=stop]')&&!T().querySelector('[data-tu=send]')&&!T().querySelector('[data-tu=clear]'),`${L}: progress line and Stop while waiting`,busy&&busy.textContent);
+    T().querySelector('[data-tu=stop]').click(); await wait(20);
+    ok(!X.tu.busy&&last().kind==='stop'&&/^Stopped\. Nothing more is spent on it\. Your message is back in the box\.$/.test(last().t)&&box()==='make me a session'&&X.tu.api.length===a0&&X.tu.msgs.length===m0+1&&T().querySelector('.tu-err [data-tu=retry]'),`${L}: Stop rolls the message back`,JSON.stringify([last(),box(),X.tu.api.length,a0]));
+    // Retry sends it again, and the failure gives way to the answer
+    mode='ok'; T().querySelector('.tu-err [data-tu=retry]').click(); await wait(30);
+    ok(!X.tu.msgs.some(m=>m.who==='err')&&last().who==='ai'&&box()===''&&X.tu.api.length===a0+2,`${L}: Retry sends the same message`,JSON.stringify(X.tu.msgs.map(m=>m.who)));
+    // a lookup round shows on the progress line; a reply that never comes is given up after the stall time
+    ans.push({content:[{type:'tool_use',id:'h1',name:'exercise_options',input:{ex:'box'}}],stop_reason:'tool_use'},'hang'); X.tu.stallMs=80; const a1=X.tu.api.length;
+    await send('what can box do?',30); const bt=(d.getElementById('tuBusy')||{}).textContent||'';
+    ok(/^Waiting for Claude after lookup round 1 of 12…/.test(bt),`${L}: the progress line names the lookup round`,bt);
+    await wait(120); ok(!X.tu.busy&&last().kind==='stall'&&/^No answer from Claude after 0 s, so fretmap stopped waiting/.test(last().t)&&X.tu.api.length===a1&&box()==='what can box do?',`${L}: a stalled reply ends with a clear error`,JSON.stringify([last(),X.tu.api.length,a1,box()]));
+    X.tu.stallMs=0; mode='ok';
+    // lookups can't go on for ever: past TU_ROUNDS_MAX rounds the message ends
+    for(let i=0;i<30;i++) ans.push({content:[{type:'tool_use',id:'r'+i,name:'exercise_options',input:{ex:'box'}}],stop_reason:'tool_use'});
+    const n0=n; await send('loop forever',200); ok(last().kind==='loop'&&n-n0===17&&!X.tu.busy,`${L}: lookup rounds are capped`,JSON.stringify([n-n0,last()])); ans.length=0;
+    // every API failure: what happened, what to do, the message back in the box
+    const cases=[[{s:401},'key',/didn’t accept the API key/,['retry','set']],[{s:400,m:'Your credit balance is too low to access the Anthropic API.'},'credit',/out of credit/,['retry','link']],
+      [{s:429,ra:20,m:'rate_limit_error'},'rate',/wait about 20 s/,['retry','link']],[{s:529,m:'Overloaded'},'busy',/overloaded right now \(HTTP 529\)/,['retry']],[{s:500},'busy',/having trouble/,['retry']],
+      [{s:403,m:'workspace disabled'},'perm',/isn’t allowed to do that: workspace disabled/,['retry','set','link']],[{s:404,m:'model not found'},'model',/doesn’t offer the model/,['retry','set']],
+      [{s:413,m:'request too large'},'long',/too long for one request/,['clear']],['net','net',/connection failed/,['retry']]];
+    for(const [m,kind,re,acts] of cases){ mode=m; const a2=X.tu.api.length; await send('try '+kind,20); const e=T().querySelector('.tu-err:last-of-type')||{}, got=[...(e.querySelectorAll?e.querySelectorAll('.tu-acts [data-tu],.tu-acts a'):[])].map(b=>b.tagName==='A'?'link':b.dataset.tu);
+      ok(last().kind===kind&&re.test(last().t)&&/Your message is back in the box\.$/.test(last().t)&&box()==='try '+kind&&X.tu.api.length===a2&&got.join()===acts.join(),`${L}: ${kind} (${m.s||m}) explained with ${acts.join(', ')}`,JSON.stringify([last(),got])); d.getElementById('tuIn').value=''; }
+    mode='ok'; w.navigator.__defineGetter__('onLine',()=>false); await send('offline?',20); ok(last().kind==='net'&&/looks offline/.test(last().t),`${L}: offline is said plainly`,last().t); w.navigator.__defineGetter__('onLine',()=>true); d.getElementById('tuIn').value='';
+    // the key removed in Settings during a conversation: nothing is sent, the message waits, the conversation stays; a new key carries on with no reload
+    const k0=n, mm=X.tu.msgs.length; w.localStorage.removeItem('fret-claude-key'); await send('still there?',20);
+    ok(n===k0&&/API key was removed in Settings › Tutor\. Add one there to carry on: this conversation and your unsent message will still be here\./.test(T().textContent)&&X.tu.msgs.length===mm,`${L}: a removed key keeps the conversation and the message`,T().textContent.slice(0,300));
+    w.localStorage.setItem('fret-claude-key','sk-ant-new'); X.tuRender(); ok(box()==='still there?',`${L}: the message is back once a key is added`,box());
+    let hk=''; const f0=w.fetch; w.fetch=(u,o)=>{hk=o.headers['x-api-key']; return f0(u,o);}; await send('still there?',30); ok(hk==='sk-ant-new'&&last().who==='ai',`${L}: a changed key is used without a reload`,hk);
+    // a new sitting or another song starts a new conversation, with a note and one line to the tutor (log 2026-12-17)
+    { let body=null; const f1=w.fetch; w.fetch=(u,o)=>{body=JSON.parse(o.body); return f1(u,o);};
+      X.tu.lastAt-=31*60000; await send('back again',30); const first=body.messages[0].content[0].text||'';
+      ok(body.messages.length===1&&/^\(From fretmap, not the player\.\) This is a new conversation: 31 minutes passed since the player's last message\. In the last one the player said "still there\?" and you answered "OK\."\.$/.test(first)&&X.tu.conv.n===1&&X.tu.msgs.some(m=>m.who==='note'&&/^New conversation, since it’s been 31 minutes since your last message/.test(m.t))&&X.tu.msgs.filter(m=>m.who==='me').length>3,`${L}: 30 idle minutes start a new conversation`,first);
+      await send('and again',30); ok(body.messages.length===3&&!/new conversation/.test(body.messages[2].content.map(x=>x.text||'').join(' ')),`${L}: the next message carries on in it`,body.messages.length);
+      const fb=require('fs').readFileSync(require('path').join(__dirname,'fixtures','highway-demo.gp5')); d.querySelector('[data-mode=drill]').click(); X.gpOpenFile(fb.buffer.slice(fb.byteOffset,fb.byteOffset+fb.length),'highway-demo.gp5'); await wait(20);
+      await send('this song',30); ok(body.messages.length===5&&X.tu.song==='highway-demo.gp5',`${L}: opening a song keeps the conversation`,[body.messages.length,X.tu.song].join());
+      X.tu.song='Box Elder.gp5'; await send('what about here?',30); const f2=body.messages[0].content[0].text||'';
+      ok(body.messages.length===1&&/This is a new conversation: the player moved from Box Elder\.gp5 to highway-demo\.gp5\./.test(f2)&&X.tu.msgs.some(m=>m.who==='note'&&/since you moved to another song \(highway-demo\)/.test(m.t)),`${L}: another song starts a new conversation`,f2); w.fetch=f1; }
+    T().querySelector('[data-tu=clear]').click(); ok(!X.tu.conv&&!/¢/.test(T().querySelector('.tu-pill').textContent),`${L}: a new conversation starts its cost at nothing`);
+    ok(!errs.length,`${L} errors`,errs.join(' | ')); w.close();
+  }
   // the tutor's tab exercises: the song's bars as tab (simplified in code), checked, drawn on the card, played on the highway, then the song comes back
   for(const wide of [true,false]){
     const L=wide?'wide':'phone', {dom,errs}=mk(wide,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;

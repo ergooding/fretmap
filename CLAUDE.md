@@ -726,6 +726,22 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   caches the conversation as it grows. The volatile context goes in user messages, only when it changed (`ctxSent`), and then only its changed parts (`tuCtxDiff`: top-level keys and `song.*` one by one, against `st.tu.ctxParts`; whole for a first context, another song file, or when most of it changed), so a speed or loop change doesn't resend the bars.
   `tuAddUsage` prices cache reads (0.05x input) and 1h/5m writes (2x/1.25x); totals in `fret-claude-usage`, the last
   reply in `st.tu.last`, shown in Settings › Tutor and on the model pill's tip. With no key nothing is sent.
+- Hangs and failures (Evan, 2026-12-18, after a request that never answered): each message gets an AbortController
+  (`st.tu.ctl`); the Send button is Stop while busy (`data-tu=stop`). A call with no reply in `TU_STALL` (150 s; the longest
+  logged call was 28 s) is aborted; a local tool gets `TU_TOOL_MS` (60 s, then an error result) via `tuAbortable`; after
+  `TU_ROUNDS` (12) lookup rounds tools answer with an error and past `TU_ROUNDS_MAX` (16) the message ends (retries carry
+  `rounds` on). `tuPost` turns every failure into `tuErr(kind)`: key (none/401), perm 403, credit (402 or "credit balance"),
+  model 404, long (413/"prompt is too long"), rate 429 (retry-after), busy 5xx/529/garbled, net (offline/fetch failed),
+  plus stall, loop, stop. A failed message is rolled back whole (api, msgs, context), its text goes back in the box
+  (`st.tu.refill`) and the error shows `tuErrActs`: Retry (`data-tu=retry`), Settings › Tutor, platform.claude.com, or New
+  conversation. The key is read on every call, so a key changed in Settings is used at once; a removed key keeps the
+  conversation and the message. `#tuBusy` (`tuBusyText`, ticked each second) says what it's doing ("Waiting for Claude's
+  reply", "Lookup round n of 12: fretmap is running …"), the time, and this conversation's cost (`st.tu.conv`, also on the
+  model pill, reset by ↺). smoke.js "tutor hang" fakes each case.
+- One song, one sitting (log 2026-12-17: a 4-hour, two-song conversation resent ~88K tokens a call once the cache lapsed):
+  `tuFreshWhy` starts a new conversation (`tuFresh`, keeps the screen's messages, adds a note, logs `kind:'fresh'`) when a
+  different song file is open than the conversation's `st.tu.song` (`tuSongNow`) or after `TU_IDLE` (30 min); the first
+  message then carries one line to the tutor with the last thing said and answered.
 - Replies: the system prompt asks for a one-sentence answer, short "- " lines, **bold** bars and a last "Offer: " line;
   `tuParas` renders those (the offer becomes a "Set it up" button on the latest reply). The column's width is `saved.tuW`
   (CSS `--tuw`), set by dragging `.tu-grip` on its left edge.

@@ -112,23 +112,23 @@ function tuRender(){
   if(st.setOn&&setSec()==='tutor') setShow(); // Settings › Tutor shows the same state
   if(tuEl.hidden) return;
   const T=st.tu, set=!tuKey();
-  const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
-    ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
+  const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last)+(T.conv?' '+tuConvText(T.conv):''))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])+(T.conv&&T.conv.n?` · ${tuCost(T.conv.usd)}`:'')}</span><span class="sp"></span>
+    ${T.msgs.length&&!set&&!T.busy?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
     <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="Settings › Tutor: your API key, the model, and what the tutor is sent.">⚙</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
-  if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
+  if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">${T.msgs.length?'The API key was removed in Settings › Tutor. Add one there to carry on: this conversation'+(T.refill?' and your unsent message':'')+' will still be here.':'Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.'}</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
   const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
-    :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
+    :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${tuErrActs(m)}</div>`).join('');
   const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
-  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
+  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0&&in0.value.trim()?in0.value:T.refill||(in0?in0.value:''),
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
-  tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+  tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?`<p class="hint tu-busy" id="tuBusy" role="status">${esc(tuBusyText())}</p>`:''}</div>
     ${tuLS.ask?`<div class="tu-back" role="status"><span>New books in your library folders wait for your OK.</span><button class="btn" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders. The books already here stay either way.">Check folders</button></div>`:''}
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.sedit?`<div class="tu-back" role="status"><span>${T.sedit.rid?`Session “${esc(T.sedit.name)}”`:'Drill'} changed by the tutor: ${esc(T.sedit.say.join('; '))}</span><button class="btn" data-tu="sundo" data-tip="Put ${T.sedit.rid?'the session':'Drill’s setup'} back as it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
-    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
+    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea>${T.busy?'<button class="btn" data-tu="stop" data-tip="Stop waiting for this answer. Nothing more is spent on it, and your message comes back to the box.">Stop</button>':'<button class="btn primary" data-tu="send" data-tip="Send it to the tutor.">Send</button>'}</div>`; T.refill=null;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
@@ -168,7 +168,9 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'stop': if(T.busy&&T.ctl){T.why='stop'; T.ctl.abort();} return;
+    case 'retry':{const m=T.msgs[i]; if(!m||!m.retry||T.busy) return; const t=document.getElementById('tuIn'); if(t&&t.value.trim()===m.retry) t.value=''; T.msgs.splice(i,1); T.typing=true; tuSend(m.retry); return;}
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -195,3 +197,10 @@ tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
 ['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));
 
+// what to do about a failed message: Retry where trying again can work, Settings where the key or model is the problem
+function tuErrActs(m){ if(!m.kind) return ''; const i=st.tu.msgs.indexOf(m), b=[];
+  if(m.retry&&m.kind!=='long') b.push(`<button class="btn" data-tu="retry" data-i="${i}" data-tip="Send the same message again.">Retry</button>`);
+  if(['key','model','perm'].includes(m.kind)) b.push('<button class="btn" data-tu="set" data-tip="Open Settings › Tutor: the API key and the model.">Settings › Tutor</button>');
+  if(['credit','perm','rate'].includes(m.kind)) b.push('<a class="btn" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" data-tip="Your Claude account: credit, limits and keys.">platform.claude.com</a>');
+  if(m.kind==='long') b.push('<button class="btn" data-tu="clear" data-tip="Start a new conversation. The tutor forgets this one.">New conversation</button>');
+  return b.length?`<div class="tu-acts">${b.join('')}</div>`:''; }

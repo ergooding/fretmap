@@ -22,8 +22,17 @@ function tuAddUsage(u){
   const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
   L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;
   o.n++; o.usd+=L.usd; o.cr+=L.cr; o.cw+=L.cw; o.inp+=L.inp; o.out+=L.out; st.tu.last=L;
+  const C=st.tu.conv=st.tu.conv||{n:0,usd:0,inp:0,out:0,cr:0,cw:0}; C.n++; C.usd+=L.usd; C.inp+=L.inp; C.out+=L.out; C.cr+=L.cr; C.cw+=L.cw; // this conversation alone
   try{localStorage.setItem(TU_USE,JSON.stringify(o));}catch(e){}
 }
 const tuNum=n=>Math.round(n).toLocaleString('en-US');
 const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
 
+const tuCost=usd=>usd<1?`${(usd*100).toFixed(usd<0.1?1:0)}¢`:`$${usd.toFixed(2)}`;
+const tuConvText=C=>`This conversation: ${C.n} call${C.n===1?'':'s'} to Claude, about ${tuCost(C.usd)} (${tuNum(C.cr)} tokens read from the cache, ${tuNum(C.cw+C.inp)} sent new, ${tuNum(C.out)} written by Claude).`;
+// while a message is out: what it's doing, for how long, and what this conversation has cost so far (updated every second
+// in place, so the box and the log aren't re-rendered)
+function tuBusyText(){ const T=st.tu, s=Math.max(0,Math.floor((performance.now()-(T.since||performance.now()))/1000)), C=T.conv;
+  return `${T.stage||'Working'}… ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}${C&&C.n?` · this conversation about ${tuCost(C.usd)}`:''}`; }
+function tuBusyShow(){ const e=document.getElementById('tuBusy'); if(e) e.textContent=tuBusyText(); }
+function tuBusyTick(){ clearInterval(st.tu.tick); st.tu.tick=setInterval(()=>{ if(!st.tu.busy){clearInterval(st.tu.tick); return;} tuBusyShow(); },1000); }

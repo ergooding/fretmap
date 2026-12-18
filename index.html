@@ -10473,11 +10473,20 @@ function tuAddUsage(u){
   const L={inp:u.input_tokens||0,out:u.output_tokens||0,cr:u.cache_read_input_tokens||0,cw:u.cache_creation_input_tokens||0};
   L.usd=(L.inp*p[0]+L.out*p[1]+L.cr*p[2]+w1*p[0]*2+w5*p[0]*1.25)/1e6;
   o.n++; o.usd+=L.usd; o.cr+=L.cr; o.cw+=L.cw; o.inp+=L.inp; o.out+=L.out; st.tu.last=L;
+  const C=st.tu.conv=st.tu.conv||{n:0,usd:0,inp:0,out:0,cr:0,cw:0}; C.n++; C.usd+=L.usd; C.inp+=L.inp; C.out+=L.out; C.cr+=L.cr; C.cw+=L.cw; // this conversation alone
   try{localStorage.setItem(TU_USE,JSON.stringify(o));}catch(e){}
 }
 const tuNum=n=>Math.round(n).toLocaleString('en-US');
 const tuLastText=L=>`Last reply: ${tuNum(L.cr)} tokens read from the cache, ${tuNum(L.cw)} written to it, ${tuNum(L.inp)} not cached, ${tuNum(L.out)} written by Claude (about ${(L.usd*100).toFixed(1)}¢).`;
 
+const tuCost=usd=>usd<1?`${(usd*100).toFixed(usd<0.1?1:0)}¢`:`$${usd.toFixed(2)}`;
+const tuConvText=C=>`This conversation: ${C.n} call${C.n===1?'':'s'} to Claude, about ${tuCost(C.usd)} (${tuNum(C.cr)} tokens read from the cache, ${tuNum(C.cw+C.inp)} sent new, ${tuNum(C.out)} written by Claude).`;
+// while a message is out: what it's doing, for how long, and what this conversation has cost so far (updated every second
+// in place, so the box and the log aren't re-rendered)
+function tuBusyText(){ const T=st.tu, s=Math.max(0,Math.floor((performance.now()-(T.since||performance.now()))/1000)), C=T.conv;
+  return `${T.stage||'Working'}… ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}${C&&C.n?` · this conversation about ${tuCost(C.usd)}`:''}`; }
+function tuBusyShow(){ const e=document.getElementById('tuBusy'); if(e) e.textContent=tuBusyText(); }
+function tuBusyTick(){ clearInterval(st.tu.tick); st.tu.tick=setInterval(()=>{ if(!st.tu.busy){clearInterval(st.tu.tick); return;} tuBusyShow(); },1000); }
 /* src/js/tutor/neck-notes.js */
 // ---- notes on the neck: string 1 is the high e, as in Guitar Pro; fretmap names them, never the model
 function tuMidi(s,f){const tr=gpOn()?gpTr():null; return (tr&&tr.tuning.length===6?tr.tuning[s-1]+tr.capo:MIDI[6-s])+f;}
@@ -12770,20 +12779,42 @@ function tuRunTool(b){
 
 /* src/js/tutor/api.js */
 // ---- talking to Claude
-async function tuPost(body){
+// Every way a request can go wrong ends as a tuErr with a kind, which the tutor shows with what to do (tuErrHTML):
+// key (none, or 401), perm (403), credit (no credit left), model (404), long (conversation too long), rate (429),
+// busy (5xx/529), net (offline or no answer), stall (no reply in TU_STALL), loop (too many lookup rounds), stop (Stop).
+const TU_STALL=150000, TU_TOOL_MS=60000, TU_ROUNDS=12, TU_ROUNDS_MAX=16;
+function tuErr(kind,msg,x){ const e=new Error(msg); e.kind=kind; return Object.assign(e,x||{}); }
+async function tuPost(body,sig){
+  if(typeof navigator!=='undefined'&&navigator.onLine===false) throw tuErr('net','This computer looks offline, so the tutor can’t reach Claude. Retry once you’re back online.');
+  const key=tuKey(); if(!key) throw tuErr('key','There’s no API key any more (it was removed in Settings › Tutor). Add one there, then Retry.');
   const fb=!st.tu.noFb, b=fb?{...body,fallbacks:'default'}:body;
-  const h={'content-type':'application/json','x-api-key':tuKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
+  const h={'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
   if(fb) h['anthropic-beta']='server-side-fallback-2026-07-01';
-  const r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b)});
-  let j=null; try{j=await r.json();}catch(e){}
+  let r, j=null;
+  try{ r=await fetch(TU_URL,{method:'POST',headers:h,body:JSON.stringify(b),...(sig?{signal:sig}:{})}); }
+  catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); throw tuErr('net','Couldn’t reach Claude: the connection failed. Check this computer’s internet, then Retry.'); }
+  try{j=await r.json();}catch(e){ if(sig&&sig.aborted) throw tuErr('abort','aborted'); }
   if(!r.ok){
-    const msg=j&&j.error&&j.error.message||`HTTP ${r.status}`;
-    if(fb&&r.status===400&&/fallback|beta/i.test(msg)){st.tu.noFb=true; return tuPost(body);} // an account without server-side fallbacks
-    throw new Error(r.status===401?'Claude didn’t accept the API key. Check it in ⚙.':r.status===403?`The key isn’t allowed to do that: ${msg}`:r.status===429?`Too many requests, or the account is out of credit: ${msg}`
-      :r.status===529||r.status>=500?'Claude is busy right now. Try again in a minute.':msg);
+    const s=r.status, msg=j&&j.error&&j.error.message||`HTTP ${s}`, ra=r.headers&&r.headers.get&&+r.headers.get('retry-after');
+    if(fb&&s===400&&/fallback|beta/i.test(msg)){st.tu.noFb=true; return tuPost(body,sig);} // an account without server-side fallbacks
+    if(s===401) throw tuErr('key','Claude didn’t accept the API key: it may have been changed, revoked or mistyped. Check it in Settings › Tutor, then Retry.');
+    if(s===402||/credit balance|billing|purchase credits/i.test(msg)) throw tuErr('credit',`The account behind this key is out of credit (${msg}). Add credit at platform.claude.com, then Retry.`);
+    if(s===403) throw tuErr('perm',`The key isn’t allowed to do that: ${msg}. Check the key’s workspace and limits at platform.claude.com.`);
+    if(s===404) throw tuErr('model',`Claude doesn’t offer the model ${body.model} to this key (${msg}). Pick another model in Settings › Tutor.`);
+    if(s===413||/prompt is too long|too many tokens|request too large/i.test(msg)) throw tuErr('long',`This conversation has grown too long for one request (${msg}). Start a new conversation with ↺.`);
+    if(s===429) throw tuErr('rate',`Claude’s rate or spend limit for this key was reached${ra?`; it says to wait about ${Math.ceil(ra)} s`:''} (${msg}). Retry in a little while.`,{wait:ra||0});
+    if(s===529||s>=500) throw tuErr('busy',`Claude is ${s===529?'overloaded':'having trouble'} right now (HTTP ${s}). Retry in a minute; status.claude.com shows any outage.`);
+    throw tuErr('other',`Claude refused the request: ${msg}`);
   }
+  if(!j||!Array.isArray(j.content)) throw tuErr('busy','Claude’s answer came back empty or garbled. Retry in a moment.');
   return j;
 }
+// a promise that also ends on Stop (rejects 'abort') and, given ms, settles with onTime() when it runs too long
+function tuAbortable(p,ms,onTime){ const s=st.tu.ctl&&st.tu.ctl.signal;
+  return new Promise((res,rej)=>{ let t=0; const off=()=>{clearTimeout(t); if(s) s.removeEventListener('abort',ab);}, ab=()=>{off(); rej(tuErr('abort','aborted'));};
+    if(s){ if(s.aborted) return ab(); s.addEventListener('abort',ab,{once:true}); }
+    if(ms) t=setTimeout(()=>{off(); res(onTime());},ms);
+    Promise.resolve(p).then(v=>{off(); res(v);},e=>{off(); rej(e);}); }); }
 function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArray(m.content)?m.content:[{type:'text',text:String(m.content)}];
   return c.map(b=>b.type==='tool_result'?{toolResult:b.tool_use_id,isError:!!b.is_error,content:typeof b.content==='string'?b.content:b.content.map(x=>x.type==='image'?`(picture, ${Math.round(x.source.data.length*0.75/1024)} KB)`:x.text).join('\n')}:/^fretmap context \(/.test(b.text||'')?{context:`sent, ${b.text.length} chars`}:/^fretmap screen at /.test(b.text||'')?{screen:`sent, ${b.text.length} chars`}:{text:b.text}); }
 /* src/js/tutor/dev-log.js */
@@ -12822,6 +12853,8 @@ function tuLogHTML(){
   return fold('tulog','Developer log <span class="hint">· '+(tuLogOn()?'on':'off')+'</span>',body);
 }
 async function tuCall(tries,shapeTry=0,rounds=0){
+  const T=st.tu; if(rounds>TU_ROUNDS_MAX) throw tuErr('loop',`The tutor kept asking for lookups (${rounds} rounds) without answering, so fretmap stopped it. Retry, or ask something narrower.`);
+  T.stage=shapeTry?'Asking Claude to correct its Shape, View or Staff lines':tries?'Asking Claude to fix the session fretmap’s checks refused':rounds?`Waiting for Claude after lookup round ${rounds} of ${TU_ROUNDS}`:'Waiting for Claude’s reply'; tuBusyShow();
   // Prompt caching: the tool and instructions never change during a conversation, so a marker on the system block caches
   // them; the automatic marker at the top level caches the conversation so far, moving forward each turn. An hour's
   // cache, since you play between messages and 5 minutes would often run out.
@@ -12829,7 +12862,9 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     output_config:{effort:'medium'},cache_control:{type:'ephemeral',ttl:'1h'},messages:st.tu.api};
   const t0=performance.now(), lg={kind:'call',call:++st.tu.calls,retry:shapeTry?'shape':tries?'proposal':rounds?'tools':null,model:body.model,prompt:{v:TU_PROMPT_V,hash:tuHash(body.system[0].text+JSON.stringify([TU_TOOL,...TU_TOOLS_MORE])),chars:body.system[0].text.length},
     sent:tuLogSent(st.tu.api[st.tu.api.length-1]),state:tuLogCtx()};
-  let j; try{j=await tuPost(body);}catch(e){tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.message||String(e)}); throw e;}
+  let j; const tm=setTimeout(()=>{T.why='stall'; if(T.ctl) T.ctl.abort();},T.stallMs||TU_STALL);
+  try{j=await tuPost(body,T.ctl&&T.ctl.signal);}catch(e){clearTimeout(tm); tuLog({...lg,ms:Math.round(performance.now()-t0),error:e.kind==='abort'?(T.why==='stall'?'no reply in time':'stopped by the player'):e.message||String(e)}); throw e;}
+  clearTimeout(tm);
   if(j.usage) tuAddUsage(j.usage);
   const u=j.usage||{}; Object.assign(lg,{ms:Math.round(performance.now()-t0),stop:j.stop_reason,usage:{input:u.input_tokens||0,output:u.output_tokens||0,cacheRead:u.cache_read_input_tokens||0,cacheWrite:u.cache_creation_input_tokens||0},
     reply:j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n'),tools:j.content.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))});
@@ -12843,11 +12878,12 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
     const said=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(); if(said) st.tu.msgs.push({who:'ai',t:said});
-    const out=await Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
+    T.stage=`Lookup round ${rounds+1} of ${TU_ROUNDS}: fretmap is running ${helpers.map(b=>b.name).join(', ')}`; tuBusyShow();
+    const out=await tuAbortable(Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
       if(b.name==='propose_session') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call propose_session on its own, once the other tools have answered.'};
-      if(rounds>=12) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
-      const r=await tuRunTool(b), im=r&&r._images; if(im) delete r._images; // pages of a PDF as pictures (study_notes) go back as image blocks
-      return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:im?[{type:'text',text:JSON.stringify(r)},...im.map(x=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:x.data}}))]:JSON.stringify(r)};}));
+      if(rounds>=TU_ROUNDS) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
+      const r=await tuAbortable(Promise.resolve().then(()=>tuRunTool(b)),TU_TOOL_MS,()=>({error:`fretmap's ${b.name} took over ${TU_TOOL_MS/1000} s, so it was given up. Answer without it.`})), im=r&&r._images; if(im) delete r._images; // pages of a PDF as pictures (study_notes) go back as image blocks
+      return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:im?[{type:'text',text:JSON.stringify(r)},...im.map(x=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:x.data}}))]:JSON.stringify(r)};})));
     lg.toolResults=out.map((r,i)=>({name:j.content.filter(b=>b.type==='tool_use')[i].name,error:!!r.is_error,chars:typeof r.content==='string'?r.content.length:r.content[0].text.length,images:typeof r.content==='string'?undefined:r.content.length-1}));
     tuLog(lg); st.tu.api.push({role:'user',content:out}); tuRender();
     return tuCall(tries,shapeTry,rounds+1); }
@@ -12864,7 +12900,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
       if(badV.length) say.push(`These View lines weren't shown as links:\n${badV.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "View: {controls} | <caption>", or say in one short line that you'll leave the link out.`);
       if(badS.length) say.push(`These Staff lines weren't drawn:\n${badS.map(([l,k])=>`- "${l}": ${k.errs.join('; ')}`).join('\n')}\nCorrect each as "Staff: {fields} | <caption>", or say in one short line that you'll leave it out.`);
       st.tu.api.push({role:'user',content:[{type:'text',text:`(From fretmap, not the player.) ${say.join('\n')}\nReply with only the corrected lines.`}]});
-      return tuCall(tries,1); }
+      return tuCall(tries,1,rounds+1); }
     return; }
   if(tuJustAsking(st.tu.ask)){ // a question about why or how: the answer is an explanation, a session at most an Offer
     const msg='Not shown: the player asked to understand something, not for practice. Answer the question itself (see "Questions about why and how"). If a session would help afterwards, end with an Offer line; fretmap shows it as a Set it up button.';
@@ -12878,7 +12914,7 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   const P=tool.input&&tool.input.use_draft?{...tuDraftP(st.tu.draft||tuDraftNew()),...(tool.input.name?{name:tool.input.name}:{}),...(tool.input.minutes?{minutes:tool.input.minutes}:{}),...(tool.input.how_to_use?{how_to_use:tool.input.how_to_use}:{}),claims:tool.input.claims||[],reply:text}:{...tool.input,reply:text}, k=tuPropCheck(P); if(tries<1) k.errs.push(...tuGuideErrs(P)); tuLog({...lg,proposal:{id:tool.id,errs:k.errs,checks:k.checks.map(x=>String(x).replace(/<[^>]+>/g,'')),shown:!k.errs.length,next:k.errs.length?(tries<1?'retry':'refused'):'shown'}});
   if(k.errs.length){
     if(tries<1){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:tool.id,is_error:true,content:'fretmap checked the proposal and found:\n'+k.errs.join('\n')+'\nFix these and call propose_session again. Keep the reply text short.'}]});
-      return tuCall(tries+1);}
+      return tuCall(tries+1,0,rounds+1);}
     st.tu.pending={id:tool.id,out:'fretmap couldn’t show that proposal; it failed these checks: '+k.errs.join(' ')};
     if(text) st.tu.msgs.push({who:'ai',t:text});
     st.tu.msgs.push({who:'err',t:'The tutor suggested a session, but it didn’t pass fretmap’s checks twice, so it isn’t shown:',list:k.errs}); return;
@@ -12894,21 +12930,41 @@ function tuJustAsking(t){ const s=String(t||'').toLowerCase();
   const ask=/\bwhy\b|\btheory\b|\bexplain|\bunderstand|\bhow (does|do|did|is|are|come)\b(?! i\b)|\bwhat makes\b|\bmake[s]? sense\b|\bfirst principles\b|\bwhat('s| is) (going on|happening|the idea|the logic)\b|\bwhat (key|chords?|scale|mode)\b/;
   const prac=/session|practi[cs]|drill|exercis|\bwork on\b|\bset (it|that|this|one|something) up\b|\broutine\b|warm[- ]?up|\bhelp me (play|get|nail|learn to play)\b|\bi (can't|cannot|can’t|struggle|keep)\b|\bhard to play\b|\bsloppy\b/;
   return ask.test(s)&&!prac.test(s); }
+// a conversation is about one song and one sitting (log 2026-12-17: Box Elder in the morning and Out of Gas at 2 PM in one
+// conversation, the hour's cache gone, ~88K tokens resent on every call): another song, or TU_IDLE without a message,
+// starts a new one, with a note on screen and one line to the tutor about what came before. ↺ still clears everything.
+const TU_IDLE=30*60000;
+function tuSongNow(){ const g=st.gp; if(!g||g.off||!gpOn()) return ''; return (g.tab&&g.keep?g.keep.name:g.name)||''; }
+function tuFreshWhy(){ const T=st.tu; if(!T.api.length) return '';
+  const s=tuSongNow(); if(s&&T.song&&s!==T.song) return {say:`you moved to another song (${s.replace(/\.[^.]+$/,'')})`,tutor:`the player moved from ${T.song} to ${s}`};
+  if(T.lastAt&&now()-T.lastAt>TU_IDLE){ const m=Math.round((now()-T.lastAt)/60000); return {say:`it’s been ${m<120?`${m} minutes`:`${Math.round(m/60)} hours`} since your last message`,tutor:`${m} minutes passed since the player's last message`}; }
+  return ''; }
+function tuFresh(w){ const T=st.tu, ai=[...T.msgs].reverse().find(m=>m.who==='ai'), said=String(T.lastSaid||'').slice(0,200), ans=ai?String(ai.t).split('\n')[0].slice(0,200):'';
+  Object.assign(T,{conv:null,cid:rid('c'),turn:0,calls:0,t0:now(),api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,song:''});
+  T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:`New conversation, since ${w.say}: the tutor starts fresh, which costs less than sending the old one again, and is told what you last asked.`});
+  tuLog({kind:'fresh',why:w.tutor});
+  return `(From fretmap, not the player.) This is a new conversation: ${w.tutor}. In the last one the player said "${said}"${ans?` and you answered "${ans}"`:''}.`; }
 async function tuSend(text){
   text=String(text||'').trim(); const T=st.tu; if(!text||T.busy) return;
-  if(!tuKey()){T.view='set'; tuRender(); return;}
-  const content=[];
+  if(!tuKey()){T.refill=text; tuRender(); return;} // the key was removed: the message waits in the box until one is added
+  const content=[], fresh=tuFreshWhy(); if(fresh) content.push({type:'text',text:tuFresh(fresh)});
   if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
   const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=rid('h'); tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
+  T.song=tuSongNow()||T.song; T.lastAt=now(); T.lastSaid=text;
   const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
-  T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.busy=true; tuRender();
+  T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
+  T.busy=true; T.ctl=new AbortController(); T.why=null; T.since=performance.now(); T.stage='Waiting for Claude’s reply'; tuRender(); tuBusyTick();
   try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
-  catch(e){T.msgs.push({who:'err',t:e.message||String(e)}); T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};} // that message didn't happen: the conversation is as it was, so it can be sent again
-  T.busy=false; tuRender();
+  catch(e){ // that message didn't happen: the conversation is as it was, the message is back in the box and Retry sends it again
+    if(e.kind==='abort') e=T.why==='stall'?tuErr('stall',`No answer from Claude after ${Math.round((T.stallMs||TU_STALL)/1000)} s, so fretmap stopped waiting; nothing more is spent on it. Retry, or ask something shorter.`):tuErr('stop','Stopped. Nothing more is spent on it.');
+    if(e.kind==='stop') tuLog({kind:'player',action:'stopped',after:Math.round(performance.now()-T.since)});
+    T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};
+    T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}
+  T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender();
 }
 function tuAccept(){
   const T=st.tu, p=T.prop; if(!p) return;
@@ -13062,23 +13118,23 @@ function tuRender(){
   if(st.setOn&&setSec()==='tutor') setShow(); // Settings › Tutor shows the same state
   if(tuEl.hidden) return;
   const T=st.tu, set=!tuKey();
-  const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])}</span><span class="sp"></span>
-    ${T.msgs.length&&!set?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
+  const top=`<div class="tu-grip" role="separator" aria-orientation="vertical" aria-label="Tutor width" tabindex="0" data-tip="Drag to make the tutor wider or narrower. Double-click for the usual width."></div><div class="tu-top"><b>Tutor</b><span class="tu-pill"${!set&&T.last?` data-tip="${esc(tuLastText(T.last)+(T.conv?' '+tuConvText(T.conv):''))}"`:''}>${set?'Settings':esc(TU_MODELS.find(m=>m[0]===tuModel())[1])+(T.conv&&T.conv.n?` · ${tuCost(T.conv.usd)}`:'')}</span><span class="sp"></span>
+    ${T.msgs.length&&!set&&!T.busy?'<button class="icon sm" data-tu="clear" aria-label="New conversation" data-tip="Start a new conversation. The tutor forgets this one.">↺</button>':''}
     <button class="icon sm" data-tu="set" aria-label="Tutor settings" data-tip="Settings › Tutor: your API key, the model, and what the tutor is sent.">⚙</button>
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
-  if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
+  if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">${T.msgs.length?'The API key was removed in Settings › Tutor. Add one there to carry on: this conversation'+(T.refill?' and your unsent message':'')+' will still be here.':'Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.'}</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
   const log=T.msgs.map(m=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}</div>`
     :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
-    :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('');
+    :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${tuErrActs(m)}</div>`).join('');
   const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
-  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0?in0.value:'',
+  const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0&&in0.value.trim()?in0.value:T.refill||(in0?in0.value:''),
     had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
-  tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?'<p class="hint tu-busy">The tutor is thinking…</p>':''}</div>
+  tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?`<p class="hint tu-busy" id="tuBusy" role="status">${esc(tuBusyText())}</p>`:''}</div>
     ${tuLS.ask?`<div class="tu-back" role="status"><span>New books in your library folders wait for your OK.</span><button class="btn" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders. The books already here stay either way.">Check folders</button></div>`:''}
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.sedit?`<div class="tu-back" role="status"><span>${T.sedit.rid?`Session “${esc(T.sedit.name)}”`:'Drill'} changed by the tutor: ${esc(T.sedit.say.join('; '))}</span><button class="btn" data-tu="sundo" data-tip="Put ${T.sedit.rid?'the session':'Drill’s setup'} back as it was before the tutor changed it.">↩ Undo</button></div>`:''}
     ${T.back?`<div class="tu-back" role="status"><span>${T.pgNow?`Showing: ${esc(T.pgNow)}`:'You opened a link from the tutor.'}</span><button class="btn" data-tu="vback" data-tip="Put back the tab, key, scale, position and the rest as they were before you opened the tutor’s first link.">↩ Back to where you were</button></div>`:''}
-    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea><button class="btn primary" data-tu="send" data-tip="Send it to the tutor."${T.busy?' disabled':''}>Send</button></div>`;
+    <div class="tu-in"><textarea id="tuIn" rows="2" aria-label="Message the tutor" placeholder="Ask the tutor…" data-tip="Enter sends. Shift+Enter starts a new line.">${esc(draft)}</textarea>${T.busy?'<button class="btn" data-tu="stop" data-tip="Stop waiting for this answer. Nothing more is spent on it, and your message comes back to the box.">Stop</button>':'<button class="btn primary" data-tu="send" data-tip="Send it to the tutor.">Send</button>'}</div>`; T.refill=null;
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
@@ -13118,7 +13174,9 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': Object.assign(T,{cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'stop': if(T.busy&&T.ctl){T.why='stop'; T.ctl.abort();} return;
+    case 'retry':{const m=T.msgs[i]; if(!m||!m.retry||T.busy) return; const t=document.getElementById('tuIn'); if(t&&t.value.trim()===m.retry) t.value=''; T.msgs.splice(i,1); T.typing=true; tuSend(m.retry); return;}
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
@@ -13145,6 +13203,13 @@ tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
 ['change','pointerup','keyup'].forEach(ev=>document.addEventListener(ev,e=>{if(!tuEl.contains(e.target)) tuCtxSoon();}));
 
+// what to do about a failed message: Retry where trying again can work, Settings where the key or model is the problem
+function tuErrActs(m){ if(!m.kind) return ''; const i=st.tu.msgs.indexOf(m), b=[];
+  if(m.retry&&m.kind!=='long') b.push(`<button class="btn" data-tu="retry" data-i="${i}" data-tip="Send the same message again.">Retry</button>`);
+  if(['key','model','perm'].includes(m.kind)) b.push('<button class="btn" data-tu="set" data-tip="Open Settings › Tutor: the API key and the model.">Settings › Tutor</button>');
+  if(['credit','perm','rate'].includes(m.kind)) b.push('<a class="btn" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" data-tip="Your Claude account: credit, limits and keys.">platform.claude.com</a>');
+  if(m.kind==='long') b.push('<button class="btn" data-tu="clear" data-tip="Start a new conversation. The tutor forgets this one.">New conversation</button>');
+  return b.length?`<div class="tu-acts">${b.join('')}</div>`:''; }
 /* src/js/practice/song-loop.js */
 // ---------- a song loop in a practice session: bars of a Guitar Pro file, faster after each clean stretch ----------
 function gpLoopS(){return st.ex&&(st.ex.ex==='gploop'||st.ex.ex==='tab')?st.ex.base:null;}
