@@ -164,6 +164,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       {const H=X.tuScreen().highway; ok(/^Am at bar 1, F at bar 3, G at bar 4/.test(H.chordsAboveHighway)&&/Rhythm's notes/.test(H.chordNamesFrom),'gp tutor sees the chord names',JSON.stringify(H));}
       {const tr=X.gp.song.tracks[1], pw=X.gpBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7}]},{t:960,notes:[{s:6,f:5},{s:5,f:5}]}]); ok(pw.map(c=>c.name).join()==='A5'&&!pw[0].arp,'gp power chord, and a 4th is not one',JSON.stringify(pw));
         const ar=X.gpBarChordList(tr,[{t:0,notes:[{s:5,f:0}]},{t:480,notes:[{s:4,f:2}]},{t:960,notes:[{s:3,f:2}]},{t:1440,notes:[{s:2,f:1}]}]); ok(ar.length===1&&ar[0].name==='Am'&&ar[0].arp,'gp arpeggio named',JSON.stringify(ar));}
+      {const tr=X.gp.song.tracks[1], nm=fs=>fs.map(f=>X.gpBarChordList(tr,[{t:0,notes:f.map((x,i)=>x==null?null:{s:6-i,f:x}).filter(Boolean)}]).map(c=>c.name).join()).join(' | ');
+        const pw=nm([[5,7,7,null,null,null],[null,5,7,7,null,null],[3,5,5,null,null,null],[null,7,9,9,null,null]]); ok(pw==='A5 | D5 | G5 | E5','gp power chords on the chord lane (Polar Opposites shapes)',pw);
+        const L=X.tuBarChordList(tr,[{t:0,notes:[{s:6,f:5},{s:5,f:7},{s:4,f:7}]}],{start:0,num:4,den:4}); ok(L.map(c=>c.name).join()==='A5','song_info names the power chord too',JSON.stringify(L));
+        ok(X.tuChordName([null,null,9,0,7,7])==='Gmaj7'&&X.tuChordName([null,4,2,2,2,null])==='A/C♯'&&X.parseChord('D6/9').rel.join()==='0,2,4,7,9'&&X.parseChord('D6/9').name==='D6/9','the bass is the lowest note sounding, a chord tone in the bass spelled from the root, 6/9 read',X.tuChordName([null,null,9,0,7,7])+' '+X.tuChordName([null,4,2,2,2,null]));
+        const bad=[]; for(let k=0;k<15625&&bad.length<3;k++){ const fr=[0,1,2,3,4,5].map(i=>[null,0,5,6,7][Math.floor(k/5**i)%5]); if(fr.filter(f=>f!=null).length<2) continue;
+          const n=X.tuChordName(fr)||X.tuPowerName(fr); if(!n) continue; const e=X.tuChordErr(n,fr.map(f=>f==null?'x':f).join('-')); if(e) bad.push(n+' '+e); }
+        ok(!bad.length,'every name fretmap gives frets passes the tutor\'s chord check',bad.join(' / '));}
       // a simplified accompaniment: the chord lane as roots, power chords or strummed chords, a strike a beat, at the file's tempo
       {const n0=g.ev.length, tp=JSON.stringify(g.tempos), T6=[64,59,55,50,45,40], mi=n=>T6[n.s-1]+n.f, P=q=>X.parseChord([...g.chords].reverse().find(c=>!c.none&&c.q<=q+1e-6).name);
         const want={roots:(e,c)=>{const p=e.notes.map(n=>mi(n)%12); return p.length===1&&p[0]===c.root;},

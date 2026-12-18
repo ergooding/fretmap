@@ -446,7 +446,10 @@ it). States in `saved.fold` (`pside`, `ptop`, `pbot`, `ptu`), applied as classes
 - Chord lane (Evan, 2026-12-13): `gpChords` (run by `gpBuild`) fills `g.chords` `{q, name, src: 'file'|'notes', arp}` (and
   `{q, none}` where a bar has no chord) from `gpChordTrack`'s beats, falling back to the track on the highway in bars where
   the chord guitar is silent; `gpBarChordList` names a bar (file chord names, else `tuChordName` of the sounding pitches put
-  on the neck's current strings by `gpChordFr`, so tuning and capo name right; power chords; a bar of single notes = arp).
+  on the neck's current strings by `gpChordFr`, so tuning and capo name right; power chords by `tuPowerName`, the same
+  namer song_info and the shape lines use; a bar of single notes = arp). The bass is the lowest note *sounding* (each string's
+  real pitch goes in as `m`, so an open A under a fretted low string, or a drop-D track, names right), and a chord tone in the
+  bass is spelled from the root (A/C♯ in any key): `cbChordIn` and the tutor's check agree on every name (smoke sweeps it).
   Drawn in a 22px lane at the top of `#hw` (derived names slanted), explained in About this file, sent in `tuScreen`.
 - Arpeggio bands (Evan picked the Band look, 2026-12-13; mockup https://claude.ai/artifact/Qp854JdJfPD81q5nuzDRib):
   `gpArpFind(ev, chords, end, midiOf)` → `g.arps` `{name, root, a, b, s0, s1, n, notes}`; conservative rule in its comment and in

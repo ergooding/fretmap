@@ -1999,10 +1999,10 @@ function chordSpell(c){ // each note of a chord with its name and degree, spelle
   });
 }
 function parseChord(t){
-  const m=/^([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?)([^/]*)(?:\/([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?))?$/.exec(String(t).trim()); if(!m) return null; // a double sharp or flat too (F♯♯° in G♯ harmonic minor)
+  const m=/^([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?)([^/]*)(?:\/([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?))?$/.exec(String(t).trim().replace(/6\/9(?=\/|$)/,'69')); if(!m) return null; // a double sharp or flat too (F♯♯° in G♯ harmonic minor); D6/9 is the 69 chord as Explore writes it, not D6 over a 9
   const suf=m[3].replace(/b(?=5)/,'♭').replace(/#(?=5)/,'♯'), rel=CHORD_SUF[suf]; if(!rel) return null;
   const note=(l,a)=>(LETTER[l.toUpperCase()]+(/[#♯]/.test(a)?a.length:/[b♭]/.test(a)?-a.length:0)+24)%12, acc=a=>a?(/[#♯]/.test(a)?'♯':'♭').repeat(a.length):'';
-  const root=note(m[1],m[2]), name=m[1].toUpperCase()+acc(m[2])+suf;
+  const root=note(m[1],m[2]), name=m[1].toUpperCase()+acc(m[2])+(suf==='69'&&/6\/9/.test(t)?'6/9':suf);
   if(!m[4]||note(m[4],m[5])===root) return {root,rel,name};
   return {root,rel,name:`${name}/${m[4].toUpperCase()}${acc(m[5])}`,bass:note(m[4],m[5])}; // a slash chord: the note after the slash is the lowest
 }
@@ -6857,16 +6857,18 @@ function cbSuf(name){ // a chord name's type, as one of the builder's: Bdim is B
   const c=parseChord(name); if(!c) return null; const j=c.rel.slice().sort((a,b)=>a-b).join();
   const t=CB_TYPES.find(t=>t[1].join()===j); return t?t[0]:null;
 }
-function cbNameIt(fr){ // the simplest name for what sounds, with the lowest note as the root when it can be
-  return cbNamePcs(fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null));
+function cbNameIt(fr,m){ // the simplest name for what sounds, with the lowest note as the root when it can be (m: each string's sounding pitch, when not the neck's)
+  return cbNamePcs(cbChordIn.sounds(fr,m));
 }
-function cbChordIn(fr){ // frets as they sound → {N: pitch classes low first, ch: the chord named in the focus key (the bass after a slash when it
+function cbChordIn(fr,m){ // frets as they sound → {N: pitch classes, lowest sounding first, ch: the chord named in the focus key (the bass after a slash when it
   // isn't the root), or null}. Explore's fretted-chord card and the tutor both name frets here.
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr); if(!nm) return {N,ch:null};
-  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+  const N=cbChordIn.sounds(fr,m), nm=cbNameIt(fr,m); if(!nm) return {N,ch:null};
+  const base=cbSp(nm.root)+nm.suf.replace('6/9','69'), tone=N[0]!==nm.root&&chordSpell(chordIn(base,cur.key,letterOf(cbSp(cur.key)))).find(x=>x.p===N[0]); // a chord tone in the bass is spelled from the chord's root: A/C♯, never A/D♭
+  const ch=chordIn(base+(N[0]!==nm.root?'/'+(tone?tone.name:cbSp(N[0])):''),cur.key,letterOf(cbSp(cur.key)));
   if(ch&&ch.name) ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
   return {N,ch:ch||null};
 }
+cbChordIn.sounds=(fr,m)=>fr.map((f,s)=>f==null?null:{m:m&&m[s]!=null?m[s]:MIDI[s]+f,p:pc(s,f)}).filter(x=>x).sort((a,b)=>a.m-b.m).map(x=>x.p); // pitch classes, lowest sounding first (an open A under a 12th-fret low E is the bass), as the tutor's check reads the bass
 function cbNamePcs(N){ // pitch classes as they sound, lowest first → {root, suf} (Explore's chord builder and Jam both name chords here)
   if(!N.length) return null;
   const pcs=[...new Set(N)], bass=N[0]; let best=null;
@@ -7969,16 +7971,15 @@ function gpChordFr(tr,notes){ // a beat's sounding pitches as frets on the neck'
 }
 function gpBarChordList(tr,bs){ // one bar's chords in order: {name, t, src: 'file' | 'notes', arp}
   const out=[], push=(name,t,src,arp,pl)=>{const L=out[out.length-1]; if(!L||L.name!==name) out.push({name,t,src,...(arp?{arp:true}:{}),pl});};
+  const sounds=ns=>{const m=[null,null,null,null,null,null]; for(const n of ns) if(!n.dead&&n.s>=1&&n.s<=6) m[6-n.s]=tr.tuning[n.s-1]+tr.capo+n.f; return m;}; // what each string sounds, so the lowest is the bass
   const played=ns=>{const f=[null,null,null,null,null,null]; for(const n of ns) if(!n.dead&&n.s>=1&&n.s<=6&&f[6-n.s]==null) f[6-n.s]=n.f; return f;}; // frets as played on this track, low string first
   for(const b of bs){
     if(b.chordName){push(b.chordName,b.t,'file',false,played(b.notes)); continue;}
-    const fr=gpChordFr(tr,b.notes), nm=tuChordName(fr); if(nm){push(nm,b.t,'notes',false,played(b.notes)); continue;}
-    const ns=b.notes.filter(n=>!n.dead).map(n=>tr.tuning[n.s-1]+tr.capo+n.f).sort((x,y)=>x-y), pcs=[...new Set(ns.map(m=>m%12))];
-    if(pcs.length===2&&pcs.includes((ns[0]+7)%12)) push(noteName(ns[0]%12)+'5',b.t,'notes',false,played(b.notes));
+    const fr=gpChordFr(tr,b.notes), m=sounds(b.notes), nm=tuChordName(fr,m)||tuPowerName(fr,m); if(nm) push(nm,b.t,'notes',false,played(b.notes)); // named as the tutor's song_info and its check name them
   }
-  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null]; // an arpeggio: every note the bar holds, the first on each string
-    for(const b of bs) gpChordFr(tr,b.notes).forEach((f,i)=>{if(f!=null&&fr[i]==null) fr[i]=f;});
-    const nm=tuChordName(fr); if(nm) push(nm,bs[0].t,'notes',true,played(bs.flatMap(b=>b.notes))); }
+  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], m=fr.slice(); // an arpeggio: every note the bar holds, the first on each string
+    for(const b of bs){const s=sounds(b.notes); gpChordFr(tr,b.notes).forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; m[i]=s[i];}});}
+    const nm=tuChordName(fr,m); if(nm) push(nm,bs[0].t,'notes',true,played(bs.flatMap(b=>b.notes))); }
   return out;
 }
 function gpChords(){
@@ -10303,9 +10304,6 @@ function gpChordTrack(s){ // the guitar that plays the chords: the file's own ch
   return s.tracks.map((t,i)=>({t,i})).filter(x=>gpSix(x.t)).sort((a,b)=>sc(b.t)-sc(a.t))[0]||null;}
 function gpBarText(tr,h,bi){ // one bar as the Songs tab writes it: A, or [A . . E] when the chord changes on a beat
   const bs=tr.beats.filter(b=>b.bar===bi), L=tuBarChordList(tr,bs,h);
-  if(!L.length) for(const b of bs.filter(b=>!b.voice&&!b.rest).sort((x,y)=>x.t-y.t)){ // a power chord: a root and its 5th, the lowest note the root
-    const ns=b.notes.filter(n=>!n.dead).map(n=>tr.tuning[n.s-1]+n.f).sort((x,y)=>x-y), pcs=[...new Set(ns.map(m=>m%12))];
-    if(pcs.length===2&&(pcs[1]-pcs[0]+12)%12===7){const nm=cbSp(ns[0]%12)+'5'; if(!L.length||L[L.length-1].name!==nm) L.push({name:nm,t:b.t});}}
   if(!L.length) return null;
   const n=Math.max(1,h.num), unit=GP_TPQ*4/h.den, slot=Array(n).fill('.');
   L.forEach(c=>{slot[Math.min(n-1,Math.max(0,Math.round((c.t-h.start)/unit)))]=c.name;}); if(slot[0]==='.') slot[0]=L[0].name;
@@ -10843,24 +10841,25 @@ function tuBarGrid(beats,h,fx,w){ // one bar: "4/4: 1 = {3,5} 8th | 1 & = rest, 
 }
 /* src/js/tutor/song-facts.js */
 // ---- song facts worked out from the file: key, tuning, capo, tempo, meter, sections, play order, the other guitar's chords
-function tuChordName(fr){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes
-  const {N,ch}=cbChordIn(fr); return new Set(N).size>=3&&ch&&ch.name?ch.name:null;
+function tuChordName(fr,m){ // frets low E to high e (null = not played), named as Explore names them; null for fewer than 3 notes. m: what
+  // each string sounds (MIDI) when the track's tuning isn't the neck's, so the lowest note sounding is the bass
+  const {N,ch}=cbChordIn(fr,m); return new Set(N).size>=3&&ch&&ch.name?ch.name:null;
 }
 const tuFretTxt=fr=>{const t=fr.map(f=>f==null?'x':f); return t.join(t.some(f=>f>9)?'-':'');};
 function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track) and fr (frets on fretmap's neck, in its tuning, for the same
   // notes: the same frets when the neck has the track's tuning, as it does once the file is open)
-  const fr=[null,null,null,null,null,null], as=[null,null,null,null,null,null];
-  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-MIDI[i])%12)+12)%12; }
-  return {fr,as};
+  const fr=[null,null,null,null,null,null], as=[null,null,null,null,null,null], m=as.slice();
+  for(const n of notes){ if(n.dead||n.s<1||n.s>6) continue; const i=6-n.s; as[i]=n.f; fr[i]=n.f+(((tr.tuning[n.s-1]-MIDI[i])%12)+12)%12; m[i]=tr.tuning[n.s-1]+n.f; }
+  return {fr,as,m};
 }
 function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (on fretmap's neck), t, arp}; the fullest voicing of each
   const out=[]; const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
-  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr)||tuPowerName(fr); if(!nm) continue; const L=out[out.length-1];
+  for(const b of bs){ const {fr,as,m}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr,m)||tuPowerName(fr,m); if(!nm) continue; const L=out[out.length-1];
     if(L&&L.name===nm){ if(as.filter(f=>f!=null).length>L.as.filter(f=>f!=null).length){L.as=as; L.fr=fr;} continue; }
     out.push({name:nm,as,fr,t:b.t,...(b.chordName?{file:true}:{})}); }
-  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(); // an arpeggio: every note the bar holds
-    for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i];}});}
-    const nm=tuChordName(fr); if(nm) out.push({name:nm,as,fr,t:bs[0].t,arp:true}); }
+  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(), m=fr.slice(); // an arpeggio: every note the bar holds
+    for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i]; m[i]=x.m[i];}});}
+    const nm=tuChordName(fr,m); if(nm) out.push({name:nm,as,fr,t:bs[0].t,arp:true}); }
   out.forEach((c,i)=>{ const t1=i+1<out.length?out[i+1].t:Infinity; tuGripPut(tr,c,c.arp?bs:bs.filter(b=>(i?b.t>=c.t:true)&&b.t<t1)); }); // the grip held while each chord lasts (grips.js)
   return out;
 }
@@ -10877,8 +10876,8 @@ function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar:
 // the tab, and the chord's name spells it (tuChordErr; a power chord may be two strings). Otherwise the fullest single strum
 // stands in when it passes the same checks, and failing that a stock shape (Explore's open or CAGED shape), said as such.
 const TU_GRIP_LEG='fingers: string 6 to string 1, x muted, o open, 1 index to 4 pinky';
-function tuPowerName(fr){ // a root and its 5th (octaves allowed), the root lowest → A5; frets on fretmap's neck
-  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null).sort((a,b)=>a-b); if(M.length<2) return null;
+function tuPowerName(fr,m){ // a root and its 5th (octaves allowed), the root lowest → A5; frets on fretmap's neck (m: what each string sounds, as tuChordName)
+  const M=fr.map((f,i)=>f==null?null:m&&m[i]!=null?m[i]:MIDI[i]+f).filter(x=>x!=null).sort((a,b)=>a-b); if(M.length<2) return null;
   const pcs=[...new Set(M.map(m=>m%12))], r=M[0]%12;
   return pcs.length===2&&pcs.includes((r+7)%12)?cbSp(r)+'5':null;
 }
@@ -13740,7 +13739,7 @@ if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElem
 if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElementById('exstrip'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-current']});
 pfApply();
 /* src/js/boot.js */
-window.__fretDebug={tuBarChordList,tuChordPlan,tuGripOf,tuSongGrips,tuGripsHTML,gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={tuBarChordList,tuPowerName,cbChordIn,tuChordPlan,tuGripOf,tuSongGrips,tuGripsHTML,gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});

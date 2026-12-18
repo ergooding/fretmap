@@ -53,10 +53,10 @@ function chordSpell(c){ // each note of a chord with its name and degree, spelle
   });
 }
 function parseChord(t){
-  const m=/^([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?)([^/]*)(?:\/([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?))?$/.exec(String(t).trim()); if(!m) return null; // a double sharp or flat too (F♯♯° in G♯ harmonic minor)
+  const m=/^([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?)([^/]*)(?:\/([A-Ga-g])(##|♯♯|bb|♭♭|[#♯b♭]?))?$/.exec(String(t).trim().replace(/6\/9(?=\/|$)/,'69')); if(!m) return null; // a double sharp or flat too (F♯♯° in G♯ harmonic minor); D6/9 is the 69 chord as Explore writes it, not D6 over a 9
   const suf=m[3].replace(/b(?=5)/,'♭').replace(/#(?=5)/,'♯'), rel=CHORD_SUF[suf]; if(!rel) return null;
   const note=(l,a)=>(LETTER[l.toUpperCase()]+(/[#♯]/.test(a)?a.length:/[b♭]/.test(a)?-a.length:0)+24)%12, acc=a=>a?(/[#♯]/.test(a)?'♯':'♭').repeat(a.length):'';
-  const root=note(m[1],m[2]), name=m[1].toUpperCase()+acc(m[2])+suf;
+  const root=note(m[1],m[2]), name=m[1].toUpperCase()+acc(m[2])+(suf==='69'&&/6\/9/.test(t)?'6/9':suf);
   if(!m[4]||note(m[4],m[5])===root) return {root,rel,name};
   return {root,rel,name:`${name}/${m[4].toUpperCase()}${acc(m[5])}`,bass:note(m[4],m[5])}; // a slash chord: the note after the slash is the lowest
 }

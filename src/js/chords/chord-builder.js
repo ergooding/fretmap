@@ -15,16 +15,18 @@ function cbSuf(name){ // a chord name's type, as one of the builder's: Bdim is B
   const c=parseChord(name); if(!c) return null; const j=c.rel.slice().sort((a,b)=>a-b).join();
   const t=CB_TYPES.find(t=>t[1].join()===j); return t?t[0]:null;
 }
-function cbNameIt(fr){ // the simplest name for what sounds, with the lowest note as the root when it can be
-  return cbNamePcs(fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null));
+function cbNameIt(fr,m){ // the simplest name for what sounds, with the lowest note as the root when it can be (m: each string's sounding pitch, when not the neck's)
+  return cbNamePcs(cbChordIn.sounds(fr,m));
 }
-function cbChordIn(fr){ // frets as they sound → {N: pitch classes low first, ch: the chord named in the focus key (the bass after a slash when it
+function cbChordIn(fr,m){ // frets as they sound → {N: pitch classes, lowest sounding first, ch: the chord named in the focus key (the bass after a slash when it
   // isn't the root), or null}. Explore's fretted-chord card and the tutor both name frets here.
-  const N=fr.map((f,s)=>f==null?null:pc(s,f)).filter(x=>x!=null), nm=cbNameIt(fr); if(!nm) return {N,ch:null};
-  const ch=chordIn(cbSp(nm.root)+nm.suf.replace('6/9','69')+(N[0]!==nm.root?'/'+cbSp(N[0]):''),cur.key,letterOf(cbSp(cur.key)));
+  const N=cbChordIn.sounds(fr,m), nm=cbNameIt(fr,m); if(!nm) return {N,ch:null};
+  const base=cbSp(nm.root)+nm.suf.replace('6/9','69'), tone=N[0]!==nm.root&&chordSpell(chordIn(base,cur.key,letterOf(cbSp(cur.key)))).find(x=>x.p===N[0]); // a chord tone in the bass is spelled from the chord's root: A/C♯, never A/D♭
+  const ch=chordIn(base+(N[0]!==nm.root?'/'+(tone?tone.name:cbSp(N[0])):''),cur.key,letterOf(cbSp(cur.key)));
   if(ch&&ch.name) ch.name=ch.name.replace(/69(?=\/|$)/,'6/9');
   return {N,ch:ch||null};
 }
+cbChordIn.sounds=(fr,m)=>fr.map((f,s)=>f==null?null:{m:m&&m[s]!=null?m[s]:MIDI[s]+f,p:pc(s,f)}).filter(x=>x).sort((a,b)=>a.m-b.m).map(x=>x.p); // pitch classes, lowest sounding first (an open A under a 12th-fret low E is the bass), as the tutor's check reads the bass
 function cbNamePcs(N){ // pitch classes as they sound, lowest first → {root, suf} (Explore's chord builder and Jam both name chords here)
   if(!N.length) return null;
   const pcs=[...new Set(N)], bass=N[0]; let best=null;

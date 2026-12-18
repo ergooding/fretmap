@@ -6,8 +6,8 @@
 // the tab, and the chord's name spells it (tuChordErr; a power chord may be two strings). Otherwise the fullest single strum
 // stands in when it passes the same checks, and failing that a stock shape (Explore's open or CAGED shape), said as such.
 const TU_GRIP_LEG='fingers: string 6 to string 1, x muted, o open, 1 index to 4 pinky';
-function tuPowerName(fr){ // a root and its 5th (octaves allowed), the root lowest → A5; frets on fretmap's neck
-  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null).sort((a,b)=>a-b); if(M.length<2) return null;
+function tuPowerName(fr,m){ // a root and its 5th (octaves allowed), the root lowest → A5; frets on fretmap's neck (m: what each string sounds, as tuChordName)
+  const M=fr.map((f,i)=>f==null?null:m&&m[i]!=null?m[i]:MIDI[i]+f).filter(x=>x!=null).sort((a,b)=>a-b); if(M.length<2) return null;
   const pcs=[...new Set(M.map(m=>m%12))], r=M[0]%12;
   return pcs.length===2&&pcs.includes((r+7)%12)?cbSp(r)+'5':null;
 }

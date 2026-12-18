@@ -18,9 +18,6 @@ function gpChordTrack(s){ // the guitar that plays the chords: the file's own ch
   return s.tracks.map((t,i)=>({t,i})).filter(x=>gpSix(x.t)).sort((a,b)=>sc(b.t)-sc(a.t))[0]||null;}
 function gpBarText(tr,h,bi){ // one bar as the Songs tab writes it: A, or [A . . E] when the chord changes on a beat
   const bs=tr.beats.filter(b=>b.bar===bi), L=tuBarChordList(tr,bs,h);
-  if(!L.length) for(const b of bs.filter(b=>!b.voice&&!b.rest).sort((x,y)=>x.t-y.t)){ // a power chord: a root and its 5th, the lowest note the root
-    const ns=b.notes.filter(n=>!n.dead).map(n=>tr.tuning[n.s-1]+n.f).sort((x,y)=>x-y), pcs=[...new Set(ns.map(m=>m%12))];
-    if(pcs.length===2&&(pcs[1]-pcs[0]+12)%12===7){const nm=cbSp(ns[0]%12)+'5'; if(!L.length||L[L.length-1].name!==nm) L.push({name:nm,t:b.t});}}
   if(!L.length) return null;
   const n=Math.max(1,h.num), unit=GP_TPQ*4/h.den, slot=Array(n).fill('.');
   L.forEach(c=>{slot[Math.min(n-1,Math.max(0,Math.round((c.t-h.start)/unit)))]=c.name;}); if(slot[0]==='.') slot[0]=L[0].name;

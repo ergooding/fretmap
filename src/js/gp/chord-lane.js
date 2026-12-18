@@ -10,16 +10,15 @@ function gpChordFr(tr,notes){ // a beat's sounding pitches as frets on the neck'
 }
 function gpBarChordList(tr,bs){ // one bar's chords in order: {name, t, src: 'file' | 'notes', arp}
   const out=[], push=(name,t,src,arp,pl)=>{const L=out[out.length-1]; if(!L||L.name!==name) out.push({name,t,src,...(arp?{arp:true}:{}),pl});};
+  const sounds=ns=>{const m=[null,null,null,null,null,null]; for(const n of ns) if(!n.dead&&n.s>=1&&n.s<=6) m[6-n.s]=tr.tuning[n.s-1]+tr.capo+n.f; return m;}; // what each string sounds, so the lowest is the bass
   const played=ns=>{const f=[null,null,null,null,null,null]; for(const n of ns) if(!n.dead&&n.s>=1&&n.s<=6&&f[6-n.s]==null) f[6-n.s]=n.f; return f;}; // frets as played on this track, low string first
   for(const b of bs){
     if(b.chordName){push(b.chordName,b.t,'file',false,played(b.notes)); continue;}
-    const fr=gpChordFr(tr,b.notes), nm=tuChordName(fr); if(nm){push(nm,b.t,'notes',false,played(b.notes)); continue;}
-    const ns=b.notes.filter(n=>!n.dead).map(n=>tr.tuning[n.s-1]+tr.capo+n.f).sort((x,y)=>x-y), pcs=[...new Set(ns.map(m=>m%12))];
-    if(pcs.length===2&&pcs.includes((ns[0]+7)%12)) push(noteName(ns[0]%12)+'5',b.t,'notes',false,played(b.notes));
+    const fr=gpChordFr(tr,b.notes), m=sounds(b.notes), nm=tuChordName(fr,m)||tuPowerName(fr,m); if(nm) push(nm,b.t,'notes',false,played(b.notes)); // named as the tutor's song_info and its check name them
   }
-  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null]; // an arpeggio: every note the bar holds, the first on each string
-    for(const b of bs) gpChordFr(tr,b.notes).forEach((f,i)=>{if(f!=null&&fr[i]==null) fr[i]=f;});
-    const nm=tuChordName(fr); if(nm) push(nm,bs[0].t,'notes',true,played(bs.flatMap(b=>b.notes))); }
+  if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], m=fr.slice(); // an arpeggio: every note the bar holds, the first on each string
+    for(const b of bs){const s=sounds(b.notes); gpChordFr(tr,b.notes).forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; m[i]=s[i];}});}
+    const nm=tuChordName(fr,m); if(nm) push(nm,bs[0].t,'notes',true,played(bs.flatMap(b=>b.notes))); }
   return out;
 }
 function gpChords(){
