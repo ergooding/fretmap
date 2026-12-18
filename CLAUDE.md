@@ -856,13 +856,17 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   player picks "A new session" or "Update <name>" (`Choice:` lines → buttons, `tuScopeWords`); `tuScopeList` offers the open session and
   the open song's (and song-less) sessions, never another song's.
 - Which song a session is for (Evan, 2026-12-17: Box Elder exercises were filed under Transport Is Arranged; end of session-edit.js).
-  The song always comes from fretmap's data: `tuPropSong` (the song open when the tutor proposes, else the one song its items' chords
-  come from) is kept on the proposal (`st.tu.prop.song`), shown on the card ("For <song>", `.tu-for`) and used by `tuAccept`, not
-  whatever is open when Accept is pressed. `tuPropSongErrs` (added to `tuCheck`'s errors in `tuCall`, so one retry, then refused): a
+  The song always comes from fretmap's data: `tuPropSong` (the open song when an item is a song loop; else the one saved song the
+  session's name, tab titles, progression name or items' chords name; else the one the player's request names, `tuAskText`, the message
+  before "Set it up" for an offer; else the open song; 2026-12-18 after Evan's log showed a Box Elder session made with Transport Is
+  Arranged open) is kept on the proposal (`tuPropBuild`: `st.tu.prop.song`, `.songKey`), shown on the card ("For <song>, in <key> (not
+  <open song>, the song open)", `.tu-for`) and used by `tuAccept`, not whatever is open when Accept is pressed. For a song other than
+  the open one, `tuSongKeySet` (its `key`/`minor`: major or Aeolian) and `tuSeIn` build and check the items (`tuPropCheck`) and its new
+  progression in that song's key, with a line saying so. `tuPropSongErrs` (added to `tuCheck`'s errors in `tuCall`, so one retry, then refused): a
   session name, tab title or new progression name naming another saved song (`tuSongsNamed`, whole words), or an item playing another
   song's chords. edit_session (`tuSeOps` gets `routineSong(r)`): `tuSeSongErr` refuses a song loop or tab added to a session for
   another song than the one open (or a loop from a different file than the session's loops), another song's chords, and
-  `tuSongNameErrs` a name or tab title naming another song; the column's note names the session's song. TU_PROMPT_V 33. smoke.js "song guard".
+  `tuSongNameErrs` a name or tab title naming another song; the column's note names the session's song. TU_PROMPT_V 35. smoke.js "song guard".
 - Gear (Evan, 2026-12-17: advise on his Boss GT-1000 and on signal chains; `src/js/tutor/gear.js`). `TU_GEAR` holds 12 topics
   (`gt1000`, `-io`, `-send-return`, `-drive`, `-eq`, `-time`, `-fx`, `-routing`, `-control`, `-utility`, `-presets`, and
   `signal-chain`), each a list of self-contained lines, read on demand by the tool `gear_info` {topic | search} (`tuGear`: a whole

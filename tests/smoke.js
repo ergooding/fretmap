@@ -1000,7 +1000,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(X.tuPropSong({items:[loop]})===A&&!X.tuPropSongErrs({name:'Box Elder: the riff',items:[loop]}).length,'song guard: a session is for the song open, and may name it');
     const e1=X.tuPropSongErrs({name:'Transport Is Arranged riff',items:[loop],newProgression:{name:'Transport verse',bars:[]}});
     ok(e1.length===1&&/names "Transport Is Arranged", but this session is for "Box Elder"/.test(e1[0]),'song guard: a name naming another song is refused',JSON.stringify(e1));
-    ok(/plays the chords of "Transport Is Arranged", but the song open is "Box Elder"/.test(X.tuPropSongErrs({name:'x',items:[{ex:'prog',prog:B,plan:'strum',rpat:'eighths',why:'x'}]})[0]||''),'song guard: another song\'s chords are refused');
+    { const pB={ex:'prog',prog:B,plan:'strum',rpat:'eighths',why:'x'};
+      ok(X.tuPropSong({name:'x',items:[pB]})===B&&!X.tuPropSongErrs({name:'x',items:[pB]}).length&&/plays the chords of "Transport Is Arranged", but the song open is "Box Elder"/.test(X.tuPropSongErrs({name:'Box Elder warm-up',items:[pB]})[0]||''),'song guard: a session on another song\'s chords is for that song; one that also names the open song is refused'); }
     // the proposal keeps its song: Accept files it there even with another song open by then, and the card says which
     const P={name:'Riff steps',items:[loop],how_to_use:'x'}; X.st.tu.prop={P,items:X.tuItems(P),checks:[],id:'sg1',song:X.tuPropSong(P)}; X.st.tu.msgs.push({who:'prop'}); X.tuRender();
     ok(/For Box Elder/.test(d.querySelector('#tutor .tu-for')?.textContent||''),'song guard: the card shows the song',d.querySelector('#tutor .tu-prop')?.textContent.slice(0,200));
@@ -1020,6 +1021,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     X.tuRender(); ok(r.done&&X.LOG.routines.rT.items[0].set.goal===65&&/for Transport Is Arranged/.test(d.getElementById('tutor').textContent),'song guard: other changes still work, and the note names the session\'s song',JSON.stringify(r).slice(0,300));
     r=run({session:r1.id,why:'x',ops:[{op:'add',ex:'gploop',fields:{...loop,a:3,b:4}}]});
     ok(r.done&&X.LOG.routines[r1.id].items.length===2,'song guard: the open song\'s loop goes into its own session',JSON.stringify(r).slice(0,300));
+    // a session for a song that isn't open (Evan, 2026-12-18: asked for Box Elder with Transport Is Arranged open): filed under the song
+    // the name or the request names, unless a song loop plays the open file, and built and checked in that song's key
+    await X.gpOpenSong(B); await wait(20); X.LOG.skills[A].key=9; X.LOG.skills[A].minor=false; X.F.mode=5; X.render();
+    const pr={ex:'prog',prog:'145',plan:'strum',rpat:'eighths',goal:60,why:'x',focus:'x',move_on:'x'};
+    const Pb={name:'Box Elder: chords to first solo',how_to_use:'x',items:[pr]};
+    const kb=X.tuPropCheck(Pb), bb=X.tuPropBuild(Pb);
+    ok(X.tuPropSong(Pb)===A&&!kb.errs.length&&/builds and checks it in that song's key, A major/.test(kb.checks[0]||'')&&bb.song===A&&bb.items[0].set.key===9&&bb.items[0].set.mode===0,'song guard: a Box Elder session with Transport Is Arranged open is for Box Elder, in A major',JSON.stringify([kb.errs,kb.checks[0],bb.items[0].set]));
+    X.st.tu.prop={P:Pb,...bb,checks:kb.checks,id:'sg2'}; X.st.tu.msgs.push({who:'prop'}); X.tuRender();
+    ok(/For Box Elder, in A major \(not Transport Is Arranged, the song open\)/.test(d.querySelector('#tutor .tu-for')?.textContent||''),'song guard: the card says which song, its key, and that it isn\'t the open one',d.querySelector('#tutor .tu-for')?.textContent);
+    click(d.querySelector('#tutor [data-tu=accept]')); await wait(20); const r2=X.LOG.routines[X.saved.rid];
+    ok(r2&&r2.song===A&&r2.items[0].set.key===9&&r2.items[0].set.mode===0,'song guard: accepted, it\'s filed under Box Elder in A major',JSON.stringify(r2&&{song:r2.song,set:r2.items[0].set}));
+    X.st.tu.ask='i liked the box elder-focused approach, build up to a solo over it';
+    ok(X.tuPropSong({name:'Chords to first solo',items:[pr]})===A,'song guard: a name with no song takes the song the player asked about');
+    X.st.tu.ask='Yes, set that up as a session.'; X.st.tu.msgs.push({who:'me',t:'what about box elder?'},{who:'me',t:'Yes, set that up as a session.'});
+    ok(X.tuPropSong({name:'Chords',items:[pr]})===A,'song guard: after Set it up, the request before it counts');
+    X.st.tu.ask='something for this one';
+    ok(X.tuPropSong({name:'Chords',items:[pr]})===B&&X.tuPropSong({name:'Box Elder loop',items:[loop]})===B&&X.tuPropSongErrs({name:'Box Elder loop',items:[loop]}).length===1,'song guard: no song named, or a song loop of the open file: the open song (and a loop named for another song is refused)');
     ok(!errs.length,'song guard errors',errs.join(' | ')); w.close(); }
   // deleting: a song (asked first; its Guitar Pro file goes too; the focus leaves it), and a session step (with Undo)
   for(const wide of [true,false]){

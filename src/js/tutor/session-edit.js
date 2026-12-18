@@ -182,10 +182,28 @@ function tuSongNameErrs(texts,sid){ // texts: [[what, text]]; each may name only
   for(const [what,t] of texts){ const other=tuSongsNamed(t).filter(id=>id!==sid);
     if(other.length) out.push(`${what} "${String(t).slice(0,60)}" names ${other.map(id=>`"${tuSongName(id)}"`).join(' and ')}, but this session is for "${tuSongName(sid)}". Name it for "${tuSongName(sid)}", or leave the song's name out.`); }
   return out; }
-function tuPropSong(P){ // the song a proposal is for: the open one, else the one song its items' chords come from
-  const open=tuSongOpen(); if(open) return open;
-  const S=[...new Set((P&&Array.isArray(P.items)?P.items:[]).map(it=>it&&isSong(it.prog)?it.prog:null).filter(Boolean))];
-  return S.length===1?S[0]:null; }
+function tuPropSong(P){ // the song a proposal is for. A song loop plays the open file, so then it's the open song. Otherwise the one song
+  // its name, tab titles, progression name or chords name; else the one song the player's request names (Evan, 2026-12-18: asked for
+  // Box Elder with Transport Is Arranged open); else the open song.
+  const open=tuSongOpen(), items=P&&Array.isArray(P.items)?P.items.filter(Boolean):[];
+  if(open&&items.some(it=>it.ex==='gploop')) return open;
+  const one=L=>{const S=[...new Set(L)]; return S.length===1?S[0]:S.length?'many':null;};
+  const own=one([...items.map(it=>isSong(it.prog)?it.prog:null).filter(Boolean),...tuSongsNamed(P&&P.name),...items.flatMap(it=>it.ex==='tab'?tuSongsNamed(it.title):[]),...tuSongsNamed(P&&P.newProgression&&P.newProgression.name)]);
+  if(own==='many') return open; if(own) return own;
+  const asked=one(tuSongsNamed(tuAskText())); if(asked&&asked!=='many') return asked;
+  return open; }
+function tuAskText(){ // what the player asked for this proposal: their message, or the one before when they pressed Set it up
+  const T=st.tu||{}, me=(T.msgs||[]).filter(m=>m.who==='me').map(m=>m.t);
+  return /^Yes, set that up as a session\.?$/.test(String(T.ask||'').trim())?me[me.length-2]||'':T.ask||''; }
+function tuSongKeySet(sid){ // the key a session for another song than the open one is built and checked in: that song's own
+  if(!sid||sid===tuSongOpen()) return null; const sk=LOG.skills[sid]; if(!sk||sk.key==null) return null;
+  const set={key:+sk.key,fam:'major',mode:sk.minor?5:0}; return set.key===F.key&&set.fam===F.fam&&set.mode===F.mode?null:set; }
+function tuPropCheck(P){ // tuCheck in the session's song's key, plus the song checks
+  const sid=tuPropSong(P), ks=tuSongKeySet(sid), k=tuSeIn(ks,()=>tuCheck(P)); k.errs.push(...tuPropSongErrs(P));
+  if(ks){ const say=`This session is for "${tuSongName(sid)}", so fretmap builds and checks it in that song's key, ${songKey(LOG.skills[sid])}, not the ${keyName()} ${modeName()} at the top.`;
+    if(k.errs.length) k.errs.unshift(say); else k.checks.unshift(esc(say)); }
+  return k; }
+function tuPropBuild(P){ const sid=tuPropSong(P), ks=tuSongKeySet(sid); return {items:tuSeIn(ks,()=>tuItems(P)),song:sid,songKey:ks}; }
 function tuPropSongErrs(P){
   if(!P||typeof P!=='object') return []; const sid=tuPropSong(P), items=Array.isArray(P.items)?P.items:[], errs=[];
   if(sid) items.forEach((it,i)=>{ if(it&&isSong(it.prog)&&it.prog!==sid) errs.push(`Item ${i+1}: prog plays the chords of "${tuSongName(it.prog)}", but the song open is "${tuSongName(sid)}". A session is for one song: open "${tuSongName(it.prog)}" first, or use "${tuSongName(sid)}"'s chords.`); });
