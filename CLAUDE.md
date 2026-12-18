@@ -758,6 +758,8 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   other than the root needs the slash). A refusal lists fretmap's own names for the frets (`tuChordNames`, over `TU_SUFS`)
   so the tutor's one automatic retry can pick one. `CHORD_SUF` reads madd11, m7add11, m11, 11, 6sus2, 7sus2, maj7sus2,
   maj7add11 too.
+  `tuChordErr.slashFix`: a claim or newProgression bar named by its root over another bass (D for x-x-x-2-3-2) is renamed
+  (D/A) and said in the checks, not refused (log 2026-12-13/17); wrong notes are still refused. `parseChord` reads 6/9.
 - Shapes: a reply line "Shape: <frets> | bar <n> | <caption>" is drawn by `tuShape` with `uprightSVG` and `fingering()`, only if
   it's within four frets and four fingers and, with a bar, every fretted note is played in that bar on the open track;
   otherwise a quiet "Shape not drawn: why" note shows, the rest of the line stays as text, and the tutor is asked once

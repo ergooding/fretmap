@@ -392,6 +392,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(/missing C♯ of Bm11/.test(E('Bm11','x20230')),`${L} x20230: Bm11 needs its 9th`,E('Bm11','x20230'));
       ok(/E, which isn't in D\/F♯.*Dadd9\/F♯/.test(E('D/F#','2x0230'))&&E('Dadd9/F#','2x0230')==='',`${L} 2x0230: D/F♯ refused, Dadd9/F♯ accepted`,E('D/F#','2x0230'));
       ok(/so it's a slash chord, not C\..*C\/G/.test(E('C','332010'))&&E('C/G','332010')===''&&E('Am','x02210')==='',`${L} a bass that isn't the root needs a slash name`,E('C','332010'));
+      { // a top-string triad named by its root: fretmap renames it over its bass instead of refusing it (log 2026-12-13, 12-17)
+        const cl=[{kind:'chord',name:'D',frets:'x-x-x-2-3-2'},{kind:'chord',name:'A',frets:'x-x-x-6-5-5'},{kind:'chord',name:'Dsus4',frets:'x-x-x-2-3-3'},{kind:'chord',name:'D',frets:'x-x-x-2-3-1'}], er=[], ck=[]; X.tuClaims(cl,er,ck,X.positions(X.cur.key));
+        ok(cl.map(c=>c.name).join()==='D/A,A/C♯,Dsus4/A,D'&&er.length===1&&/isn't in D/.test(er[0])&&/spells D\/A: A is lowest/.test(ck[0]),`${L} root-named triads over another bass are renamed; wrong notes still refused`,JSON.stringify([cl.map(c=>c.name),er,ck])); }
       const pc=X.parseChords('Bm7add11 Dadd9/F# D6sus2/B Em11'); ok(pc.bars.length===4&&!pc.bad.length,`${L} the new names read back in a progression`,JSON.stringify(pc.bad));
     }
     { // the system prompt's examples are fretmap's own verdicts

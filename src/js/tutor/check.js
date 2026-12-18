@@ -22,6 +22,12 @@ function tuChordErr(name,frets){
   if(c.bass==null&&Math.min(...notes)%12!==c.root) return `${frets} has ${noteName(Math.min(...notes)%12,c.root)} lowest, so it's a slash chord, not ${c.name}.`+sugg();
   return '';
 }
+tuChordErr.slashFix=function(name,frets){ // a chord named by its root over another bass (D for x-x-x-2-3-2, the top-string triad, A lowest): the same
+  // notes are that chord over its bass, so fretmap names it D/A itself rather than send it back (log 2026-12-13, 12-17)
+  const c=parseChord(name), fr=parseFrets(frets); if(!c||!fr||c.bass!=null) return null;
+  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(M.length<2) return null; const b=Math.min(...M)%12; if(b===c.root) return null;
+  const fixed=`${c.name}/${noteName(b,c.root)}`; return tuChordErr(fixed,frets)?null:fixed;
+};
 function tuSongGp(){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; return g&&g.song&&!g.off?g:null; } // the open song file, even while a tab plays in its place
 function tuCheck(P){
   const errs=[], checks=[], pos=positions(cur.key), sg=tuSongGp(), file=!!sg;
@@ -72,7 +78,7 @@ function tuCheck(P){
   if(np){ const bars=Array.isArray(np.bars)?np.bars:[];
     if(!bars.length||bars.length>16) errs.push('newProgression needs 1 to 16 bars.');
     for(let i=2;i<bars.length;i++) if(bars[i]&&bars[i-1]&&bars[i-2]&&bars[i].name===bars[i-1].name&&bars[i].name===bars[i-2].name){errs.push(`newProgression bars ${i-1}–${i+1} are all ${bars[i].name}: give each chord once, in song order (a chord may repeat twice in a row at most), and use an item's chords to play it in the song's real order.`); break;}
-    bars.forEach((b,i)=>{const e=tuChordErr(b&&b.name,b&&b.frets); if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
+    bars.forEach((b,i)=>{let e=tuChordErr(b&&b.name,b&&b.frets); const fx=e&&tuChordErr.slashFix(b.name,b.frets); if(fx){checks.push(`${esc(b.frets)} has ${esc(fx.split('/').pop())} lowest, so fretmap names bar ${i+1} ${esc(fx)}, not ${esc(b.name)}.`); b.name=fx; e='';} if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
     if(!items.some(it=>it.prog==='new')) errs.push('newProgression is given, but no item plays over it (prog "new").');
     if(!errs.some(e=>/^newProgression/.test(e))&&bars.length) checks.push(`${esc(np.name||'The new progression')}: ${bars.map(b=>`${esc(parseChord(b.name).name)} (${esc(b.frets)})`).join(', ')}. Each bar’s frets spell its chord.`);
   }
@@ -113,7 +119,7 @@ function tuClaims(claims,errs,checks,pos){
       const a=tuMidi(c.from[0],c.from[1]), b=tuMidi(c.to[0],c.to[1]);
       if(a+c.semitones!==b){errs.push(`${n}: {${c.from}} up ${c.semitones} semitones is ${noteName((a+c.semitones)%12)}, not the note at {${c.to}}, which is ${b-a} semitones up.`); return;}
       checks.push(`${nn(c.from)} up ${c.semitones} semitone${c.semitones===1?'':'s'} is ${nn(c.to)}.`); return;}
-    if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets); if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
+    if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets), fx=e&&tuChordErr.slashFix(c.name,c.frets); if(fx){checks.push(`${esc(c.frets)} spells ${esc(fx)}: ${esc(fx.split('/').pop())} is lowest, so not ${esc(parseChord(c.name).name)}.`); c.name=fx; return;} if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
     errs.push(`${n}: kind must be inScale, inPosition, interval or chord.`);
   });
 }

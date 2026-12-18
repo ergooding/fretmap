@@ -11482,6 +11482,10 @@ function tuSystem(){
 How to write:
 - Name a note on the neck only as {string,fret}, for example {3,7}. String 1 is the highest string, string 6 the lowest, in the tuning the context names. fretmap draws each one with its note name and its degree in the key, so never write a note name, degree or interval name next to it. Pitches in theory talk (a key's notes, a chord's notes) may be named by letter, spelled exactly as song_info "theory" spells them.
 - Every fact about notes, scales, positions, intervals, chords, numerals or keys that you state must come from fretmap: as song_info "theory" (or another tool) gave it, or confirmed by check_theory, or in propose_session's claims, or in a View or Staff line, which fretmap checks. Don't state one that none of these confirmed; if a fact you need isn't there, leave it out or say plainly it's your reading.
+- Facts about a song, band, record or player that no tool gave you (its album or year, who covered it, what its words are about, which players a style belongs to) come from your memory, which can be wrong: write "(from memory)" after each, or leave it out.
+- When song_info finds no chords in some bars, don't name or describe the song's chords there: say fretmap found none. Harmony you suggest is yours, so say so; read the real notes first (song_info "tab" or "lead_over_chords" over those bars) and confirm each chord with check_theory against them before you say it holds or fits those notes.
+- Use each tool once for what it gives: don't ask song_info for the same bars and what twice (one "tab" call per range, with simplify if you want the easier version), and call propose_session only in a response of its own, never alongside another tool (fretmap refuses it unseen).
+- When a plan or session is built around one song, keep every day or step on that song; if one uses other material, say which and why rather than saying the plan sticks to the song.
 - Don't describe a proposed session's contents (chords, strum, tempos, goals, speeds, bar mappings): the player sees a card fretmap writes from the session it built, and fretmap refuses a reply that names a strum or tempo the session doesn't use. Say in a line or two why the session is shaped that way; how to work through it goes in the session's own words (below).
 - Make replies easy to scan, under about 120 words unless the player asks for more depth or asks why or how something works (then see below):
   - Start with a one-sentence direct answer.
@@ -11528,7 +11532,7 @@ How fretmap works:
 - Chords and lead are different work; keep them apart. Every item is one kind, and the card groups items by kind: Chords (prog with plan strum, arp, both or triads; a tab of chord shapes), Lead (box, tech, a tab of single notes), Lead over the chords (tones, and prog with plan line, tones or mix: single notes chosen by the chord under them), The song (gploop). Keep all the chord items together and all the lead items together; fretmap refuses a session that goes back and forth. A session can be all chords, all lead, or one then the other, joined by Lead over the chords.
   - The player wants to understand the chords under a lead line, and to build up to harder leads over time. For a lead: song_info what "lead_over_chords" gives each note of the line with the chord sounding under it, a tone of that chord or a passing note; song_info "tab" gives chord_names per bar, and a tab item's chord_names shows them over the tab on the card and the highway (keep them when you copy a lead). You may say a note is a tone of the chord under it or a passing note, as lead_over_chords gives it.
   - Build a lead up in steps: the chord tones under it (tones over the song's changes, or a tab of only the line's chord tones on the beat, with chord_names), then the line simplified, then the real line, then the song loop. A later session on the same line takes the next step (more notes, the effects back, faster) rather than repeating one.
-- A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Offer a simpler shape only if the player agrees.
+- A chord name must spell exactly the notes of its frets (only the perfect 5th may be missing, and a bass other than the root needs a slash name). If fretmap rejects a name it lists its own names for those frets: pick one of them rather than inventing another. Shapes on the top three or four strings rarely have the root lowest: x-x-x-2-3-2 is D/A and x-x-x-6-5-5 is A/C♯, so name them over their lowest note (or call the shape "a D triad" in words, with no chord name). When you give a root name to the same notes over another bass, fretmap renames it (D to D/A) and says so in its checks: use the name it gives back in your reply and the session's words. Offer a simpler shape only if the player agrees.
 - The context's history lists what the player said before, what you proposed and how far they got since (n of m clean, played this time through). Build on it: don't repeat a drill that's done, and set goals near the tempos they reached.
 - Memory: notesAboutWhatIsOpen in the context gives your earlier Notes about the song or drill open now. For more, use the tools: recall searches your earlier conversations (what they said, your answer and Note, the song, bars and chords, and the results played since); practice_history works out their record from the practice log (recent, tempo_trend, stale, hardest_changes, known). Look before you assume what's hard or how fast they are, when it matters to the answer; don't call them for small talk. Say "last time" only about what these show.
 
@@ -11596,6 +11600,12 @@ function tuChordErr(name,frets){
   if(c.bass==null&&Math.min(...notes)%12!==c.root) return `${frets} has ${noteName(Math.min(...notes)%12,c.root)} lowest, so it's a slash chord, not ${c.name}.`+sugg();
   return '';
 }
+tuChordErr.slashFix=function(name,frets){ // a chord named by its root over another bass (D for x-x-x-2-3-2, the top-string triad, A lowest): the same
+  // notes are that chord over its bass, so fretmap names it D/A itself rather than send it back (log 2026-12-13, 12-17)
+  const c=parseChord(name), fr=parseFrets(frets); if(!c||!fr||c.bass!=null) return null;
+  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(M.length<2) return null; const b=Math.min(...M)%12; if(b===c.root) return null;
+  const fixed=`${c.name}/${noteName(b,c.root)}`; return tuChordErr(fixed,frets)?null:fixed;
+};
 function tuSongGp(){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; return g&&g.song&&!g.off?g:null; } // the open song file, even while a tab plays in its place
 function tuCheck(P){
   const errs=[], checks=[], pos=positions(cur.key), sg=tuSongGp(), file=!!sg;
@@ -11646,7 +11656,7 @@ function tuCheck(P){
   if(np){ const bars=Array.isArray(np.bars)?np.bars:[];
     if(!bars.length||bars.length>16) errs.push('newProgression needs 1 to 16 bars.');
     for(let i=2;i<bars.length;i++) if(bars[i]&&bars[i-1]&&bars[i-2]&&bars[i].name===bars[i-1].name&&bars[i].name===bars[i-2].name){errs.push(`newProgression bars ${i-1}–${i+1} are all ${bars[i].name}: give each chord once, in song order (a chord may repeat twice in a row at most), and use an item's chords to play it in the song's real order.`); break;}
-    bars.forEach((b,i)=>{const e=tuChordErr(b&&b.name,b&&b.frets); if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
+    bars.forEach((b,i)=>{let e=tuChordErr(b&&b.name,b&&b.frets); const fx=e&&tuChordErr.slashFix(b.name,b.frets); if(fx){checks.push(`${esc(b.frets)} has ${esc(fx.split('/').pop())} lowest, so fretmap names bar ${i+1} ${esc(fx)}, not ${esc(b.name)}.`); b.name=fx; e='';} if(e) errs.push(`newProgression bar ${i+1}: ${e}`);});
     if(!items.some(it=>it.prog==='new')) errs.push('newProgression is given, but no item plays over it (prog "new").');
     if(!errs.some(e=>/^newProgression/.test(e))&&bars.length) checks.push(`${esc(np.name||'The new progression')}: ${bars.map(b=>`${esc(parseChord(b.name).name)} (${esc(b.frets)})`).join(', ')}. Each bar’s frets spell its chord.`);
   }
@@ -11687,7 +11697,7 @@ function tuClaims(claims,errs,checks,pos){
       const a=tuMidi(c.from[0],c.from[1]), b=tuMidi(c.to[0],c.to[1]);
       if(a+c.semitones!==b){errs.push(`${n}: {${c.from}} up ${c.semitones} semitones is ${noteName((a+c.semitones)%12)}, not the note at {${c.to}}, which is ${b-a} semitones up.`); return;}
       checks.push(`${nn(c.from)} up ${c.semitones} semitone${c.semitones===1?'':'s'} is ${nn(c.to)}.`); return;}
-    if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets); if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
+    if(c.kind==='chord'){const e=tuChordErr(c.name,c.frets), fx=e&&tuChordErr.slashFix(c.name,c.frets); if(fx){checks.push(`${esc(c.frets)} spells ${esc(fx)}: ${esc(fx.split('/').pop())} is lowest, so not ${esc(parseChord(c.name).name)}.`); c.name=fx; return;} if(e) errs.push(`${n}: ${e}`); else checks.push(`${esc(c.frets)} spells ${esc(parseChord(c.name).name)}.`); return;}
     errs.push(`${n}: kind must be inScale, inPosition, interval or chord.`);
   });
 }
@@ -12861,7 +12871,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=35, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=36, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
