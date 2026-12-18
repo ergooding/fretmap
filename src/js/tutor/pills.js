@@ -120,11 +120,12 @@ function tuRender(){
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
   if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">${T.msgs.length?'The API key was removed in Settings › Tutor. Add one there to carry on: this conversation'+(T.refill?' and your unsent message':'')+' will still be here.':'Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.'}</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
   const log=T.msgs.map((m,i)=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}${tvSynth()?`<button class="tu-say" data-tv="say" data-i="${i}" aria-label="Say it" data-tip="Hear the opening of this answer.">${ICONS.sound}</button>`:''}</div>`
-    :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
+    :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='quiz'?tuQzHTML(m):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${tuErrActs(m)}</div>`).join('');
   const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0&&in0.value.trim()?in0.value:T.refill||(in0?in0.value:''),
-    had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
+    had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null, qin=tuEl.querySelector('#tuQzIn'), qhad=qin&&document.activeElement===qin;
+  if(qin&&T.quiz) T.quiz.draft=qin.value; // a typed answer keeps its text and focus through a re-render
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?`<p class="hint tu-busy" id="tuBusy" role="status">${esc(tuBusyText())}</p>`:''}</div>
     ${tuLS.ask?`<div class="tu-back" role="status"><span>New books in your library folders wait for your OK.</span><button class="btn" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders. The books already here stay either way.">Check folders</button></div>`:''}
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
@@ -134,6 +135,7 @@ function tuRender(){
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
+  const qn=tuEl.querySelector('#tuQzIn'); if(qn&&qhad){qn.focus({preventScroll:true}); qn.setSelectionRange(qn.value.length,qn.value.length); return;}
   if(inp&&(had||T.typing&&(!a||a===document.body||tuEl.contains(a)))){inp.focus({preventScroll:true}); const n=inp.value.length; inp.setSelectionRange(sel?sel[0]:n,sel?sel[1]:n);}
 }
 function tuShow(on){
@@ -170,7 +172,7 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,quiz:null,quizTurn:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
     case 'stop': if(T.busy&&T.ctl){T.why='stop'; T.ctl.abort();} return;
     case 'retry':{const m=T.msgs[i]; if(!m||!m.retry||T.busy) return; const t=document.getElementById('tuIn'); if(t&&t.value.trim()===m.retry) t.value=''; T.msgs.splice(i,1); T.typing=true; tuSend(m.retry); return;}
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
@@ -180,6 +182,9 @@ const tuClick=e=>{
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
+    case 'qz':{const q=tuQzOpen(); if(q) tuQzAnswer(q.choices[i]); return;}
+    case 'qzgo':{const t=document.getElementById('tuQzIn'); if(t&&t.value.trim()) tuQzAnswer(t.value); else if(t) t.focus(); return;}
+    case 'qzshow': tuQzAnswer(null); return;
     case 'view': tuPgGo(b.dataset.j); return;
     case 'cx': tuPillAct(b); break;
     case 'vback': tuPgBack(); return;
@@ -194,6 +199,7 @@ const tuClick=e=>{
 };
 tuEl.addEventListener('click',tuClick); document.getElementById('setpage').addEventListener('click',tuClick); // Settings › Tutor holds the tutor's settings form
 document.addEventListener('focusin',e=>{if(e.target.id==='tuIn') st.tu.typing=true; else if(!tuEl.contains(e.target)) st.tu.typing=false;});
+tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuQzIn'&&e.key==='Enter'&&!e.isComposing){e.preventDefault(); if(e.target.value.trim()) tuQzAnswer(e.target.value); return;}});
 tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); if(st.tu.busy) return; const v=e.target.value; e.target.value=''; tuSend(v);}});
 // the "what it's sent" box follows the file, the loop and the key
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};

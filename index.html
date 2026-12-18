@@ -1410,6 +1410,11 @@ html:not(.wide) .tu-grip{display:none}
 .tu-prop{border:2px solid var(--gold);border-radius:12px;background:var(--surface);padding:10px;display:flex;flex-direction:column;gap:8px}
 .tu-ph{display:flex;align-items:baseline;gap:8px}.tu-ph b{flex:1;font-size:.95rem}.tu-ph small{color:var(--muted);white-space:nowrap}
 .tu-ok{font-size:.74rem;color:var(--good);font-weight:600}
+.tu-quiz p{margin:0}.tu-qq{font-size:.92rem;line-height:1.45}
+.tu-qch{display:flex;flex-wrap:wrap;gap:6px}.tu-qch .btn{flex:1 1 auto;padding:8px 10px}
+.tu-qin{display:flex;gap:6px}.tu-qin input{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink)}
+.tu-qv{font-size:.88rem}.tu-qv.ok{color:var(--good);font-weight:600}.tu-qwhy{font-size:.84rem;line-height:1.45}
+.tu-quiz.done{border-color:var(--line)}
 .tu-item{border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:5px;background:var(--bg)}
 .tu-ih{display:flex;align-items:center;gap:6px}.tu-ih b{flex:1}
 .tu-n{width:20px;height:20px;border-radius:50%;background:var(--wood);color:var(--pearl);font-size:.66rem;display:grid;place-items:center;flex:none}
@@ -6108,6 +6113,7 @@ document.getElementById('soundBtn').addEventListener('click',()=>{saved.sound=!s
 neck.addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c||gvNeck()) return; // a file on the fretboard: the neck only shows
   const p={s:+c.dataset.s,f:+c.dataset.f};
+  if(tuQzNeck(p)) return; // the tutor's question asks for a spot on the neck: this click answers it
   if(st.mode==='drill'){
     if(picking()){F.pos=Math.min(p.f,8); st.picking=false; focusPosChanged(); refresh(); fillSelects(); save(); st.seq=genSeq(); play(p); render(); return;}
     if(!st.playing) play(p);
@@ -11130,6 +11136,7 @@ function tuHLine(h){
   const d=dayText(h.t0);
   if(h.k==='said') return `${d}, the player said: “${String(h.x).slice(0,240)}”${h.note?` (your note: ${h.note})`:''}`;
   if(h.k==='res') return `${d}, ${h.songName} ${h.what}: reached ${h.pct}% of ${h.to}%`;
+  if(h.k==='quiz') return `${d}, you asked the player (${h.topic}): “${h.q}”: ${h.out==='right'?`right (“${h.a}”)`:h.out==='missed'?`missed (they said “${h.a}”; the answer: ${h.ans})`:h.out==='shown'?`they asked to see the answer (${h.ans})`:'not answered'}`;
   let s=`${d}, you proposed “${h.name}” (${(h.items||[]).join('; ')}): ${h.out}`;
   const r=h.rid&&LOG.routines[h.rid];
   if(r&&!r.gone){const run=runOf(r); s+='. Since then: '+r.items.filter(it=>exOf(it.ex)).map(it=>{const E=exOf(it.ex), set=fillSet(it.ex,it.set), p=stepProgress(E,set);
@@ -11208,6 +11215,7 @@ function tuScreen(lean){
     return {asks:st.mode==='name'?'which degree the ? dot is':`find the ${lab(q.iv)[1]}`,answered:q.answered?(right?'right':'wrong'):'not yet'};});
   const nk=safe(()=>tuNeck(lean)); if(nk) o.neck=nk;
   const T=st.tu, t={open:!tuEl.hidden};
+  if(T.quiz&&T.quiz.state==='open') t.questionOnScreen={question:T.quiz.question,answerBy:T.quiz.format==='choice'?'a button per choice':T.quiz.format==='type'?'typing it':'a click on the fretboard'};
   if(T.prop) t.proposalOnScreen={name:T.prop.P.name,items:T.prop.items.map(it=>`${(exOf(it.ex)||{name:it.ex}).name}: ${tuChips(it).join(', ')}`),editing:!!T.edit};
   const ai=[...T.msgs].reverse().find(m=>m.who==='ai'); if(ai){const sh=ai.t.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>m[1]).filter(x=>!tuShape(x).errs); if(sh.length) t.diagramsInYourLastReply=sh;
     const lk=ai.t.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>tuPg(m[1])).filter(k=>!k.errs).map(k=>k.label); if(lk.length) t.linksInYourLastReply=lk;}
@@ -11431,7 +11439,8 @@ function tuPractice(x){
     const pids=[...new Set(E.map(e=>e.prog).filter(Boolean))], progs=pids.map(id=>(LOG.progs||{})[id]).filter(p=>p&&p.bars).slice(0,12).map(p=>`${p.name}: ${p.bars.map(b=>b.name).join(' → ')}`);
     const notes=tuHist().filter(h=>h.k==='said'&&h.note).slice(-12).map(tuNoteLine);
     return {drills:drills.length?drills:'Nothing practiced yet.',...(progs.length?{progressionsPlayed:progs}:{}),...(notes.length?{yourNotes:notes}:{}),also:'About the player (in the instructions) is in their own words.'}; }
-  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes, known.'};
+  if(what==='quizzes') return tuQzHistory(x.about);
+  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes, known, quizzes.'};
 }
 function tuNotesHere(){ // takeaways from earlier conversations about what's open now, for the context
   const a=tuAbout(); if(!a.song&&!a.file&&!a.skill) return null;
@@ -11568,8 +11577,14 @@ Questions about why and how (the theory behind a song, why a chord works, how a 
 - Get the facts from fretmap: song_info what "theory" over the bars in question gives the song's key and scale, the key's own chords with their numerals and textbook roles, each of the song's chords with its numeral, notes, the notes outside the key (with their degree and a reading), chords that are one root with added notes, each change's root motion and shared notes, and the song order in numerals. Use those exactly; where it says a chord is outside the key, say so rather than forcing it in. Why the writer chose something, its style or its history is your reading: say so.
 - Build the understanding from first principles, in small steps, each resting on the one before: 1. the key and its scale; 2. the chords that scale makes (numerals); 3. which of them the song uses, and any from outside the key; 4. how they move (shared notes, root motion, home, away and tension); 5. what the song does with that (where it rests, where it leans, what gives it its sound). Give the steps the question needs, and stop at the one the player hasn't got yet rather than all five at once.
 - These replies may run to about 250 words, as numbered steps, each a sentence or two. Add a View line to let them see it (the key's chord tones in Explore, or one chord) and a Shape or Staff line where a picture helps.
-- End with a check or a next step: one short question that tries the idea on the song (for example "Which chord shares two notes with the one before it?"), or the next idea you'd explain. A Note line records what was new to them or what they now have.
+- End with a check or a next step: one short question that tries the idea on the song (for example "Which chord shares two notes with the one before it?"), asked with the quiz tool (see "Checking understanding" below), or the next idea you'd explain. A Note line records what was new to them or what they now have.
 - A follow-up about an earlier answer, or about why a session you built is shaped as it is, is a question too: answer it about the music.
+
+Checking understanding (the quiz tool):
+- After you explain something new (a theory idea, a shape, a count), you may check it with quiz: one short question that tries the idea, with every accepted answer stated and an explanation, so fretmap grades the answer, not you. The player said these challenges help, and they can look anything up, so the question is for learning, not a test: no scores, no blame.
+- Pick the form that fits: choice (2 to 6 buttons), type (a short typed answer) or neck (a click on the fretboard). Set answer_type to note, chord or interval whenever the answer is one, and give check so fretmap confirms the answer first: note_at, root with interval, from with to, frets or notes. spelling exact when the letter matters (a key's notes, a chord's notes); pitch when any name of the sound is fine (naming a fret). Write neck spots in the question as {string,fret}.
+- At most one question at a time and one per message from the player, in a response of its own (not with propose_session or another tool). Not after every reply: only right after you've explained something new, or when you come back to an idea they missed before (practice_history "quizzes" lists your questions by topic, misses first). Never for small talk, and not when they've asked for practice.
+- The result comes back as the tool result: their answer, right or not, and the answer. Follow up in a line or two: if they missed it, explain the step they missed another way (don't just repeat the explanation); if they got it, build on it or move on. A Note line can record what they now have or still miss. Use the same topic words each time you come back to an idea.
 
 How fretmap works:
 - Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
@@ -12589,6 +12604,220 @@ function tuRekeyUndo(r){ if(!r||!r.rekey||!r.rekey.was) return;
   r.rekey={state:'undone',t:now()}; touch(r); }
 function tuRekeyHTML(r){ const k=r&&r.rekey; if(!k||k.state!=='new') return '';
   return `<p class="hint exundo" role="status">Moved to ${esc(k.to)}, ${esc(tuSongName(k.song)||'the song')}’s key (it was saved in ${esc(k.from)}), so scale lines start and end on its root. <button class="chip" data-act="exrekeyok" data-tip="Keep ${esc(k.to)}.">OK</button><button class="chip" data-act="exrekeyundo" data-tip="Put this session back in ${esc(k.from)}.">Undo</button></p>`; }
+/* src/js/tutor/quiz.js */
+// ---- a quick check: the tutor asks one question with its answer stated, fretmap grades it (Evan, 2026-12-18: the tutor asked
+// him a question to see if he understood, he didn't, and the challenge helped; "formalize that ... a quiz tool that takes an
+// explicit answer"). The tutor gives the question, the accepted answers, the reason and, for notes, chords and intervals, what
+// the answer is worked out from (check), so fretmap confirms the answer is right before showing it and grades the player's
+// answer itself, never the model. The card sits in the tutor's column: buttons for choices, a box for a typed answer, or a
+// click on the fretboard; "Show me" reveals the answer. The result goes back to the tutor and into its local history.
+const TU_QZ_TYPES=['note','chord','interval','number','count','text','place'];
+const TU_QZ_TOOL={name:'quiz',description:'Ask the player one short question to check they understood what you just explained, with the right answer stated, so fretmap (not you) grades it. fretmap shows it as a card in your column: choices as buttons, a box for a typed answer, or a click on the fretboard, and always a "Show me" button that reveals the answer and your explanation (counted as a miss, without blame: the player can look anything up, so the question is for learning). You get the result as the tool result when they answer (their answer, right or not, the answer), or that they wrote something else instead. For a note, chord or interval answer give check: what the answer is worked out from, so fretmap confirms it before showing the question (a question whose answer disagrees with fretmap is sent back). Call it in a response of its own, at most once per message from the player.',
+  input_schema:{type:'object',properties:{
+    question:{type:'string',description:'One short question. Write a spot on the neck as {string,fret}; fretmap shows it as "string 5, fret 3" without its note name, so it doesn\'t give the answer away.'},
+    format:{type:'string',enum:['choice','type','neck'],description:'choice: the player picks one of choices. type: the player types the answer. neck: the player clicks the fretboard (Drill, Explore or Quiz must show it).'},
+    answer_type:{type:'string',enum:TU_QZ_TYPES,description:'How an answer is compared. note: a note name (A♯, Bb, F#); chord: a chord name (Am7, C/G, "A minor"); interval: an interval or degree (minor 3rd, m3, ♭3, 7, 9, "3 semitones"); number; count: a count like "1 e & a"; text: words, compared without case or punctuation. With format neck: note (any spot sounding that note is right) or place (only the cells given).'},
+    choices:{type:'array',items:TU_STR,description:'format choice: 2 to 6 options, each different.'},
+    answers:{type:'array',items:TU_STR,description:'Every accepted answer, as the player could put it (with format choice, exactly as written in choices). Not needed for answer_type place.'},
+    cells:{type:'array',items:TU_NOTE,description:'answer_type place: the right spots as [string, fret].'},
+    spelling:{type:'string',enum:['exact','pitch'],description:'For note and chord answers: exact (default) means the letter matters, as in a key, a scale or a chord (the 3rd of D is F♯, not G♭: G♭ is marked "right pitch, spelled F♯ here" and counts as a miss); pitch means any name of the same sound counts (naming a fret: A♯ or B♭).'},
+    check:{type:'object',description:'What a note, chord or interval answer is worked out from; fretmap works it out and refuses the question if your answers don\'t match. One of: note_at [string, fret] (the note at that spot); root and interval (the note that interval above root, spelled from root\'s letter, like {"root":"D","interval":"major 3rd"}); from and to as note names (the interval from one to the other by letter, like {"from":"G","to":"F♯"} for a degree in G) or as [string, fret] (the distance in semitones); frets (a chord\'s six frets, string 6 to string 1, like x32010) or notes (a chord\'s notes, root first). claims (as check_theory) may be added for anything else the question rests on.',
+      properties:{note_at:TU_NOTE,root:TU_STR,interval:TU_STR,from:{},to:{},frets:TU_STR,notes:{type:'array',items:TU_STR},claims:TU_TOOL.input_schema.properties.claims}},
+    explanation:{type:'string',description:'One to three sentences shown after they answer, right or not: why the answer is what it is, built on what you explained.'},
+    topic:{type:'string',description:'A few words naming the idea, the same words each time you come back to it, like "degrees of the major scale" or "Box Elder: why D works".'},
+    bars:{type:'string',description:'The song bars it is about, if any, like "9–12".'}},
+    required:['question','format','answer_type','explanation','topic']}};
+
+// ---- reading answers: notes, intervals, chords, numbers, counts, words
+function tuQzNote(t){ // "A#", "B♭", "bb", "B flat", "F double sharp" → {L (letter 0-6), pc, name}
+  const s=String(t||'').trim().replace(/\s*(double[ -]?sharp)$/i,'##').replace(/\s*(double[ -]?flat)$/i,'bb').replace(/\s*sharp$/i,'#').replace(/\s*flat$/i,'b').replace(/\s+/g,'');
+  const m=/^([A-Ga-g])(##|bb|♯♯|♭♭|x|#|b|♯|♭)?$/.exec(s); if(!m) return null;
+  const a=m[2]||'', acc=/^(##|♯♯|x)$/.test(a)?2:/^(bb|♭♭)$/.test(a)?-2:/[#♯]/.test(a)?1:/[b♭]/.test(a)?-1:0, L=LET.indexOf(m[1].toUpperCase()), pc=(LETPC[L]+acc+12)%12;
+  return {L,pc,name:nm(L,pc)};
+}
+const TU_QZ_NUMW={unison:1,prime:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,octave:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13};
+const tuQzPerfect=n=>[1,4,5].includes((n-1)%7+1);
+const tuQzMajSemis=n=>MAJ[(n-1)%7]+12*Math.floor((n-1)/7);
+function tuQzIv(t){ // "minor 3rd", "m3", "M3", "♭3", "b3", "#4", "7", "tritone", "3 semitones" → {num, semis} (num null when only the distance is given)
+  let s=String(t||'').trim().replace(/♭/g,'b').replace(/♯/g,'#').replace(/^(a|an|the)\s+/i,'').replace(/\s+interval$/i,'').replace(/\s+/g,' ');
+  let m;
+  if((m=/^(\d{1,2})\s*(semitones?|half[ -]?steps?|frets?)$/i.exec(s))) return {num:null,semis:+m[1]};
+  if(/^(tritone|tt)$/i.test(s)) return {num:null,semis:6};
+  if(/^(octave|8ve|p8)$/i.test(s)) return {num:8,semis:12};
+  if(/^(unison|root|r|p1|1)$/i.test(s)) return {num:1,semis:0};
+  if((m=/^(bb|b|##|#)?(\d{1,2})$/.exec(s))){ const n=+m[2]; if(n<1||n>15) return null; const a=m[1]||'', acc=a==='bb'?-2:a==='b'?-1:a==='##'?2:a==='#'?1:0; return {num:n,semis:tuQzMajSemis(n)+acc}; } // a degree symbol: as the major scale has it, then raised or lowered
+  let q=null, n=null;
+  if((m=/^(M|maj|m|min|P|perf|A|aug|\+|d|dim|°)\.?\s*(\d{1,2})(st|nd|rd|th)?$/.exec(s))){ q=m[1]; n=+m[2]; }
+  else if((m=/^(major|minor|perfect|augmented|diminished|maj|min|aug|dim)\.?\s+(\d{1,2}(?:st|nd|rd|th)?|[a-z]+)$/i.exec(s))){ q=m[1].toLowerCase(); const w=m[2].toLowerCase(); n=TU_QZ_NUMW[w]||parseInt(w,10); }
+  if(!n||n<1||n>15) return null;
+  const Q={M:'major',maj:'major',major:'major',m:'minor',min:'minor',minor:'minor',P:'perfect',perf:'perfect',perfect:'perfect',A:'aug',aug:'aug',augmented:'aug','+':'aug',d:'dim',dim:'dim',diminished:'dim','°':'dim'}[q];
+  if(!Q) return null; const base=tuQzMajSemis(n), P=tuQzPerfect(n);
+  if(P&&(Q==='major'||Q==='minor')||!P&&Q==='perfect') return null; // a "major 5th" or a "perfect 3rd" isn't an interval
+  return {num:n,semis:base+(Q==='aug'?1:Q==='dim'?(P?-1:-2):Q==='minor'?-1:0)};
+}
+function tuQzIvName(v){ // {num, semis} → "minor 3rd"
+  if(v.num==null) return `${v.semis} semitone${v.semis===1?'':'s'}`; const n=v.num, d=v.semis-tuQzMajSemis(n), P=tuQzPerfect(n);
+  const q=P?{'-2':'doubly diminished','-1':'diminished',0:'perfect',1:'augmented'}[d]:{'-2':'diminished','-1':'minor',0:'major',1:'augmented'}[d];
+  const ord=n===1?'unison':n===8?'octave':n+(n===2?'nd':n===3?'rd':'th'); return n===1&&!d?'unison':n===8&&!d?'octave':`${q||'altered'} ${ord}`; }
+function tuQzChord(t){ // a chord name, also in words ("A minor", "C major 7", "D dominant 7") → parseChord's {root, rel, name, bass}, and its letter
+  let s=String(t||'').trim().replace(/\s+chord$/i,'');
+  s=s.replace(/^([A-Ga-g])\s*(sharp|flat)\b/i,(m,l,a)=>l+(/sharp/i.test(a)?'#':'b'))
+    .replace(/\s*(major\s*7(th)?|maj\s*7(th)?)$/i,'maj7').replace(/\s*(minor\s*7(th)?|min\s*7(th)?)$/i,'m7').replace(/\s*dominant\s*7(th)?$/i,'7')
+    .replace(/\s*(minor|min)$/i,'m').replace(/\s*(major|maj)$/i,'').replace(/\s*diminished$/i,'dim').replace(/\s*augmented$/i,'aug').replace(/\s+/g,'');
+  const c=parseChord(s); if(!c) return null;
+  return {...c,L:LET.indexOf(c.name[0]),set:[...new Set(c.rel.map(r=>(c.root+r)%12))].sort((a,b)=>a-b).join()};
+}
+const TU_QZ_WORDN={zero:0,none:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+function tuQzNum(t){ const s=String(t||'').trim().toLowerCase(); if(s in TU_QZ_WORDN) return TU_QZ_WORDN[s]; const m=/^-?\d+(\.\d+)?$/.exec(s.replace(/,/g,'')); return m?+m[0]:null; }
+const tuQzCount=t=>String(t||'').toLowerCase().replace(/\band\b/g,'&').replace(/\+/g,'&').replace(/\btrip(let)?\b/g,'trip').replace(/[,.;|\-]/g,' ').replace(/\s*&\s*/g,' & ').trim().split(/\s+/).filter(Boolean).join(' ');
+const tuQzWords=t=>String(t||'').toLowerCase().replace(/♭/g,'b').replace(/♯/g,'#').replace(/[^a-z0-9#&/ ]+/g,' ').replace(/\b(the|a|an)\b/g,' ').replace(/\s+/g,' ').trim();
+
+// does an answer match the expected one? {right, close} (close: same pitch or distance under another name, said to the player)
+function tuQzSame(type,want,got,spell){
+  if(type==='note'){ const a=tuQzNote(want), b=tuQzNote(got); if(!a||!b) return {right:false}; if(a.pc!==b.pc) return {right:false};
+    if(spell==='pitch'||a.L===b.L) return {right:true}; return {right:false,close:`Right pitch, but here it’s spelled ${a.name}, not ${b.name}.`}; }
+  if(type==='interval'){ const a=tuQzIv(want), b=tuQzIv(got); if(!a||!b) return {right:false};
+    if(a.num==null||b.num==null) return a.semis%12===b.semis%12?{right:true,...(a.num!=null?{close:`That’s the distance; its name here is ${tuQzIvName(a)}.`}:{})}:{right:false};
+    if((a.num-1)%7===(b.num-1)%7&&a.semis%12===b.semis%12) return {right:true};
+    if(a.semis%12===b.semis%12) return {right:false,close:`Same distance, but by its letters it’s a ${tuQzIvName(a)}, not a ${tuQzIvName(b)}.`};
+    return {right:false}; }
+  if(type==='chord'){ const a=tuQzChord(want), b=tuQzChord(got); if(!a||!b) return {right:false};
+    if(a.root!==b.root||a.set!==b.set||(a.bass??a.root)!==(b.bass??b.root)) return {right:false};
+    if(spell==='pitch'||a.L===b.L) return {right:true}; return {right:false,close:`Right notes, but here it’s spelled ${a.name}, not ${b.name}.`}; }
+  if(type==='number'){ const a=tuQzNum(want), b=tuQzNum(got); return {right:a!=null&&a===b}; }
+  if(type==='count') return {right:!!tuQzCount(want)&&tuQzCount(want)===tuQzCount(got)};
+  return {right:!!tuQzWords(want)&&tuQzWords(want)===tuQzWords(got)};
+}
+const tuQzSpot=n=>`string ${n[0]}, fret ${n[1]}`;
+const tuQzQText=t=>esc(String(t||'')).replace(/\{\s*(\d)\s*,\s*(\d{1,2})\s*\}/g,(m,s,f)=>tuNoteOk([+s,+f])?`<b>${tuQzSpot([+s,+f])}</b>`:m).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); // never the note's name: that's often the answer
+
+// what fretmap works out from check: {type, want (a name fretmap spells), pc, say} or {err}
+function tuQzDerive(x){
+  const c=x.check||{}, t=x.answer_type;
+  if(c.note_at){ if(!tuNoteOk(c.note_at)) return {err:'check.note_at must be [string, fret].'}; const p=tuMidi(c.note_at[0],c.note_at[1])%12;
+    return {type:'note',pc:p,spell:'pitch',want:noteName(p),say:`${tuQzSpot(c.note_at)} is ${noteName(p)}`}; }
+  if(c.root!=null&&c.interval!=null){ const r=tuQzNote(c.root), v=tuQzIv(c.interval); if(!r) return {err:`check.root "${c.root}" isn't a note name.`}; if(!v||v.num==null) return {err:`check.interval "${c.interval}" isn't an interval name like "major 3rd" or "♭7".`};
+    const p=(r.pc+v.semis)%12, L=(r.L+v.num-1)%7, n=nm(L,p); if(Math.abs(accOf(L,p))>2) return {err:`a ${tuQzIvName(v)} above ${r.name} can't be spelled.`};
+    return {type:'note',pc:p,want:n,say:`a ${tuQzIvName(v)} above ${r.name} is ${n}`}; }
+  if(c.from!=null&&c.to!=null){
+    if(tuNoteOk(c.from)&&tuNoteOk(c.to)){ const d=Math.abs(tuMidi(c.to[0],c.to[1])-tuMidi(c.from[0],c.from[1])); return {type:'interval',iv:{num:null,semis:d},want:`${d} semitones`,say:`${tuQzSpot(c.from)} to ${tuQzSpot(c.to)} is ${d} semitone${d===1?'':'s'}`}; }
+    const a=tuQzNote(c.from), b=tuQzNote(c.to); if(!a||!b) return {err:'check.from and check.to must both be note names, or both [string, fret].'};
+    const iv={num:(b.L-a.L+7)%7+1,semis:(b.pc-a.pc+12)%12}; if(iv.num===1&&iv.semis>6) iv.semis-=12; // C to C♭ is a diminished unison, not a 7th
+    const nmv=tuQzIvName(iv); if(/altered/.test(nmv)) return {err:`${a.name} to ${b.name} isn't an interval fretmap can name.`};
+    return {type:'interval',iv,want:nmv,say:`${a.name} up to ${b.name} is a ${nmv}`}; }
+  if(c.frets!=null){ const fr=parseFrets(String(c.frets)); if(!fr) return {err:`check.frets "${c.frets}" isn't six frets like x32010.`}; return {type:'chord',frets:String(c.frets),say:`the frets ${c.frets}`}; }
+  if(Array.isArray(c.notes)&&c.notes.length){ const N=c.notes.map(tuQzNote); if(N.some(n=>!n)) return {err:'check.notes must be note names, root first.'};
+    return {type:'chord',notes:N,say:`the notes ${N.map(n=>n.name).join(' ')}`}; }
+  return t==='note'||t==='chord'||t==='interval'?{err:`answer_type ${t} needs check (note_at, root with interval, from with to, frets or notes) so fretmap can confirm the answer.`}:{};
+}
+// does an answer agree with what check works out? '' or why not
+function tuQzFits(x,D,a){
+  if(!D||!D.type) return '';
+  const t=x.answer_type==='place'?'note':x.answer_type, sp=D.spell||x.spelling||'exact';
+  if(D.type!==t) return `check works out ${D.type==='note'?'a note':D.type==='chord'?'a chord':'an interval'}, but answer_type is ${x.answer_type}.`;
+  if(t==='note'){ const n=tuQzNote(a); if(!n) return `"${a}" isn't a note name.`; if(n.pc!==D.pc) return `"${a}" is wrong: ${D.say}.`;
+    if(sp==='exact'&&D.want&&tuQzNote(D.want).L!==n.L) return `"${a}" is the right pitch spelled the wrong way: ${D.say}.`; return ''; }
+  if(t==='interval'){ const v=tuQzIv(a); if(!v) return `"${a}" isn't an interval name.`; const s=tuQzSame('interval',D.want,a); if(s.right&&s.close&&D.iv.num!=null) return `"${a}" gives only the distance: name it (${D.want}).`; return s.right?'':`"${a}" is wrong: ${D.say}.`; }
+  if(t==='chord'){ const k=tuQzChord(a); if(!k) return `"${a}" isn't a chord name fretmap reads.`;
+    if(D.frets){ const e=tuChordErr(k.name,D.frets), fx=e&&tuChordErr.slashFix(k.name,D.frets); if(fx) return `"${a}": the lowest note of ${D.frets} isn't its root, so it's ${fx}.`; if(e) return `"${a}": ${e}`; return ''; }
+    const set=[...new Set(D.notes.map(n=>n.pc))].sort((p,q)=>p-q).join(), root=D.notes[0];
+    if(k.root!==root.pc||k.set!==set||k.bass!=null&&k.bass!==root.pc) return `"${a}" doesn't spell ${D.say} with ${root.name} as its root.`;
+    if(sp==='exact'&&k.L!==root.L) return `"${a}" names the right notes from the wrong letter: the root is ${root.name}.`; return ''; }
+  return '';
+}
+// the question as the tutor sent it, checked: {Q, errs}
+function tuQzMake(x){
+  x=x&&typeof x==='object'?x:{}; const errs=[], str=v=>typeof v==='string'&&v.trim();
+  if(!str(x.question)) errs.push('question is missing.'); if(!str(x.explanation)) errs.push('explanation is missing: say why the answer is what it is.'); if(!str(x.topic)) errs.push('topic is missing.');
+  if(!['choice','type','neck'].includes(x.format)) errs.push('format must be choice, type or neck.');
+  if(!TU_QZ_TYPES.includes(x.answer_type)) errs.push(`answer_type must be one of ${TU_QZ_TYPES.join(', ')}.`);
+  if(x.format==='neck'&&!['note','place'].includes(x.answer_type)) errs.push('format neck takes answer_type note or place.');
+  if(x.answer_type==='place'&&x.format!=='neck') errs.push('answer_type place is for format neck.');
+  if(x.spelling!=null&&!['exact','pitch'].includes(x.spelling)) errs.push('spelling must be exact or pitch.');
+  const ans=(Array.isArray(x.answers)?x.answers:[]).filter(str).map(a=>a.trim()), ch=(Array.isArray(x.choices)?x.choices:[]).filter(str).map(c=>c.trim());
+  if(x.answer_type==='place'){ const C=Array.isArray(x.cells)?x.cells:[]; if(!C.length||!C.every(tuNoteOk)) errs.push('answer_type place needs cells: the right spots as [string, fret].'); }
+  else if(!ans.length) errs.push('answers is missing: give every accepted answer.');
+  if(x.format==='choice'){ if(ch.length<2||ch.length>6) errs.push('format choice needs 2 to 6 choices.'); if(new Set(ch.map(c=>c.toLowerCase())).size!==ch.length) errs.push('choices must all be different.');
+    const out=ans.filter(a=>!ch.includes(a)); if(out.length) errs.push(`answers must be written exactly as in choices: ${out.map(a=>`"${a}"`).join(', ')} isn't one.`); }
+  if(errs.length) return {errs};
+  const D=tuQzDerive(x); if(D.err) return {errs:[D.err]};
+  if(x.answer_type==='place'){ if(D.type&&D.type!=='note') errs.push('for answer_type place, check must work out a note.');
+    else if(D.type) x.cells.forEach(n=>{ if(tuMidi(n[0],n[1])%12!==D.pc) errs.push(`${tuQzSpot(n)} isn't ${D.want}: ${D.say}.`); }); }
+  else ans.forEach(a=>{ const e=tuQzFits(x,D,a); if(e) errs.push(e); });
+  if(x.format==='choice'&&D.type&&!errs.length) ch.filter(c=>!ans.includes(c)).forEach(c=>{ if(!tuQzFits(x,D,c)) errs.push(`choice "${c}" is right too (${D.say}): add it to answers or replace it.`); });
+  if(x.check&&x.check.claims){ const ce=[], ck=[]; tuClaims(x.check.claims,ce,ck,positions(cur.key)); errs.push(...ce); }
+  if(x.answer_type!=='place'&&!['note','chord','interval'].includes(x.answer_type)&&x.format!=='choice'&&ans.some(a=>!tuQzSame(x.answer_type,a,a).right)) errs.push(`fretmap can't read "${ans.find(a=>!tuQzSame(x.answer_type,a,a).right)}" as a ${x.answer_type}.`);
+  if(errs.length) return {errs};
+  const Q={question:x.question.trim().slice(0,400),format:x.format,type:x.answer_type,choices:ch,answers:ans,cells:x.answer_type==='place'?x.cells:null,spell:D.spell||x.spelling||'exact',
+    why:x.explanation.trim().slice(0,600),topic:x.topic.trim().slice(0,80),bars:str(x.bars)?x.bars.trim().slice(0,20):'',checked:D.say||''};
+  return {Q,errs:[]};
+}
+// grade what the player gave: a choice's text, typed text, a neck cell {s,f} (s from 0 = lowest string), or null for Show me
+function tuQzGrade(Q,given){
+  if(given==null) return {shown:true,right:false,said:''};
+  if(Q.format==='neck'){ const n=[6-given.s,given.f], p=pc(given.s,given.f), said=`${tuQzSpot(n)} (${noteName(p)})`;
+    if(Q.type==='place') return {right:Q.cells.some(c=>c[0]===n[0]&&c[1]===n[1]),said};
+    const w=tuQzNote(Q.answers[0]); return {right:!!w&&w.pc===p,said:w&&w.pc===p?`${tuQzSpot(n)} (${w.name})`:said}; }
+  const said=String(given).trim().slice(0,80); if(!said) return null;
+  if(Q.format==='choice') return {right:Q.answers.includes(said),said};
+  let close=''; for(const a of Q.answers){ const s=tuQzSame(Q.type,a,said,Q.spell); if(s.right) return {right:true,said,...(s.close?{close:s.close}:{})}; if(s.close) close=s.close; }
+  return {right:false,said,...(close?{close}:{})};
+}
+const tuQzAnswerText=Q=>Q.type==='place'?Q.cells.map(tuQzSpot).join(' or '):Q.format==='neck'?`any ${Q.answers[0]} on the neck`:Q.answers.join(' or ');
+const tuQzOpen=()=>{const q=st.tu.quiz; return q&&q.state==='open'?q:null;};
+
+// the tutor's quiz call, from tuCall: {show} or {retry: error text} or {refuse: error text}
+function tuQzCall(tool,tries){
+  const T=st.tu;
+  if(T.quizTurn===T.turn){ const why='Not shown: one question at a time, at most one per message from the player, and none straight after an answer: follow up in words now, and ask again later if it still helps.'; return tries<1?{retry:why}:{refuse:why}; }
+  const k=tuQzMake(tool.input);
+  if(k.errs.length) return tries<1?{retry:'fretmap checked the question and found:\n'+k.errs.join('\n')+'\nFix these and call quiz again, or answer without a question.'}:{refuse:'fretmap couldn’t show that question; it failed these checks: '+k.errs.join(' ')};
+  const Q=k.Q, m={who:'quiz',id:tool.id,...Q,state:'open',about:tuAbout()};
+  T.quiz=m; T.quizTurn=T.turn; T.pending={id:tool.id,out:'The player hasn’t answered the question yet.'};
+  tuHAdd({id:'q'+tool.id,k:'quiz',c:T.cid,q:Q.question.slice(0,240),topic:Q.topic,bars:Q.bars,about:m.about,ans:tuQzAnswerText(Q),out:'not answered'});
+  return {show:m};
+}
+// the player answered (or pressed Show me): grade, show, remember, and tell the tutor so it can follow up
+function tuQzAnswer(given){
+  const T=st.tu, q=tuQzOpen(); if(!q||T.busy) return;
+  const g=tuQzGrade(q,given); if(!g) return;
+  q.state='done'; q.res=g; q.draft='';
+  const out=g.shown?'shown':g.right?'right':'missed';
+  tuHSet('q'+q.id,{out,a:g.said});
+  tuLog({kind:'player',action:g.shown?'asked to see the quiz answer':'answered the quiz',quiz:q.id,topic:q.topic,right:g.right,said:g.said});
+  T.pending={id:q.id,out:JSON.stringify({question:q.question,topic:q.topic,...(g.shown?{playerAsked:'Show me (no answer given)'}:{playerAnswered:g.said}),right:g.right,
+    answer:tuQzAnswerText(q),...(g.close?{note:g.close}:{}),seen:'fretmap showed them whether they were right, the answer and your explanation.'})};
+  T.quiz=null; T.typing=true;
+  tuSend(g.shown?'(From fretmap, not the player.) The player pressed Show me on your question; the tool result has it.':'(From fretmap, not the player.) The player answered your question; the tool result has fretmap’s grading.',{quiz:true});
+}
+// a click on the fretboard while a neck question is open answers it
+function tuQzNeck(p){ const q=tuQzOpen(); if(!q||q.format!=='neck'||st.tu.busy||tuEl.hidden) return false; play(p); tuQzAnswer(p); return true; }
+// the player wrote something else instead: the question is set aside
+function tuQzSkip(){ const T=st.tu, q=tuQzOpen(); if(!q) return; q.state='skipped'; T.quiz=null; tuHSet('q'+q.id,{out:'not answered'}); tuLog({kind:'player',action:'wrote instead of answering the quiz',quiz:q.id});
+  if(T.pending&&T.pending.id===q.id) T.pending.out='The player didn’t answer the question; they wrote the message below instead.'; }
+function tuQzHTML(m){
+  const head=`<div class="tu-ph"><b>Quick check</b><small>${esc(m.topic)}</small></div><p class="tu-qq">${tuQzQText(m.question)}</p>`;
+  if(m.state==='open'){
+    const show=`<button class="btn" data-tu="qzshow" data-tip="See the answer and why. Looking things up is part of learning.">Show me</button>`;
+    let body;
+    if(m.format==='choice') body=`<div class="tu-qch">${m.choices.map((c,i)=>`<button class="btn" data-tu="qz" data-i="${i}">${esc(c)}</button>`).join('')}</div><div class="tu-acts">${show}</div>`;
+    else if(m.format==='type') body=`<div class="tu-qin"><input id="tuQzIn" type="text" autocomplete="off" aria-label="Your answer" placeholder="${m.type==='note'?'A note, like B♭ or F#':m.type==='chord'?'A chord, like Am7':m.type==='interval'?'Like minor 3rd, m3 or ♭3':m.type==='count'?'Like 1 e & a':m.type==='number'?'A number':'Your answer'}" value="${esc(m.draft||'')}"><button class="btn primary" data-tu="qzgo">Check</button></div><div class="tu-acts">${show}</div>`;
+    else body=`<p class="hint">Click your answer on the fretboard${['drill','explore','name','find'].includes(st.mode)&&!gvNeck()?'':' (open Drill, Explore or Quiz to see it)'}.</p><div class="tu-acts">${show}</div>`;
+    return `<div class="tu-prop tu-quiz">${head}${body}</div>`; }
+  if(m.state==='skipped') return `<div class="tu-prop tu-quiz done">${head}<p class="hint">Not answered.</p></div>`;
+  const r=m.res||{}, verdict=r.shown?`<p class="tu-qv"><b>Answer:</b> ${esc(tuQzAnswerText(m))}</p>`
+    :r.right?`<p class="tu-qv ok">✓ Right: ${esc(r.said)}</p>`:`<p class="tu-qv no">Not quite: you said ${esc(r.said)}. The answer is ${esc(tuQzAnswerText(m))}.</p>`;
+  return `<div class="tu-prop tu-quiz done">${head}${verdict}${r.close?`<p class="hint">${esc(r.close)}</p>`:''}<p class="tu-qwhy">${tuInl(m.why)}</p></div>`;
+}
+// practice_history what "quizzes": your questions by topic, misses first, so missed ideas get revisited
+function tuQzHistory(about){
+  const H=tuHist().filter(h=>h.k==='quiz'&&(!about||`${h.topic} ${h.q}`.toLowerCase().includes(String(about).toLowerCase())));
+  if(!H.length) return {quizzes:'No questions asked yet.'};
+  const by={}; H.forEach(h=>{ const o=by[h.topic]||(by[h.topic]={topic:h.topic,asked:0,right:0,missed:0,last:'',lastT:0,lastMiss:0}); o.asked++; if(h.out==='right') o.right++; if(h.out==='missed'||h.out==='shown'){o.missed++; o.lastMiss=h.t0;} o.last=h.out; o.lastT=h.t0; });
+  const rows=Object.values(by).sort((a,b)=>(b.last!=='right')-(a.last!=='right')||b.missed-a.missed||b.lastT-a.lastT).slice(0,15)
+    .map(o=>({topic:o.topic,asked:o.asked,right:o.right,missedOrShown:o.missed,last:`${o.last==='right'?'right':o.last==='not answered'?'not answered':'missed'} on ${dayText(o.lastT)}`}));
+  return {byTopic:rows,recent:H.slice(-10).reverse().map(tuHLine)};
+}
 /* src/js/tutor/tools.js */
 // ---- tools the tutor calls before it proposes: facts about the song, every exercise's options, and a draft session it
 // edits one change at a time. Each change is checked as it's made and answered with what fretmap will really build.
@@ -12603,8 +12832,8 @@ const TU_TOOLS_MORE=[
       op:{type:'string',enum:['name','progression_from_song','progression','add','set','unset','remove','move','clear'],description:'name: value is the session name. progression_from_song: from_bar, to_bar: the new progression becomes each distinct chord of those bars once, in song order, with fretmap\'s names and frets; the answer gives the song order as bar numbers of it, for an item\'s chords. progression: bars [{name,frets}], name. add: ex and fields (all of the item\'s fields, with why). set: item (1-based), field, value. unset: item, field. remove: item. move: item, to. clear: start again.'},
       value:{},ex:TU_STR,fields:{type:'object'},item:TU_INT,field:TU_STR,to:TU_INT,from_bar:TU_INT,to_bar:TU_INT,name:TU_STR,
       bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['op']}}},required:['ops']}},
-  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know). Each result has its exact local start and stop times, its length in seconds, the mark and the player\'s comment; a highway result also has its start and stop bars, whole and partial passes, its runs, the file\'s tempo changes inside it, and Listen\'s check when a take was recorded. about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
-    input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes','known']},about:TU_STR,days:TU_INT},required:['what']}},
+  {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know), quizzes (the questions you asked with quiz, by topic, the ones last missed first, and the last ten: what was asked, what they answered, right or missed; about filters by topic). Each result has its exact local start and stop times, its length in seconds, the mark and the player\'s comment; a highway result also has its start and stop bars, whole and partial passes, its runs, the file\'s tempo changes inside it, and Listen\'s check when a take was recorded. about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
+    input_schema:{type:'object',properties:{what:{type:'string',enum:['recent','tempo_trend','stale','hardest_changes','known','quizzes']},about:TU_STR,days:TU_INT},required:['what']}},
   {name:'recall',description:'Search your earlier conversations with the player (not this one), by matching words and, when the player has turned it on, by meaning: what they said, your answer and the Note you kept, tagged with the song, bars, chords and drill they had open, plus the practice results linked to each conversation since. Search by chord names, bar numbers, techniques or words they used. song limits it to a song or file name.',
     input_schema:{type:'object',properties:{query:TU_STR,song:TU_STR,limit:TU_INT},required:['query']}},
   {name:'check_theory',description:'Check theory facts before you state them, without proposing a session: the same claims as propose_session (inScale, inPosition, interval, chord). fretmap answers which hold, worked out from the neck in the key at the top; state only those.',
@@ -12618,7 +12847,8 @@ const TU_TOOLS_MORE=[
   {name:'study_notes',description:'The player\'s reference library: the guitar books, courses and manuals they study, as PDFs they added (the books themselves, read by fretmap, scanned pages by OCR) and as optional notes files (short notes in fretmap\'s own words, organized by topic, with page or lesson numbers). With nothing, the list of sources; source alone, that source\'s topics or pages; topic, one whole notes topic; search (words or a question, optionally within one source), the best matches, each tagged with its notes topic or its source and page, matched by words and, when the player has turned search by meaning on, by meaning. Source gt1000 is fretmap\'s built-in Boss GT-1000 reference (the same as gear_info) and its manuals. source with page (a page number or a range of up to 3, e.g. "48-49": the printed page when notes give the book\'s page offset, otherwise the PDF\'s own; doc picks the PDF when a source has several, e.g. "PG") opens those pages of the player\'s own copy: the page text, or a picture of the page for a scan or when as is "image" (use image for notation, tab, chord boxes and diagrams).',
     input_schema:{type:'object',properties:{source:TU_STR,topic:TU_STR,search:TU_STR,doc:TU_STR,page:TU_STR,as:{type:'string',enum:['text','image']}}}},
   {name:'take_info',description:'The notes of bars of the jam the player sent (jam in the context), as fretmap transcribed them from the audio: per bar the chord it heard, then each note as "count = note {string,fret}, written length (time in the recording)". from_bar and to_bar are the jam\'s bar numbers; at most 16 bars a call.',
-    input_schema:{type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT},required:['from_bar','to_bar']}}];
+    input_schema:{type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT},required:['from_bar','to_bar']}},
+  TU_QZ_TOOL];
 function tuBarSpan(L){ const out=[]; for(const n of L){const r=out[out.length-1]; if(r&&n===r[1]+1) r[1]=n; else out.push([n,n]);} return out.map(([x,y])=>x===y?`${x}`:`${x}–${y}`).join(', '); } // [3,4,5,9] → 3–5, 9
 function tuChordTrack(other){ const g=st.gp, tr=gpTr(), c=gpChordTrack(other?{tracks:g.song.tracks.filter((t,i)=>i!==g.ti)}:g.song); return c?c.t:tr; } // the guitar that plays the chords (gpChordTrack, as the chord lane), other: never the open track
 function tuSongSeq(a,b){ // the chord track's chords from bar a to bar b: [{name,fr,as,bar}]
@@ -12952,7 +13182,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=36, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=37, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -13006,12 +13236,13 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   const staffs=lg.reply.split('\n').map(l=>/^\s*staff:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuStaff(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,label:k.label};});
   if(staffs.length) lg.staffs=staffs;
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
-  const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
+  const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session'&&b.name!=='quiz');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
     const said=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(); if(said) st.tu.msgs.push({who:'ai',t:said});
     T.stage=`Lookup round ${rounds+1} of ${TU_ROUNDS}: fretmap is running ${helpers.map(b=>b.name).join(', ')}`; tuBusyShow();
     const out=await tuAbortable(Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
       if(b.name==='propose_session') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call propose_session on its own, once the other tools have answered.'};
+      if(b.name==='quiz') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call quiz on its own, once the other tools have answered.'};
       if(rounds>=TU_ROUNDS) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
       const r=await tuAbortable(Promise.resolve().then(()=>tuRunTool(b)),TU_TOOL_MS,()=>({error:`fretmap's ${b.name} took over ${TU_TOOL_MS/1000} s, so it was given up. Answer without it.`})), im=r&&r._images; if(im) delete r._images; // pages of a PDF as pictures (study_notes) go back as image blocks
       return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:im?[{type:'text',text:JSON.stringify(r)},...im.map(x=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:x.data}}))]:JSON.stringify(r)};})));
@@ -13019,7 +13250,16 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     tuLog(lg); st.tu.api.push({role:'user',content:out}); tuRender();
     return tuCall(tries,shapeTry,rounds+1); }
   if(j.stop_reason==='refusal'){tuLog(lg); st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
-  const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session');
+  const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session'), qz=j.content.find(b=>b.type==='tool_use'&&b.name==='quiz');
+  if(tool&&qz){ // both at once: neither is shown, and each gets its answer
+    tuLog({...lg,quiz:{id:qz.id,shown:false,next:'with a proposal'}});
+    st.tu.api.push({role:'user',content:[tool,qz].map(b=>({type:'tool_result',tool_use_id:b.id,is_error:true,content:`Not shown: propose_session and quiz go in responses of their own, one at a time.`}))}); return tuCall(tries,shapeTry,rounds+1); }
+  if(qz){ const r=tuQzCall(qz,tries); // a question to check understanding: checked, then shown as a card the player answers
+    tuLog({...lg,quiz:{id:qz.id,shown:!!r.show,...(r.retry||r.refuse?{errs:r.retry||r.refuse}:{}),next:r.show?'shown':r.retry?'retry':'refused'}});
+    if(r.retry){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:qz.id,is_error:true,content:r.retry}]}); return tuCall(tries+1,0,rounds+1);}
+    if(text) st.tu.msgs.push({who:'ai',t:text});
+    if(r.refuse){st.tu.pending={id:qz.id,out:r.refuse}; return;}
+    st.tu.msgs.push(r.show); return; }
   if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
   if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
@@ -13071,31 +13311,34 @@ function tuFreshWhy(){ const T=st.tu; if(!T.api.length) return '';
   if(T.lastAt&&now()-T.lastAt>TU_IDLE){ const m=Math.round((now()-T.lastAt)/60000); return {say:`it’s been ${m<120?`${m} minutes`:`${Math.round(m/60)} hours`} since your last message`,tutor:`${m} minutes passed since the player's last message`}; }
   return ''; }
 function tuFresh(w){ const T=st.tu, ai=[...T.msgs].reverse().find(m=>m.who==='ai'), said=String(T.lastSaid||'').slice(0,200), ans=ai?String(ai.t).split('\n')[0].slice(0,200):'';
-  Object.assign(T,{conv:null,cid:rid('c'),turn:0,calls:0,t0:now(),api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,song:''});
+  if(T.quiz) T.quiz.state='skipped'; Object.assign(T,{conv:null,cid:rid('c'),turn:0,calls:0,t0:now(),api:[],pending:null,prop:null,quiz:null,quizTurn:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,song:''});
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:`New conversation, since ${w.say}: the tutor starts fresh, which costs less than sending the old one again, and is told what you last asked.`});
   tuLog({kind:'fresh',why:w.tutor});
   return `(From fretmap, not the player.) This is a new conversation: ${w.tutor}. In the last one the player said "${said}"${ans?` and you answered "${ans}"`:''}.`; }
-async function tuSend(text){
+async function tuSend(text,o={}){
   text=String(text||'').trim(); const T=st.tu; if(!text||T.busy) return;
-  if(!tuKey()){T.refill=text; tuRender(); return;} // the key was removed: the message waits in the box until one is added
-  const content=[], fresh=tuFreshWhy(); if(fresh) content.push({type:'text',text:tuFresh(fresh)});
+  if(!tuKey()){if(!o.quiz) T.refill=text; tuRender(); return;} // the key was removed: the message waits in the box until one is added (a quiz answer waits as the pending result)
+  const qres=o.quiz&&T.pending?T.pending.out:'', content=[], fresh=tuFreshWhy(); if(fresh) content.push({type:'text',text:tuFresh(fresh)});
+  if(qres&&fresh) content.push({type:'text',text:`(From fretmap, not the player.) Before this conversation started, the player answered your last question: ${qres}`}); // the old question's result, now that its tool call is gone
+  if(!o.quiz) tuQzSkip(); // writing instead of answering sets the question aside
   if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
-  const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=rid('h'); tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
+  const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=o.quiz?null:rid('h'); if(hid) tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
   T.song=tuSongNow()||T.song; T.lastAt=now(); T.lastSaid=text;
-  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
-  T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
+  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; if(o.quiz) T.quizTurn=T.turn; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
+  T.api.push({role:'user',content}); if(!o.quiz) T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
   T.busy=true; T.ctl=new AbortController(); T.why=null; T.since=performance.now(); T.stage='Waiting for Claude’s reply'; tuRender(); tuBusyTick();
   tvBegin(); // voice: timings, and the reply spoken as it streams in when Speak replies is on
-  try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
+  try{await tuCall(0); if(hid) tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){ // that message didn't happen: the conversation is as it was, the message is back in the box and Retry sends it again
     if(e.kind==='abort') e=T.why==='stall'?tuErr('stall',`No answer from Claude after ${Math.round((T.stallMs||TU_STALL)/1000)} s, so fretmap stopped waiting; nothing more is spent on it. Retry, or ask something shorter.`):tuErr('stop','Stopped. Nothing more is spent on it.');
     if(e.kind==='stop') tuLog({kind:'player',action:'stopped',after:Math.round(performance.now()-T.since)});
-    T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};
-    T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}
+    T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; const tr=content.find(b=>b.type==='tool_result'); if(tr) T.pending={id:tr.tool_use_id,out:tr.content};
+    if(o.quiz) T.msgs.push({who:'err',t:`${e.message||String(e)} Your answer is kept: the tutor gets it with your next message.`,kind:e.kind||'other'});
+    else {T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}}
   T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender(); tvDone();
 }
 function tuAccept(){
@@ -13258,11 +13501,12 @@ function tuRender(){
     <button class="icon sm" data-tu="close" aria-label="Close the tutor" data-tip="Hide the tutor. The conversation stays until you leave the page.">✕</button></div>`;
   if(set){tuEl.innerHTML=top+`<div class="tu-set"><p class="hint">${T.msgs.length?'The API key was removed in Settings › Tutor. Add one there to carry on: this conversation'+(T.refill?' and your unsent message':'')+' will still be here.':'Add your own Claude API key in Settings › Tutor to start. Everything else in fretmap works without it.'}</p><div class="tu-acts"><button class="btn primary" data-tu="set" data-tip="Open Settings › Tutor.">Open Settings</button></div></div>`; return;}
   const log=T.msgs.map((m,i)=>m.who==='me'?`<div class="tu-msg me">${esc(m.t)}</div>`:m.who==='ai'?`<div class="tu-msg ai">${tuParas(m.t,m===T.msgs[T.msgs.length-1]&&!T.busy&&!T.prop)}${tvSynth()?`<button class="tu-say" data-tv="say" data-i="${i}" aria-label="Say it" data-tip="Hear the opening of this answer.">${ICONS.sound}</button>`:''}</div>`
-    :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
+    :m.who==='prop'?(T.prop?tuPropHTML():''):m.who==='quiz'?tuQzHTML(m):m.who==='note'?`<div class="tu-note">${esc(m.t)}</div>`
     :`<div class="tu-err" role="alert">${esc(m.t)}${m.list?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${tuErrActs(m)}</div>`).join('');
   const ask='Ask me anything about guitar or what’s on this page. I can see the screen, explain what it shows, and suggest a practice session made of fretmap’s drills.';
   const top0=tuEl.querySelector('#tuLog'), keep=top0&&top0.scrollHeight-top0.scrollTop-top0.clientHeight<40, in0=tuEl.querySelector('#tuIn'), draft=in0&&in0.value.trim()?in0.value:T.refill||(in0?in0.value:''),
-    had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null;
+    had=in0&&document.activeElement===in0, sel=had?[in0.selectionStart,in0.selectionEnd]:null, qin=tuEl.querySelector('#tuQzIn'), qhad=qin&&document.activeElement===qin;
+  if(qin&&T.quiz) T.quiz.draft=qin.value; // a typed answer keeps its text and focus through a re-render
   tuEl.innerHTML=top+tuCtxHTML()+`<div class="tu-log" id="tuLog" aria-live="polite"><div class="tu-msg ai"><p>${ask}</p></div>${log}${T.busy?`<p class="hint tu-busy" id="tuBusy" role="status">${esc(tuBusyText())}</p>`:''}</div>
     ${tuLS.ask?`<div class="tu-back" role="status"><span>New books in your library folders wait for your OK.</span><button class="btn" data-tu="libask" data-tip="The browser wants your OK again to look in your library folders. The books already here stay either way.">Check folders</button></div>`:''}
     ${T.tempo&&tuTempoLive()?`<div class="tu-back" role="status"><span>Tempo set by the tutor: ${esc(T.tempo.say)}</span><button class="btn" data-tu="tundo" data-tip="Put the tempo back to what it was before the tutor changed it.">↩ Undo</button></div>`:''}
@@ -13272,6 +13516,7 @@ function tuRender(){
   const L=tuEl.querySelector('#tuLog'); if(L&&(keep||!top0||T.busy||T.msgs.length)) L.scrollTop=L.scrollHeight;
   // the message box keeps its focus, caret and draft through every re-render
   const inp=tuEl.querySelector('#tuIn'), a=document.activeElement;
+  const qn=tuEl.querySelector('#tuQzIn'); if(qn&&qhad){qn.focus({preventScroll:true}); qn.setSelectionRange(qn.value.length,qn.value.length); return;}
   if(inp&&(had||T.typing&&(!a||a===document.body||tuEl.contains(a)))){inp.focus({preventScroll:true}); const n=inp.value.length; inp.setSelectionRange(sel?sel[0]:n,sel?sel[1]:n);}
 }
 function tuShow(on){
@@ -13308,7 +13553,7 @@ const tuClick=e=>{
     case 'lmem': saved.tuLog='mem'; save(); break;
     case 'lclear': try{localStorage.removeItem(TU_LKEY);}catch(_){} break;
     case 'ldl':{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([tuLogMem()],{type:'application/x-ndjson'})); a.download='fretmap-tutor-log.jsonl'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); return;}
-    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
+    case 'clear': if(T.busy) return; Object.assign(T,{conv:null,song:'',lastAt:0,cid:rid('c'),turn:0,calls:0,t0:now(),msgs:[],api:[],pending:null,prop:null,quiz:null,quizTurn:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,off:new Set(),pins:{}}); break; // a new conversation sends everything again
     case 'stop': if(T.busy&&T.ctl){T.why='stop'; T.ctl.abort();} return;
     case 'retry':{const m=T.msgs[i]; if(!m||!m.retry||T.busy) return; const t=document.getElementById('tuIn'); if(t&&t.value.trim()===m.retry) t.value=''; T.msgs.splice(i,1); T.typing=true; tuSend(m.retry); return;}
     case 'send':{const t=document.getElementById('tuIn'), v=t.value; if(T.busy){t.focus(); return;} t.value=''; T.typing=true; t.focus(); tuSend(v); return;}
@@ -13318,6 +13563,9 @@ const tuClick=e=>{
     case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
+    case 'qz':{const q=tuQzOpen(); if(q) tuQzAnswer(q.choices[i]); return;}
+    case 'qzgo':{const t=document.getElementById('tuQzIn'); if(t&&t.value.trim()) tuQzAnswer(t.value); else if(t) t.focus(); return;}
+    case 'qzshow': tuQzAnswer(null); return;
     case 'view': tuPgGo(b.dataset.j); return;
     case 'cx': tuPillAct(b); break;
     case 'vback': tuPgBack(); return;
@@ -13332,6 +13580,7 @@ const tuClick=e=>{
 };
 tuEl.addEventListener('click',tuClick); document.getElementById('setpage').addEventListener('click',tuClick); // Settings › Tutor holds the tutor's settings form
 document.addEventListener('focusin',e=>{if(e.target.id==='tuIn') st.tu.typing=true; else if(!tuEl.contains(e.target)) st.tu.typing=false;});
+tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuQzIn'&&e.key==='Enter'&&!e.isComposing){e.preventDefault(); if(e.target.value.trim()) tuQzAnswer(e.target.value); return;}});
 tuEl.addEventListener('keydown',e=>{if(e.target.id==='tuIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); if(st.tu.busy) return; const v=e.target.value; e.target.value=''; tuSend(v);}});
 // the "what it's sent" box follows the file, the loop and the key
 let tuCtxT=0; const tuCtxSoon=()=>{if(tuEl.hidden||st.tu.view==='set'||!tuKey()) return; clearTimeout(tuCtxT); tuCtxT=setTimeout(()=>{if(!st.tu.busy) tuRender();},120);};
@@ -14121,7 +14370,7 @@ window.__fretDebug={TV,tvSpoken,tvListen,tvStop,tvHush,tvTimes,tvSetHTML,tuBarCh
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});
-Object.assign(window.__fretDebug,{tuScopeWords,tuScopeGate,tuScopeList,tuSongsNamed,tuSongNameErrs,tuPropSong,tuPropSongErrs,tuPropCheck,tuPropBuild,tuSongKeySet,tuSongKeyOf,tuKeyFits,tuOutKey,tuRekeyAll,tuRekeyUndo,tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuVEmbedFn,tuLibDirsPut,tuLibDirRemove,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
+Object.assign(window.__fretDebug,{tuQzMake,tuQzGrade,tuQzSame,tuQzIv,tuQzNote,tuQzChord,tuQzHistory,tuQzNeck,tuQzOpen,TU_QZ_TOOL,tuScopeWords,tuScopeGate,tuScopeList,tuSongsNamed,tuSongNameErrs,tuPropSong,tuPropSongErrs,tuPropCheck,tuPropBuild,tuSongKeySet,tuSongKeyOf,tuKeyFits,tuOutKey,tuRekeyAll,tuRekeyUndo,tuGear,TU_GEAR,tuStudy,tuSN,tuSNAdd,tuSNRemove,tuSNParse,tuSNEmbed,tuSNLoad,tuPdf,tuPdfAdd,tuLib,tuLibCtx,tuPdfChunks,tuPdfWork,tuLibSync,tuLS,TU_LIBSYNC,tuVEmbedFn,tuLibDirsPut,tuLibDirRemove,tuSNVecClear,tuPdfLoad,tuPdfRemove,TU_SN_GT,tuTempo,tuTempoNow,tuTempoUndo,tuSessEdit,tuSessUndo,tuSeItem,tuRunTool,TU_TOOLS_MORE,tuSystem,tuTheory,tuTheoryOf,tuJustAsking,tuClaims,tuKind,tuGuideErrs,tuV,tuRecallRun,tuVBackfill,tuAbout,tuRecall,tuPractice,tuLinkEntry,tuNotesHere,tuHReply,tuMem:()=>TUH,tuLog,tuLogMem,TU_LKEY,tuChordErr,tuChordNames,tuShape,tuFilePick,tuHist,tuChordName,tuBarChords,tuSongFacts,TU_EXAMPLES,tuBarGrid,tuCount,tuSend,tuCheck,tuItems,tuBarSpan,tuCtxDiff,tuContext,tuScreen,tuScreenText,tuDraftOps,tuSongInfo,tuOptions,tuStrumText,tuSetOf,tuAccept,tuShow,tuSystem,tuRender,TU_TOOL,TU_KEY,gpGrade,gpRunNow,gpLogEnd,gpNote,runNote,tuEntryText,findEntry,gpLoopApply,exStart}); Object.defineProperty(window.__fretDebug,'tu',{get(){return st.tu}}); Object.defineProperty(window.__fretDebug,'tuF',{get(){return tuF}}); Object.defineProperty(window.__fretDebug,'tuL',{get(){return tuL}});
 try{tuRekeyAll();}catch(e){} // song sessions saved in another key take the song's (shown in Exercises with Undo)
 fillSelects();
 render();

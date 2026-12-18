@@ -68,6 +68,7 @@ function tuScreen(lean){
     return {asks:st.mode==='name'?'which degree the ? dot is':`find the ${lab(q.iv)[1]}`,answered:q.answered?(right?'right':'wrong'):'not yet'};});
   const nk=safe(()=>tuNeck(lean)); if(nk) o.neck=nk;
   const T=st.tu, t={open:!tuEl.hidden};
+  if(T.quiz&&T.quiz.state==='open') t.questionOnScreen={question:T.quiz.question,answerBy:T.quiz.format==='choice'?'a button per choice':T.quiz.format==='type'?'typing it':'a click on the fretboard'};
   if(T.prop) t.proposalOnScreen={name:T.prop.P.name,items:T.prop.items.map(it=>`${(exOf(it.ex)||{name:it.ex}).name}: ${tuChips(it).join(', ')}`),editing:!!T.edit};
   const ai=[...T.msgs].reverse().find(m=>m.who==='ai'); if(ai){const sh=ai.t.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>m[1]).filter(x=>!tuShape(x).errs); if(sh.length) t.diagramsInYourLastReply=sh;
     const lk=ai.t.split('\n').map(l=>/^\s*view:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>tuPg(m[1])).filter(k=>!k.errs).map(k=>k.label); if(lk.length) t.linksInYourLastReply=lk;}

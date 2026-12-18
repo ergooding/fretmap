@@ -29,6 +29,7 @@ function tuHLine(h){
   const d=dayText(h.t0);
   if(h.k==='said') return `${d}, the player said: “${String(h.x).slice(0,240)}”${h.note?` (your note: ${h.note})`:''}`;
   if(h.k==='res') return `${d}, ${h.songName} ${h.what}: reached ${h.pct}% of ${h.to}%`;
+  if(h.k==='quiz') return `${d}, you asked the player (${h.topic}): “${h.q}”: ${h.out==='right'?`right (“${h.a}”)`:h.out==='missed'?`missed (they said “${h.a}”; the answer: ${h.ans})`:h.out==='shown'?`they asked to see the answer (${h.ans})`:'not answered'}`;
   let s=`${d}, you proposed “${h.name}” (${(h.items||[]).join('; ')}): ${h.out}`;
   const r=h.rid&&LOG.routines[h.rid];
   if(r&&!r.gone){const run=runOf(r); s+='. Since then: '+r.items.filter(it=>exOf(it.ex)).map(it=>{const E=exOf(it.ex), set=fillSet(it.ex,it.set), p=stepProgress(E,set);

@@ -778,6 +778,67 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(/30% to 150%/.test(run({percent:200,why:'x'}).error||'')&&/Drill's/.test(run({ramp:4,why:'x'}).error||'')&&Math.round(X.saved.gpSpeed*100)===60,'tempo: 200% and a ramp refused on the highway');
     X.tuRender(); click(d.querySelector('#tutor [data-tu=tundo]')); ok(X.saved.gpSpeed===0.85,'tempo: Undo on the highway puts the last speed back',X.saved.gpSpeed);
     ok(!errs.length,'tempo errors',errs.join(' | ')); w.close(); }
+  // the tutor's quiz (Evan, 2026-12-18): one question with its answer stated, checked against fretmap's theory, graded by fretmap, result back to the tutor
+  { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
+    const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+    const calls=[], replies=[]; w.fetch=async(url,o)=>{calls.push(JSON.parse(o.body)); const r=replies.shift()||{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'}; return {ok:true,status:200,json:async()=>({usage:{input_tokens:1,output_tokens:1},...r})};};
+    const M=x=>X.tuQzMake(JSON.parse(JSON.stringify(x))), E=x=>M(x).errs.join(' | ');
+    const base={question:'q',explanation:'because',topic:'t'};
+    // reading answers
+    const iv=t=>{const v=X.tuQzIv(t); return v?`${v.num}:${v.semis}`:'null';};
+    ok(iv('minor 3rd')==='3:3'&&iv('m3')==='3:3'&&iv('♭3')==='3:3'&&iv('b3')==='3:3'&&iv('M3')==='3:4'&&iv('major third')==='3:4'&&iv('P5')==='5:7'&&iv('perfect fifth')==='5:7'&&iv('#4')==='4:6'&&iv('dim5')==='5:6'&&iv('7')==='7:11'&&iv('♭7')==='7:10'&&iv('9')==='9:14'&&iv('tritone')==='null:6'&&iv('3 semitones')==='null:3'&&iv('major 5th')==='null'&&iv('perfect 3rd')==='null',
+      'quiz: interval names, symbols and distances are read',['minor 3rd','M3','#4','dim5','9','tritone','major 5th'].map(iv).join(' '));
+    const n=t=>{const v=X.tuQzNote(t); return v?v.name:'null';}; ok(n('A#')==='A♯'&&n('bb')==='B♭'&&n('B flat')==='B♭'&&n('F double sharp')==='F♯♯'&&n('H')==='null','quiz: note names in any spelling',[n('A#'),n('bb'),n('B flat')].join(' '));
+    const same=(t,a,b,sp)=>X.tuQzSame(t,a,b,sp);
+    ok(same('note','B♭','Bb').right&&!same('note','B♭','A#').right&&/spelled B♭/.test(same('note','B♭','A#').close)&&same('note','B♭','A#','pitch').right,'quiz: A♯ for B♭ is right only when any spelling counts');
+    ok(same('chord','Am7','A minor 7').right&&same('chord','Am','Amin').right&&same('chord','C','C major').right&&!same('chord','C6','Am7/C').right&&!same('chord','G','G/B').right&&/spelled F♯/.test(same('chord','F♯','Gb').close)&&same('chord','B♭','A#','pitch').right,'quiz: chord names compared by their notes, root and bass');
+    ok(same('interval','minor 3rd','♭3').right&&!same('interval','augmented 4th','dim5').right&&/augmented 4th/.test(same('interval','augmented 4th','dim5').close)&&same('interval','9','2').right&&same('interval','tritone','augmented 4th').right,'quiz: interval answers, a tritone and a 9th');
+    ok(same('number','4','four').right&&same('count','1 e & a','1 e and a').right&&same('count','1 + 2 +','1 & 2 &').right&&same('text','The dominant','dominant').right&&!same('text','dominant','subdominant').right,'quiz: numbers, counts and words');
+    // the stated answer must be right by fretmap's theory
+    ok(!E({...base,format:'type',answer_type:'note',answers:['F♯'],check:{root:'D',interval:'major 3rd'}}),'quiz: the 3rd of D is F♯: accepted',E({...base,format:'type',answer_type:'note',answers:['F♯'],check:{root:'D',interval:'major 3rd'}}));
+    ok(/G♭.*spelled the wrong way/.test(E({...base,format:'type',answer_type:'note',answers:['G♭'],check:{root:'D',interval:'major 3rd'}}))&&/wrong/.test(E({...base,format:'type',answer_type:'note',answers:['F'],check:{root:'D',interval:'major 3rd'}})),'quiz: a wrong or misspelled stated answer is refused');
+    ok(/needs check/.test(E({...base,format:'type',answer_type:'chord',answers:['G']})),'quiz: a chord question without check is refused');
+    ok(!E({...base,format:'type',answer_type:'chord',answers:['C'],check:{frets:'x32010'}})&&/C\/E|lowest/.test(E({...base,format:'type',answer_type:'chord',answers:['C'],check:{frets:'032010'}}))&&/doesn't spell/.test(E({...base,format:'type',answer_type:'chord',answers:['Em'],check:{notes:['C','E','G']}})),'quiz: chord answers checked against frets and notes',E({...base,format:'type',answer_type:'chord',answers:['C'],check:{frets:'032010'}}));
+    ok(!E({...base,format:'choice',answer_type:'interval',choices:['major 7th','minor 7th','perfect 5th'],answers:['major 7th'],check:{from:'G',to:'F♯'}})&&/is wrong/.test(E({...base,format:'choice',answer_type:'interval',choices:['major 7th','minor 7th'],answers:['minor 7th'],check:{from:'G',to:'F♯'}})),'quiz: F♯ is the major 7th of G; minor 7th refused');
+    ok(/"♭3" is right too/.test(E({...base,format:'choice',answer_type:'interval',choices:['minor 3rd','♭3','major 3rd'],answers:['minor 3rd'],check:{from:'A',to:'C'}})),'quiz: a second right choice is refused');
+    ok(/exactly as in choices/.test(E({...base,format:'choice',answer_type:'text',choices:['a','b'],answers:['c']})),'quiz: a choice answer must be one of the choices');
+    ok(!E({...base,format:'neck',answer_type:'place',cells:[[5,3],[6,8]],check:{root:'C',interval:'unison'}})&&/isn't C/.test(E({...base,format:'neck',answer_type:'place',cells:[[5,2]],check:{root:'C',interval:'unison'}})),'quiz: neck cells checked against the note',E({...base,format:'neck',answer_type:'place',cells:[[5,3],[6,8]],check:{root:'C',interval:'unison'}}));
+    ok(/\{2,2\} is not in C/.test(E({...base,format:'type',answer_type:'text',answers:['yes'],check:{claims:[{kind:'inScale',notes:[[2,2]]}]}})),'quiz: claims are checked as check_theory does (C♯ is not in C major)');
+    // the flow: the tutor explains, asks, the player answers on the card, the result goes back
+    d.querySelector('[data-mode=explore]').click(); X.tuShow(true);
+    const q1={type:'tool_use',id:'qz1',name:'quiz',input:{question:'What is the 3rd of D major?',format:'type',answer_type:'note',answers:['F♯'],check:{root:'D',interval:'major 3rd'},explanation:'Count D E F♯: the 3rd letter, four semitones up.',topic:'chord tones: the 3rd'}};
+    replies.push({content:[{type:'text',text:'A major chord is root, major 3rd, 5th.'},q1],stop_reason:'tool_use'},{content:[{type:'text',text:'Spelled by letters, so F♯.'}],stop_reason:'end_turn'});
+    d.getElementById('tuIn').value='what makes a chord major?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    const T=()=>d.getElementById('tutor');
+    ok(calls[0].tools.some(t=>t.name==='quiz')&&/Checking understanding \(the quiz tool\)/.test(calls[0].system[0].text),'quiz: the tutor has the tool and the prompt section');
+    ok(T().querySelector('.tu-quiz #tuQzIn')&&/Quick check/.test(T().textContent)&&/What is the 3rd of D major\?/.test(T().textContent)&&T().querySelector('[data-tu=qzshow]')&&!/Count D E/.test(T().textContent),'quiz: the card shows the question, a box and Show me, not the answer',T().textContent.slice(-300));
+    ok(X.tu.pending&&X.tu.pending.id==='qz1'&&calls.length===1,'quiz: the tutor waits for the answer');
+    d.getElementById('tuQzIn').value='Gb'; click(T().querySelector('[data-tu=qzgo]')); await wait(40);
+    ok(/Not quite: you said Gb/.test(T().textContent)&&/spelled F♯, not G♭/.test(T().textContent)&&/Count D E F♯/.test(T().textContent)&&!T().querySelector('#tuQzIn'),'quiz: Gb is the right pitch spelled wrong, with the reason',T().textContent.slice(-400));
+    const sent=calls[1]&&calls[1].messages.at(-1).content, tr=sent&&sent.find(b=>b.type==='tool_result'), res=tr?JSON.parse(tr.content):{};
+    ok(tr&&tr.tool_use_id==='qz1'&&res.playerAnswered==='Gb'&&res.right===false&&res.answer==='F♯'&&/spelled F♯/.test(res.note)&&sent[0].type==='tool_result','quiz: the result goes back to the tutor as the tool result',JSON.stringify(res));
+    ok(!X.tu.msgs.some(m=>m.who==='me'&&/From fretmap/.test(m.t))&&/Spelled by letters/.test(T().textContent),'quiz: no message bubble for the answer; the tutor follows up');
+    const H=X.tuQzHistory(); ok(H.byTopic&&H.byTopic[0].topic==='chord tones: the 3rd'&&H.byTopic[0].missedOrShown===1&&/missed \(they said “Gb”; the answer: F♯\)/.test(H.recent[0]),'quiz: the miss is remembered for practice_history quizzes',JSON.stringify(H));
+    // one per message, choice buttons, Show me
+    const q2={type:'tool_use',id:'qz2',name:'quiz',input:{question:'Which degree is F♯ in G major?',format:'choice',answer_type:'interval',choices:['6','7','♭7'],answers:['7'],check:{from:'G',to:'F♯'},explanation:'G A B C D E F♯: the 7th letter.',topic:'degrees of the major scale'}};
+    replies.push({content:[q2],stop_reason:'tool_use'},{content:[q2],stop_reason:'tool_use'},{content:[{type:'text',text:'Fine.'}],stop_reason:'end_turn'});
+    d.getElementById('tuIn').value='ok'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    ok(T().querySelectorAll('[data-tu=qz]').length===3,'quiz: choices are buttons');
+    click(T().querySelector('[data-tu=qzshow]')); await wait(40);
+    ok(/Answer:<\/b> 7/.test(T().innerHTML)&&/the 7th letter/.test(T().textContent),'quiz: Show me reveals the answer and why');
+    const r2=JSON.parse(calls.at(-2).messages.at(-1).content[0].content); ok(r2.playerAsked&&r2.right===false,'quiz: Show me counts as not right',JSON.stringify(r2));
+    const rr=calls.at(-1).messages.at(-1).content[0]; ok(rr.is_error&&/none straight after an answer/.test(rr.content),'quiz: no question straight after an answer',JSON.stringify(rr));
+    // a neck question answered by a click; writing instead sets a question aside
+    const q3={type:'tool_use',id:'qz3',name:'quiz',input:{question:'Click a C on string 5.',format:'neck',answer_type:'place',cells:[[5,3]],check:{root:'C',interval:'unison'},explanation:'String 5 is A: three frets up is C.',topic:'notes on string 5'}};
+    replies.push({content:[q3],stop_reason:'tool_use'});
+    d.getElementById('tuIn').value='quiz me'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    const cell=d.querySelector('.neck .cell[data-s="1"][data-f="3"]'); click(cell); await wait(40);
+    ok(/✓ Right: string 5, fret 3 \(C\)/.test(T().textContent),'quiz: a click on the neck answers a neck question',T().textContent.slice(-300));
+    const q4={...q3,id:'qz4'}; replies.push({content:[q4],stop_reason:'tool_use'}); d.getElementById('tuIn').value='again'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    d.getElementById('tuIn').value='never mind, what key is this?'; click(d.querySelector('#tutor [data-tu=send]')); await wait(40);
+    const rs=calls.at(-1).messages.at(-1).content.find(b=>b.type==='tool_result'); ok(rs&&rs.tool_use_id==='qz4'&&/didn’t answer/.test(rs.content)&&/Not answered/.test(T().textContent),'quiz: writing instead sets the question aside and says so');
+    const sys=X.tuSystem(); ok(/At most one question at a time/.test(sys)&&/explain the step they missed another way/.test(sys),'quiz: the prompt limits questions and asks for a follow-up');
+    ok(!errs.length,'quiz errors',errs.join(' | ')); w.close(); }
   // the tutor tunes what the player has (Evan, 2026-12-17): edit_session changes a saved session or Drill's setup, checked, live, with Undo
   { const {dom,errs}=mk(true,null,{'fret-claude-key':'sk-ant-test'}), w=dom.window, d=w.document; await wait(60); const X=w.__fretDebug;
     const click=el=>{if(!el){fail('missing',new Error().stack.split('\n')[2].trim()); return;} el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};

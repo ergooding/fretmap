@@ -33,7 +33,8 @@ function tuPractice(x){
     const pids=[...new Set(E.map(e=>e.prog).filter(Boolean))], progs=pids.map(id=>(LOG.progs||{})[id]).filter(p=>p&&p.bars).slice(0,12).map(p=>`${p.name}: ${p.bars.map(b=>b.name).join(' → ')}`);
     const notes=tuHist().filter(h=>h.k==='said'&&h.note).slice(-12).map(tuNoteLine);
     return {drills:drills.length?drills:'Nothing practiced yet.',...(progs.length?{progressionsPlayed:progs}:{}),...(notes.length?{yourNotes:notes}:{}),also:'About the player (in the instructions) is in their own words.'}; }
-  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes, known.'};
+  if(what==='quizzes') return tuQzHistory(x.about);
+  return {error:'what must be one of: recent, tempo_trend, stale, hardest_changes, known, quizzes.'};
 }
 function tuNotesHere(){ // takeaways from earlier conversations about what's open now, for the context
   const a=tuAbout(); if(!a.song&&!a.file&&!a.skill) return null;

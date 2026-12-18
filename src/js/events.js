@@ -16,6 +16,7 @@ document.getElementById('soundBtn').addEventListener('click',()=>{saved.sound=!s
 neck.addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c||gvNeck()) return; // a file on the fretboard: the neck only shows
   const p={s:+c.dataset.s,f:+c.dataset.f};
+  if(tuQzNeck(p)) return; // the tutor's question asks for a spot on the neck: this click answers it
   if(st.mode==='drill'){
     if(picking()){F.pos=Math.min(p.f,8); st.picking=false; focusPosChanged(); refresh(); fillSelects(); save(); st.seq=genSeq(); play(p); render(); return;}
     if(!st.playing) play(p);

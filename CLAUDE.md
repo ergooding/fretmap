@@ -1028,6 +1028,24 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   `#tuVMsg` under the box and in Settings, and go to the developer log as `kind:'voice'`. Settings › Tutor › Voice is `tvSetHTML`
   (fold `tuvoice`; Test listens with a level meter `#tvLv` and shows the words without touching the box). Tests: `tests/voice.js`
   (in npm test) fakes the microphone, recognizer, voices and a streamed reply. The browser can't pick where speechSynthesis plays.
+- Quick checks (Evan, 2026-12-18: the tutor once asked him a question to see if he understood, and the challenge helped; "formalize
+  that ... a quiz tool that takes an explicit answer"; `src/js/tutor/quiz.js`, loaded before tools.js). Tool `quiz` (`TU_QZ_TOOL`, in
+  `TU_TOOLS_MORE`) {question, format choice|type|neck, answer_type note|chord|interval|number|count|text|place, choices, answers, cells,
+  spelling exact|pitch, check, explanation, topic, bars}. Like propose_session it ends the reply (`tuCall`: `tuQzCall`; refused alongside
+  another tool or a proposal). `tuQzMake` checks it: for note, chord and interval answers `check` is required and `tuQzDerive` works the
+  answer out (note_at, root+interval spelled by letter, from/to letters or cells, frets via `tuChordErr`, notes), `tuQzFits` refuses a
+  stated answer or a choice that disagrees (or a second right choice), `check.claims` go through `tuClaims`; one retry, then refused.
+  One question per player message and none in the reply to an answer (`st.tu.quizTurn`). The card (`tuQzHTML`, message `who:'quiz'`,
+  `st.tu.quiz`) shows choices as buttons (`data-tu=qz`), a box (`#tuQzIn`, `qzgo`, Enter; its draft and focus survive re-renders) or
+  "Click your answer on the fretboard" (`tuQzNeck`, first thing in the neck's click handler), and Show me (`qzshow`). Neck spots in the
+  question are written "string 5, fret 3" (`tuQzQText`), never with the note's name. `tuQzGrade` grades in code (`tuQzSame`: notes and
+  chords by pitch and, with spelling exact, letter, with a "right pitch, spelled F♯ here" note counted as a miss; intervals by number and
+  semitones, a bare distance accepted with its name; counts with &/and/+; words without case or punctuation). `tuQzAnswer` shows right
+  or not, the answer and the explanation, saves `k:'quiz'` in the history (`tuHLine` says it; topic, out right|missed|shown|not answered,
+  what they said) and sends the result as the tool result with `tuSend(text,{quiz:true})` (no bubble of the player's; a failed send
+  keeps the result pending). Writing instead sets the question aside (`tuQzSkip`). practice_history what `quizzes` (`tuQzHistory`: by
+  topic, last missed first, the last ten). The screen's `tutor.questionOnScreen`. Prompt section "Checking understanding (the quiz
+  tool)"; TU_PROMPT_V 37. The Quiz tab is separate and unchanged. smoke.js "the tutor's quiz".
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

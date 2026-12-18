@@ -1,7 +1,7 @@
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=36, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=37, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -55,12 +55,13 @@ async function tuCall(tries,shapeTry=0,rounds=0){
   const staffs=lg.reply.split('\n').map(l=>/^\s*staff:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>{const k=tuStaff(m[1]); return k.errs?{line:m[1],ok:false,errs:k.errs}:{line:m[1],ok:true,label:k.label};});
   if(staffs.length) lg.staffs=staffs;
   st.tu.api.push({role:'assistant',content:j.content}); // thinking blocks go back unchanged
-  const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session');
+  const helpers=j.content.filter(b=>b.type==='tool_use'&&b.name!=='propose_session'&&b.name!=='quiz');
   if(helpers.length&&j.stop_reason!=='refusal'){ // the tutor's own tools: run them here and hand back what they found, then let it go on
     const said=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(); if(said) st.tu.msgs.push({who:'ai',t:said});
     T.stage=`Lookup round ${rounds+1} of ${TU_ROUNDS}: fretmap is running ${helpers.map(b=>b.name).join(', ')}`; tuBusyShow();
     const out=await tuAbortable(Promise.all(j.content.filter(b=>b.type==='tool_use').map(async b=>{
       if(b.name==='propose_session') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call propose_session on its own, once the other tools have answered.'};
+      if(b.name==='quiz') return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'Not shown: call quiz on its own, once the other tools have answered.'};
       if(rounds>=TU_ROUNDS) return {type:'tool_result',tool_use_id:b.id,is_error:true,content:'That\'s the most tool calls fretmap runs for one message. Propose what you have with propose_session (use_draft true), or answer the player.'};
       const r=await tuAbortable(Promise.resolve().then(()=>tuRunTool(b)),TU_TOOL_MS,()=>({error:`fretmap's ${b.name} took over ${TU_TOOL_MS/1000} s, so it was given up. Answer without it.`})), im=r&&r._images; if(im) delete r._images; // pages of a PDF as pictures (study_notes) go back as image blocks
       return {type:'tool_result',tool_use_id:b.id,...(r&&r.error?{is_error:true}:{}),content:im?[{type:'text',text:JSON.stringify(r)},...im.map(x=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:x.data}}))]:JSON.stringify(r)};})));
@@ -68,7 +69,16 @@ async function tuCall(tries,shapeTry=0,rounds=0){
     tuLog(lg); st.tu.api.push({role:'user',content:out}); tuRender();
     return tuCall(tries,shapeTry,rounds+1); }
   if(j.stop_reason==='refusal'){tuLog(lg); st.tu.msgs.push({who:'err',t:'Claude declined to answer that one.'}); return;}
-  const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session');
+  const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n').trim(), tool=j.content.find(b=>b.type==='tool_use'&&b.name==='propose_session'), qz=j.content.find(b=>b.type==='tool_use'&&b.name==='quiz');
+  if(tool&&qz){ // both at once: neither is shown, and each gets its answer
+    tuLog({...lg,quiz:{id:qz.id,shown:false,next:'with a proposal'}});
+    st.tu.api.push({role:'user',content:[tool,qz].map(b=>({type:'tool_result',tool_use_id:b.id,is_error:true,content:`Not shown: propose_session and quiz go in responses of their own, one at a time.`}))}); return tuCall(tries,shapeTry,rounds+1); }
+  if(qz){ const r=tuQzCall(qz,tries); // a question to check understanding: checked, then shown as a card the player answers
+    tuLog({...lg,quiz:{id:qz.id,shown:!!r.show,...(r.retry||r.refuse?{errs:r.retry||r.refuse}:{}),next:r.show?'shown':r.retry?'retry':'refused'}});
+    if(r.retry){st.tu.api.push({role:'user',content:[{type:'tool_result',tool_use_id:qz.id,is_error:true,content:r.retry}]}); return tuCall(tries+1,0,rounds+1);}
+    if(text) st.tu.msgs.push({who:'ai',t:text});
+    if(r.refuse){st.tu.pending={id:qz.id,out:r.refuse}; return;}
+    st.tu.msgs.push(r.show); return; }
   if(j.stop_reason==='max_tokens'&&!tool) st.tu.msgs.push({who:'err',t:'The reply was cut off.'});
   if(!tool){ tuLog(lg); if(text) st.tu.msgs.push({who:'ai',t:text});
     const bad=text.split('\n').map(l=>/^\s*shape:\s*(.+)$/i.exec(l)).filter(Boolean).map(m=>[m[1],tuShape(m[1])]).filter(([,k])=>k.errs);
@@ -120,31 +130,34 @@ function tuFreshWhy(){ const T=st.tu; if(!T.api.length) return '';
   if(T.lastAt&&now()-T.lastAt>TU_IDLE){ const m=Math.round((now()-T.lastAt)/60000); return {say:`it’s been ${m<120?`${m} minutes`:`${Math.round(m/60)} hours`} since your last message`,tutor:`${m} minutes passed since the player's last message`}; }
   return ''; }
 function tuFresh(w){ const T=st.tu, ai=[...T.msgs].reverse().find(m=>m.who==='ai'), said=String(T.lastSaid||'').slice(0,200), ans=ai?String(ai.t).split('\n')[0].slice(0,200):'';
-  Object.assign(T,{conv:null,cid:rid('c'),turn:0,calls:0,t0:now(),api:[],pending:null,prop:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,song:''});
+  if(T.quiz) T.quiz.state='skipped'; Object.assign(T,{conv:null,cid:rid('c'),turn:0,calls:0,t0:now(),api:[],pending:null,prop:null,quiz:null,quizTurn:null,edit:false,ctxSent:'',ctxParts:null,scrWas:null,scrLog:null,draft:null,sedit:null,scope:null,scopeAsked:false,song:''});
   T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.msgs.push({who:'note',t:`New conversation, since ${w.say}: the tutor starts fresh, which costs less than sending the old one again, and is told what you last asked.`});
   tuLog({kind:'fresh',why:w.tutor});
   return `(From fretmap, not the player.) This is a new conversation: ${w.tutor}. In the last one the player said "${said}"${ans?` and you answered "${ans}"`:''}.`; }
-async function tuSend(text){
+async function tuSend(text,o={}){
   text=String(text||'').trim(); const T=st.tu; if(!text||T.busy) return;
-  if(!tuKey()){T.refill=text; tuRender(); return;} // the key was removed: the message waits in the box until one is added
-  const content=[], fresh=tuFreshWhy(); if(fresh) content.push({type:'text',text:tuFresh(fresh)});
+  if(!tuKey()){if(!o.quiz) T.refill=text; tuRender(); return;} // the key was removed: the message waits in the box until one is added (a quiz answer waits as the pending result)
+  const qres=o.quiz&&T.pending?T.pending.out:'', content=[], fresh=tuFreshWhy(); if(fresh) content.push({type:'text',text:tuFresh(fresh)});
+  if(qres&&fresh) content.push({type:'text',text:`(From fretmap, not the player.) Before this conversation started, the player answered your last question: ${qres}`}); // the old question's result, now that its tool call is gone
+  if(!o.quiz) tuQzSkip(); // writing instead of answering sets the question aside
   if(T.pending){content.push({type:'tool_result',tool_use_id:T.pending.id,content:T.pending.out}); T.pending=null;}
   if(T.prop){T.msgs=T.msgs.filter(m=>m.who!=='prop'); T.prop=null;} // a new message sets an unanswered proposal aside
-  const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=rid('h'); tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
+  const cx=tuCtxSend(), ctx=JSON.stringify(cx.c), hid=o.quiz?null:rid('h'); if(hid) tuHAdd({id:hid,k:'said',c:T.cid,x:text.slice(0,600),about:tuAbout()});
   if(ctx!==T.ctxSent){const D=tuCtxDiff(cx.c,T.ctxParts); content.push({type:'text',text:D.part?`fretmap context (what the player has open now), only the parts that changed since the last context you were sent; every other part of that one still holds:\n${JSON.stringify(D.part)}`:`fretmap context (what the player has open now):\n${ctx}`}); T.ctxSent=ctx; T.ctxParts=D.flat;}
   const scrWas=T.scrWas; if(cx.screen){const scr=tuScreenText(); content.push({type:'text',text:scr.text}); T.scrWas=scr.flat; T.scrLog={chars:scr.text.length,hash:tuHash(scr.text)};} else T.scrLog={off:true};
   content.push({type:'text',text});
   T.song=tuSongNow()||T.song; T.lastAt=now(); T.lastSaid=text;
-  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
-  T.api.push({role:'user',content}); T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
+  const n0=T.api.length, m0=T.msgs.length+1; T.turn++; if(o.quiz) T.quizTurn=T.turn; T.calls=0; T.ask=text; T.gated=false; const sw=tuScopeWords(text); if(sw) T.scope=sw; else if(T.scopeAsked) T.scope='answered'; T.scopeAsked=false; T.scopeHeld=false;
+  T.api.push({role:'user',content}); if(!o.quiz) T.msgs.push({who:'me',t:text}); T.msgs=T.msgs.filter(m=>!m.retry); // an older failure's Retry gives way
   T.busy=true; T.ctl=new AbortController(); T.why=null; T.since=performance.now(); T.stage='Waiting for Claude’s reply'; tuRender(); tuBusyTick();
   tvBegin(); // voice: timings, and the reply spoken as it streams in when Speak replies is on
-  try{await tuCall(0); tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
+  try{await tuCall(0); if(hid) tuHReply(hid,T.msgs.slice(m0).filter(m=>m.who==='ai').map(m=>m.t));}
   catch(e){ // that message didn't happen: the conversation is as it was, the message is back in the box and Retry sends it again
     if(e.kind==='abort') e=T.why==='stall'?tuErr('stall',`No answer from Claude after ${Math.round((T.stallMs||TU_STALL)/1000)} s, so fretmap stopped waiting; nothing more is spent on it. Retry, or ask something shorter.`):tuErr('stop','Stopped. Nothing more is spent on it.');
     if(e.kind==='stop') tuLog({kind:'player',action:'stopped',after:Math.round(performance.now()-T.since)});
-    T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; if(content[0].type==='tool_result') T.pending={id:content[0].tool_use_id,out:content[0].content};
-    T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}
+    T.msgs.length=m0-1; T.api.length=n0; T.ctxSent=''; T.ctxParts=null; T.scrWas=scrWas; const tr=content.find(b=>b.type==='tool_result'); if(tr) T.pending={id:tr.tool_use_id,out:tr.content};
+    if(o.quiz) T.msgs.push({who:'err',t:`${e.message||String(e)} Your answer is kept: the tutor gets it with your next message.`,kind:e.kind||'other'});
+    else {T.refill=text; T.msgs.push({who:'err',t:`${e.message||String(e)} Your message is back in the box.`,kind:e.kind||'other',retry:text});}}
   T.busy=false; T.ctl=null; T.stage=''; clearInterval(T.tick); tuRender(); tvDone();
 }
 function tuAccept(){
