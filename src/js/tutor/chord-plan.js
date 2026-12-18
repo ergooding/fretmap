@@ -12,12 +12,12 @@ function tuChordPlan(tr,bis,bars,own){ // own: the track to name a bar from when
     if(!L.length&&own&&own!==tr) L=tuBarChordList(own,own.beats.filter(b=>b.bar===bi),bars[bi]);
     for(const c of L) seq.push({...c,bar:bi+1}); }
   if(seq.length<2) return null;
-  const runs=[]; for(const c of seq){const L=runs[runs.length-1]; if(L&&L.c.name===c.name) L.n++; else runs.push({c,n:1});}
+  const same=tuGripSame(seq), runs=[]; for(const x of seq){const c=same(x), L=runs[runs.length-1]; if(L&&tuGripKey(L.c)===tuGripKey(c)) L.n++; else runs.push({c,n:1});} // each chord as the song's own grip (grips.js)
   const lab=c=>`${c.name} (${tuFretTxt(c.as)})`, seen=new Map();
-  for(const r of runs) if(!seen.has(r.c.name)) seen.set(r.c.name,r.c);
-  const pairs=new Map(); for(let i=1;i<runs.length;i++){const a=runs[i-1].c, b=runs[i].c, k=[a.name,b.name].sort().join('|'); if(!pairs.has(k)) pairs.set(k,{a,b,...tuChangeCost(a,b)});}
+  for(const r of runs) if(!seen.has(tuGripKey(r.c))) seen.set(tuGripKey(r.c),r.c);
+  const pairs=new Map(); for(let i=1;i<runs.length;i++){const a=runs[i-1].c, b=runs[i].c, k=[tuGripKey(a),tuGripKey(b)].sort().join('|'); if(!pairs.has(k)) pairs.set(k,{a,b,...tuChangeCost(a,b)});}
   const hard=[...pairs.values()].sort((x,y)=>y.score-x.score).slice(0,4).map(p=>`${lab(p.a)} → ${lab(p.b)}: ${p.anchors?`${p.anchors} finger${p.anchors>1?'s':''} stay${p.anchors>1?'':'s'}`:'no finger stays'}, ${p.moved} move${p.moved===1?'s':''}${p.dist?`, the hand shifts about ${p.dist} fret${p.dist>1?'s':''}`:''}${p.barre?', a barre comes or goes':''}`);
-  return {inSongOrder:runs.map(r=>`${lab(r.c)}${r.n>1?` ×${r.n}`:''}`).join(' → '),distinct:[...seen.values()].map(lab),hardestChanges:hard};
+  return {inSongOrder:runs.map(r=>`${lab(r.c)}${r.n>1?` ×${r.n}`:''}`).join(' → '),distinct:[...seen.values()].map(c=>`${lab(c)}${c.grip?`: ${c.grip.say}; ${TU_GRIP_LEG.split(':')[0]} ${tuFingTxt(c.as)}`:''}`),hardestChanges:hard};
 }
 function tuFeel(tr,bis,bars){ // the song's strum rhythm on a 16th grid (4/4 bars), and the closest of fretmap's strum patterns
   const hits=new Array(16).fill(0); let n=0, swing=false;

@@ -36,7 +36,7 @@ function gpBuilderHTML(){
   const play=rowsHTML({V:liveV(),live:true,act:'bchip',fold:true,rows:[bRows(liveV(),true).find(r=>r.k==='plan')]});
   return `${play}<div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><span class="gpfile"><button class="chip" data-act="gpopen" data-tip="Open another Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp) from this computer.">Open…</button><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></span></div>
     <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
-    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${lsPanelHTML()}${about}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${lsPanelHTML()}${about}${tuGripsHTML()}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
 const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}</span></div>`;
 function gpPanelHTML(){

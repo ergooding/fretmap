@@ -1267,6 +1267,7 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gplocal{margin:0 0 6px}
 .gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
 .gperr{color:#C2413A;font-size:.85rem;margin:6px 0}
+.gp-grip small{white-space:normal;font-family:inherit;font-size:.74rem;line-height:1.3}
 /* src/css/listen.css */
 /* Listen: recording takes and their marks */
 .rg.sug{outline:2px dashed var(--gold);outline-offset:-3px}
@@ -9128,7 +9129,7 @@ function gpBuilderHTML(){
   const play=rowsHTML({V:liveV(),live:true,act:'bchip',fold:true,rows:[bRows(liveV(),true).find(r=>r.k==='plan')]});
   return `${play}<div class="gprow"><span class="blab">File</span><b class="gpname" title="${esc(g.name)}">${esc(g.name)}</b><span class="gpfile"><button class="chip" data-act="gpopen" data-tip="Open another Guitar Pro file (.gp3, .gp4, .gp5, .gpx or .gp) from this computer.">Open…</button><button class="icon sm" data-act="gpclose" aria-label="Close the file" data-tip="Close the file and go back to Drill’s own rows. Your key comes back.">✕</button></span></div>
     <label class="gprow"><span class="blab">Track</span><select class="bsel gpsel" id="gpTrack" aria-label="Track" data-tip="The part to play. Drums and tracks without 6 strings aren’t shown.">${tracks}</select></label>
-    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${lsPanelHTML()}${about}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
+    ${gpBackHTML()}${gpAccHTML()}${gpSyncHTML()}${lsPanelHTML()}${about}${tuGripsHTML()}${st.gpErr?`<p class="gperr" role="alert">${esc(st.gpErr)}</p>`:''}`;
 }
 const gpKeyRow=(d,t)=>`<div class="nk"><span class="nk-d">${d}</span><span>${t}</span></div>`;
 function gpPanelHTML(){
@@ -10506,15 +10507,16 @@ function tuShape(spec){
   if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) errs.push(`it spans frets ${Math.min(...fz)}–${Math.max(...fz)}, more than one hand position`);
   if(!FG||used>4) errs.push('it needs more than four fingers');
   if(bar&&gpOn()&&!st.gp.off){ const tr=gpTr(); if(bar>st.gp.song.bars.length) errs.push(`the song has no bar ${bar}`);
-    else{ const have=new Set(tr.beats.filter(b=>b.bar===bar-1).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`)));
+    else{ const ct=(()=>{try{return tuChordTrack();}catch(e){return tr;}})(), have=new Set([tr,ct].flatMap(t=>t.beats.filter(b=>b.bar===bar-1)).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`))); // the open track's notes, or the chord guitar's
       const miss=fr.map((f,i)=>f==null?null:`${6-i},${f}`).filter(x=>x&&!have.has(x)&&!x.endsWith(',0')); if(miss.length) errs.push(`bar ${bar} on ${tr.name||'this track'} doesn’t play ${miss.map(x=>`{${x}}`).join(', ')}`); } }
   if(errs.length) return {errs};
-  const name=tuChordName(fr), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
-  return {fr,bar,cap,name,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
+  const sg=bar&&gpOn()&&!st.gp.off?tuSongGrips().find(x=>x.bars.includes(bar)&&x.c.as.every((f,i)=>f===fr[i])):null; // the song's own grip there (grips.js)
+  const name=tuChordName(fr)||(sg?sg.c.name:tuPowerName(fr)), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
+  return {fr,bar,cap,name,grip:sg?sg.c.name:null,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
 }
 function tuShapeHTML(spec){ const k=tuShape(spec);
   if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Shape not drawn: ${esc(k.errs.join('; '))}.</p>`;
-  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
+  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.grip?`The song’s own ${esc(k.grip)} grip there. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
 function tuParas(t,live){
   const out=[], choices=[]; let list=null, para=[], offer='';
   const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
@@ -10616,17 +10618,17 @@ function tuStaffHTML(spec){ const k=tuStaff(spec);
 const TU_PG_TAB={explore:'explore',quiz_name:'name',quiz_find:'find',drill:'drill',exercises:'practice',songs:'songs'};
 const TU_PG_TABN={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'};
 const TU_PG_WORDY=['Chromatic','Suspended','Altered']; // common words: they name a mode only when capitalized
-const TU_PG_F=['tab','key','scale','mode','position','labels','show','degrees','note','chord','drill','song'];
+const TU_PG_F=['tab','key','scale','mode','position','labels','show','degrees','note','chord','grip','drill','song'];
 const tuPgAcc=s=>String(s).replace(/#/g,'♯').replace(/(?<=[A-G])b/g,'♭'); // C# → C♯, Bb → B♭
 const tuPgDeg=s=>{const m=/^([♭♯♮b#]*)(\d{1,2})$/.exec(String(s).trim().replace(/^R$/,'1')); if(!m) return null; let n=+m[2]; if(n>7&&n<=13) n-=7; // 9 → 2, 11 → 4, 13 → 6
   return n<1||n>7?null:m[1].replace(/b/g,'♭').replace(/#/g,'♯').replace(/♮/g,'')+n;};
 const tuPgLab=iv=>{const l=lab(iv)[0]; return l==='R'?'1':l;};
 function tuPgPc(s){const m=/^([A-G])([♯#]|[♭b])?$/.exec(String(s).trim()); if(!m) return null; return ({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]?/[♯#]/.test(m[2])?1:-1:0)+12)%12;}
-function tuPgSnap(){ return {mode:st.mode,F:{...F},D:{...D},R:{...R},labels:saved.labels,lkLock:saved.lkLock,lkChg:saved.lkChg,lkFing:saved.lkFing,lkFlab:saved.lkFlab,
+function tuPgSnap(){ return {mode:st.mode,F:{...F},D:{...D},R:{...R},labels:saved.labels,lkLock:saved.lkLock,lkChg:saved.lkChg,lkFing:saved.lkFing,lkFlab:saved.lkFlab,fcFr:Array.isArray(saved.fcFr)?saved.fcFr.slice():saved.fcFr,
   fmode:saved.fmode,vis:[...st.visible],lkSel:st.lkSel,lkAt:st.lkAt,lkPin:st.lkPin,cbx:!!(st.cbx&&st.cbx.on),gpOff:gpOn()?!!st.gp.off:null,zoom:saved.gpZoom,acc:gpOn()?st.gp.acc||'':null,ex:st.ex}; }
 function tuPgPut(b){ // the page's own state back, as tuPgSnap kept it (no rendering)
   Object.assign(F,b.F); Object.assign(D,b.D); Object.assign(R,b.R);
-  Object.assign(saved,{labels:b.labels,lkLock:b.lkLock,lkChg:b.lkChg,lkFing:b.lkFing,lkFlab:b.lkFlab,fmode:b.fmode});
+  Object.assign(saved,{labels:b.labels,lkLock:b.lkLock,lkChg:b.lkChg,lkFing:b.lkFing,lkFlab:b.lkFlab,fcFr:b.fcFr,fmode:b.fmode});
   st.visible=new Set(b.vis); st.lkSel=b.lkSel; st.lkAt=b.lkAt; st.lkPin=b.lkPin; if(st.cbx) st.cbx.on=b.cbx; st.mode=b.mode; refresh();
 }
 function tuPgParse(spec){ // "{json} | caption"
@@ -10654,10 +10656,17 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     else {v.fam=hits[0][0]; v.mode=hits[0][1];} }
   else if(v.fam) v.mode=v.fam===F.fam?F.mode:0;
   if(o.labels!=null){ if(!['degrees','notes'].includes(o.labels)) errs.push('labels must be degrees or notes'); else v.labels=o.labels; }
-  const tab=v.tab||st.mode, xp=['show','degrees','note','chord'].filter(k=>o[k]!=null);
+  const tab=v.tab||st.mode, xp=['show','degrees','note','chord','grip'].filter(k=>o[k]!=null);
   if(xp.length&&tab!=='explore') errs.push(`${xp.join(', ')} ${xp.length>1?'are':'is'} only on Explore; add "tab":"explore"`);
   if(o.show!=null&&!['scale','chord_tones'].includes(o.show)) errs.push('show must be scale or chord_tones');
   if(o.show!=null&&o.degrees!=null) errs.push('give show or degrees, not both');
+  if(o.grip!=null){ // one of the open song's grips (grips.js) held on Explore's neck with Change the chord, fingers on its dots
+    if(o.note!=null||o.chord!=null||o.show!=null||o.degrees!=null) errs.push('grip shows the chord itself, so leave out note, chord, show and degrees');
+    else if(!gpOn()||!tuSongGp()) errs.push('grip needs a Guitar Pro file open, and none is');
+    else { const fr=parseFrets(String(o.grip)), G=tuSongGrips(), hit=fr&&G.find(x=>x.c.as.every((f,i)=>f===fr[i]));
+      if(!fr) errs.push(`grip "${o.grip}" isn’t six frets, string 6 to string 1`);
+      else if(!hit) errs.push(`grip ${o.grip} isn’t one of the song’s grips (${G.slice(0,12).map(x=>`${x.c.name} ${tuFretTxt(x.c.as)}`).join(', ')||'none'}); song_info what "grips" lists them`);
+      else v.grip={fr:hit.c.fr.slice(),name:hit.c.name,as:tuFretTxt(hit.c.as),stock:!!(hit.c.grip&&hit.c.grip.from==='stock')}; } }
   if(o.drill!=null&&o.tab!=null&&v.tab!=='drill') errs.push('drill opens Drill, so tab must be drill or left out');
   if(o.drill!=null&&xp.length) errs.push('drill and Explore’s controls don’t go together');
   if(o.song!=null){ if(!gpOn()) errs.push('song needs a Guitar Pro file open, and none is');
@@ -10687,6 +10696,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     if(o.show==='chord_tones'){ if(F.fam==='chrom') errs.push('All notes has no chord tones'); else {v.vis=chordTones(); st.visible=new Set(v.vis);} }
     if(o.show==='scale') v.vis=cur.allowed.slice();
     if(o.note!=null||o.chord!=null){ saved.lkLock=true; saved.lkChg=false; v.lock=true; }
+    if(v.grip&&o.position==null&&!cur.whole){ const fz=v.grip.fr.filter(f=>f>0); if(fz.some(f=>f<cur.lo||f>cur.hi)){v.pos=-1; F.pos=-1; refresh();} } // a grip outside the position: the whole neck
     if(o.note!=null){ const n=o.note;
       if(!tuNoteOk(n)) errs.push('note must be [string, fret], string 1 the highest');
       else { const s=6-n[0], q=pc(s,n[1]), iv=(q-cur.key+12)%12;
@@ -10714,6 +10724,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     if(v.vis&&o.degrees!=null) label.push(`R ${v.vis.map(i=>lab(i)[0]).join(' ')}`);
     if(v.note) label.push(`${noteName(v.note.q)} (${lab((v.note.q-cur.key+12)%12)[0]}) explained`);
     if(v.chord) label.push(v.chord);
+    if(v.grip) label.push(`${v.grip.name} as the song plays it (${v.grip.as})${v.grip.stock?', a stock shape':''}, with fingers`);
     if(v.song){ if(v.song.zoom) label.push(`${v.song.zoom} bar${v.song.zoom>1?'s':''} in view`); if(v.song.simplify!=null) label.push(GP_ACC.find(x=>x[0]===v.song.simplify)[1]); }
     deg=labs.map(x=>x[1]); const K=keyName(), M=modeName();
     // the caption must agree with the page: its key, its mode and any degree it names
@@ -10749,7 +10760,8 @@ function tuPgGo(spec){
   refresh(); st.visible=new Set(v.vis||cur.allowed);
   if(v.labels){ fingOff(); saved.labels=v.labels==='notes'?'notes':'iv'; if(v.labels==='degrees'&&tab==='drill') D.ref='key'; }
   if(tab==='explore'){ if(st.cbx) st.cbx.on=false; if(v.lock){saved.lkLock=true; saved.lkChg=false;}
-    st.lkSel=v.note?v.note.q:null; st.lkAt=v.note?{s:v.note.s,f:v.note.f}:null; st.lkPin=v.chord||null; st.lkHov=null; st.lkFv=null; st.lkFh=null; }
+    st.lkSel=v.note?v.note.q:null; st.lkAt=v.note?{s:v.note.s,f:v.note.f}:null; st.lkPin=v.chord||null; st.lkHov=null; st.lkFv=null; st.lkFh=null;
+    if(v.grip){ saved.lkLock=true; saved.lkChg=true; saved.fcFr=v.grip.fr.slice(); saved.lkFing=saved.lkFlab=true; } } // Click a note › Change the chord, holding the grip
   fillSelects(); save();
   if(v.drill){ exStart({ex:v.drill.ex,set:v.drill.set}); }
   else if(st.mode!==tab) setMode(tab);
@@ -10822,17 +10834,144 @@ function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track)
 }
 function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (on fretmap's neck), t, arp}; the fullest voicing of each
   const out=[]; const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
-  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm) continue; const L=out[out.length-1];
+  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr)||tuPowerName(fr); if(!nm) continue; const L=out[out.length-1];
     if(L&&L.name===nm){ if(as.filter(f=>f!=null).length>L.as.filter(f=>f!=null).length){L.as=as; L.fr=fr;} continue; }
-    out.push({name:nm,as,fr,t:b.t}); }
+    out.push({name:nm,as,fr,t:b.t,...(b.chordName?{file:true}:{})}); }
   if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(); // an arpeggio: every note the bar holds
     for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i];}});}
     const nm=tuChordName(fr); if(nm) out.push({name:nm,as,fr,t:bs[0].t,arp:true}); }
+  out.forEach((c,i)=>{ const t1=i+1<out.length?out[i+1].t:Infinity; tuGripPut(tr,c,c.arp?bs:bs.filter(b=>(i?b.t>=c.t:true)&&b.t<t1)); }); // the grip held while each chord lasts (grips.js)
   return out;
 }
 function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar: each change with its count, or what an arpeggio spells
   const unit=GP_TPQ*4/h.den;
   return tuBarChordList(tr,beats,h).map((c,i)=>c.arp?`${c.name}, arpeggiated (${tuFretTxt(c.as)})`:i?`${c.name} (${tuFretTxt(c.as)}) on ${tuCount(c.t-h.start,unit)}`:`${c.name} (${tuFretTxt(c.as)})`).join(', then ');
+}
+/* src/js/tutor/grips.js */
+// ---- the song's own grips (Evan, 2026-12-17: the tutor works out the shape the guitarist holds from the tab, so its exercises
+// change between the song's real voicings, not stock open shapes). For each chord fretmap names in a bar, every note the chord
+// track plays while that chord lasts (strums, the bass note of a boom-chuck, arpeggios, partial strums) is gathered per string;
+// a string that plays more than one fret keeps the chord tone held longest with the others (the rest are passing notes). The
+// grip is kept only if one hand can hold it (within four frets, four fingers, fretmap's fingering()), its notes are all in
+// the tab, and the chord's name spells it (tuChordErr; a power chord may be two strings). Otherwise the fullest single strum
+// stands in when it passes the same checks, and failing that a stock shape (Explore's open or CAGED shape), said as such.
+const TU_GRIP_LEG='fingers: string 6 to string 1, x muted, o open, 1 index to 4 pinky';
+function tuPowerName(fr){ // a root and its 5th (octaves allowed), the root lowest → A5; frets on fretmap's neck
+  const M=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null).sort((a,b)=>a-b); if(M.length<2) return null;
+  const pcs=[...new Set(M.map(m=>m%12))], r=M[0]%12;
+  return pcs.length===2&&pcs.includes((r+7)%12)?cbSp(r)+'5':null;
+}
+function tuGripNameErr(name,fr,tun=MIDI){ // '' when the name spells exactly these frets (tun: each string's open pitch, low string first)
+  const c=parseChord(name); if(!c) return `fretmap can't read "${name}"`;
+  const M=fr.map((f,i)=>f==null?null:tun[i]+f).filter(x=>x!=null);
+  if(c.rel.length===2&&c.rel[1]===7){
+    if(M.length<2) return 'fewer than two strings';
+    if(M.some(m=>m%12!==c.root&&m%12!==(c.root+7)%12)) return `a note outside ${c.name}`;
+    if(!M.some(m=>m%12===(c.root+7)%12)) return `no 5th, so it isn’t ${c.name}`;
+    if(Math.min(...M)%12!==c.root) return `${c.name} needs its root lowest`; return ''; }
+  if(M.length<3) return 'fewer than three strings'; // as tuChordErr, on the pitches that sound: only the perfect 5th may be missing
+  const want=new Set(c.rel.map(r=>(c.root+r)%12)), have=new Set(M.map(m=>m%12)), low=Math.min(...M)%12;
+  const extra=[...have].filter(p=>!want.has(p)); if(extra.length) return `it has ${extra.map(p=>noteName(p,c.root)).join(', ')}, which isn’t in ${c.name}`;
+  const miss=c.rel.filter(r=>r!==7&&!have.has((c.root+r)%12)); if(miss.length) return `it is missing ${miss.map(r=>noteName((c.root+r)%12,c.root)).join(', ')} of ${c.name}`;
+  if(low!==(c.bass!=null?c.bass:c.root)) return `${noteName(low,c.root)} is lowest, so it isn’t ${c.name}`;
+  return '';
+}
+function tuGripPlayErr(fr){ // '' when one hand holds it: within four frets, at most four fingers
+  const fz=fr.filter(f=>f!=null&&f>0), FG=fingering(fr), used=FG?new Set(FG.fing.filter(n=>n>0)).size:0;
+  if(fr.filter(f=>f!=null).length<2) return 'fewer than two strings';
+  if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) return `it spans frets ${Math.min(...fz)}–${Math.max(...fz)}`;
+  if(!FG||used>4) return 'it needs more than four fingers';
+  return '';
+}
+function tuGripInTab(tr,span,as){ // every note of the grip (frets as played) is played in the span on this track
+  const have=new Set(span.filter(b=>!b.voice&&!b.rest).flatMap(b=>b.notes.filter(n=>!n.dead).map(n=>`${n.s},${n.f}`)));
+  return as.every((f,i)=>f==null||have.has(`${6-i},${f}`));
+}
+const TU_GRIP_SH=new Map(); // a chord's standard shapes, worked out once per chord, key and tuning
+function tuGripShapes(name){ const k=`${name}|${cur.key}|${MIDI.join()}`; if(TU_GRIP_SH.has(k)) return TU_GRIP_SH.get(k);
+  let L=[]; try{ const ch=chordIn(name,cur.key,letterOf(cbSp(cur.key))); L=lkFingList(ch); }catch(e){ L=[]; }
+  if(TU_GRIP_SH.size>400) TU_GRIP_SH.clear(); TU_GRIP_SH.set(k,L); return L; }
+function tuGripStd(name,fr){ // the standard shape it is, or is part of: {name:'Open'|'E shape', at, frets, exact} or null
+  const L=tuGripShapes(name);
+  const on=fr.map((f,i)=>f==null?-1:i).filter(i=>i>=0);
+  for(const x of L){ if(on.every(i=>x.frets[i]===fr[i])) return {name:x.name,at:x.at,frets:x.frets,exact:x.frets.every((f,i)=>f===fr[i])}; }
+  return null;
+}
+function tuGripStock(name){ const L=tuGripShapes(name); return L.length?L[0]:null; }
+function tuFingTxt(fr){ const FG=fingering(fr); if(!FG) return '';
+  const t=fr.map((f,i)=>f==null?'x':f===0?'o':String(FG.fing[i]||'?')).join('');
+  return FG.barre?`${t}, barre: index across strings ${6-FG.barre.a}–${6-FG.barre.b} at fret ${FG.barre.f}`:t; }
+function tuGripOf(tr,span,name,firstAs,named){ // → {fr, as, name, kind, say, from:'tab'|'strum'|'stock', passing:[], why}; named: the name is
+  // worked out from the notes (not the file's), so the whole grip may name it with another bass (a boom-chuck's G under a chuck read as G/D)
+  const tun=[5,4,3,2,1,0].map(j=>tr.tuning[j]), same=tun.every((m,i)=>m===MIDI[i]); // the hand works on the track's strings (frets from the capo,
+  // named as shapes, as the chord lane names them); standard and stock shapes are read on fretmap's neck, which has the track's tuning once the file is open (same)
+  const c=parseChord(name), tone=p=>!c||c.rel.some(r=>(c.root+r)%12===p)||c.bass===p, S=[0,1,2,3,4,5].map(()=>new Map());
+  for(const b of span){ if(b.voice||b.rest) continue; const ns=b.notes.filter(n=>!n.dead&&n.s>=1&&n.s<=6); if(!ns.length) continue;
+    const held=new Set(ns.map(n=>n.s)).size>=2;
+    for(const n of ns){ const i=6-n.s, f=n.f+(((tr.tuning[n.s-1]-MIDI[i])%12)+12)%12, k=S[i].get(f)||{f,as:n.f,n:0,held:0,t:b.t,p:(MIDI[i]+f)%12};
+      if(!n.tie) k.n++; if(held) k.held++; S[i].set(f,k); } }
+  const fr=[null,null,null,null,null,null], as=fr.slice(), passing=[];
+  S.forEach((m,i)=>{ const L=[...m.values()]; if(!L.length) return;
+    const pick=L.filter(k=>tone(k.p)).sort((a,b)=>b.held-a.held||b.n-a.n||a.t-b.t)[0];
+    if(pick){fr[i]=pick.f; as[i]=pick.as;}
+    L.filter(k=>k!==pick).forEach(k=>passing.push({s:6-i,f:k.as})); });
+  if(named&&c&&same){ const nm=tuChordName(fr)||tuPowerName(fr), d=nm&&parseChord(nm), pcs=x=>[...new Set(x.rel.map(r=>(x.root+r)%12).concat(x.bass!=null?[x.bass]:[]))].sort((a,b)=>a-b).join();
+    if(d&&d.name!==c.name&&pcs(d)===pcs(c)&&!tuGripPlayErr(fr)&&!tuGripNameErr(nm,fr)) name=nm; } // the same notes, another bass
+  const bad=g=>tuGripPlayErr(g.as)||tuGripNameErr(name,g.as,tun)||(tuGripInTab(tr,span,g.as)?'':'a note isn’t in the tab');
+  let g={fr,as,from:'tab'}, why=bad(g);
+  if(why&&firstAs){ const f2={fr:firstAs.fr,as:firstAs.as,from:'strum'}, w2=bad(f2); if(!w2){ g=f2; why=`the notes of the whole chord don’t fit one hand (${why}), so this is its fullest strum`; } }
+  if(why&&g.from==='tab'){ const S0=same&&tuGripStock(name); if(!S0) return null;
+    return {fr:S0.frets.slice(),as:S0.frets.slice(),name,from:'stock',kind:'stock',passing:[],why,say:`stock ${S0.name==='Open'?'open shape':`${S0.name}${S0.at?' at '+S0.at:''}`}, not the tab’s (the tab’s notes for it: ${why})`}; }
+  const P=fr=>new Set(fr.map((f,i)=>f==null?null:(MIDI[i]+f)%12).filter(x=>x!=null));
+  const n=g.fr.filter(f=>f!=null).length, have=P(g.fr), pow=c&&c.rel.length===2&&c.rel[1]===7;
+  const full=!pow&&n>=4&&c&&c.rel.every(r=>r===7||have.has((c.root+r)%12));
+  const std=same?tuGripStd(name,g.fr):null, where=x=>x.name==='Open'?'the open shape':`the ${x.name}${x.at?' at '+x.at:''}`;
+  const kind=pow?'power':full?'full':'partial';
+  const left=std&&!std.exact?std.frets.map((f,i)=>f!=null&&g.fr[i]==null?6-i:0).filter(Boolean):[];
+  const own=same?', its own voicing (no standard open or CAGED shape)':''; // shapes are only compared on the track's own tuning
+  let say=pow?`power chord, ${n} strings`:full?(std?`full, ${where(std)}${left.length?` without string${left.length>1?'s':''} ${left.join(' and ')}`:''}`:`full${own}`)
+    :(std?`partial: ${n} strings of ${where(std)} (${tuFretTxt(std.frets)})`:`partial: ${n} strings${own.replace(' (no standard open or CAGED shape)','')}`);
+  if(g.from==='strum') say+=`; ${why}`;
+  const pas=g.from==='tab'?passing:[];
+  if(pas.length) say+=`; also passing notes ${pas.map(p=>`{${p.s},${p.f}}`).join(' ')}`;
+  return {fr:g.fr.slice(),as:g.as.slice(),name,from:g.from,kind,std,passing:pas,say,...(g.from==='strum'?{why}:{})};
+}
+function tuGripPut(tr,c,span){ // c: one chord of tuBarChordList, given its grip (c.as and c.fr become the grip's)
+  const G=tuGripOf(tr,span,c.name,{fr:c.fr,as:c.as},!c.file); if(!G) return c;
+  c.name=G.name; c.as=G.as; c.fr=G.fr; c.grip=G; return c;
+}
+const tuGripKey=c=>`${c.name}@${tuFretTxt(c.fr)}`;
+function tuGripSame(seq){ // one grip per chord: a partial grip whose frets agree with a fuller one of the same chord is that grip
+  const by=new Map(); for(const c of seq){ const k=tuGripKey(c); if(!by.has(k)) by.set(k,c); }
+  const L=[...by.values()], canon=new Map();
+  for(const c of L){ const on=c.fr.map((f,i)=>f==null?-1:i).filter(i=>i>=0);
+    const big=L.filter(d=>d!==c&&d.name===c.name&&d.fr.filter(f=>f!=null).length>on.length&&on.every(i=>d.fr[i]===c.fr[i])&&!(d.grip&&d.grip.from==='stock'))
+      .sort((a,b)=>b.fr.filter(f=>f!=null).length-a.fr.filter(f=>f!=null).length)[0];
+    canon.set(tuGripKey(c),big||c); }
+  return c=>canon.get(tuGripKey(c))||c;
+}
+function tuGripLine(c){ return `${c.name} ${tuFretTxt(c.as)}${c.grip?` (${c.grip.say})`:''}`; }
+function tuSongGrips(){ // every distinct grip of the open song, with its bars: [{c, bars}], cached on the song
+  const g=st.gp; if(!g||!g.song) return [];
+  const k=`${g.ti}|${MIDI.join()}|${cur.key}`; if(g.gripsK===k) return g.grips;
+  let L=[]; try{ const {seq}=tuSongSeq(1,g.song.bars.length), same=tuGripSame(seq), m=new Map();
+    for(const x of seq){ const c=same(x), key=tuGripKey(c); if(!m.has(key)) m.set(key,{c,bars:[]}); const B=m.get(key).bars; if(B[B.length-1]!==x.bar) B.push(x.bar); }
+    L=[...m.values()]; }catch(e){ L=[]; }
+  g.grips=L; g.gripsK=k; return L;
+}
+function tuGripsInfo(a,b){ // song_info what "grips"
+  const {seq}=tuSongSeq(a,b), same=tuGripSame(seq), m=new Map();
+  for(const x of seq){ const c=same(x), k=tuGripKey(c); if(!m.has(k)) m.set(k,{c,bars:[]}); const B=m.get(k).bars; if(B[B.length-1]!==x.bar) B.push(x.bar); }
+  return [...m.values()].map(({c,bars})=>({chord:c.name,frets:tuFretTxt(c.as),fingers:tuFingTxt(c.as),grip:c.grip?c.grip.say:'as the strum plays it',
+    from:c.grip&&c.grip.from==='stock'?'a stock shape: fretmap could not take this grip from the tab':'the tab',bars:tuBarSpan(bars),
+    explore:`View: {"tab":"explore","grip":"${tuFretTxt(c.fr)}"}`}));
+}
+function tuGripsHTML(){ // About this file's list of grips, as chord tiles, so the player can check them against the tab
+  const L=gpOn()&&!st.gp.tab?tuSongGrips():[]; if(!L.length) return '';
+  const tiles=L.slice(0,24).map(({c,bars})=>{ let ch=null; try{ch=chordIn(c.name,cur.key,letterOf(cbSp(cur.key)));}catch(e){}
+    const st0=c.grip&&c.grip.from==='stock';
+    return `<div class="cchip ctile gp-grip${st0?' stock':''}">${ch?ctileHTML(ch,c.name,c.fr,ch.roman,''):`<b>${esc(c.name)}</b>`}<small class="hint">bar${bars.length>1?'s':''} ${esc(tuBarSpan(bars).slice(0,40))}</small><small class="${st0?'ct-out':'hint'}">${esc(c.grip?c.grip.say:'')}</small></div>`; }).join('');
+  return fold('gpgrips',`Chord grips from the tab (${L.length})`,`<p class="hint">The shape the chord track holds for each chord, worked out from every note it plays while the chord lasts. The tutor builds chord exercises from these. Red: fretmap couldn’t take a playable grip from the tab, so the tutor gets a stock shape.</p><div class="cchips ctiles">${tiles}</div>${L.length>24?`<p class="hint">and ${L.length-24} more</p>`:''}`);
 }
 /* src/js/tutor/chord-plan.js */
 // ---- what a chord-learning session needs, worked out here: the chords in song order with repeats collapsed, the hardest
@@ -10849,12 +10988,12 @@ function tuChordPlan(tr,bis,bars,own){ // own: the track to name a bar from when
     if(!L.length&&own&&own!==tr) L=tuBarChordList(own,own.beats.filter(b=>b.bar===bi),bars[bi]);
     for(const c of L) seq.push({...c,bar:bi+1}); }
   if(seq.length<2) return null;
-  const runs=[]; for(const c of seq){const L=runs[runs.length-1]; if(L&&L.c.name===c.name) L.n++; else runs.push({c,n:1});}
+  const same=tuGripSame(seq), runs=[]; for(const x of seq){const c=same(x), L=runs[runs.length-1]; if(L&&tuGripKey(L.c)===tuGripKey(c)) L.n++; else runs.push({c,n:1});} // each chord as the song's own grip (grips.js)
   const lab=c=>`${c.name} (${tuFretTxt(c.as)})`, seen=new Map();
-  for(const r of runs) if(!seen.has(r.c.name)) seen.set(r.c.name,r.c);
-  const pairs=new Map(); for(let i=1;i<runs.length;i++){const a=runs[i-1].c, b=runs[i].c, k=[a.name,b.name].sort().join('|'); if(!pairs.has(k)) pairs.set(k,{a,b,...tuChangeCost(a,b)});}
+  for(const r of runs) if(!seen.has(tuGripKey(r.c))) seen.set(tuGripKey(r.c),r.c);
+  const pairs=new Map(); for(let i=1;i<runs.length;i++){const a=runs[i-1].c, b=runs[i].c, k=[tuGripKey(a),tuGripKey(b)].sort().join('|'); if(!pairs.has(k)) pairs.set(k,{a,b,...tuChangeCost(a,b)});}
   const hard=[...pairs.values()].sort((x,y)=>y.score-x.score).slice(0,4).map(p=>`${lab(p.a)} → ${lab(p.b)}: ${p.anchors?`${p.anchors} finger${p.anchors>1?'s':''} stay${p.anchors>1?'':'s'}`:'no finger stays'}, ${p.moved} move${p.moved===1?'s':''}${p.dist?`, the hand shifts about ${p.dist} fret${p.dist>1?'s':''}`:''}${p.barre?', a barre comes or goes':''}`);
-  return {inSongOrder:runs.map(r=>`${lab(r.c)}${r.n>1?` ×${r.n}`:''}`).join(' → '),distinct:[...seen.values()].map(lab),hardestChanges:hard};
+  return {inSongOrder:runs.map(r=>`${lab(r.c)}${r.n>1?` ×${r.n}`:''}`).join(' → '),distinct:[...seen.values()].map(c=>`${lab(c)}${c.grip?`: ${c.grip.say}; ${TU_GRIP_LEG.split(':')[0]} ${tuFingTxt(c.as)}`:''}`),hardestChanges:hard};
 }
 function tuFeel(tr,bis,bars){ // the song's strum rhythm on a 16th grid (4/4 bars), and the closest of fretmap's strum patterns
   const hits=new Array(16).fill(0); let n=0, swing=false;
@@ -11325,8 +11464,8 @@ How to write:
   - Then up to four short lines starting with "- " (or "1. " for steps in order), one idea each.
   - Bold bar numbers and section names with **, like **Bars 9–14**. No headings, tables or other markdown.
   - Put notes together at the end of a line ("Only the top string moves: {1,9} {1,10} {1,11}"), not scattered through a sentence.
-  - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
-  - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
+  - To show where the fingers go, add a line on its own: "Shape: <frets> | bar <n> | <a few words>", for example "Shape: x-x-11-10-9-x | bar 10 | Barre the top three". The frets part is exactly six values, string 6 to string 1 as played in the context's tuning, separated by dashes (x for a muted string, two-digit frets like 10-12 are fine); never words or placeholders there, and never all six x. The bar is optional; give it when you talk about a bar of the open file. fretmap draws the shape with its own fingering (fingers, barre, degrees) and draws it only if it's playable within four frets, and, with a bar, only if every fretted note is played in that bar on the open track or the chord track; it marks a shape that is the song's own grip there; otherwise the player sees that it failed. Use the notes as the context's grid gives them. At most two shapes a reply.
+  - To show something on fretmap's own page, add a line on its own: View: {"tab":"explore","key":"D","scale":"major","mode":"Dorian","position":"whole"} | <a few words>. fretmap turns it into a button that sets those controls when the player clicks it, writes the button's words itself from what the page will show, and offers "Back to where you were". Every field is optional; leave out what should stay as it is. tab: explore, quiz_name, quiz_find, drill, exercises or songs. key: a note name like D, F♯ or B♭. scale: major, pent, blues, harm, mel or chrom. mode: a mode of that scale by its name, like Dorian or Minor pentatonic. position: "whole", a position's lowest fret, or its shape name like "E shape"; positions follow the key and mode, so for a key or mode other than the context's use "whole" or a shape name. labels: degrees or notes. On Explore only: show (scale or chord_tones), or degrees (the ones to show besides the root, as fretmap labels them, like ["♭3","6"]); note ([string,fret], a note of the scale to explain); chord (one of the key's chords by name, like Em7); grip (with a Guitar Pro file open: one of the song's grips, its frets as song_info "grips" gives them, like x32010; Explore holds that exact shape with Change the chord and shows its fingers; not with note, chord, show or degrees). drill: one exercise item as in propose_session (not tab, no why, focus or move_on), opened in Drill without saving a session. song (only with a Guitar Pro file open): zoom (1, 2, 4, 8 or 16 bars) and simplify ("", roots, power or strum). The caption may name the key, mode and degrees the view shows; fretmap refuses a caption that names another key or mode, a degree the scale doesn't have, or notes as {string,fret}. Use links to let the player see an answer, for example one per mode to click through in turn, or the chord tones of a chord; up to six a reply.
   - To change the tempo of what's open (Drill's line or progression, or the Guitar Pro file or tab on the highway), call set_tempo: bpm for Drill (30 to 260), and ramp (0, 2, 4 or 8 bpm added after each full pass) if it should climb; for a file or tab, percent of its tempo (30 to 150), or bpm, which fretmap turns into the percent at the bar it's on. It applies straight away, even while playing, and the player sees it with Undo. Do it when the player asks for a tempo, or agrees to one you suggested; then say the new tempo in your reply as set_tempo gave it. The screen's tempo or speed is what's open now.
   - To tune something the player already has, call edit_session instead of proposing a new session: a saved session's items (any field propose_session takes, a song loop's or tab's speeds and bars, focus and move_on), its name and how_to_use, adding, removing or reordering items; or, with no session open, the setup open in Drill. Leave session out for the one open now (the screen names it), or call it with no ops to see the saved sessions and their items. It's saved at once and the open exercise plays the change straight away; the player sees it with Undo. Use it when the player asks for a change to what they have or agrees to one you suggested, and say in a line what changed. Propose a new session only for new work, and use set_tempo for the tempo Play plays now.
   - Before you propose a session, check with the player whether they want a fresh session or to expand or update one they already have, unless they've already said which since they last saved a session from you. Ask in one short sentence, then one line per answer starting "Choice: ": "Choice: A new session", and "Choice: Update <session name>" for up to three saved sessions that fit what they asked (the open one and ones for the song open now; never a session for another song; edit_session with no ops lists them). fretmap shows these lines as buttons, and sends a proposal back unshown until they've answered. If they pick a new session, propose it. If they pick one to update, change it with edit_session (they try it straight away and can Undo) and say in a line what changed, so they can play it and tell you how it went. With no saved sessions, propose straight away. A session is for one song: the song open when you propose it, which fretmap files it under and shows on the card; its name, tab titles and progression name may name only that song, and fretmap refuses another song's name or material.
@@ -11351,7 +11490,7 @@ How fretmap works:
 - Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
 - goal is a tempo in bpm (30 to 260): a run marked clean at that tempo counts. Pick goals a little above where the player is.
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
-- To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some.
+- To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some: fretmap reconstructs them from the tab as the grips the song's guitarist holds (song_info "grips" lists each with its fingers and whether it is full, partial, a power chord, a standard shape or its own voicing), and progression_from_song uses them, so exercises change between the song's real voicings. Keep those frets; use a stock open or barre shape only when the player asks for an easier one, or where fretmap says it couldn't take a playable grip from the tab, and say so. Show a grip with a View line (grip) or a Shape line.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
 - Explain every session, in its own fields (the card shows them, and Drill shows each step's again while the player is on it): how_to_use in propose_session, two to four sentences on how to work through it (the order, about how long on each part, when to move on, how it leads back to the song); and on each item focus (one sentence: what to pay attention to in this step, for example "Land the third finger before the strum") and move_on (when it's ready, in a few words, for example "three clean loops in a row at the goal"). With edit_draft, give focus and move_on in add's fields or set them; give how_to_use in propose_session. Don't name a tempo, speed or strum there that the session doesn't use.
 - Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims, in a response of its own (not alongside edit_draft or another tool). Never assume a value was applied; read it back from the draft.
@@ -11423,7 +11562,7 @@ function tuChordNames(fr){
 function tuChordErr(name,frets){
   const c=parseChord(name), fr=parseFrets(frets);
   if(!fr) return `"${frets}" isn't six frets, string 6 (${STR_NAME[0]}) to string 1 (${STR_NAME[5]}).`;
-  const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<3) return `${frets} plays fewer than three strings.`;
+  const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<(c&&c.rel.length===2&&c.rel[1]===7?2:3)) return `${frets} plays fewer than ${c&&c.rel.length===2?'two':'three'} strings.`; // a power chord (A5) may be two strings
   const sugg=()=>{const n=tuChordNames(fr); return n.length?` fretmap's names for ${frets}: ${n.join(', ')}. Use one of these, or keep the name and give a shape that matches it.`:` fretmap has no name for ${frets}; use a simpler shape for that bar.`;};
   if(!c) return `fretmap can't read the chord name "${name}".`+sugg();
   const want=new Set(c.rel.map(r=>(c.root+r)%12)), have=new Set(notes.map(m=>m%12));
@@ -12301,8 +12440,8 @@ function tuSeSongErr(sid,it,r){ // a new or changed item in a saved session must
 // edits one change at a time. Each change is checked as it's made and answered with what fretmap will really build.
 const TU_RANGE={type:'object',properties:{from_bar:TU_INT,to_bar:TU_INT}};
 const TU_TOOLS_MORE=[
-  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones), theory (the song\'s key and scale, the key\'s own chords with numerals and textbook roles, each chord of those bars with its numeral, notes, notes outside the key and a reading of them, chords that are one root with added notes, each change\'s root motion and shared notes, and the song order in numerals: the facts for explaining why the song works).',
-    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','changes','feel','tab','lead_over_chords','theory']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
+  {name:'song_info',description:'Facts fretmap works out from the open Guitar Pro file for bars from_bar to to_bar (song bar numbers). what: chords (the chord track bar by bar, each distinct chord once in song order, and the song order with repeats collapsed; every chord is given as the grip the song plays it with), grips (each grip the chord track holds, reconstructed from every note it plays while the chord lasts: frets, fingers, full, partial or power chord, the standard open or CAGED shape it is or is part of, or its own voicing, passing notes, the bars it is in, and a View line that shows it on Explore; when no playable grip comes out of the tab it says so and gives a stock shape), changes (every change between neighbouring chords, hardest first, by how many fingers move and how far the hand shifts), feel (the strum rhythm, straight or swung, and fretmap\'s closest strum patterns with their steps), tab (the open track\'s notes in those bars, up to 16, as a tab exercise\'s bars with the chord names under them per bar, ready to copy into a tab item; simplify makes an easier true version in code), lead_over_chords (each note of the open track in those bars with the chord sounding under it, and whether the note is a tone of that chord or a passing note, plus how many land on chord tones), theory (the song\'s key and scale, the key\'s own chords with numerals and textbook roles, each chord of those bars with its numeral, notes, notes outside the key and a reading of them, chords that are one root with added notes, each change\'s root motion and shared notes, and the song order in numerals: the facts for explaining why the song works).',
+    input_schema:{type:'object',properties:{what:{type:'string',enum:['chords','grips','changes','feel','tab','lead_over_chords','theory']},...TU_RANGE.properties,simplify:{type:'array',items:{type:'string',enum:['beats','first_note','top_note','bass_note','no_effects']},description:'For what tab only, applied in this order: no_effects drops bends, slides, hammer-ons, vibrato and palm mutes; top_note or bass_note keeps one note of each chord; beats keeps only the notes that start on a beat, each held to the next; first_note keeps only each bar\'s first note, held for the bar.'}},required:['what']}},
   {name:'exercise_options',description:'Every field of one exercise type with each value fretmap accepts and its label (strum patterns with their steps), and the positions of the key at the top.',
     input_schema:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']}},required:['ex']}},
   {name:'edit_draft',description:'Build the session to propose, step by step. Each op is checked straight away: one that would make an item invalid is not applied and its error is returned. Every answer shows the whole draft exactly as fretmap will build it (the same text the player\'s card will show), and what still stops it from being proposed. When it\'s ready, call propose_session with use_draft true.',
@@ -12347,11 +12486,12 @@ function tuSongInfo(x){
   if(x.what==='feel'){const f=tuFeel(ct,bis,st.gp.song.bars)||(own!==ct?tuFeel(own,bis,st.gp.song.bars):null); if(!f) return {...head,error:'No 4/4 bars with strums in that range.'};
     return {...head,...f,steps:Object.fromEntries(f.closestStrumPatterns.map(c=>c.split(' ')[0]).map(id=>[id,tuStrumText({plan:'strum',rpat:id})])),also:'boom (Boom-chuck) for a bass-then-strum feel'};}
   if(!seq.length) return {...head,error:`fretmap finds no chords in bars ${a}–${b}: neither ${nm(ct)}${own!==ct?` nor ${nm(own)}`:''} plays three or more notes together, a power chord or an arpeggio there. Try another range (the song's sections are in the context), or what "tab" or "lead_over_chords" to see the notes. Don't name this song's chords from memory: tell the player fretmap found none here.`};
-  const lab=c=>`${c.name} (${tuFretTxt(c.fr)})`, runs=[]; for(const c of seq){const L=runs[runs.length-1]; if(L&&L.c.name===c.name){L.n++; L.to=c.bar;} else runs.push({c,n:1,from:c.bar,to:c.bar});}
+  const same=tuGripSame(seq), lab=c=>`${c.name} (${tuFretTxt(c.fr)})`, runs=[]; for(const x of seq){const c=same(x), L=runs[runs.length-1]; if(L&&tuGripKey(L.c)===tuGripKey(c)){L.n++; L.to=x.bar;} else runs.push({c,n:1,from:x.bar,to:x.bar});}
+  if(x.what==='grips') return {...head,legend:TU_GRIP_LEG,grips:tuGripsInfo(a,b)};
   if(x.what==='changes'){ const P=tuChordPlan(ct,bis,st.gp.song.bars,own); return {...head,hardestFirst:P?P.hardestChanges:[]}; }
-  const ids=[]; runs.forEach(r=>{if(!ids.includes(r.c.name)) ids.push(r.c.name);});
+  const ids=[]; runs.forEach(r=>{if(!ids.includes(tuGripKey(r.c))) ids.push(tuGripKey(r.c));});
   return {...head,byBar:Object.fromEntries(Object.entries(seq.reduce((m,c)=>{(m[c.bar]=m[c.bar]||[]).push(lab(c)); return m;},{})).slice(0,32).map(([k,v])=>[`bar ${k}`,v.join(', then ')])),
-    eachOnce:ids.map((n,i)=>`${i+1}: ${lab(runs.find(r=>r.c.name===n).c)}`),songOrder:runs.map(r=>`${r.c.name}${r.n>1?` ×${r.n}`:''} (bar${r.from===r.to?` ${r.from}`:`s ${r.from}–${r.to}`})`).join(' → ')};
+    eachOnce:ids.map((n,i)=>{const c=runs.find(r=>tuGripKey(r.c)===n).c; return `${i+1}: ${lab(c)}${c.grip?`, ${c.grip.say}`:''}`;}),songOrder:runs.map(r=>`${r.c.name}${r.n>1?` ×${r.n}`:''} (bar${r.from===r.to?` ${r.from}`:`s ${r.from}–${r.to}`})`).join(' → ')};
 }
 /* src/js/tutor/theory.js */
 // ---- the theory behind a song's chords, worked out here (Evan, 2026-12-14: a "why does this song work" question gets an
@@ -12461,12 +12601,12 @@ function tuDraftOps(ops){
       case 'name': d.name=String(o.value||o.name||'').trim().slice(0,60); r=d.name?{ok:true}:{ok:false,errors:['value must be the name.']}; break;
       case 'progression_from_song': {
         if(!gpOn()||st.gp.off){r={ok:false,errors:['No Guitar Pro file is open.']}; break;}
-        const {a,b,seq}=tuSongSeq(o.from_bar,o.to_bar), ids=[], bars=[]; for(const c of seq) if(!ids.includes(c.name)){ids.push(c.name); bars.push({name:c.name,frets:tuFretTxt(c.fr)});}
+        const {a,b,seq}=tuSongSeq(o.from_bar,o.to_bar), same=tuGripSame(seq), ids=[], bars=[], says=[]; for(const x of seq){const c=same(x), k=tuGripKey(c); if(!ids.includes(k)){ids.push(k); bars.push({name:c.name,frets:tuFretTxt(c.fr)}); says.push(c.grip?c.grip.say:'');}} // the song's own grips (grips.js)
         if(!bars.length){r={ok:false,errors:['No chords on the chord track in those bars.']}; break;}
         if(bars.length>16){r={ok:false,errors:[`Bars ${a}–${b} hold ${bars.length} different chords; a progression holds 16. Use fewer bars.`]}; break;}
         d.newProgression={name:String(o.name||`${st.gp.song.title||'Song'} bars ${a}–${b}`).slice(0,60),bars};
-        const order=[]; for(const c of seq){const k=ids.indexOf(c.name)+1; if(order[order.length-1]!==k) order.push(k);}
-        r={ok:true,progression:bars.map((x,i)=>`${i+1}: ${x.name} (${x.frets})`),songOrderAsChords:order.slice(0,16),...(order.length>16?{note:`the song order has ${order.length} changes; chords takes 16, so that's the first 16`}:{})}; break;}
+        const order=[]; for(const c of seq){const k=ids.indexOf(tuGripKey(same(c)))+1; if(order[order.length-1]!==k) order.push(k);}
+        r={ok:true,progression:bars.map((x,i)=>`${i+1}: ${x.name} (${x.frets})${says[i]?`, ${says[i]}`:''}`),songOrderAsChords:order.slice(0,16),...(order.length>16?{note:`the song order has ${order.length} changes; chords takes 16, so that's the first 16`}:{})}; break;}
       case 'progression': {const np={name:String(o.name||'From the tutor').slice(0,60),bars:Array.isArray(o.bars)?o.bars:[]};
         const e=tuCheck({name:'x',items:[{ex:'prog',prog:'new',why:'x',plan:'arp'}],newProgression:np,claims:[]}).errs.filter(x=>/^newProgression/.test(x));
         r=e.length?{ok:false,errors:e}:(d.newProgression=np,{ok:true}); break;}
@@ -12612,7 +12752,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=33, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=34, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -13456,7 +13596,7 @@ if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElem
 if(window.MutationObserver) new MutationObserver(pfSum).observe(document.getElementById('exstrip'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-current']});
 pfApply();
 /* src/js/boot.js */
-window.__fretDebug={gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
+window.__fretDebug={tuBarChordList,tuChordPlan,tuGripOf,tuSongGrips,tuGripsHTML,gvNeck,gvDraw,dhOn,dhGet,dhSong,dhDraw,dhCur,dhSameNext,lsQD,lsNewTakeD,lsExpD,lsTabMarksD,lsSugD,lsDrillOn,stepKind,setOpen,setClose,setRender,lsLatSet,lsLatOf,lsGainSet,lsGainOf,lsGain,lsGainNow,lsOpen,lsClose,setGainAuto,setGainWarn,lsRemark,lsChSet,lsInPick,lsMono,setMonTap,SM,LS,lsMatch,lsSum,lsSumText,lsLatGuess,lsSaveTake,lsTiming,tuTiming,lsOgg,lsCrc,lsOnsets,lsLatFrom,lsResampler,lsAnalyzer,lsMeta,lsNewTake,lsPut,lsLoad,lsDel,lsTidy,lsView,lsExpect,lsBarHTML,lsPanelHTML,lsSug,lsQAt,lsPassAt,lsWorkerMain,LS_FILES,LS_BP_OFF,gpMidi,gpKeepPlace,gpSelFrom,gpSelTo,gpSelEnd,gpSelLoop,gpSelAsk,gpSelText,gpCell,gpLQ,gpStart,gpEnd,tuSelCtx,gpSpotGain,gpSpotHz,gpBackBuild,gpBackHTML,gpBackQueue,gpBackTracks,gpChordShape,gpChordHover,gpSheetNext,tuStaff,tuStaffHTML,tuStaffSig,tuCtxSend,tuPg,tuPgGo,tuPgBack,tuParas,keyName,modeName,gpArpShape,gpArpOpen,gpArpShow,gpArpClose,tabOpen,tabPutBack,gpSheetModel,gpSheetText,gpSheetU0,gpSheetN,gpVal,gpPieces,gpSig,gpWritten,gpSheetQAt,gpSheetLay,gpSyncStart,gpTap,gpSyncSet,gpSyncData,gpQAt,gpTimeOf,gpNudgeAt,gpShapeTune,gpAccTrack,gpAccVoice,GP_ACC,parseChord,fcNow,fcFr,strumArrows,triadList,triadPick,triadShape,triName,cbVoicings,cbSpots,cbFing,cbNameIt,cbFrom,cbMove,cbSuf,cbHTML,mineBars,mineProg,mineList,cpOpen,get CP(){return CP},cbXShown,setLoop,loopOn,lkFingList,stdOpen,lkChords,lkPairs,lkSel,lkWin,shapeFits,ivShapeList,fingering,fingerMoves,tipFor,skillNow,capo,saveParts,exSong,autoVoicing,chordIn,voicingChoices,parseChord,TIP_SEL,st,get LOG(){return LOG},lg,sync,schedule,mergeLogs,syncNow,bestOf,addSong,importLog,EXS,EX_BY,exStart,exGo,routines,openRoutine,chipDone,exProgress,stepProgress,gradeEntry,gradeOf,fillSet,editStart,ceditStart,runOf,setupSkill,stepState,followKey,parseChords,TOKEN_KEY,LOG_KEY,get cur(){return cur},F,D,R,saved,met,genSeq,boxNotes,refresh,RPAT,curPat,counting,PROGS,PROG_BY,PROG_FIX,progLabel,setProgChord,pschedule,setWhere,setPlan,passEnd,cycleShapes,techMarks,regen};
 Object.assign(window.__fretDebug,{gpRead,gpOrder,gpInflate,gpLyrSplit,gpLyrBar,gpSheetGet,tuContext0,gpOpenFile,gpLabel,gpIv,gpBendTo,gpKeyGuess,keyRank,keyFits,gpKeyData,gpKeySecs,gpSecKey,keySay,keyText,gpKeyOf,gpSchedule,gpPlay,gpPause,gpClose,gpSeek,gpBarAt,gpFrame,gpHighway,gpRestore,gpSwap,gpForget,GP_FILE_KEY,GP_PLACE_KEY,gpDbPut,gpDbGet,gpDbDel,gpDbList,gpDbClear,gpHash,gpSongInfo,gpSongParts,gpPartBars,songPartBars,gpOpenSongPart,gpImport,gpOpenSong,gpSongOf,gpRunImport,gpFilesLoad,songRows,gpLab,gpNameFromFile,gpChords,gpBarChordList,gpArpFind,gpLoopPart,gpGeom,gpZoom,gpZoomTo,gpBarStep,gpOv,gpFingers,gpFingOn,GP_FC}); Object.defineProperty(window.__fretDebug,'gp',{get(){return st.gp}});
 Object.assign(window.__fretDebug,{positions,boxShape,MIDI,OPEN,tunKind,tunLabel,setTuning,tuneTo,TUNINGS,tuStdFr,gpTuneName,tuMidi,gpSetTune,tuChordName,tuContext,tuScreen,render});
 Object.assign(window.__fretDebug,{jmClean,jmEvents,jmFrets,jmTempo,jmAnalyse,jmSong,jmDone,jmOpen,jmKeep,jmSend,jmCtx,jmTakeInfo,jmStart,jmStop,jmShow,jmPopHTML,jmBuilderHTML,jmView:()=>JM,tabParse,tuRunTool,gpView,LOGv:()=>LOG,lsEnd});

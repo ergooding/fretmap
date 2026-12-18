@@ -111,6 +111,33 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const C=X.tuContext0(); ok(C.song&&C.song.lyrics&&/^Hello/.test(C.song.lyrics['bar 1']),'gp lyrics for the tutor',JSON.stringify(C.song&&C.song.lyrics));
         X.gpClose(); ok(!X.gp,'gp lyrics file closes');
       }
+      { // grips: the shape the chord track holds, rebuilt from every note it plays while a chord lasts (grips.js). Expected shapes
+        // written out by hand: open G 320003, open C x32010, power chords root + 5th, the E-shape C barre at fret 8
+        const T=[64,59,55,50,45,40], bar=B=>{const tr={tuning:T,capo:0,beats:B.map(([t,ns,name])=>({bar:0,t,voice:0,rest:false,notes:ns.map(([s,f])=>({s,f})),...(name?{chordName:name}:{})}))};
+          return X.tuBarChordList(tr,tr.beats,{start:0,num:4,den:4}).map(c=>`${c.name} ${c.as.map(f=>f==null?'x':f).join('')} ${c.grip?c.grip.from:'-'}${c.grip&&c.grip.kind?' '+c.grip.kind:''}`).join(' | ');};
+        const t1=bar([[0,[[6,3]]],[960,[[4,0],[3,0],[2,0],[1,3]]],[1920,[[4,0]]],[2880,[[3,0],[2,0],[1,3]]]]); // boom-chuck: bass alone, then the chuck
+        ok(t1==='G 3x0003 tab full','grips boom-chuck G',t1);
+        const t2=bar([[0,[[5,3]]],[480,[[4,2]]],[960,[[3,0]]],[1440,[[2,1]]],[1920,[[1,0]]]]); ok(t2==='C x32010 tab full','grips arpeggio C',t2);
+        const t3=bar([[0,[[5,0],[4,2],[3,2]]]])+' / '+bar([[0,[[6,5],[5,7]]]]); ok(t3==='A5 x022xx tab power / A5 57xxxx tab power','grips power chords',t3);
+        const t4=bar([[0,[[5,3],[4,2],[3,0],[2,1],[1,0]]],[1920,[[1,8]]]]); ok(t4==='C x32010 tab full','grips passing note left out',t4);
+        const t5=bar([[0,[[5,3],[4,2],[3,0],[2,1],[1,0]]],[1920,[[6,8],[5,10],[4,10],[3,9],[2,8],[1,8]]]]); ok(t5==='C 8-10-10-9-8-8 strum full'.replace(/-/g,''),'grips two places: the fullest strum',t5);
+        const dd=(()=>{const tr={tuning:[64,59,55,50,45,38],capo:2,beats:[{bar:0,t:0,voice:0,rest:false,notes:'000232'.split('').map((f,i)=>({s:6-i,f:+f}))}]}; const c=X.tuBarChordList(tr,tr.beats,{start:0,num:4,den:4})[0]; return c&&`${c.name} ${c.as.join('')} ${c.grip.from} ${c.grip.say}`;})();
+        ok(dd==='D 000232 tab full','grips drop D with a capo: the shape as played',dd);
+        const t6=bar([[0,[[1,2]],'D']]); ok(t6==='D xx0232 stock stock','grips stock shape when unsure',t6);
+        ok(X.tuChordErr('A5','57xxxx')===''&&/fewer than two/.test(X.tuChordErr('A5','5xxxxx'))&&/fewer than three/.test(X.tuChordErr('A','x0xxxx')),'grips two-string power chord name');
+        mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5');
+        const G=X.tuSongGrips().map(x=>`${x.c.name} ${x.c.as.map(f=>f==null?'x':f).join('')} ${x.bars.join(',')}`).join(' | ');
+        ok(G==='Am x02210 1,2,5,6 | F 133211 3,7 | G 320003 4,8','grips of the demo song',G);
+        const I=X.tuSongInfo({what:'grips'}); ok(I.grips&&I.grips[0].fingers==='xo231o'&&I.grips[1].fingers.startsWith('134211, barre: index across strings 6–1 at fret 1')&&I.grips[2].fingers==='21ooo3','grips fingers for the tutor',JSON.stringify(I.grips));
+        ok(/Chord grips from the tab \(3\)/.test(d.querySelector('#exhead [data-fold=gpgrips]')?.textContent||''),'grips shown in the panel');
+        const P=X.tuDraftOps([{op:'clear'},{op:'progression_from_song',from_bar:1,to_bar:4}]); X.tuDraftOps([{op:'clear'}]); const P1=P.results[1]; ok(P1.ok&&P1.progression.join(' / ')==='1: Am (x02210), full, the open shape / 2: F (133211), full, the E shape at fret 1 / 3: G (320003), full, the open shape','grips in progression_from_song',JSON.stringify(P));
+        const sp='{"tab":"explore","grip":"133211"} | the F grip', k=X.tuPg(sp); ok(k.label&&/F as the song plays it \(133211\), with fingers/.test(k.label),'grips link label',JSON.stringify(k));
+        ok(/isn’t one of the song’s grips/.test((X.tuPg('{"tab":"explore","grip":"x32010"}').errs||[]).join()),'grips link refuses another shape');
+        X.tuPgGo(sp); ok(X.st.mode==='explore'&&X.saved.lkChg===true&&X.saved.fcFr.join()==='1,3,3,2,1,1'&&X.saved.lkFing&&X.saved.lkFlab,'grips link opens Explore holding it',X.st.mode+JSON.stringify(X.saved.fcFr));
+        const sh=X.tuShape('1-3-3-2-1-1 | bar 3 | F'); ok(sh.grip==='F','grips Shape line knows the song’s grip',JSON.stringify(sh.errs||sh.grip));
+        X.tuPgBack(); ok(X.st.mode==='drill'&&X.saved.lkChg!==true,'grips link Back');
+        X.gpClose();
+      }
       const key0=X.F.key;
       mode('drill'); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); const g=X.gp;
       ok(g&&!d.getElementById('hw').hidden&&!d.getElementById('gpov').hidden&&g.bars.length===12&&g.barQ===4&&g.dens.length===12,'gp opens',g&&g.bars.length);
@@ -385,7 +412,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       ok(!chk([{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'x'}]).length,`${L} the default chord session passes`);
       { // the tutor's tools: song facts, options, and a draft checked one change at a time
         const si=X.tuSongInfo({what:'chords',from_bar:5,to_bar:8});
-        ok(si.eachOnce&&si.eachOnce.join()==='1: Am (x02210),2: F (133211),3: G (320003)'&&/^Am ×2 \(bars 5–6\) → F/.test(si.songOrder),`${L} song_info chords`,JSON.stringify(si));
+        ok(si.eachOnce&&si.eachOnce.join(' / ')==='1: Am (x02210), full, the open shape / 2: F (133211), full, the E shape at fret 1 / 3: G (320003), full, the open shape'&&/^Am ×2 \(bars 5–6\) → F/.test(si.songOrder),`${L} song_info chords`,JSON.stringify(si));
         { const c0={focus:{key:'A'},song:{file:'f',bars:'1–8'.repeat(40),yourSpeed:'50%',chordsOn_X:{a:1}},progress:['p']}, D0=X.tuCtxDiff(c0,null), c1={focus:{key:'A'},song:{file:'f',bars:'1–8'.repeat(40),yourSpeed:'60%'},progress:['p']}, D1=X.tuCtxDiff(c1,D0.flat), D2=X.tuCtxDiff({...c1,song:{...c1.song,file:'g'}},D1.flat);
           ok(!D0.part&&JSON.stringify(D1.part)==='{"song":{"yourSpeed":"60%"},"noLongerSent":["song: chordsOn_X"]}'&&!D2.part,`${L} the context sends only the parts that changed`,JSON.stringify([D1.part,D2.part])); }
         ok(X.tuBarSpan([3,4,5,9])==='3–5, 9'&&/from the notes in the file/.test(si.about||''),`${L} song_info says where its chords come from`,JSON.stringify([X.tuBarSpan([3,4,5,9]),si.about]));

@@ -12,7 +12,7 @@ function tuChordNames(fr){
 function tuChordErr(name,frets){
   const c=parseChord(name), fr=parseFrets(frets);
   if(!fr) return `"${frets}" isn't six frets, string 6 (${STR_NAME[0]}) to string 1 (${STR_NAME[5]}).`;
-  const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<3) return `${frets} plays fewer than three strings.`;
+  const notes=fr.map((f,i)=>f==null?null:MIDI[i]+f).filter(x=>x!=null); if(notes.length<(c&&c.rel.length===2&&c.rel[1]===7?2:3)) return `${frets} plays fewer than ${c&&c.rel.length===2?'two':'three'} strings.`; // a power chord (A5) may be two strings
   const sugg=()=>{const n=tuChordNames(fr); return n.length?` fretmap's names for ${frets}: ${n.join(', ')}. Use one of these, or keep the name and give a shape that matches it.`:` fretmap has no name for ${frets}; use a simpler shape for that bar.`;};
   if(!c) return `fretmap can't read the chord name "${name}".`+sugg();
   const want=new Set(c.rel.map(r=>(c.root+r)%12)), have=new Set(notes.map(m=>m%12));

@@ -113,6 +113,7 @@ js/tutor/staff.js
 js/tutor/page-links.js
 js/tutor/beat-grid.js
 js/tutor/song-facts.js
+js/tutor/grips.js
 js/tutor/chord-plan.js
 js/tutor/history.js
 js/tutor/screen.js

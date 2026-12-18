@@ -35,3 +35,4 @@ label.gprow{grid-template-columns:4.2em minmax(0,1fr)}
 .gplocal{margin:0 0 6px}
 .gpmeta{font-size:.82rem;color:var(--muted);margin:10px 0 6px}.gpmeta b{color:var(--ink)}
 .gperr{color:#C2413A;font-size:.85rem;margin:6px 0}
+.gp-grip small{white-space:normal;font-family:inherit;font-size:.74rem;line-height:1.3}

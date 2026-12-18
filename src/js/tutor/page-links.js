@@ -6,17 +6,17 @@
 const TU_PG_TAB={explore:'explore',quiz_name:'name',quiz_find:'find',drill:'drill',exercises:'practice',songs:'songs'};
 const TU_PG_TABN={explore:'Explore',name:'Quiz: Name it',find:'Quiz: Find it',drill:'Drill',practice:'Exercises',songs:'Songs'};
 const TU_PG_WORDY=['Chromatic','Suspended','Altered']; // common words: they name a mode only when capitalized
-const TU_PG_F=['tab','key','scale','mode','position','labels','show','degrees','note','chord','drill','song'];
+const TU_PG_F=['tab','key','scale','mode','position','labels','show','degrees','note','chord','grip','drill','song'];
 const tuPgAcc=s=>String(s).replace(/#/g,'♯').replace(/(?<=[A-G])b/g,'♭'); // C# → C♯, Bb → B♭
 const tuPgDeg=s=>{const m=/^([♭♯♮b#]*)(\d{1,2})$/.exec(String(s).trim().replace(/^R$/,'1')); if(!m) return null; let n=+m[2]; if(n>7&&n<=13) n-=7; // 9 → 2, 11 → 4, 13 → 6
   return n<1||n>7?null:m[1].replace(/b/g,'♭').replace(/#/g,'♯').replace(/♮/g,'')+n;};
 const tuPgLab=iv=>{const l=lab(iv)[0]; return l==='R'?'1':l;};
 function tuPgPc(s){const m=/^([A-G])([♯#]|[♭b])?$/.exec(String(s).trim()); if(!m) return null; return ({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]?/[♯#]/.test(m[2])?1:-1:0)+12)%12;}
-function tuPgSnap(){ return {mode:st.mode,F:{...F},D:{...D},R:{...R},labels:saved.labels,lkLock:saved.lkLock,lkChg:saved.lkChg,lkFing:saved.lkFing,lkFlab:saved.lkFlab,
+function tuPgSnap(){ return {mode:st.mode,F:{...F},D:{...D},R:{...R},labels:saved.labels,lkLock:saved.lkLock,lkChg:saved.lkChg,lkFing:saved.lkFing,lkFlab:saved.lkFlab,fcFr:Array.isArray(saved.fcFr)?saved.fcFr.slice():saved.fcFr,
   fmode:saved.fmode,vis:[...st.visible],lkSel:st.lkSel,lkAt:st.lkAt,lkPin:st.lkPin,cbx:!!(st.cbx&&st.cbx.on),gpOff:gpOn()?!!st.gp.off:null,zoom:saved.gpZoom,acc:gpOn()?st.gp.acc||'':null,ex:st.ex}; }
 function tuPgPut(b){ // the page's own state back, as tuPgSnap kept it (no rendering)
   Object.assign(F,b.F); Object.assign(D,b.D); Object.assign(R,b.R);
-  Object.assign(saved,{labels:b.labels,lkLock:b.lkLock,lkChg:b.lkChg,lkFing:b.lkFing,lkFlab:b.lkFlab,fmode:b.fmode});
+  Object.assign(saved,{labels:b.labels,lkLock:b.lkLock,lkChg:b.lkChg,lkFing:b.lkFing,lkFlab:b.lkFlab,fcFr:b.fcFr,fmode:b.fmode});
   st.visible=new Set(b.vis); st.lkSel=b.lkSel; st.lkAt=b.lkAt; st.lkPin=b.lkPin; if(st.cbx) st.cbx.on=b.cbx; st.mode=b.mode; refresh();
 }
 function tuPgParse(spec){ // "{json} | caption"
@@ -44,10 +44,17 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     else {v.fam=hits[0][0]; v.mode=hits[0][1];} }
   else if(v.fam) v.mode=v.fam===F.fam?F.mode:0;
   if(o.labels!=null){ if(!['degrees','notes'].includes(o.labels)) errs.push('labels must be degrees or notes'); else v.labels=o.labels; }
-  const tab=v.tab||st.mode, xp=['show','degrees','note','chord'].filter(k=>o[k]!=null);
+  const tab=v.tab||st.mode, xp=['show','degrees','note','chord','grip'].filter(k=>o[k]!=null);
   if(xp.length&&tab!=='explore') errs.push(`${xp.join(', ')} ${xp.length>1?'are':'is'} only on Explore; add "tab":"explore"`);
   if(o.show!=null&&!['scale','chord_tones'].includes(o.show)) errs.push('show must be scale or chord_tones');
   if(o.show!=null&&o.degrees!=null) errs.push('give show or degrees, not both');
+  if(o.grip!=null){ // one of the open song's grips (grips.js) held on Explore's neck with Change the chord, fingers on its dots
+    if(o.note!=null||o.chord!=null||o.show!=null||o.degrees!=null) errs.push('grip shows the chord itself, so leave out note, chord, show and degrees');
+    else if(!gpOn()||!tuSongGp()) errs.push('grip needs a Guitar Pro file open, and none is');
+    else { const fr=parseFrets(String(o.grip)), G=tuSongGrips(), hit=fr&&G.find(x=>x.c.as.every((f,i)=>f===fr[i]));
+      if(!fr) errs.push(`grip "${o.grip}" isn’t six frets, string 6 to string 1`);
+      else if(!hit) errs.push(`grip ${o.grip} isn’t one of the song’s grips (${G.slice(0,12).map(x=>`${x.c.name} ${tuFretTxt(x.c.as)}`).join(', ')||'none'}); song_info what "grips" lists them`);
+      else v.grip={fr:hit.c.fr.slice(),name:hit.c.name,as:tuFretTxt(hit.c.as),stock:!!(hit.c.grip&&hit.c.grip.from==='stock')}; } }
   if(o.drill!=null&&o.tab!=null&&v.tab!=='drill') errs.push('drill opens Drill, so tab must be drill or left out');
   if(o.drill!=null&&xp.length) errs.push('drill and Explore’s controls don’t go together');
   if(o.song!=null){ if(!gpOn()) errs.push('song needs a Guitar Pro file open, and none is');
@@ -77,6 +84,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     if(o.show==='chord_tones'){ if(F.fam==='chrom') errs.push('All notes has no chord tones'); else {v.vis=chordTones(); st.visible=new Set(v.vis);} }
     if(o.show==='scale') v.vis=cur.allowed.slice();
     if(o.note!=null||o.chord!=null){ saved.lkLock=true; saved.lkChg=false; v.lock=true; }
+    if(v.grip&&o.position==null&&!cur.whole){ const fz=v.grip.fr.filter(f=>f>0); if(fz.some(f=>f<cur.lo||f>cur.hi)){v.pos=-1; F.pos=-1; refresh();} } // a grip outside the position: the whole neck
     if(o.note!=null){ const n=o.note;
       if(!tuNoteOk(n)) errs.push('note must be [string, fret], string 1 the highest');
       else { const s=6-n[0], q=pc(s,n[1]), iv=(q-cur.key+12)%12;
@@ -104,6 +112,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
     if(v.vis&&o.degrees!=null) label.push(`R ${v.vis.map(i=>lab(i)[0]).join(' ')}`);
     if(v.note) label.push(`${noteName(v.note.q)} (${lab((v.note.q-cur.key+12)%12)[0]}) explained`);
     if(v.chord) label.push(v.chord);
+    if(v.grip) label.push(`${v.grip.name} as the song plays it (${v.grip.as})${v.grip.stock?', a stock shape':''}, with fingers`);
     if(v.song){ if(v.song.zoom) label.push(`${v.song.zoom} bar${v.song.zoom>1?'s':''} in view`); if(v.song.simplify!=null) label.push(GP_ACC.find(x=>x[0]===v.song.simplify)[1]); }
     deg=labs.map(x=>x[1]); const K=keyName(), M=modeName();
     // the caption must agree with the page: its key, its mode and any degree it names
@@ -139,7 +148,8 @@ function tuPgGo(spec){
   refresh(); st.visible=new Set(v.vis||cur.allowed);
   if(v.labels){ fingOff(); saved.labels=v.labels==='notes'?'notes':'iv'; if(v.labels==='degrees'&&tab==='drill') D.ref='key'; }
   if(tab==='explore'){ if(st.cbx) st.cbx.on=false; if(v.lock){saved.lkLock=true; saved.lkChg=false;}
-    st.lkSel=v.note?v.note.q:null; st.lkAt=v.note?{s:v.note.s,f:v.note.f}:null; st.lkPin=v.chord||null; st.lkHov=null; st.lkFv=null; st.lkFh=null; }
+    st.lkSel=v.note?v.note.q:null; st.lkAt=v.note?{s:v.note.s,f:v.note.f}:null; st.lkPin=v.chord||null; st.lkHov=null; st.lkFv=null; st.lkFh=null;
+    if(v.grip){ saved.lkLock=true; saved.lkChg=true; saved.fcFr=v.grip.fr.slice(); saved.lkFing=saved.lkFlab=true; } } // Click a note › Change the chord, holding the grip
   fillSelects(); save();
   if(v.drill){ exStart({ex:v.drill.ex,set:v.drill.set}); }
   else if(st.mode!==tab) setMode(tab);

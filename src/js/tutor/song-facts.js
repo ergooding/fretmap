@@ -11,12 +11,13 @@ function tuStdFr(tr,notes){ // a beat's notes: as (frets as played on the track)
 }
 function tuBarChordList(tr,beats,h){ // a bar's chords in order: {name, as (frets as played), fr (on fretmap's neck), t, arp}; the fullest voicing of each
   const out=[]; const bs=beats.filter(b=>!b.voice&&!b.rest&&b.notes.length).sort((a,b)=>a.t-b.t);
-  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr); if(!nm) continue; const L=out[out.length-1];
+  for(const b of bs){ const {fr,as}=tuStdFr(tr,b.notes), nm=b.chordName||tuChordName(fr)||tuPowerName(fr); if(!nm) continue; const L=out[out.length-1];
     if(L&&L.name===nm){ if(as.filter(f=>f!=null).length>L.as.filter(f=>f!=null).length){L.as=as; L.fr=fr;} continue; }
-    out.push({name:nm,as,fr,t:b.t}); }
+    out.push({name:nm,as,fr,t:b.t,...(b.chordName?{file:true}:{})}); }
   if(!out.length&&bs.length){ const fr=[null,null,null,null,null,null], as=fr.slice(); // an arpeggio: every note the bar holds
     for(const b of bs){const x=tuStdFr(tr,b.notes); x.fr.forEach((f,i)=>{if(f!=null&&fr[i]==null){fr[i]=f; as[i]=x.as[i];}});}
     const nm=tuChordName(fr); if(nm) out.push({name:nm,as,fr,t:bs[0].t,arp:true}); }
+  out.forEach((c,i)=>{ const t1=i+1<out.length?out[i+1].t:Infinity; tuGripPut(tr,c,c.arp?bs:bs.filter(b=>(i?b.t>=c.t:true)&&b.t<t1)); }); // the grip held while each chord lasts (grips.js)
   return out;
 }
 function tuBarChords(tr,beats,h){ // the chords the other guitar plays in a bar: each change with its count, or what an arpeggio spells

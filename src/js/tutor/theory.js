@@ -105,12 +105,12 @@ function tuDraftOps(ops){
       case 'name': d.name=String(o.value||o.name||'').trim().slice(0,60); r=d.name?{ok:true}:{ok:false,errors:['value must be the name.']}; break;
       case 'progression_from_song': {
         if(!gpOn()||st.gp.off){r={ok:false,errors:['No Guitar Pro file is open.']}; break;}
-        const {a,b,seq}=tuSongSeq(o.from_bar,o.to_bar), ids=[], bars=[]; for(const c of seq) if(!ids.includes(c.name)){ids.push(c.name); bars.push({name:c.name,frets:tuFretTxt(c.fr)});}
+        const {a,b,seq}=tuSongSeq(o.from_bar,o.to_bar), same=tuGripSame(seq), ids=[], bars=[], says=[]; for(const x of seq){const c=same(x), k=tuGripKey(c); if(!ids.includes(k)){ids.push(k); bars.push({name:c.name,frets:tuFretTxt(c.fr)}); says.push(c.grip?c.grip.say:'');}} // the song's own grips (grips.js)
         if(!bars.length){r={ok:false,errors:['No chords on the chord track in those bars.']}; break;}
         if(bars.length>16){r={ok:false,errors:[`Bars ${a}–${b} hold ${bars.length} different chords; a progression holds 16. Use fewer bars.`]}; break;}
         d.newProgression={name:String(o.name||`${st.gp.song.title||'Song'} bars ${a}–${b}`).slice(0,60),bars};
-        const order=[]; for(const c of seq){const k=ids.indexOf(c.name)+1; if(order[order.length-1]!==k) order.push(k);}
-        r={ok:true,progression:bars.map((x,i)=>`${i+1}: ${x.name} (${x.frets})`),songOrderAsChords:order.slice(0,16),...(order.length>16?{note:`the song order has ${order.length} changes; chords takes 16, so that's the first 16`}:{})}; break;}
+        const order=[]; for(const c of seq){const k=ids.indexOf(tuGripKey(same(c)))+1; if(order[order.length-1]!==k) order.push(k);}
+        r={ok:true,progression:bars.map((x,i)=>`${i+1}: ${x.name} (${x.frets})${says[i]?`, ${says[i]}`:''}`),songOrderAsChords:order.slice(0,16),...(order.length>16?{note:`the song order has ${order.length} changes; chords takes 16, so that's the first 16`}:{})}; break;}
       case 'progression': {const np={name:String(o.name||'From the tutor').slice(0,60),bars:Array.isArray(o.bars)?o.bars:[]};
         const e=tuCheck({name:'x',items:[{ex:'prog',prog:'new',why:'x',plan:'arp'}],newProgression:np,claims:[]}).errs.filter(x=>/^newProgression/.test(x));
         r=e.length?{ok:false,errors:e}:(d.newProgression=np,{ok:true}); break;}

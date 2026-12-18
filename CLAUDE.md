@@ -936,6 +936,20 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   played and the Notes. In code, `tuJustAsking(text)` (why/theory/explain/how does…, with no practice word) makes `tuCall`
   send a proposal back unshown once (`st.tu.gated`), then refuse it; "Set it up" sends a message with "session", so an
   offer still works. smoke.js "a question about why a song works".
+- The song's own grips (Evan, 2026-12-17: the tutor reconstructs the shape the guitarist holds from the tab, so exercises change
+  between the song's real voicings; `src/js/tutor/grips.js`). `tuBarChordList` names each chord as before (plus power chords,
+  `tuPowerName`), then `tuGripPut` gives it the grip held while it lasts (`tuGripOf`): every note of its span per string (a boom-chuck's
+  lone bass, partial strums, arpeggios); a string with several frets keeps the chord tone held longest with other strings, the rest
+  are passing notes; a name worked out from the notes may change its bass to the whole grip's (G/D chuck + G bass = G). Kept only if
+  `tuGripPlayErr` (4 frets, 4 fingers by `fingering()`), `tuGripNameErr` (pitches on the track's strings, frets from the capo as shapes;
+  a power chord may be 2 strings, `tuChordErr` too) and `tuGripInTab` pass; else the fullest single strum, else a stock shape
+  (`lkFingList`'s first, `from:'stock'`, said so). `c.grip` = {from tab|strum|stock, kind full|partial|power, std (the open/CAGED shape it is
+  or is part of, only when the neck has the track's tuning), passing, say}. `tuGripSame` treats a partial grip that agrees with a fuller one
+  of the same chord as that grip, and lists, change pairs (`tuChordPlan`), `progression_from_song` and song_info key chords by name+frets.
+  song_info what `grips` (`tuGripsInfo`: frets, fingers `x/o/1-4`, kind, bars, a View line). About this file › "Chord grips from the tab"
+  (`tuGripsHTML`, `tuSongGrips` cached on st.gp) shows them as chord tiles, stock ones in red. Shape lines accept the chord track's notes
+  and say when a shape is the song's grip. Page links take `grip` (one of `tuSongGrips`' frets): Explore, Click a note › Change the chord
+  holding it (`saved.fcFr`), Fingers on, whole neck if it's outside the position; Back restores fcFr. TU_PROMPT_V 34. smoke.js "grips".
 - Tests fake `fetch` (`tests/smoke.js`, "the tutor"): request headers and body, what's sent, a good proposal checked,
   edited, accepted and started, the song loop, a bad proposal retried then refused, an API error. Nothing calls Claude.
 

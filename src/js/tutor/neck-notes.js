@@ -34,15 +34,16 @@ function tuShape(spec){
   if(fz.length&&Math.max(...fz)-Math.min(...fz)>3) errs.push(`it spans frets ${Math.min(...fz)}–${Math.max(...fz)}, more than one hand position`);
   if(!FG||used>4) errs.push('it needs more than four fingers');
   if(bar&&gpOn()&&!st.gp.off){ const tr=gpTr(); if(bar>st.gp.song.bars.length) errs.push(`the song has no bar ${bar}`);
-    else{ const have=new Set(tr.beats.filter(b=>b.bar===bar-1).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`)));
+    else{ const ct=(()=>{try{return tuChordTrack();}catch(e){return tr;}})(), have=new Set([tr,ct].flatMap(t=>t.beats.filter(b=>b.bar===bar-1)).flatMap(b=>b.notes.map(n=>`${n.s},${n.f}`))); // the open track's notes, or the chord guitar's
       const miss=fr.map((f,i)=>f==null?null:`${6-i},${f}`).filter(x=>x&&!have.has(x)&&!x.endsWith(',0')); if(miss.length) errs.push(`bar ${bar} on ${tr.name||'this track'} doesn’t play ${miss.map(x=>`{${x}}`).join(', ')}`); } }
   if(errs.length) return {errs};
-  const name=tuChordName(fr), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
-  return {fr,bar,cap,name,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
+  const sg=bar&&gpOn()&&!st.gp.off?tuSongGrips().find(x=>x.bars.includes(bar)&&x.c.as.every((f,i)=>f===fr[i])):null; // the song's own grip there (grips.js)
+  const name=tuChordName(fr)||(sg?sg.c.name:tuPowerName(fr)), degs=fr.map((f,i)=>f==null?'×':lab(tuIv(6-i,f))[0]);
+  return {fr,bar,cap,name,grip:sg?sg.c.name:null,svg:uprightSVG(fr,degs),span:fz.length?`${Math.min(...fz)===Math.max(...fz)?'fret '+fz[0]:`frets ${Math.min(...fz)}–${Math.max(...fz)}`}`:'open strings',fingers:used};
 }
 function tuShapeHTML(spec){ const k=tuShape(spec);
   if(k.errs) return `${k.cap?`<p>${tuInl(k.cap)}</p>`:''}<p class="tu-shx">Shape not drawn: ${esc(k.errs.join('; '))}.</p>`;
-  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
+  return `<figure class="tu-shape">${k.svg}<figcaption><b>${k.name?esc(k.name):'Shape'}</b>${k.bar?` <span class="hint">· bar ${k.bar}</span>`:''}${k.cap?`<span>${tuInl(k.cap)}</span>`:''}<span class="tu-shok">${k.bar?`✓ Every note is in bar ${k.bar}. `:''}${k.grip?`The song’s own ${esc(k.grip)} grip there. `:''}${k.fingers} finger${k.fingers===1?'':'s'}, ${k.span}.</span></figcaption></figure>`; }
 function tuParas(t,live){
   const out=[], choices=[]; let list=null, para=[], offer='';
   const endP=()=>{if(para.length){out.push(`<p>${para.map(tuInl).join('<br>')}</p>`); para=[];}}, endL=()=>{if(list){out.push(`<${list.tag}>${list.items.map(x=>`<li>${tuInl(x)}</li>`).join('')}</${list.tag}>`); list=null;}};
