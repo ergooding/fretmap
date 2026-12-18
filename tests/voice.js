@@ -176,7 +176,22 @@ function mk(o={}){
     // end of turn: longer after a word that leads on, shorter after a finished sentence
     X.saved.tuVSend=false; X.saved.tuSpeak=false;
     await talk('play the A to the',false); await wait(700); ok(X.TV.on,'a trailing word waits longer than the pause'); await wait(1000); ok(!X.TV.on,'…but still ends');
-    X.saved.tuVEnd=1.2; d.getElementById('tuIn').value=''; await talk('what key is this',true); await wait(850); ok(!X.TV.on,'a finished sentence ends sooner than the pause (1.2 s)',X.TV.on);
+    X.saved.tuVEnd=1.2; d.getElementById('tuIn').value=''; await talk('can you suggest a good',true); await wait(850); ok(X.TV.on,'a finished-looking phrase still waits the whole pause (it cut Evan off)',X.TV.on); await wait(600); ok(!X.TV.on,'…then ends');
+    // what the recognizer makes up (Evan's log, 2026-12-18): its own hint words, one repeated, from near-silence
+    const junk='Dorian '+'palm mute '.repeat(19)+'boom-chuck';
+    ok(X.tvClean(junk)===''&&X.tvClean('Dorian boom-chuck')===''&&X.tvClean('um um um')==='','hint words alone or one phrase said 3+ times running is nothing',X.tvClean(junk));
+    ok(X.tvClean('how do I palm mute the D')==='how do I palm mute the D'&&X.tvClean('Mixolydian, please')==='Mixolydian, please'&&X.tvClean('play it again and again')==='play it again and again','real speech with hint words is kept');
+    ok(X.tvClean('play the '+'palm mute '.repeat(5)+'part')==='play the part','a repeated run is cut out of real speech',X.tvClean('play the palm mute palm mute palm mute part'));
+    ok(F.recs.at(-1)&&F.recs.at(-1).phrases.every(p=>p.boost===1),'hint words get a light boost',F.recs.at(-1)&&F.recs.at(-1).phrases[0]&&F.recs.at(-1).phrases[0].boost);
+    d.getElementById('tuIn').value=''; await talk(junk,false); await wait(20); F.recs.at(-1).say(junk,true); await wait(1700);
+    ok(d.getElementById('tuIn').value===''&&!X.TV.heard,'made-up words never reach the box',d.getElementById('tuIn').value); if(X.TV.on) X.tvStop('cancel'); await wait(10);
+    // with headphones: made-up words don't stop the voice and aren't sent; real words still do
+    X.saved.tuVPhones=true; X.saved.tuSpeak=true; X.saved.tuVSend=true; F.speakMs=3000; F.replies.push({content:[{type:'text',text:'Here is a long answer. It keeps going.'}],stop_reason:'end_turn'},{content:[{type:'text',text:'OK.'}],stop_reason:'end_turn'});
+    d.getElementById('tuIn').value='go on'; T().querySelector('[data-tu=send]').click(); for(let i=0;i<300&&!(X.TV.speaking&&X.TV.on);i++) await wait(2); await wait(10);
+    const nb=F.calls.length, cb=F.cancels; F.recs.at(-1).say('Dorian palm mute palm mute palm mute',false); await wait(5); F.recs.at(-1).say(junk,true); await wait(1700);
+    ok(X.TV.speaking&&F.cancels===cb&&F.calls.length===nb&&d.getElementById('tuIn').value==='','made-up words don’t barge in, fill the box or send',JSON.stringify([X.TV.speaking,F.cancels-cb,F.calls.length-nb,d.getElementById('tuIn').value.slice(0,40)]));
+    F.recs.at(-1).say(junk+' hold on',true); await wait(5); ok(F.cancels>cb&&!X.TV.speaking&&X.TV.how==='click'&&/hold on$/.test(d.getElementById('tuIn').value),'real words after them still barge in',d.getElementById('tuIn').value);
+    X.saved.tuVPhones=false; X.saved.tuVSend=false; F.speakMs=5; X.TV.heard=''; if(X.TV.on) X.tvStop('cancel'); await idle();
     ok(!errs.length,'fluid errors',errs.join(' | ')); w.close(); }
 
   // Settings › Tutor › Voice: microphone list, test with a level and the words, switches, voice, speed, model

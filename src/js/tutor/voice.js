@@ -9,7 +9,7 @@
 // Nothing is spoken while fretmap plays, playing stops the speech, and the microphone is off while it speaks (no echo); the
 // mic button or Stop interrupts it. Each spoken turn's timings show under the box and go to the developer log (kind 'voice').
 // More fluid (Evan, 2026-12-18): a spoken message heard spoken asks for a spoken-style answer (tvNote); with headphones (saved.tuVPhones) the microphone stays open while it speaks and talking cuts it off
-// (how 'barge'); the pause that ends a turn is shorter after a finished sentence and longer after a trailing word (tvEndWait).
+// (how 'barge'); the pause that ends a turn is the set pause, longer after a trailing word (tvEndWait). tvClean drops what the recognizer makes up.
 // Names tv*, state TV, settings saved.tuMic {id,label}, tuVLocal ('auto'|'local'|'cloud'), tuVEnd, tuVSend, tuSpeak, tuVoice,
 // tuVRate, tuVAgain, tuVModel, tuVPhones.
 const TV={on:false,rec:null,stream:null,track:null,an:null,src:null,base:'',heard:'',last:0,t0:0,how:'',err:'',errAct:'',msg:'',errCode:'',
@@ -56,10 +56,18 @@ function tvWords(){ const w=new Set(TV_WORDS);
   try{ const g=st.gp; if(g&&g.song){ if(g.song.title) w.add(g.song.title); if(g.song.artist) w.add(g.song.artist); } }catch(e){}
   try{ for(const x of tuSongGrips()) if(x.c&&x.c.name) w.add(tvSpoken(x.c.name)); }catch(e){}
   return [...w].filter(Boolean).slice(0,120); }
+// what the recognizer makes up (Evan's log, 2026-12-18: near-silence came back as "Dorian palm mute ×19 boom-chuck", its own hint
+// words in list order, and was sent): a word or phrase said 3+ times running is dropped, and what's left is nothing if it's only hint words
+function tvClean(h){ const w=String(h||'').split(/\s+/).filter(Boolean), k=w.map(x=>x.toLowerCase().replace(/[^a-z0-9'-]/g,'')), cut=new Array(w.length).fill(false);
+  for(let n=1;n<=3;n++) for(let i=0;i+n<=k.length;i++){ let r=1; while(i+(r+1)*n<=k.length&&k.slice(i+r*n,i+(r+1)*n).join(' ')===k.slice(i,i+n).join(' ')) r++;
+    if(r>=3){ for(let j=i;j<i+r*n;j++) cut[j]=true; i+=r*n-1; } }
+  const t=w.filter((x,i)=>!cut[i]).join(' ');
+  let rest=' '+t.toLowerCase().replace(/[^a-z0-9' -]/g,' ')+' '; for(const x of [...TV_WORDS].sort((a,b)=>b.length-a.length)) rest=rest.split(' '+x.toLowerCase()+' ').join('  ');
+  return /[a-z0-9]/.test(rest)?t:''; }
 function tvRec(){
   const R=tvSR(), r=new R(); r.lang=tvLang(); r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
   const m=tvMode(); if('processLocally' in r) r.processLocally=m==='local'||m==='auto'&&TV.local==='available';
-  if(!TV.noPh&&'phrases' in r&&typeof window.SpeechRecognitionPhrase==='function'){ try{ r.phrases=tvWords().map(x=>new window.SpeechRecognitionPhrase(x,5)); }catch(e){} }
+  if(!TV.noPh&&'phrases' in r&&typeof window.SpeechRecognitionPhrase==='function'){ try{ r.phrases=tvWords().map(x=>new window.SpeechRecognitionPhrase(x,1)); }catch(e){} }
   return r; }
 
 // listen: how = 'click' (ends when you pause, or on a second click), 'hold' (ends when you let go), 'again' (after a spoken reply), 'test'
@@ -77,8 +85,8 @@ async function tvListen(how){
 }
 function tvStart(){
   const r=TV.rec=tvRec(); TV.withTrack=false; TV.errCode='';
-  r.onresult=e=>{ if(r!==TV.rec) return; let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; const h=s.replace(/\s+/g,' ').trim(), L=e.results[e.results.length-1];
-    TV.fin=!!(L&&L.isFinal); if(h===TV.heard&&!TV.fin) return; TV.heard=h; TV.last=performance.now();
+  r.onresult=e=>{ if(r!==TV.rec) return; let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; const h=tvClean(s.replace(/\s+/g,' ').trim()), L=e.results[e.results.length-1];
+    TV.fin=!!(L&&L.isFinal); if(h===TV.heard) return; TV.heard=h; TV.last=performance.now();
     if(TV.how==='barge'&&h.replace(/[^a-z]/gi,'').length>=2){ tvHush(); TV.how='click'; } // you started talking: it stops and listens
     tvPut(); };
   r.onerror=e=>{ if(r===TV.rec) TV.errCode=e.error||'other'; };
@@ -187,9 +195,10 @@ function tvFeedRun(f,end){
 }
 // a spoken message, heard spoken: the tutor is asked to answer the way you'd talk (this message only; the cached prompt is untouched)
 function tvNote(){ return TV.turn&&saved.tuSpeak&&tvSynth()?'(From fretmap, not the player.) The player said this out loud and will hear your answer spoken. Answer the way you would talk: one to three short sentences, no lists, headings or bold, and no Shape, View or Staff lines unless they ask to see something. Tools and an Offer line are fine.':''; }
-// how long a pause ends what you're saying: sooner when the recognizer calls it a finished sentence, later after a word that leads on
+// how long a pause ends what you're saying: the pause set in Settings, longer after a word that leads on (Evan, 2026-12-18: the shorter
+// wait after what the recognizer called a finished sentence cut him off mid-thought, so it's gone)
 const TV_ON=/\b(?:and|or|but|so|the|a|an|to|of|with|from|for|because|if|when|then|um|uh|er|my|your|than|into)$/i;
-function tvEndWait(){ const b=tvEndMs(); return TV.fin?Math.max(350,Math.round(b*0.6)):TV_ON.test(TV.heard)?Math.min(3000,Math.max(b*2,1500)):b; }
+function tvEndWait(){ const b=tvEndMs(); return TV_ON.test(TV.heard)?Math.min(3000,Math.max(b*2,1500)):b; }
 
 // tuSend's hooks: before the first call, and once the message is answered
 function tvBegin(){ const T=st.tu, v=TV.turn; TV.turn=null; TV.again=!!v;

@@ -1026,7 +1026,7 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   guitar input) and passes the track to `start(track)`; a browser that refuses it falls back to `start()` (default microphone, `TV.noTrack`).
   The stream stays open 60 s after use (3 min with Listen again) so the next press starts at once. `processLocally` is set when
   `saved.tuVLocal` is 'local', or 'auto' (Quickest available) and `SpeechRecognition.available()` says Chrome's model is on this computer
-  (Settings offers Download via `install()`); 'cloud' sends audio to Google. `phrases` (contextual biasing) get the saved songs and artists,
+  (Settings offers Download via `install()`); 'cloud' sends audio to Google. `phrases` (contextual biasing, boost 1) get the saved songs and artists,
   the open file's title, its grips' chord names as said (`tvSpoken`) and `TV_WORDS`; 'phrases-not-supported' retries without them. Errors
   (`TV_ERR`) say what to do; nothing is sent unless `saved.tuVSend` (Send when I stop talking). Text to speech is `speechSynthesis`:
   `tuPost(body,sig,onText)` streams the reply (`stream:true`, `tuSSE` puts the server-sent events back into the same message a plain
@@ -1048,9 +1048,12 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   message only, so the cached prompt is unchanged) asking for a spoken-style answer (one to three sentences, no lists or markup lines).
   `saved.tuVPhones` (I use headphones): the microphone opens as the voice starts (how 'barge', no silence timeout), the first words heard
   stop the voice (`tvHush`) and become the next turn; if the voice ends first it carries on as Listen again (or closes). Words heard
-  while the last answer still arrives are sent once it's in (`TV.waitSend`). `tvEndWait`: the pause that ends a turn is 0.6× (at least
-  0.35 s) when the recognizer marks the last result final, at least 1.5 s (up to 3 s) after a word that leads on (`TV_ON`: and, the, to,
-  um…), else `saved.tuVEnd`.
+  while the last answer still arrives are sent once it's in (`TV.waitSend`). `tvEndWait`: the pause that ends a turn is `saved.tuVEnd`,
+  at least 1.5 s (up to 3 s) after a word that leads on (`TV_ON`: and, the, to, um…). It used to be 0.6× after a result the recognizer
+  marked final, which cut Evan off mid-sentence (2026-12-18), so that's gone.
+  Made-up words (Evan's log, 2026-12-18): from near-silence with headphones on, Chrome returned "Dorian palm mute ×19 boom-chuck" (its
+  own hint phrases in list order), which barged in and was sent. Hint phrases now get boost 1 (was 5), and `tvClean` (in `onresult`)
+  drops a word or phrase said 3+ times running and empties what's left if it's only `TV_WORDS`, so it never barges in, fills the box or sends.
 - Quick checks (Evan, 2026-12-18: the tutor once asked him a question to see if he understood, and the challenge helped; "formalize
   that ... a quiz tool that takes an explicit answer"; `src/js/tutor/quiz.js`, loaded before tools.js). Tool `quiz` (`TU_QZ_TOOL`, in
   `TU_TOOLS_MORE`) {question, format choice|type|neck, answer_type note|chord|interval|number|count|text|place, choices, answers, cells,
