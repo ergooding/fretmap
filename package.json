@@ -3,7 +3,8 @@
   "private": true,
   "description": "Guitar fretboard trainer: intervals, scales, modes, positions, and chord-aware drills.",
   "scripts": {
-    "start": "node tools/build.js && node serve.js",
+    "start": "node serve.js",
+    "watch": "node tools/watch.js",
     "build": "node tools/build.js",
     "autostart": "node tools/autostart.js",
     "inventory": "node tools/inventory.js --write",

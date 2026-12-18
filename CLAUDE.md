@@ -17,7 +17,13 @@ highway. `README.md` describes every feature from the player's side; keep it in 
   run build" or "index.html was edited by hand". `tools/build.js` (Node, no packages) reads `src/page.html` and puts the
   CSS files in place of its `/*@build:css@*/` line and the script files in place of its `//@build:js@` line, joined in
   the order `src/files.txt` lists them. The build is byte for byte: moving code between src files must leave
-  `git diff --stat index.html` empty. `npm start` builds first. `node tools/where.js "text"` prints which src file and
+  `git diff --stat index.html` empty. **Auto-rebuild** (Evan, 2026-12-18, `tools/watch.js`): serve.js (so `npm start`,
+  fretmap.vbs and the log-on server) builds once when it starts and again ~300 ms after any save in `src/`; `npm run watch` does
+  the same without serving. A failed build keeps the last good index.html, prints the error and shows it in a red bar
+  (`#fretmapBuildError`) on the served page; nothing is written while git is busy (index.lock, merge, rebase) or when the
+  build is unchanged. `FRETMAP_WATCH=off` turns it off (tests/hosted.js does, then tries it in a temp copy). It writes
+  index.html in the working tree, so a thread editing src/ with the server running sees index.html change: still commit
+  both together. Tests and git hooks never build; `npm test` only checks. `node tools/where.js "text"` prints which src file and
   line hold some text (`--line N` maps an index.html line number back). In index.html each file starts with a comment line
   naming it (`/* src/js/gp/reader.js */`, the build's `MARK`), so a browser error's line leads to its file. `.gitattributes`
   keeps both LF.

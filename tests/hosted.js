@@ -37,7 +37,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const lib=fs.mkdtempSync(path.join(require('os').tmpdir(),'fretmap-lib-')); fs.mkdirSync(path.join(lib,'manuals'));
   fs.writeFileSync(path.join(lib,'A Book.pdf'),'%PDF-1.4 test'); fs.writeFileSync(path.join(lib,'manuals','m.pdf'),'%PDF m'); fs.writeFileSync(path.join(lib,'notes.json'),JSON.stringify({format:'fretmap-notes-1'}));
   fs.writeFileSync(path.join(lib,'other.json'),'{"x":1}'); fs.writeFileSync(path.join(lib,'secret.txt'),'no');
-  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe',env:{...process.env,FRETMAP_LIBRARY:lib,FRETMAP_DATA:"off"}});
+  const srv=spawn(process.execPath,[path.join(__dirname,'..','serve.js'),String(port)],{stdio:'pipe',env:{...process.env,FRETMAP_LIBRARY:lib,FRETMAP_DATA:"off",FRETMAP_WATCH:"off"}});
   await new Promise(r=>{srv.stdout.once('data',r); setTimeout(r,2000);});
   const get=p=>new Promise(r=>require('http').get({host:'127.0.0.1',port,path:p},res=>{let n=0; res.on('data',c=>n+=c.length); res.on('end',()=>r({code:res.statusCode,type:res.headers['content-type'],n}));}).on('error',e=>r({code:0,err:e.message})));
   const a=await get('/'); ok(a.code===200&&/text\/html/.test(a.type)&&a.n===Buffer.byteLength(html),'serve index.html',JSON.stringify(a));
@@ -49,5 +49,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const b=await get('/library/file/A%20Book.pdf'); ok(b.code===200&&/pdf/.test(b.type)&&b.n===13,'serve sends a library file',JSON.stringify(b));
   ok((await get('/library/file/secret.txt')).code===404&&(await get('/library/file/..%2Fsecret.txt')).code===404,'serve sends nothing else from the folders');
   srv.kill(); fs.rmSync(lib,{recursive:true,force:true});
+  // serve.js rebuilds index.html when src/ changes, and shows a failed build on the page (tried in a copy of the folder)
+  { const R=path.join(__dirname,'..'), T=fs.mkdtempSync(path.join(require('os').tmpdir(),'fretmap-watch-'));
+    for(const f of ['serve.js','index.html','tools/build.js','tools/watch.js']){ fs.mkdirSync(path.dirname(path.join(T,f)),{recursive:true}); fs.copyFileSync(path.join(R,f),path.join(T,f)); }
+    fs.cpSync(path.join(R,'src'),path.join(T,'src'),{recursive:true});
+    const p2=port+1, s2=spawn(process.execPath,[path.join(T,'serve.js'),String(p2)],{stdio:'pipe',env:{...process.env,FRETMAP_DATA:'off',FRETMAP_WATCH:''}});
+    let out=''; s2.stdout.on('data',c=>out+=c); s2.stderr.on('data',c=>out+=c);
+    const until=async(f,ms=5000)=>{ for(let t=0;t<ms;t+=100){ if(f()) return true; await wait(100); } return false; };
+    const page=()=>new Promise(r=>require('http').get({host:'127.0.0.1',port:p2,path:'/'},res=>{let b=''; res.on('data',c=>b+=c); res.on('end',()=>r(b));}).on('error',()=>r('')));
+    const out1=path.join(T,'index.html'), css=path.join(T,'src',fs.readFileSync(path.join(T,'src','files.txt'),'utf8').split('\n').map(l=>l.replace(/#.*/,'').trim()).find(l=>l.endsWith('.css')));
+    ok(await until(()=>/Watching src/.test(out)),'serve says it watches src/',out); await wait(200);
+    fs.appendFileSync(css,'/* watch check */\n');
+    ok(await until(()=>fs.readFileSync(out1,'utf8').includes('/* watch check */')),'serve rebuilds index.html when src/ changes',out);
+    const good=fs.readFileSync(out1,'utf8');
+    fs.appendFileSync(css,'/* no newline */');
+    ok(await until(()=>/build failed/.test(out)),'a failed build is reported',out);
+    ok(/fretmapBuildError[^]*must end with a newline/.test(await page()),'a failed build shows on the page'); ok(fs.readFileSync(out1,'utf8')===good,'a failed build leaves index.html as it was');
+    fs.appendFileSync(css,'\n');
+    ok(await until(()=>fs.readFileSync(out1,'utf8').includes('/* no newline */')),'a fixed build rebuilds',out);
+    ok(!/fretmapBuildError/.test(await page()),'the error bar goes once it builds');
+    const m=fs.statSync(out1).mtimeMs; await wait(800); ok(fs.statSync(out1).mtimeMs===m,'rebuilding index.html does not wake the watcher');
+    s2.kill(); fs.rmSync(T,{recursive:true,force:true}); }
   console.log(bad?`${bad} hosted checks failed`:'hosted checks passed'); process.exit(bad?1:0);
 })();

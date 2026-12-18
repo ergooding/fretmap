@@ -101,6 +101,13 @@ async function api(req,res,p){
   return send(404,{error:'no such call'});
 }
 
+// Rebuild index.html when src/ changes (tools/watch.js, Evan 2026-12-18): once now, then on every save. A failed build keeps
+// the last good index.html and puts the error in a red bar at the top of the page until a save fixes it.
+const W=process.env.FRETMAP_WATCH!=='off'&&fs.existsSync(path.join(root,'src','page.html'))?require('./tools/watch.js'):null;
+if(W){ W.rebuild(); W.watch(); }
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const withError=(html,e)=>html.replace(/<body[^>]*>/i,m=>m+`<div id="fretmapBuildError" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#b00020;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:8px 12px;white-space:pre-wrap">fretmap didn't rebuild: ${esc(e)}\nThis is the last good build. Fix src/ and save, then reload.</div>`);
+
 http.createServer((req,res)=>{
   let p; try{p=decodeURIComponent(new URL(req.url,'http://x').pathname);}catch{res.writeHead(400); return res.end();}
   if(p.startsWith('/api/')){ let raw; try{ raw=new URL(req.url,'http://x').pathname; }catch{ raw=p; }
@@ -114,8 +121,9 @@ http.createServer((req,res)=>{
   if(!f.startsWith(root+path.sep)||/[\\/](\.git|node_modules)([\\/]|$)/.test(f)||path.basename(f)==='library.json'){res.writeHead(404); return res.end('Not found');}
   fs.readFile(f,(err,data)=>{
     if(err){res.writeHead(404); return res.end('Not found');}
+    if(W&&W.state.error&&f===path.join(root,'index.html')) data=withError(data.toString('utf8'),W.state.error);
     res.writeHead(200,{'Content-Type':TYPES[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-cache'});
     res.end(data);
   });
-}).listen(port,'127.0.0.1',()=>console.log(`fretmap is running at http://localhost:${port}/  (Ctrl+C stops it)${DATA?`\nYour data is kept in ${DATA}`:''}`))
+}).listen(port,'127.0.0.1',()=>console.log(`fretmap is running at http://localhost:${port}/  (Ctrl+C stops it)${W?'\nWatching src/: index.html rebuilds when you save':''}${DATA?`\nYour data is kept in ${DATA}`:''}`))
   .on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is in use. Try: npm start -- 8080`:e.message); process.exit(1);});
