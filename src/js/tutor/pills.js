@@ -180,7 +180,7 @@ const tuClick=e=>{
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
     case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; tuHSet('p'+p.id,{out:'every item removed, nothing saved'}); tuLog({kind:'player',action:'removed every item',proposal:p.id}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
-    case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
+    case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); if(s.bpm>s.goal) s.bpm=s.goal; T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
     case 'qz':{const q=tuQzOpen(); if(q) tuQzAnswer(q.choices[i]); return;}

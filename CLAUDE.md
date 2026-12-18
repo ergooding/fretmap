@@ -877,6 +877,14 @@ branch to `stepProgress` only if "best clean tempo against the goal" doesn't fit
   refused while playing along with a recording; no ramp), otherwise Drill's `saved.bpm` (30-260) and `D.ramp` (`RAMPS`). `tuTempoPut`
   applies it like the play bar's − and + (live while playing). The column gets a note and a `.tu-back` bar with Undo (`st.tu.tempo`,
   `tuTempoUndo`) while the same thing is open. TU_PROMPT_V 23. smoke.js "the tutor sets the tempo".
+- Every exercise the tutor creates has a tempo, chosen from the source song (Evan, 2026-12-18; end of check.js). box, tech, tones and
+  prog items need `bpm` (the tempo it starts at, `set.bpm`; `exStartNow` sets `saved.bpm` to it) and `goal`, every item needs `tempo_why`
+  (in `TU_TALK`, saved as `tip.tempoWhy`); no default is filled in. `tuCheck(P,opt)` refuses a missing or non-numeric bpm, bpm above goal,
+  and, against `tuSongTempoOf(sid,a,b)` (the open file's tempo and tempo changes over those bars, else the saved song's `tempo`): a goal
+  over `TU_OVER` (115%) of the song's tempo, a bpm faster than the song, a gploop `to` over 115%, a tab whose tempo or top speed is past
+  115%. sid is `opt.sid` (edit_session passes the session's song) or `tuPropSong(P)`; `opt.link` (page links' drills) skips all of it.
+  edit_draft and edit_session can't unset them (an op that adds an error is refused). The card and edit_draft's answer show
+  `tuItemTempo` ("Starts at 50 bpm, goal 75 bpm · the song is at 84 bpm · tempo_why"). TU_PROMPT_V 38. smoke.js "tempo:".
 - Tuning what the player has (Evan, 2026-12-17: the tutor made a new session for every idea; he wants it to change his drills and
   sessions; `src/js/tutor/session-edit.js`, loaded before tools.js). Tool `edit_session` {session, ops, why}, run first in `tuRunTool`
   like `set_tempo`. `session` = a saved session's name or id (`tuSeFind`), left out for the one open now; no ops answers with its items

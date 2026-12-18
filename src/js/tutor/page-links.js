@@ -97,7 +97,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
       if(!it||typeof it!=='object'||Array.isArray(it)) errs.push('drill must be one exercise item, as in propose_session');
       else if(it.ex==='tab') errs.push('a tab goes in a session (propose_session), not a link');
       else { const item={...it,why:'link'}; ['focus','move_on'].forEach(k=>delete item[k]); if(item.pos==null&&v.pos!=null&&item.ex!=='gploop') item.pos=v.pos;
-        const k=tuCheck({name:'link',items:[item],claims:[],reply:''});
+        const k=tuCheck({name:'link',items:[item],claims:[],reply:''},{link:true});
         k.errs.forEach(e=>errs.push('drill: '+e.replace(/^Item 1(?: \([a-z]+\))?: /,'')));
         if(!k.errs.length){ const I=tuItems({items:[item]})[0]; v.drill={ex:I.ex,set:I.set}; } } }
     if(errs.length) return {errs,cap};

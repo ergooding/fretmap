@@ -7,6 +7,7 @@ const tuOwnProg=v=>!!(mineProg(v)||/^song:/.test(v||'')&&LOG.skills[v]&&!LOG.ski
 function tuSeItem(it){ // a saved item as a tutor item (propose_session's fields), for the check and the answer
   const s=it.set||{}, tip=it.tip||{}, o={ex:it.ex};
   if(tip.why) o.why=tip.why; if(tip.focus) o.focus=tip.focus; if(tip.moveOn) o.move_on=tip.moveOn;
+  if(tip.tempoWhy) o.tempo_why=tip.tempoWhy;
   if(it.ex==='tab'){const T=s.tab||{}; Object.assign(o,{title:T.name,tempo:T.tempo,time:T.time,bars:T.bars,...(T.chords?{chord_names:T.chords}:{}),from:s.from,to:s.to,step:s.step}); return o;}
   if(it.ex==='gploop'){['a','b','from','to','step'].forEach(k=>{if(s[k]!=null) o[k]=s[k];}); return o;}
   const f=TU_FIELDS[it.ex]; if(!f){if(s.goal!=null) o.goal=s.goal; return o;} // Your songs, the quiz, a setup of yours: the goal only
@@ -23,19 +24,21 @@ function tuSeIn(set,fn){ // run fn in the item's own key and scale (positions an
   if(k===F.key&&fam===F.fam&&md===F.mode) return fn();
   const b=tuPgSnap(); try{F.key=k; F.fam=fam; F.mode=md; refresh(); return fn();} finally{tuPgPut(b);}
 }
-function tuSeErrs(o,set){ // what's wrong with one item, in fretmap's words
+function tuSeErrs(o,set,sid){ // what's wrong with one item, in fretmap's words
   const n='That', iv=(k,lo,hi)=>Number.isInteger(o[k])&&o[k]>=lo&&o[k]<=hi, E=exOf(o.ex);
   if(!TU_FIELDS[o.ex]){ const e=[], bad=Object.keys(o).filter(k=>!['ex','goal',...TU_TALK].includes(k)); if(bad.length) e.push(`${E?E.name:o.ex} has no ${bad.join(', ')} the tutor can change: only goal, why, focus and move_on.`);
     if(o.goal!=null&&(E&&isQuiz(E)?!iv('goal',10,100):!iv('goal',30,260))) e.push(E&&isQuiz(E)?'goal must be a score from 10 to 100%.':'goal must be a tempo from 30 to 260 bpm.'); return e; }
   if(o.ex==='gploop'){ const e=[], g=tuSongGp(), B=g&&set&&g.name===set.file?g.song.bars.length:999; // its own file's bars when that file is open
     if(!iv('a',1,B)||!iv('b',o.a||1,B)) e.push(`a and b must be bar numbers${B<999?` from 1 to ${B}`:''}, a no later than b.`);
     if(!iv('from',30,100)) e.push('from must be 30 to 100.'); if(!iv('to',o.from||30,150)) e.push(`to must be from ${o.from||30} to 150.`); if(!iv('step',1,20)) e.push('step must be 1 to 20.');
-    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`)); return e; }
+    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`));
+    if(typeof o.tempo_why!=='string'||!o.tempo_why.trim()) e.push('tempo_why is missing: say in a few words why these speeds, from the song\'s tempo in those bars.');
+    e.push(...tuTempoErrs(o,'That',sid??null).map(x=>x.replace(/^That: /,''))); return e; }
   const v={...o,why:o.why||'x'}; if(tuOwnProg(v.prog)) v.prog='pop'; // the player's own progressions are fine here: they're saved already
-  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
+  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]},sid!==undefined?{sid}:{}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
 }
 function tuSeSet(it,o){ // the tutor item back onto the saved item, keeping what it doesn't cover (key, scale, where, timer…)
-  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
+  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(o.tempo_why||tip.tempoWhy) tip.tempoWhy=o.tempo_why||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
   if(Object.values(tip).some(Boolean)||it.tip) it.tip=tip;
   const s=it.set||{};
   if(o.ex==='gploop'||o.ex==='tab'){ const n=Math.min(o.to,Math.max(o.from,s.now??o.from)); // the speed reached stays, inside the new range
@@ -77,7 +80,7 @@ function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's 
         if(o1.ex==='prog'){ const S=fillSet('prog',tuSetOf(o1)); // a new plan drops the fields it doesn't use (a strum for a picked plan…)
           if(!strums(S)&&!('rpat' in ch)) delete o1.rpat; if(!picks(S)&&!('pick' in ch)) delete o1.pick;
           if(!isLinePlan(S.plan)) ['pattern','tech'].forEach(k=>{if(!(k in ch)) delete o1[k];}); }
-        const before=tuSeErrs(o0,it.set), fresh=tuSeErrs(o1,it.set).filter(e=>!before.includes(e));
+        const before=tuSeErrs(o0,it.set,sid), fresh=tuSeErrs(o1,it.set,sid).filter(e=>!before.includes(e));
         if('prog' in ch||'title' in ch){const se=('prog' in ch)&&tuSeSongErr(sid,{ex:o1.ex,prog:o1.prog},null); if(se) fresh.push(se); if(o1.ex==='tab') fresh.push(...tuSongNameErrs([['The title',o1.title]],sid));}
         if(now!=null&&!(Number.isInteger(now)&&now>=(o1.from||30)&&now<=(o1.to||150))) fresh.push(`now must be from ${o1.from} to ${o1.to} (percent).`);
         if(fresh.length){r={ok:false,errors:fresh}; break;}
@@ -87,9 +90,9 @@ function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's 
         if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
         {const se=tuSeSongErr(sid,it,r0), ne=it.ex==='tab'?tuSongNameErrs([['The title',it.title]],sid):[]; if(se||ne.length){r={ok:false,errors:[se,...ne].filter(Boolean)}; break;}}
         const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
-        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuSeIn(tuSongKeySet(sid),()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
+        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name},sid).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuSeIn(tuSongKeySet(sid),()=>tuCheck({name:'x',items:[v],claims:[]},{sid}).errs).map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
         if(e.length){r={ok:false,errors:e}; break;}
-        const t=tuSeIn(tuSongKeySet(sid),()=>tuItems({items:[it]}))[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
+        const t=tuSeIn(tuSongKeySet(sid),()=>tuItems({items:[it]}))[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200),tempoWhy:String(t.tempoWhy||'').slice(0,200)}});
         what.push(`added item ${items.length}`); r={ok:true,item:items.length}; break; }
       case 'remove': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;} if(items.length<2){r={ok:false,errors:['That\'s the session\'s only item.']}; break;}
         items.splice(i,1); what.push(`removed item ${i+1}`); r={ok:true}; break; }

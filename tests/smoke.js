@@ -414,7 +414,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     d.querySelector('[data-mode=drill]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
     X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.gpLoopPart(1);
     const good={content:[{type:'text',text:'Bar 5 pulls off from {1,8} to {1,5} on each string.\n\nBend {3,7} until it sounds like {3,9}.'},{type:'tool_use',id:'tu1',name:'propose_session',input:{name:'Lick: pull-offs and the bend',minutes:15,how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',
-      items:[{ex:'tech',tech:'slurs',pos:5,goal:70,why:'The pull-offs of bar 5, such as {1,8} to {1,5}.',focus:'Pull {1,8} down off the string so {1,5} rings.',move_on:'three clean runs at the goal'},{ex:'prog',prog:'new',plan:'tones',pattern:'arp',pos:5,goal:70,why:'The changes under the Lick.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the song.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],
+      items:[{ex:'tech',tech:'slurs',pos:5,bpm:50,tempo_why:'t',goal:70,why:'The pull-offs of bar 5, such as {1,8} to {1,5}.',focus:'Pull {1,8} down off the string so {1,5} rings.',move_on:'three clean runs at the goal'},{ex:'prog',prog:'new',plan:'tones',pattern:'arp',pos:5,bpm:50,tempo_why:'t',goal:70,why:'The changes under the Lick.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,tempo_why:'t',why:'Back to the song.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],
       newProgression:{name:'Lick changes',bars:[{name:'Am',frets:'x02210'},{name:'Am',frets:'x02210'},{name:'F',frets:'133211'},{name:'G',frets:'320003'}]},
       claims:[{kind:'inScale',notes:[[1,8],[1,5],[2,8],[2,5],[3,7],[3,5]]},{kind:'inPosition',pos:5,notes:[[1,8],[3,7],[4,5]]},{kind:'interval',from:[3,7],semitones:2,to:[3,9]},{kind:'chord',name:'F',frets:'133211'}]}}],stop_reason:'tool_use'};
     ok(!X.tuCheck({name:'x',items:[X.TU_EXAMPLES.ok[2]],claims:[]}).errs.length,`${L} tutor song loop example passes`);
@@ -426,7 +426,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const rep=chk([{ex:'prog',prog:'new',plan:'strum',why:'x'}],{name:'V',bars:[{name:'Em7',frets:'022030'},{name:'Em7',frets:'022030'},{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'}]});
       ok(rep.some(e=>/bars 1–3 are all Em7: give each chord once/.test(e)),`${L} a chord three times in a row is refused`,JSON.stringify(rep));
       ok(chk([{ex:'prog',prog:'145',chords:[1,2],why:'x'}]).some(e=>/needs prog "new"/.test(e))&&chk([{ex:'prog',prog:'new',chords:[1,5],why:'x'}]).some(e=>/each from 1 to 4/.test(e))&&chk([{ex:'prog',prog:'new',chords:[2,2],why:'x'}]).some(e=>/two different chords/.test(e)),`${L} chords field is checked`);
-      ok(!chk([{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'x'}]).length,`${L} the default chord session passes`);
+      ok(!chk([{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',bpm:50,tempo_why:'t',goal:55,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],bpm:50,tempo_why:'t',goal:50,why:'x'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],bpm:50,tempo_why:'t',goal:60,why:'x'}]).length,`${L} the default chord session passes`);
       { // the tutor's tools: song facts, options, and a draft checked one change at a time
         const si=X.tuSongInfo({what:'chords',from_bar:5,to_bar:8});
         ok(si.eachOnce&&si.eachOnce.join(' / ')==='1: Am (x02210), full, the open shape / 2: F (133211), full, the E shape at fret 1 / 3: G (320003), full, the open shape'&&/^Am ×2 \(bars 5–6\) → F/.test(si.songOrder),`${L} song_info chords`,JSON.stringify(si));
@@ -436,17 +436,27 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const fe=X.tuSongInfo({what:'feel',from_bar:5,to_bar:8}); ok(fe.feel==='straight'&&fe.steps&&Object.values(fe.steps).every(t=>/: 1 /.test(t)),`${L} song_info feel`,JSON.stringify(fe));
         const op=X.tuOptions('prog'); ok(op.fields.rpat.some(x=>/^boom: Boom-chuck/.test(x))&&op.fields.rpat.some(x=>/^faithful: Down, down-up, up-down-up: 1 down · 2 down · 2& up · 3& up · 4 down · 4& up$/.test(x)),`${L} exercise_options strums`,JSON.stringify(op.fields.rpat.slice(0,6)));
         const R=X.tuDraftOps([{op:'clear'},{op:'name',value:'Lick chords'},{op:'progression_from_song',from_bar:5,to_bar:8},
-          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'boom',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'}},
-          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'zigzag',goal:55,why:'x'}},
-          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',goal:55,why:'x'}},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'boom',bpm:50,tempo_why:'t',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'}},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'zigzag',bpm:50,tempo_why:'t',goal:55,why:'x'}},
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',bpm:50,tempo_why:'t',goal:55,why:'x'}},
           {op:'set',item:1,field:'goal',value:500},
-          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'faithful',chords:[1,2,3],goal:60,why:'The real order.'}},{op:'set',item:2,field:'focus',value:'Keep strumming through the change.'},{op:'set',item:2,field:'move_on',value:'a clean run at the goal'}]), res=R.results, D0=R.draft;
+          {op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'faithful',chords:[1,2,3],bpm:50,tempo_why:'t',goal:60,why:'The real order.'}},{op:'set',item:2,field:'focus',value:'Keep strumming through the change.'},{op:'set',item:2,field:'move_on',value:'a clean run at the goal'}]), res=R.results, D0=R.draft;
         ok(res[2].ok&&res[2].progression.length===3&&res[2].songOrderAsChords.join()==='1,2,3',`${L} draft: chords from the song, repeats collapsed`,JSON.stringify(res[2]));
         ok(!res[4].ok&&/rpat "zigzag" isn't one of: .*boom/.test(res[4].errors[0])&&!res[5].ok&&/needs rpat/.test(res[5].errors[0])&&!res[6].ok&&/goal must be/.test(res[6].errors[0])&&res[7].ok,`${L} draft: bad changes refused at once`,JSON.stringify(res.slice(4)));
-        ok(D0.items.length===2&&/Boom-chuck/.test(D0.items[0])&&/goal 55 bpm/.test(D0.items[0])&&/strum Boom-chuck/.test(D0.items[0])&&/Am → F → G/.test(D0.items[1])&&/strum Down, down-up, up-down-up: 1 down/.test(D0.items[1])&&/^nothing/.test(D0.stillToFix),`${L} draft: shown as fretmap builds it`,JSON.stringify(D0));
+        ok(D0.items.length===2&&/Boom-chuck/.test(D0.items[0])&&/50 → 55 bpm/.test(D0.items[0])&&/the song is at 84 bpm/.test(D0.items[0])&&/strum Boom-chuck/.test(D0.items[0])&&/Am → F → G/.test(D0.items[1])&&/strum Down, down-up, up-down-up: 1 down/.test(D0.items[1])&&/^nothing/.test(D0.stillToFix),`${L} draft: shown as fretmap builds it`,JSON.stringify(D0));
         const P0={name:'x',newProgression:X.tu.draft.newProgression,items:X.tu.draft.items,claims:[]};
         const pe=X.tuCheck({...P0,reply:'Strum straight 8ths at 70 bpm.'}).errs; ok(pe.some(e=>/says straight 8ths, but the session strums boom-chuck and down, down-up/.test(e))&&pe.some(e=>/says 70 bpm/.test(e))&&!X.tuCheck({...P0,reply:'Slow boom-chuck first, so the shapes sink in.'}).errs.length,`${L} reply can't describe another session`,JSON.stringify(pe));
         ok(X.tuCheck({name:'x',items:[{ex:'prog',prog:'145',plan:'arp',rpat:'faithful',why:'x'}],claims:[]}).errs.some(e=>/rpat only applies/.test(e)),`${L} a strum on a picked item is refused`);
+        { // every exercise the tutor makes carries its tempo, chosen from the song (Evan, 2026-12-18); the demo file is at 84 bpm
+          const pi=o=>({ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',why:'x',...o}), ce=(...its)=>X.tuCheck({name:'x',items:its,claims:[]}).errs.join(' | ');
+          const miss=ce(pi({goal:70,tempo_why:'t'})), noWhy=ce(pi({bpm:50,goal:70})), nan=ce(pi({bpm:'slow',goal:70,tempo_why:'t'}));
+          ok(/bpm is missing.*the song is at 84 bpm/.test(miss)&&/tempo_why is missing/.test(noWhy)&&/bpm must be a whole number/.test(nan)&&/goal is missing/.test(ce(pi({bpm:50,tempo_why:'t'}))),`${L} tempo: bpm, goal and tempo_why required, no default`,[miss,noWhy,nan].join(' / '));
+          ok(/goal 120 bpm is far above the song's own tempo \(the song is at 84 bpm\)/.test(ce(pi({bpm:60,goal:120,tempo_why:'t'})))&&/bpm 90 starts faster than the song itself/.test(ce(pi({bpm:90,goal:95,tempo_why:'t'})))&&/bpm 70 is above its goal 60/.test(ce(pi({bpm:70,goal:60,tempo_why:'t'})))&&!ce(pi({bpm:50,goal:84,tempo_why:'t'})),`${L} tempo: checked against the song's tempo`,ce(pi({bpm:90,goal:120,tempo_why:'t'})));
+          const lp=ce({ex:'gploop',a:5,b:6,from:60,to:130,step:5,tempo_why:'t',why:'x'}), lw=ce({ex:'gploop',a:5,b:6,from:60,to:100,step:5,why:'x'}), tb=ce({ex:'tab',title:'t',tempo:84,time:'4/4',bars:['1:r'],from:60,to:130,step:5,tempo_why:'t',why:'x'});
+          ok(/to 130% is far above the song's own speed \(the song is at 84 bpm in bars 5–6\)/.test(lp)&&/tempo_why is missing/.test(lw)&&/109 bpm, far above/.test(tb),`${L} tempo: song loops and tabs too`,[lp,lw,tb].join(' / '));
+          const R2=X.tuDraftOps([{op:'clear'},{op:'add',ex:'prog',fields:{prog:'145',plan:'strum',rpat:'backbeat',why:'x',goal:70}},{op:'add',ex:'prog',fields:{prog:'145',plan:'strum',rpat:'backbeat',why:'x',bpm:50,goal:70,tempo_why:'half the song'}},{op:'unset',item:1,field:'bpm'},{op:'set',item:1,field:'bpm',value:100},{op:'set',item:1,field:'bpm',value:60}]).results;
+          ok(!R2[1].ok&&/bpm is missing/.test(R2[1].errors.join())&&R2[2].ok&&!R2[3].ok&&!R2[4].ok&&/starts faster/.test(R2[4].errors.join())&&R2[5].ok&&X.tu.draft.items[0].bpm===60,`${L} tempo: edit_draft needs it, can't unset it`,JSON.stringify(R2));
+          const lk=X.tuPg(JSON.stringify({drill:{ex:'box',pattern:'updown'}})+' | a box'); ok(lk&&!lk.error&&!(lk.errs||[]).length,`${L} tempo: a page link's drill needs none`,JSON.stringify(lk).slice(0,300)); }
         X.tuDraftOps([{op:'clear'}]); }
     }
     replies.push(good); q('#tuIn').value='The pull-offs in bar 5 are sloppy, a new session please'; click(q('[data-tu=send]')); await wait(30);
@@ -459,11 +469,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(/A, C, G, E, D: all in A Aeolian|all in A Aeolian/.test(q('.tu-checks').textContent)&&/D \(4\) up 2 semitones is E \(5\)/.test(q('.tu-checks').textContent),`${L} tutor checks`,q('.tu-checks').textContent);
     ok(!BAD_TEXT.test(T().textContent),`${L} tutor text`,(T().textContent.match(BAD_TEXT)||[])[0]);
     click(q('[data-tu=edit]')); click(q('[data-tu=goal][data-i="0"][data-v="5"]')); click(q('[data-tu=edok]'));
-    ok(/goal 75 bpm/.test(q('.tu-prop').textContent),`${L} tutor edit goal`);
-    const n0=Object.keys(X.LOG.routines).length; click(q('[data-tu=accept]'));
+    ok(/goal 75 bpm/.test(q('.tu-prop').textContent),`${L} tutor edit goal`,q('.tu-prop').textContent);
+    ok(/Starts at 50 bpm, goal 75 bpm · the song is at 84 bpm · t/.test((q('.tu-bpm')||{}).textContent),`${L} tutor card shows the tempo and the song's`,(q('.tu-bpm')||{}).textContent);
+    const n0=Object.keys(X.LOG.routines).length; X.saved.bpm=120; click(q('[data-tu=accept]'));
     const r=X.LOG.routines[X.saved.rid]; ok(Object.keys(X.LOG.routines).length===n0+1&&r&&r.items.length===3&&r.items[0].set.goal===75&&r.items[0].set.key===9&&r.items[0].set.mode===5,`${L} tutor saves the session`,JSON.stringify(r&&r.items));
     const np=r&&X.LOG.progs[r.items[1].set.prog]; ok(np&&np.bars.map(b=>b.name).join()==='Am,Am,F,G',`${L} tutor saves the progression`,JSON.stringify(np));
     ok(X.st.ex&&X.st.ex.ex==='tech'&&X.st.mode==='drill'&&d.getElementById('hw').hidden&&X.F.key===9&&X.F.mode===5&&X.D.tech==='slurs',`${L} tutor starts it`,JSON.stringify([X.st.ex&&X.st.ex.ex,X.F]));
+    ok(r&&r.items[0].set.bpm===50&&r.items[0].tip.tempoWhy==='t'&&X.saved.bpm===50,`${L} tutor exercise starts at its bpm`,JSON.stringify([r&&r.items[0],X.saved.bpm]));
     click(d.querySelector('[data-act=exnext]')); ok(X.st.ex&&X.st.ex.ex==='prog'&&X.cur.prog&&X.cur.prog.length===4,`${L} new progression plays`,X.D.prog);
     { // the screen the tutor is sent agrees with what's drawn: tempo, the session item, the chord lit, the dots
       const tile=d.querySelectorAll('[data-pci]')[2]; if(tile) click(tile); click(d.querySelector('[data-act=faster]'));
@@ -503,7 +515,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(!BAD_TEXT.test(d.querySelector('.app').textContent),`${L} song loop text`);
     ok(wide?!T().hidden:T().hidden,`${L} tutor after accept`); if(!wide) click(d.getElementById('tutorBtn'));
     // bad proposals: one retry with the errors, then refused
-    const bad={content:[{type:'text',text:'Try this.'},{type:'tool_use',id:'tu2',name:'propose_session',input:{name:'X',items:[{ex:'box',pattern:'zigzag',pos:4,goal:70,why:'x'}],claims:[{kind:'inScale',notes:[[2,6],[1,4]]}]}}],stop_reason:'tool_use'};
+    const bad={content:[{type:'text',text:'Try this.'},{type:'tool_use',id:'tu2',name:'propose_session',input:{name:'X',items:[{ex:'box',pattern:'zigzag',pos:4,bpm:50,tempo_why:'t',goal:70,why:'x'}],claims:[{kind:'inScale',notes:[[2,6],[1,4]]}]}}],stop_reason:'tool_use'};
     const k0=calls.length; replies.push(bad,{...bad,content:[bad.content[0],{...bad.content[1],id:'tu3'}]}); q('#tuIn').value='something else, a new session'; click(q('[data-tu=send]')); await wait(30);
     const retry=calls[k0+1], last=retry&&retry.b.messages[retry.b.messages.length-1].content[0];
     ok(calls.length===k0+2&&last&&last.type==='tool_result'&&last.is_error&&/zigzag/.test(last.content)&&/\{1,4\} is not in A Aeolian/.test(last.content)&&/pos 4/.test(last.content),`${L} tutor retries with the errors`,last&&last.content);
@@ -637,7 +649,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       click(q('[data-tu=lstop]')); ok(!X.tuL.h&&!X.saved.tuLog,`${L} log: stops`); delete w.showSaveFilePicker; X.setClose(); await wait(30); }
     { // accepting it: one progression with each chord once, one per change to rock between, one in song order
       const np={name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'},{name:'D',frets:'xx0232'}]};
-      replies.push({content:[{type:'text',text:'Chords first.'},{type:'tool_use',id:'tu9',name:'propose_session',input:{name:'Verse chords',how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',newProgression:np,items:[{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],goal:50,why:'The hardest change.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],goal:60,why:'The real order.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],claims:[]}}],stop_reason:'tool_use'});
+      replies.push({content:[{type:'text',text:'Chords first.'},{type:'tool_use',id:'tu9',name:'propose_session',input:{name:'Verse chords',how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',newProgression:np,items:[{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',bpm:50,tempo_why:'t',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[2,3],bpm:50,tempo_why:'t',goal:50,why:'The hardest change.',focus:'Land every finger together.',move_on:'three clean runs in a row'},{ex:'prog',prog:'new',plan:'strum',rpat:'faithful',chords:[1,1,1,1,2,3,4,4],bpm:50,tempo_why:'t',goal:60,why:'The real order.',focus:'Land every finger together.',move_on:'three clean runs in a row'}],claims:[]}}],stop_reason:'tool_use'});
       q('#tuIn').value='verse chords, a fresh session'; click(q('[data-tu=send]')); await wait(40);
       ok(/A → G5/.test(q('.tu-prop').textContent)&&/Em7 → A → G5 → D/.test(q('.tu-prop').textContent),`${L} the card names each item's chords`,q('.tu-prop').textContent.slice(0,300));
       click(q('[data-tu=accept]')); await wait(20); const r=X.LOG.routines[X.saved.rid], P=r.items.map(it=>X.LOG.progs[it.set.prog]);
@@ -645,7 +657,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       if(!wide) click(d.getElementById('tutorBtn')); }
     { // built with the tools: the card is written from the built session, and the session plays the strum the card shows
       const k0=calls.length;
-      replies.push({content:[{type:'tool_use',id:'tt1',name:'edit_draft',input:{ops:[{op:'name',value:'Verse shapes'},{op:'progression',name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'}]},{op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'eighths',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
+      replies.push({content:[{type:'tool_use',id:'tt1',name:'edit_draft',input:{ops:[{op:'name',value:'Verse shapes'},{op:'progression',name:'Verse',bars:[{name:'Em7',frets:'022030'},{name:'A',frets:'x02220'},{name:'G5',frets:'3x0033'}]},{op:'add',ex:'prog',fields:{prog:'new',plan:'strum',rpat:'eighths',bpm:50,tempo_why:'t',goal:55,why:'Each chord once.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
       replies.push({content:[{type:'tool_use',id:'tt2',name:'edit_draft',input:{ops:[{op:'set',item:1,field:'rpat',value:'boom'}]}}],stop_reason:'tool_use'});
       replies.push({content:[{type:'text',text:'A slow boom-chuck, so the shapes sink in.'},{type:'tool_use',id:'tt3',name:'propose_session',input:{use_draft:true,how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',claims:[]}}],stop_reason:'tool_use'});
       q('#tuIn').value='slow boom-chuck please, a new session'; click(q('[data-tu=send]')); await wait(60);
@@ -885,7 +897,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     click(T.querySelector('[data-tu=sundo]')); const U=X.LOG.routines[id];
     ok(U.name==='Tune test'&&U.items[0].uid==='i1'&&U.items[0].set.rpat==='backbeat'&&U.items[0].set.goal===80&&X.D.sbg===''&&X.st.ex.goal===80&&!d.querySelector('#tutor [data-tu=sundo]'),'edit session: Undo puts the session and the open item back',JSON.stringify(U.items[0]));
     ok(/A new progression/.test(run({why:'x',ops:[{op:'add',ex:'prog',fields:{prog:'new',plan:'arp',why:'x'}}]}).results[0].errors[0]),'edit session: no new progressions in a saved session');
-    r=run({why:'add a box',ops:[{op:'add',ex:'box',fields:{pattern:'g3',pos:-1,goal:60,why:'Warm up.'}},{op:'remove',item:2}]});
+    r=run({why:'add a box',ops:[{op:'add',ex:'box',fields:{pattern:'g3',pos:-1,bpm:50,tempo_why:'t',goal:60,why:'Warm up.'}},{op:'remove',item:2}]});
     ok(r.done&&X.LOG.routines[id].items.length===3&&X.LOG.routines[id].items[2].ex==='box'&&X.LOG.routines[id].items[2].set.pattern==='g3'&&X.LOG.routines[id].items[2].tip.why==='Warm up.','edit session: add and remove items',JSON.stringify(r.results));
     X.tuRender(); click(d.querySelector('#tutor [data-tu=sundo]'));
     // Drill's own setup, with no session open
@@ -1048,20 +1060,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     { // chords and lead: a lead line over its chords, chord names on a tab, kinds kept apart, the session's own words
       const lo=X.tuSongInfo({what:'lead_over_chords',from_bar:5,to_bar:5}), b5=lo.byBar&&lo.byBar['bar 5 (Am)'];
       ok(b5&&/^\{1,8\} on 1: ♭3 of Am · \{1,5\} on 1 &: R of Am · \{2,8\} on 2: passing \(not in Am\) · \{2,5\} on 2 &: 5 of Am/.test(b5)&&/^5 of 8 notes are tones of the chord under them; on the beat, 2 of 4\.$/.test(lo.summary),`${L} lead over its chords`,JSON.stringify(lo));
-      const tc=b=>X.tuCheck({name:'x',items:[{ex:'tab',title:'t',tempo:84,time:'4/4',bars:easy.bars,from:60,to:100,step:5,why:'x',chord_names:b}],claims:[]}).errs.join(' ');
+      const tc=b=>X.tuCheck({name:'x',items:[{ex:'tab',title:'t',tempo:84,time:'4/4',bars:easy.bars,from:60,to:100,step:5,tempo_why:'t',why:'x',chord_names:b}],claims:[]}).errs.join(' ');
       ok(!tc(['Am','Am F@3'])&&/can't read the chord name "Xq9"/.test(tc(['Xq9']))&&/starts on beat 5/.test(tc(['Am@5']))&&/one string per bar/.test(tc(['Am','Am','Am'])),`${L} tab chord names checked`,[tc(['Xq9']),tc(['Am@5'])].join(' / '));
-      ok(/^ +Am +Am +F\ne /.test(X.tuDraftOps([{op:'clear'},{op:'add',ex:'tab',fields:{title:'t',tempo:84,time:'4/4',bars:easy.bars,chord_names:['Am','Am F@3'],from:60,to:100,step:5,why:'x'}}]).draft.items[0].split('\n').slice(1).join('\n')),`${L} chord names drawn over the tab`,X.tuDraftOps([]).draft.items[0]); X.tuDraftOps([{op:'clear'}]);
-      const K=X.tuKind, its=[{ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',why:'x'},{ex:'box',pattern:'updown',why:'x'},{ex:'tones',pattern:'arp',prog:'145',why:'x'},{ex:'tab',title:'t',tempo:84,bars:['4:6/0+5/2+4/2 4:6/0+5/2+4/2 2:6/0+5/2+4/2'],from:60,to:100,step:5,why:'x'},{ex:'tab',title:'t',tempo:84,bars:easy.bars,from:60,to:100,step:5,why:'x'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'x'}];
+      ok(/^ +Am +Am +F\ne /.test(X.tuDraftOps([{op:'clear'},{op:'add',ex:'tab',fields:{title:'t',tempo:84,time:'4/4',bars:easy.bars,chord_names:['Am','Am F@3'],from:60,to:100,step:5,tempo_why:'t',why:'x'}}]).draft.items[0].split('\n').slice(1).join('\n')),`${L} chord names drawn over the tab`,X.tuDraftOps([]).draft.items[0]); X.tuDraftOps([{op:'clear'}]);
+      const TW={bpm:50,goal:60,tempo_why:'t'}, K=X.tuKind, its=[{ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',...TW,why:'x'},{ex:'box',pattern:'updown',...TW,why:'x'},{ex:'tones',pattern:'arp',prog:'145',...TW,why:'x'},{ex:'tab',title:'t',tempo:84,bars:['4:6/0+5/2+4/2 4:6/0+5/2+4/2 2:6/0+5/2+4/2'],from:60,to:100,step:5,tempo_why:'t',why:'x'},{ex:'tab',title:'t',tempo:84,bars:easy.bars,from:60,to:100,step:5,tempo_why:'t',why:'x'},{ex:'gploop',a:5,b:6,from:60,to:85,step:5,tempo_why:'t',why:'x'}];
       ok(its.map(K).join()==='chords,lead,bridge,chords,lead,song'&&K({ex:'prog',prog:'145',plan:'line',why:'x'})==='bridge',`${L} each item's kind`,its.map(K).join());
       const mixed=X.tuCheck({name:'x',items:[its[0],its[1],{...its[0],goal:70}],claims:[]}).errs.join(' '), apart=X.tuCheck({name:'x',items:[its[0],{...its[0],goal:70},its[2],its[1],its[5]],claims:[]}).errs;
       ok(/back and forth between chord work and lead work \(1: Chords, 2: Lead, 3: Chords\)/.test(mixed)&&!apart.length,`${L} chords and lead kept apart`,mixed+' / '+apart.join(' '));
       const ge=X.tuGuideErrs({items:[{ex:'box',why:'x',focus:'f'}]}).join(' '); ok(/how_to_use is missing/.test(ge)&&/Item 1: give move_on/.test(ge),`${L} the session's own words are asked for`,ge); }
-    const it={ex:'tab',title:'Lick, on the beat',tempo:84,time:'4/4',bars:easy.bars,from:60,to:100,step:5,why:'The notes on the beat.',focus:'Each note on the click.',move_on:'it reaches the top speed'};
+    const it={ex:'tab',title:'Lick, on the beat',tempo:84,time:'4/4',bars:easy.bars,from:60,to:100,step:5,tempo_why:'t',why:'The notes on the beat.',focus:'Each note on the click.',move_on:'it reaches the top speed'};
     const ce=b=>X.tuCheck({name:'x',items:[{...it,bars:b}],claims:[]}).errs.join(' ');
     ok(!ce(easy.bars)&&/adds up to 3 beats/.test(ce(['4:1/5 4:1/7 4:1/8']))&&/two notes on string 2/.test(ce(['4:2/5+2/7 2.:r']))&&/span 7 frets/.test(ce(['4:6/1+1/8 2.:r']))&&/has h, but no next note on string 3/.test(ce(['4:3/5h 4:2/5 2:r']))&&/isn't <length>:<notes>/.test(ce(['3:1/5'])),`${L} tab checks`,[ce(['4:1/5 4:1/7 4:1/8']),ce(['3:1/5'])].join(' / '));
     X.tuShow(true);
     replies.push({content:[{type:'tool_use',id:'tb1',name:'song_info',input:{what:'tab',from_bar:5,to_bar:6,simplify:['beats','no_effects']}}],stop_reason:'tool_use'});
-    replies.push({content:[{type:'tool_use',id:'tb2',name:'edit_draft',input:{ops:[{op:'name',value:'Lick steps'},{op:'add',ex:'tab',fields:it},{op:'add',ex:'gploop',fields:{a:5,b:6,from:60,to:85,step:5,why:'The real part.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
+    replies.push({content:[{type:'tool_use',id:'tb2',name:'edit_draft',input:{ops:[{op:'name',value:'Lick steps'},{op:'add',ex:'tab',fields:it},{op:'add',ex:'gploop',fields:{a:5,b:6,from:60,to:85,step:5,tempo_why:'t',why:'The real part.',focus:'Land every finger together.',move_on:'three clean runs in a row'}}]}}],stop_reason:'tool_use'});
     replies.push({content:[{type:'text',text:'On the beat first, then the real thing.'},{type:'tool_use',id:'tb3',name:'propose_session',input:{use_draft:true,how_to_use:'Work down the list in order, about five minutes each, and move on once a step feels easy.',claims:[]}}],stop_reason:'tool_use'});
     await X.tuSend('I can’t play the lick, new session please'); await wait(30);
     const back=JSON.parse(calls[1].b.messages.at(-1).content[0].content), card=d.querySelector('.tu-prop'), pre=card&&card.querySelector('pre.tu-tab');
@@ -1072,12 +1084,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const g=X.gp; ok(X.st.ex&&X.st.ex.ex==='tab'&&g&&g.tab&&g.keep&&g.keep.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden&&g.bars.length===2&&g.loop.join()==='0,1'&&Math.abs(X.saved.gpSpeed-0.6)<1e-9&&d.querySelector('#exhead .tu-tab'),`${L} tab plays on the highway`,JSON.stringify([X.st.ex&&X.st.ex.ex,g&&g.name,g&&g.loop]));
     ok(X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' ')==='1/8 2/8 3/7 4/7 3/7 3/5 4/7'&&/Tab: Lick/.test(X.tuScreen().highway.file),`${L} the highway plays the tab's notes`,X.gp.ev.map(e=>e.notes.map(n=>`${n.s}/${n.f}`).join('+')).join(' '));
     { // a song loop proposed while a tab plays is checked against the song file, not the tab (log 2026-12-13)
-      const lp={ex:'gploop',a:5,b:8,from:60,to:85,step:5,why:'x'}, e=X.tuCheck({name:'x',items:[lp],claims:[]}).errs, its=X.tuItems({name:'x',items:[lp]});
+      const lp={ex:'gploop',a:5,b:8,from:60,to:85,step:5,tempo_why:'t',why:'x'}, e=X.tuCheck({name:'x',items:[lp],claims:[]}).errs, its=X.tuItems({name:'x',items:[lp]});
       ok(!e.length&&its[0].set.file==='highway-demo.gp5'&&its[0].set.a===5,`${L} a song loop is checked against the song while a tab plays`,JSON.stringify([e,its[0].set])); }
     d.querySelector('[data-act=exnext]').click(); await wait(10);
     ok(X.st.ex&&X.st.ex.ex==='gploop'&&X.gp&&!X.gp.tab&&X.gp.name==='highway-demo.gp5'&&!d.getElementById('hw').hidden,`${L} the song comes back after the tab`,JSON.stringify([X.gp&&X.gp.name,X.st.ex&&X.st.ex.ex]));
     { // a proposal without its own words is sent back once, then shown anyway
-      const k0=calls.length, bare={content:[{type:'text',text:'Rock between them.'},{type:'tool_use',id:'tg1',name:'propose_session',input:{name:'Two chords',items:[{ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:70,why:'x'}],claims:[]}}],stop_reason:'tool_use'};
+      const k0=calls.length, bare={content:[{type:'text',text:'Rock between them.'},{type:'tool_use',id:'tg1',name:'propose_session',input:{name:'Two chords',items:[{ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',bpm:50,tempo_why:'t',goal:70,why:'x'}],claims:[]}}],stop_reason:'tool_use'};
       replies.push(bare,{...bare,content:[bare.content[0],{...bare.content[1],id:'tg2'}]}); await X.tuSend('something simple, a new session'); await wait(20);
       const back=calls[k0+1]&&calls[k0+1].b.messages.at(-1).content[0];
       ok(calls.length===k0+2&&back&&back.is_error&&/how_to_use is missing/.test(back.content)&&/Item 1: give focus and move_on/.test(back.content)&&X.tu.prop&&!X.tu.prop.P.how_to_use,`${L} the session's words asked for once`,back&&back.content); }
@@ -1098,7 +1110,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const sys=X.tuSystem(); ok(/Questions about why and how/.test(sys)&&/practice_history "known"/.test(sys)&&!/If you don't call the tool, don't state such facts/.test(sys),`the prompt asks for an explanation first`);
     d.querySelector('[data-mode=drill]').click(); X.gpOpenFile(fx('highway-demo.gp5'),'highway-demo.gp5'); X.tuShow(true);
     const n0=Object.keys(X.LOG.routines||{}).length;
-    const prop=id=>({type:'tool_use',id,name:'propose_session',input:{name:'Hear the harmony',how_to_use:'Play each step in order, a few minutes each, then go back to the song.',items:[{ex:'box',pattern:'updown',pos:-1,goal:70,why:'The scale under the chords.',focus:'Land on the root.',move_on:'a clean run at the goal'}],claims:[]}});
+    const prop=id=>({type:'tool_use',id,name:'propose_session',input:{name:'Hear the harmony',how_to_use:'Play each step in order, a few minutes each, then go back to the song.',items:[{ex:'box',pattern:'updown',pos:-1,bpm:50,tempo_why:'t',goal:70,why:'The scale under the chords.',focus:'Land on the root.',move_on:'a clean run at the goal'}],claims:[]}});
     replies.push({content:[{type:'tool_use',id:'th1',name:'song_info',input:{what:'theory'}},{type:'tool_use',id:'th2',name:'practice_history',input:{what:'known'}},{type:'tool_use',id:'th3',name:'check_theory',input:{claims:[{kind:'chord',name:'F',frets:'133211'},{kind:'chord',name:'G',frets:'133211'}]}}],stop_reason:'tool_use'},
       {content:[{type:'text',text:'Saved you a session.'},prop('th4')],stop_reason:'tool_use'},
       {content:[{type:'text',text:'The song lives in A minor.\n1. Its scale is A B C D E F G.\n2. Am is i, F is ♭VI, G is ♭VII.\nWhich chord shares two notes with Am?\nOffer: a slow tour of Am, F and G.'}],stop_reason:'end_turn'});
@@ -1157,7 +1169,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const R=await X.gpImport([{name:'highway-demo.gp5',buf:fx('highway-demo.gp5')},{name:'test-riff.gp4',buf:fx('test-riff.gp4')}]), A=R[0].song, B=R[1].song;
     X.LOG.skills[A].name='Box Elder'; X.LOG.skills[B].name='Transport Is Arranged'; d.querySelector('[data-mode=drill]').click(); X.tuShow(true);
     await X.gpOpenSong(A); await wait(20);
-    const loop={ex:'gploop',a:1,b:2,from:60,to:85,step:5,why:'x',focus:'x',move_on:'x'};
+    const loop={ex:'gploop',a:1,b:2,from:60,to:85,step:5,tempo_why:'t',why:'x',focus:'x',move_on:'x'};
     ok(X.tuPropSong({items:[loop]})===A&&!X.tuPropSongErrs({name:'Box Elder: the riff',items:[loop]}).length,'song guard: a session is for the song open, and may name it');
     const e1=X.tuPropSongErrs({name:'Transport Is Arranged riff',items:[loop],newProgression:{name:'Transport verse',bars:[]}});
     ok(e1.length===1&&/names "Transport Is Arranged", but this session is for "Box Elder"/.test(e1[0]),'song guard: a name naming another song is refused',JSON.stringify(e1));
@@ -1185,7 +1197,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     // a session for a song that isn't open (Evan, 2026-12-18: asked for Box Elder with Transport Is Arranged open): filed under the song
     // the name or the request names, unless a song loop plays the open file, and built and checked in that song's key
     await X.gpOpenSong(B); await wait(20); X.LOG.skills[A].key=9; X.LOG.skills[A].minor=false; X.F.mode=5; X.render();
-    const pr={ex:'prog',prog:'145',plan:'strum',rpat:'eighths',goal:60,why:'x',focus:'x',move_on:'x'};
+    const pr={ex:'prog',prog:'145',plan:'strum',rpat:'eighths',bpm:50,tempo_why:'t',goal:60,why:'x',focus:'x',move_on:'x'};
     const Pb={name:'Box Elder: chords to first solo',how_to_use:'x',items:[pr]};
     const kb=X.tuPropCheck(Pb), bb=X.tuPropBuild(Pb);
     ok(X.tuPropSong(Pb)===A&&!kb.errs.length&&/builds and checks it in that song's key, A major/.test(kb.checks[0]||'')&&bb.song===A&&bb.items[0].set.key===9&&bb.items[0].set.mode===0,'song guard: a Box Elder session with Transport Is Arranged open is for Box Elder, in A major',JSON.stringify([kb.errs,kb.checks[0],bb.items[0].set]));
@@ -1208,7 +1220,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(X.tuSongKeySet(B)===null&&X.tuKeyFits({key:4,fam:'pent',mode:0},{key:4,minor:false})&&!X.tuKeyFits({key:4,fam:'pent',mode:1},{key:4,minor:false}),'song key: E Mixolydian or E major pentatonic on an E major song is kept');
     const ow=X.tuOutKey([{name:'D',frets:'xx0232'},{name:'Am',frets:'x02210'}],{key:9,fam:'major',mode:5});
     ok(/^Outside A minor: D \(chord 1\) has F♯\. /.test(ow),'song key: a chord outside the key is warned about',ow);
-    { const kd=X.tuPropCheck({name:'Box Elder chords',how_to_use:'x',newProgression:{name:'Verse',bars:[{name:'A',frets:'x02220'},{name:'E',frets:'022100'},{name:'D',frets:'xx0232'}]},items:[{ex:'prog',prog:'new',plan:'strum',rpat:'eighths',goal:60,why:'x',focus:'x',move_on:'x'}],claims:[]});
+    { const kd=X.tuPropCheck({name:'Box Elder chords',how_to_use:'x',newProgression:{name:'Verse',bars:[{name:'A',frets:'x02220'},{name:'E',frets:'022100'},{name:'D',frets:'xx0232'}]},items:[{ex:'prog',prog:'new',plan:'strum',rpat:'eighths',bpm:50,tempo_why:'t',goal:60,why:'x',focus:'x',move_on:'x'}],claims:[]});
       ok(!kd.checks.some(c=>/Outside/.test(c))&&/in that song's key, A major, not the E Mixolydian/.test(kd.checks[0]||''),'song key: Box Elder\'s A, E and D are in A major, and the check says which key',JSON.stringify(kd).slice(0,400)); }
     const rk={id:'rK',name:'Box Elder: chords to first solo',created:1,updated:1,song:A,items:[{uid:'k1',ex:'prog',set:{key:4,fam:'major',mode:4,prog:'145',plan:'line',pattern:'g3',pos:4,goal:66}},{uid:'k2',ex:'gploop',set:{file:'highway-demo.gp5',a:1,b:2,from:60,to:85,step:5,now:60}}]};
     X.LOG.routines.rK=rk; const moved=X.tuRekeyAll(), s1=X.LOG.routines.rK.items[0].set;

@@ -88,7 +88,7 @@ const tuDraftNew=()=>({name:'',items:[],newProgression:null});
 function tuDraftP(d){return {name:d.name||'Draft',items:d.items,...(d.newProgression?{newProgression:d.newProgression}:{}),claims:[]};}
 function tuDraftView(d){ // the draft as fretmap will build it: the card's own text for each item
   const P=tuDraftP(d), k=tuCheck(P), np=d.newProgression;
-  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. [${TU_KIND[it.kind]||'?'}] ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.focus?` · focus: ${it.focus}`:''}${it.moveOn?` · move on: ${it.moveOn}`:''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
+  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. [${TU_KIND[it.kind]||'?'}] ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.focus?` · focus: ${it.focus}`:''}${it.moveOn?` · move on: ${it.moveOn}`:''}${(()=>{const T=tuItemTempo(it,tuPropSong(P)); return T.song?` · ${T.song}`:'';})()}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
   const todo=[...k.errs,...tuGuideErrs(P,true)];
   return {name:d.name||'(none yet)',progression:np?np.bars.map((b,i)=>`${i+1}: ${b.name} (${b.frets})`):'none',items:items.length?items:'none',
     stillToFix:todo.length?todo:'nothing: ready for propose_session with use_draft true (give how_to_use there)'};

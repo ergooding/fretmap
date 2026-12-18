@@ -43,6 +43,7 @@ function exStartNow(o){
   if(E.loop){st.gpErr=''; if(gpLoopReady(s)) gpLoopApply(); else toDrill(); return;}
   if(isQuiz(E)){ if(st.mode!==s.quiz) setMode(s.quiz); else render(); return; }
   saved.timer=+s.timer||0; st.tLeft=null; st.timeUp=0; // each exercise runs on its own timer, or none
+  if(Number.isInteger(s.bpm)&&s.bpm>=30&&s.bpm<=260) saved.bpm=s.bpm; // a tutor-made exercise starts at the tempo it was made with (Evan, 2026-12-18)
   if(E.id==='songs'){
     const list=rowChips(E.rows[0],s), id=LOG.skills[s.song]&&!LOG.skills[s.song].gone?s.song:(list[0]||[])[0];
     if(id){setFocusSong(id); setPlay(()=>{D.plan=s.plan||D.plan; D.sbg=s.sbg; D.pick=s.pick;}); toDrill();} else {leaveSongFocus(); refresh(); fillSelects(); toDrill();}

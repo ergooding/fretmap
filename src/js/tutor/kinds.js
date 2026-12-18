@@ -1,5 +1,5 @@
 // ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
-const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
+const TU_TALK=['why','focus','move_on','tempo_why'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
 function tuKind(it){
   if(!it) return '';
   if(it.ex==='gploop') return 'song';

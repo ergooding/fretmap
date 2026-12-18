@@ -1,7 +1,7 @@
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=37, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=38, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -170,7 +170,7 @@ function tuAccept(){
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
   const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
       LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
-  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200)}};});
+  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200),...(it.tempoWhy?{tempoWhy:String(it.tempoWhy).slice(0,200)}:{})}};});
   const song=p.song&&isSong(p.song)?p.song:null; // the song the proposal was made for (tuPropSong), not whatever is open as Accept is pressed
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(song?{song}:{}),...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();

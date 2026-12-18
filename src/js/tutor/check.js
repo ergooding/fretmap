@@ -29,8 +29,35 @@ tuChordErr.slashFix=function(name,frets){ // a chord named by its root over anot
   const fixed=`${c.name}/${noteName(b,c.root)}`; return tuChordErr(fixed,frets)?null:fixed;
 };
 function tuSongGp(){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; return g&&g.song&&!g.off?g:null; } // the open song file, even while a tab plays in its place
-function tuCheck(P){
+// ---- every exercise the tutor creates carries its tempo, chosen from the source song (Evan, 2026-12-18): the song's tempo over the bars
+// involved, from the open file (its tempo changes too) or a saved song's tempo when its file isn't open; null with no song
+function tuSongTempoOf(sid,a,b){
+  const g=tuSongGp(), open=(()=>{try{return tuSongOpen();}catch(e){return null;}})();
+  if(g&&(!sid||sid===open)){ const s=g.song, B=s.bars||[], T=(s.tempos||[]).filter(x=>x.bpm>0); if(!B.length||!(s.tempo>0)) return null;
+    const A=Math.max(1,Math.min(B.length,a||1)), Z=Math.max(A,Math.min(B.length,b||B.length)), at=t=>{let v=s.tempo; for(const x of T) if(x.t<=t) v=x.bpm; return v;}, vs=[];
+    for(let i=A-1;i<Z;i++){ const h=B[i]; vs.push(at(h.start)); for(const x of T) if(x.t>h.start&&x.t<h.start+(h.len||0)) vs.push(x.bpm); }
+    return {lo:Math.round(Math.min(...vs)),hi:Math.round(Math.max(...vs)),bars:a!=null||b!=null?(A===Z?`bar ${A}`:`bars ${A}–${Z}`):''}; }
+  const sk=sid&&LOG.skills[sid]; if(!sk||!(sk.tempo>0)) return null;
+  const L=[sk.tempo,...((sk.gp&&sk.gp.tempos)||[])].filter(x=>x>0).map(Math.round); return {lo:Math.min(...L),hi:Math.max(...L),bars:''};
+}
+const tuTempoSay=T=>T?`the song is at ${T.lo===T.hi?T.lo:`${T.lo}–${T.hi}`} bpm${T.bars?` in ${T.bars}`:''}`:'';
+const TU_OVER=1.15; // how far above the song's own tempo a goal (or a loop's top speed) may go
+function tuTempoErrs(it,n,sid){ // what's wrong with an item's tempo against the song it's for
+  const out=[], lim=T=>Math.round(T.hi*TU_OVER);
+  if(it.ex==='gploop'){ const T=tuSongTempoOf(sid,it.a,it.b); if(Number.isInteger(it.to)&&it.to>Math.round(TU_OVER*100)) out.push(`${n}: to ${it.to}% is far above the song's own speed${T?` (${tuTempoSay(T)})`:''}. Go up to ${Math.round(TU_OVER*100)}% at most, usually 100% or under.`); return out; }
+  const T=tuSongTempoOf(sid); if(!T) return out;
+  if(it.ex==='tab'){ if(!Number.isInteger(it.tempo)) return out;
+    if(it.tempo>lim(T)) out.push(`${n}: tempo ${it.tempo} bpm is far above the song's own tempo (${tuTempoSay(T)}). Write the tab at the song's tempo or under it, at most ${lim(T)}.`);
+    else if(Number.isInteger(it.to)&&Math.round(it.tempo*it.to/100)>lim(T)) out.push(`${n}: to ${it.to}% of ${it.tempo} bpm is ${Math.round(it.tempo*it.to/100)} bpm, far above the song's own tempo (${tuTempoSay(T)}); at most ${lim(T)}.`);
+    return out; }
+  if(Number.isInteger(it.goal)&&it.goal>lim(T)) out.push(`${n}: goal ${it.goal} bpm is far above the song's own tempo (${tuTempoSay(T)}). Aim at the song's tempo or under it, at most ${lim(T)}.`);
+  if(Number.isInteger(it.bpm)&&it.bpm>T.hi) out.push(`${n}: bpm ${it.bpm} starts faster than the song itself (${tuTempoSay(T)}). Start under the song's tempo and work up to it.`);
+  return out;
+}
+function tuCheck(P,opt={}){ // opt.link: a page link's drill (opened, not saved: no tempo needed); opt.sid: the song it's for (else tuPropSong)
   const errs=[], checks=[], pos=positions(cur.key), sg=tuSongGp(), file=!!sg;
+  const sid=opt.link?null:opt.sid!==undefined?opt.sid:(()=>{try{return tuPropSong(P);}catch(e){return null;}})();
+  const tw=(it,n)=>{ if(opt.link) return; if(typeof it.tempo_why!=='string'||!it.tempo_why.trim()) errs.push(`${n}: tempo_why is missing: say in a few words why this tempo, from the song's${(()=>{const T=tuSongTempoOf(sid); return T?` (${tuTempoSay(T)})`:'';})()}.`); errs.push(...tuTempoErrs(it,n,sid)); };
   if(!P||typeof P!=='object') return {errs:['No proposal.'],checks};
   if(typeof P.name!=='string'||!P.name.trim()) errs.push('name is missing.');
   const items=Array.isArray(P.items)?P.items:[]; if(items.length<1||items.length>6) errs.push('A session needs 1 to 6 items.');
@@ -45,7 +72,7 @@ function tuCheck(P){
       if(!iv('from',30,100)) errs.push(`${n}: from must be 30 to 100.`);
       if(!iv('to',it.from||30,150)) errs.push(`${n}: to must be from ${it.from||30} to 150.`);
       if(!iv('step',1,20)) errs.push(`${n}: step must be 1 to 20.`);
-      return; }
+      tw(it,n); return; }
     if(it.ex==='gploop'){
       if(!file){errs.push(`${n}: gploop needs a Guitar Pro file open on the highway, and none is.`); return;}
       const B=sg.song.bars.length, iv=(k,lo,hi)=>Number.isInteger(it[k])&&it[k]>=lo&&it[k]<=hi;
@@ -53,7 +80,7 @@ function tuCheck(P){
       if(!iv('from',30,100)) errs.push(`${n}: from must be 30 to 100.`);
       if(!iv('to',it.from||30,150)) errs.push(`${n}: to must be from ${it.from||30} to 150.`);
       if(!iv('step',1,20)) errs.push(`${n}: step must be 1 to 20.`);
-      return;
+      tw(it,n); return;
     }
     for(const k of f){ if(it[k]==null) continue; const L=tuAllowed(it.ex,k,it);
       if(L&&!L.some(([v])=>String(v)===String(it[k]))) errs.push(`${n} (${it.ex}): ${k} "${it[k]}" isn't one of: ${L.map(x=>x[0]).join(', ')}.`); }
@@ -65,6 +92,13 @@ function tuCheck(P){
       if(it.pattern!=null&&!isLinePlan(s.plan)) errs.push(`${n}: pattern only applies with plan line or tones (this plan is ${s.plan}).`); }
     if(it.pos!=null&&!posOk(it.pos)) errs.push(`${n}: pos ${it.pos} isn't a position in ${keyName()} ${modeName()}; use ${pos.map(p=>p.lo).join(', ')} or -1.`);
     if(it.goal!=null&&!(Number.isInteger(it.goal)&&it.goal>=30&&it.goal<=260)) errs.push(`${n}: goal must be a tempo from 30 to 260 bpm.`);
+    if(!opt.link){ const T=tuSongTempoOf(sid), from=T?`, chosen from the source song's tempo (${tuTempoSay(T)})`:', chosen from the source song\'s tempo';
+      if(it.bpm==null) errs.push(`${n} (${it.ex}): bpm is missing. Every new exercise needs bpm, the tempo it starts at (30 to 260)${from}.`);
+      else if(!(Number.isInteger(it.bpm)&&it.bpm>=30&&it.bpm<=260)) errs.push(`${n}: bpm must be a whole number from 30 to 260, the tempo it starts at${from}.`);
+      if(it.goal==null) errs.push(`${n} (${it.ex}): goal is missing. Every new exercise needs goal, the tempo a clean run must reach (30 to 260)${from}.`);
+      if(Number.isInteger(it.bpm)&&Number.isInteger(it.goal)&&it.bpm>it.goal) errs.push(`${n}: bpm ${it.bpm} is above its goal ${it.goal}; start at the goal or under it.`);
+      tw(it,n); }
+    else if(it.bpm!=null&&!(Number.isInteger(it.bpm)&&it.bpm>=30&&it.bpm<=260)) errs.push(`${n}: bpm must be a whole number from 30 to 260.`);
     if(it.prog==='new'&&!P.newProgression) errs.push(`${n}: prog is "new", but there's no newProgression.`);
     if(it.chords!=null){ const NB=P.newProgression&&Array.isArray(P.newProgression.bars)?P.newProgression.bars.length:0;
       if(it.prog!=='new') errs.push(`${n}: chords picks bars of newProgression, so it needs prog "new".`);
@@ -87,9 +121,9 @@ function tuCheck(P){
     const used=new Set(built.map(s=>s.sbg==='boom'?'boom':s.rpat)), nm=id=>id==='boom'?'boom-chuck':RPAT[id]?RPAT[id].name.toLowerCase():id;
     const said=[['boom',/boom[- ]?chuck/],['eighths',/straight (8ths|eighths)/],...Object.values(RPAT).filter(x=>x.name.length>14).map(x=>[x.id,new RegExp(x.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))])];
     for(const [id,re] of said) if(re.test(R)&&!used.has(id)){errs.push(`The reply says ${nm(id)}, but ${used.size?`the session strums ${[...used].map(nm).join(' and ')}`:'no item strums'}. Don't describe the session's settings in the reply: the player's card shows them, built by fretmap.`); break;}
-    const tempos=new Set([...items.flatMap(it=>it&&it.ex==='tab'&&it.tempo?[it.tempo,...[it.from,it.to].map(p=>Math.round(it.tempo*p/100))]:[]),...items.map(it=>it&&it.goal).filter(Boolean),saved.bpm,...(gpOn()?[st.gp.song.tempo]:[]),...(sg?[sg.song.tempo]:[])]);
+    const tempos=new Set([...items.flatMap(it=>it&&it.ex==='tab'&&it.tempo?[it.tempo,...[it.from,it.to].map(p=>Math.round(it.tempo*p/100))]:[]),...items.flatMap(it=>it?[it.goal,it.bpm]:[]).filter(Boolean),...(()=>{const T=sid&&tuSongTempoOf(sid); return T?[T.lo,T.hi]:[];})(),...(sg?(sg.song.tempos||[]).map(x=>Math.round(x.bpm)):[]),saved.bpm,...(gpOn()?[st.gp.song.tempo]:[]),...(sg?[sg.song.tempo]:[])]);
     const bad=[...R.matchAll(/(\d{2,3})\s*bpm/g)].map(m=>+m[1]).filter(v=>!tempos.has(v));
-    if(bad.length) errs.push(`The reply says ${bad[0]} bpm, but no item's goal is ${bad[0]}. Leave tempos and goals to the card.`);
+    if(bad.length) errs.push(`The reply says ${bad[0]} bpm, but no item's bpm or goal is ${bad[0]}, nor the song's tempo. Leave tempos and goals to the card.`);
     const pct=new Set([...items.flatMap(it=>it&&(it.ex==='gploop'||it.ex==='tab')?[it.from,it.to,it.step]:[]),...(gpOn()?[Math.round(saved.gpSpeed*100)]:[])]);
     const badP=[...R.matchAll(/(\d{1,3})\s*%/g)].map(m=>+m[1]).filter(v=>!pct.has(v)&&v!==100);
     if(badP.length) errs.push(`The reply says ${badP[0]}%, but the song loop doesn't use that speed. Leave speeds to the card.`); }

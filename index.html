@@ -4875,6 +4875,7 @@ function exStartNow(o){
   if(E.loop){st.gpErr=''; if(gpLoopReady(s)) gpLoopApply(); else toDrill(); return;}
   if(isQuiz(E)){ if(st.mode!==s.quiz) setMode(s.quiz); else render(); return; }
   saved.timer=+s.timer||0; st.tLeft=null; st.timeUp=0; // each exercise runs on its own timer, or none
+  if(Number.isInteger(s.bpm)&&s.bpm>=30&&s.bpm<=260) saved.bpm=s.bpm; // a tutor-made exercise starts at the tempo it was made with (Evan, 2026-12-18)
   if(E.id==='songs'){
     const list=rowChips(E.rows[0],s), id=LOG.skills[s.song]&&!LOG.skills[s.song].gone?s.song:(list[0]||[])[0];
     if(id){setFocusSong(id); setPlay(()=>{D.plan=s.plan||D.plan; D.sbg=s.sbg; D.pick=s.pick;}); toDrill();} else {leaveSongFocus(); refresh(); fillSelects(); toDrill();}
@@ -10791,7 +10792,7 @@ function tuPg(spec){ // → {v (what to apply), label, cap, errs}
       if(!it||typeof it!=='object'||Array.isArray(it)) errs.push('drill must be one exercise item, as in propose_session');
       else if(it.ex==='tab') errs.push('a tab goes in a session (propose_session), not a link');
       else { const item={...it,why:'link'}; ['focus','move_on'].forEach(k=>delete item[k]); if(item.pos==null&&v.pos!=null&&item.ex!=='gploop') item.pos=v.pos;
-        const k=tuCheck({name:'link',items:[item],claims:[],reply:''});
+        const k=tuCheck({name:'link',items:[item],claims:[],reply:''},{link:true});
         k.errs.forEach(e=>errs.push('drill: '+e.replace(/^Item 1(?: \([a-z]+\))?: /,'')));
         if(!k.errs.length){ const I=tuItems({items:[item]})[0]; v.drill={ex:I.ex,set:I.set}; } } }
     if(errs.length) return {errs,cap};
@@ -11528,7 +11529,7 @@ function tuVecHTML(){
 const tuLabs=list=>list.map(([v,l])=>`${v} (${l})`).join(', ');
 const tuPats=list=>list.map(v=>[v,patLabel(v)]);
 const tuStrum=()=>[...RPAT_LIST.map(([v,l])=>[String(v),l]),['boom','Boom-chuck']];
-const TU_FIELDS={box:['pattern','tech','pos','goal'],tech:['tech','pattern','pos','goal'],tones:['pattern','prog','chords','pos','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};
+const TU_FIELDS={box:['pattern','tech','pos','bpm','goal'],tech:['tech','pattern','pos','bpm','goal'],tones:['pattern','prog','chords','pos','bpm','goal'],prog:['prog','chords','plan','pattern','tech','rpat','pick','pos','bpm','goal'],gploop:['a','b','from','to','step'],tab:['title','tempo','time','bars','chord_names','from','to','step']};
 function tuAllowed(ex,k,it){
   const progs=[['one','One chord'],...PROGS.map(p=>[p[0],p[1]]),['new','the newProgression you give']];
   switch(k){
@@ -11542,10 +11543,11 @@ function tuAllowed(ex,k,it){
   return null;
 }
 const TU_EXAMPLES={ // the rejected ones are checked against tuCheck in the tests, so the errors are fretmap's own
-  ok:[{ex:'tech',tech:'slurs',pattern:'updown',pos:-1,goal:70,why:'Even hammer-ons and pull-offs before the lick.',focus:'Each pull-off as loud as the picked note before it.',move_on:'three clean runs in a row at the goal'},
-    {ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',goal:80,why:'Clean chord changes, strummed in time.',focus:'Every finger lands together on the change, not one at a time.',move_on:'a clean run at the goal with no gap at the change'},
-    {ex:'gploop',a:5,b:6,from:60,to:85,step:5,why:'Back to the hard bars.',focus:'Keep the pick hand moving through the rests.',move_on:'it reaches the top speed'}],
-  bad:[{item:{ex:'box',pattern:'updown',goal:300,why:'x'},err:'Item 1: goal must be a tempo from 30 to 260 bpm.'},
+  ok:[{ex:'tech',tech:'slurs',pattern:'updown',pos:-1,bpm:55,goal:70,tempo_why:'well under the song\'s 96 bpm while the slurs are new',why:'Even hammer-ons and pull-offs before the lick.',focus:'Each pull-off as loud as the picked note before it.',move_on:'three clean runs in a row at the goal'},
+    {ex:'prog',prog:'145',plan:'strum',rpat:'backbeat',bpm:60,goal:80,tempo_why:'song is at 80; start slower for the changes',why:'Clean chord changes, strummed in time.',focus:'Every finger lands together on the change, not one at a time.',move_on:'a clean run at the goal with no gap at the change'},
+    {ex:'gploop',a:5,b:6,from:60,to:85,step:5,tempo_why:'from 60% of the song\'s tempo there, up to just under it',why:'Back to the hard bars.',focus:'Keep the pick hand moving through the rests.',move_on:'it reaches the top speed'}],
+  bad:[{item:{ex:'box',pattern:'updown',bpm:60,goal:300,tempo_why:'x',why:'x'},err:'Item 1: goal must be a tempo from 30 to 260 bpm.'},
+    {item:{ex:'box',pattern:'updown',goal:80,tempo_why:'x',why:'x'},err:'Item 1 (box): bpm is missing. Every new exercise needs bpm, the tempo it starts at (30 to 260), chosen from the source song\'s tempo.'},
     {item:{ex:'gploop',a:5,b:6,from:60,to:85,step:5,goal:80,why:'x'},err:"Item 1 (gploop): goal isn't one of its fields (a, b, from, to, step)."},
     {item:{ex:'tech',tech:'any',why:'x'},err:'Item 1: a tech item needs a technique (altpick or slurs).'},
     {item:{ex:'tones',prog:'new',pattern:'arp',why:'x'},err:'Item 1: prog is "new", but there\'s no newProgression.'},
@@ -11603,14 +11605,15 @@ Checking understanding (the quiz tool):
 
 How fretmap works:
 - Every exercise plays in the key and scale picked at the top of fretmap, given in the context. Positions are named by their lowest fret (pos); use only the ones listed in the context, or -1 for the whole neck. Scale lines always start and end on the root.
-- goal is a tempo in bpm (30 to 260): a run marked clean at that tempo counts. Pick goals a little above where the player is.
+- Tempo, on every exercise you create (propose_session, edit_draft add, edit_session add): box, tech, tones and prog need bpm, the tempo the exercise starts at (Play starts there), and goal, the tempo a run marked clean must reach (both 30 to 260, bpm no higher than goal); a gploop's from and to are percents of the file's tempo; a tab needs tempo. Never leave them out: fretmap refuses the item and fills in no default. Every item also needs tempo_why: a few words on why that tempo, naming the song's, like "song is at 120; half speed while the F change is new". The card shows the bpm, the song's tempo and tempo_why.
+- Always choose the tempo from the source song, the song the session is for: the file's tempo and its tempo changes in the bars involved (the context's song facts), or a saved song's tempo when its file isn't open. For a gploop or tab, work out the bpm its percents give at those bars. Start below the song's tempo and aim the goal at it or a little under it; fretmap refuses a goal more than 15% above the song's tempo, a bpm that starts faster than the song, and a song loop or tab that goes past 115% of it. Be conservative with new or hard material: start around half to two thirds of the song's tempo (lower for chords that are new to the player or the hardest change), and set goals near the clean tempos the history shows. With no song (no file open and none named), choose from the player's history and say so in tempo_why. With edit_draft or edit_session, change bpm and goal with set; they can't be unset.
 - Sessions have 2 to 5 items and take about 10 to 20 minutes. Start with the smallest drill that isolates the problem, and end back in the music: with a Guitar Pro file open, end with a gploop over the bars that are hard.
 - To play over chords that aren't a built-in progression (a song's changes, for example), give newProgression with each bar's chord name and frets (string 6 to string 1 as played in the context's tuning, like x02210, or 10-12-12-11-10-x past fret 9), and use prog "new" on the items that play over it. Use the chord shapes the context gives when there are some: fretmap reconstructs them from the tab as the grips the song's guitarist holds (song_info "grips" lists each with its fingers and whether it is full, partial, a power chord, a standard shape or its own voicing), and progression_from_song uses them, so exercises change between the song's real voicings. Keep those frets; use a stock open or barre shape only when the player asks for an easier one, or where fretmap says it couldn't take a playable grip from the tab, and say so. Show a grip with a View line (grip) or a Shape line.
 - If fretmap returns errors for a proposal, fix exactly those and call the tool again.
 - Explain every session, in its own fields (the card shows them, and Drill shows each step's again while the player is on it): how_to_use in propose_session, two to four sentences on how to work through it (the order, about how long on each part, when to move on, how it leads back to the song); and on each item focus (one sentence: what to pay attention to in this step, for example "Land the third finger before the strum") and move_on (when it's ready, in a few words, for example "three clean loops in a row at the goal"). With edit_draft, give focus and move_on in add's fields or set them; give how_to_use in propose_session. Don't name a tempo, speed or strum there that the session doesn't use.
 - Build sessions with the tools, not by hand. song_info gives the song's chords (each once, and the song order), its hardest changes and its strum feel; exercise_options lists every field and value of an exercise; edit_draft builds the session one change at a time, checks each change as it's made and answers with the draft exactly as fretmap will build it. Look at that answer: if an item isn't what you meant (wrong strum, wrong chords, wrong tempo), fix it with another edit_draft op. When stillToFix says ready, call propose_session with use_draft true and your claims, in a response of its own (not alongside edit_draft or another tool). Never assume a value was applied; read it back from the draft.
 - Recipes (starting points, not rules; mix and adapt them to what the player asked):
-  - Chord tour, for a song's chords that are new to the player (the default when they struggle with a song's chords or changes): progression_from_song over the bars they mean, then an item prog "new", plan strum, rpat the pattern song_info "feel" finds closest (boom for a bass-then-strum feel), a slow goal (about 50 to 60 bpm). Each chord once, so the shapes sink in.
+  - Chord tour, for a song's chords that are new to the player (the default when they struggle with a song's chords or changes): progression_from_song over the bars they mean, then an item prog "new", plan strum, rpat the pattern song_info "feel" finds closest (boom for a bass-then-strum feel), a slow tempo (bpm about 50 to 60, well under the song's, and a goal still under the song's tempo). Each chord once, so the shapes sink in.
   - Change pairs: for each of the hardest one or two changes from song_info "changes", an item with chords naming those two chords of the progression (for example [3,4]) to rock between, same strum, a little slower.
   - Song order: an item with chords set to the songOrderAsChords that progression_from_song returned, in the song's strum.
   - Song loop: end with a gploop over those bars, starting slow and speeding up.
@@ -11626,9 +11629,9 @@ How fretmap works:
 What the player sees and does (this is how fretmap really behaves; don't guess beyond it):
 - Each of the player's messages comes with a "fretmap screen" block: what their screen shows at that moment (the tab, what's playing and where, the tempo, the chords and which one is lit, every dot on the neck, an open proposal, any notices) and what changed since their last message. fretmap reads it from itself, so it is the truth: trust it over anything earlier in the conversation, and when the player says "this", "here" or "now", they mean what it shows.
 - On a computer you sit in a column at the right of fretmap. fretmap's tabs are Drill (the neck, Play, and what to play), Exercises (saved sessions and the exercise library), Explore (the key's scale on the neck, each degree in its own color, with chips to show or hide degrees; clicking a note explains it against the root and lists the key's chords that use it; clicking a chord shows its shape), Quiz (Name it and Find it) and Songs.
-- Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. The player sets the tempo in bpm; starting an exercise doesn't change it.
+- Drill: Play, or the space bar, gives a one-bar count-in and then loops the exercise until the player stops it. A click sounds on the beats, and the notes themselves sound when "Play the notes" is on in Drill's settings. The neck lights the note to play now and the next ones, and a tab strip under it follows along. Starting an exercise sets the tempo to its bpm; after that the player sets it.
 - A run is the time from Play to stop. Drill runs of 15 seconds or more are logged. On the highway, runs of 3 seconds or more are, and runs of the same loop less than 2 minutes apart are one stretch: one result, with each run's start and stop time, its start and stop bars, whole and partial passes. After a run the player marks it Clean, Mostly or Not yet and can add a short comment. Clean is their own judgment: no missed, buzzed or extra notes, and in time with the click. fretmap hears the guitar only when Listen recorded a take: then the result carries Listen's counts (notes heard, early, late, missed, wrong, extra) and the bars that weren't clean, from a note reader that can be wrong, plus a timing line: how many ms early (-) or late (+) the heard notes landed against the click, for the whole take, each pass, each bar, the drift from the first third to the last, and the furthest-off notes with bar and beat. A steady offset with a small spread may be the input latency setting, not the player; spread, drift and single bars or beats that are off are the player's timing, so name those and pick exercises and tempos for them. Without a take you know nothing about how it sounded.
-- An exercise's goal is a tempo in bpm (80 if none is given). Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
+- An exercise's goal is a tempo in bpm. Its panel shows each choice as a chip, and a chip gets a ✓ once a run of it was marked clean at the goal or faster (patterns and techniques count in any key and position, at 8ths or more notes per beat). "n of m clean" in the panel, and the progress lines in the context, count those ✓ chips.
 - The top bar's "N min today" is the time of today's logged runs, Drill's and the Guitar Pro highway's. On the highway each stretch on one loop (until the player stops for over 2 minutes or picks other bars) is logged by itself: its time, whole passes (first bar to last with no jump), speed and bars. The player says how a whole stretch went, not each pass, with Clean, Mostly or Not yet in the play bar (C = Clean); only Clean counts as clean.
 - The song loop (gploop) uses the note highway: the open file's notes scroll on six string lanes toward a now line, with the bars written out as notation and tab under it. It plays the file's notes and a click after a one-bar count-in, at a speed in percent of the file's own tempo, and repeats bars a to b until stopped. Its goal is that speed, not a bpm. When a stretch was clean, the player presses "Clean" in the play bar (or the C key): from the next pass it is step percent faster, and the item is done once a stretch at to is marked clean. "Mostly" and "Not yet" beside it record how the stretch went and keep the speed. Those are the only marks; there is no "Clean pass" button.
 - Your proposal shows as a card in your column with each item, its goal and the checks fretmap ran. The player can Accept, Edit (goals and speeds up or down by 5, or remove an item) or answer Not now. You get the answer as the tool result: accepted (and whether edited), not now, or not answered.
@@ -11638,7 +11641,7 @@ What each exercise plays:
 - box: the pattern as a scale line inside the position, starting and ending on the root, up and back down, in 8ths unless changed. tech: the same line, played with that technique (altpick: strict down-up picking; slurs: hammer-ons and pull-offs). tones: each chord's chord tones in the pattern as the progression goes by. prog: the progression, each chord played the way plan says.
 - Fields that only matter together: for prog, rpat goes with plan strum, both or mix; pick with plan arp or both; pattern and tech with plan line or tones. A song's changes go in newProgression with prog "new".
 
-Exercises (id, what it is, its fields). Every item also has why, focus and move_on, and may have pos and goal, except gploop and tab.
+Exercises (id, what it is, its fields). Every item also has why, focus, move_on and tempo_why; box, tech, tones and prog also need bpm and goal, and may have pos.
 ${ex.map(x=>'- '+x).join('\n')}
 
 Examples fretmap accepted (pos values come from the context's positions):
@@ -11654,8 +11657,8 @@ const TU_TOOL={name:'propose_session',description:'Propose a practice session ma
     name:{...TU_STR,description:'Short session name, under 40 characters'},minutes:TU_INT,
     how_to_use:{...TU_STR,description:'Two to four sentences: how to work through the session (the order, about how long on each part, when to move on, how it leads back to the song). Shown at the top of the card and in Drill.'},
     items:{type:'array',items:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']},title:TU_STR,tempo:TU_INT,time:TU_STR,bars:{type:'array',items:TU_STR},chord_names:{type:'array',items:TU_STR},pattern:TU_STR,tech:TU_STR,prog:TU_STR,plan:TU_STR,rpat:TU_STR,pick:TU_STR,
-      pos:TU_INT,goal:TU_INT,a:TU_INT,b:TU_INT,from:TU_INT,to:TU_INT,step:TU_INT,why:{...TU_STR,description:'One or two sentences; notes only as {string,fret}'},
-      focus:{...TU_STR,description:'One sentence: what to pay attention to in this step'},move_on:{...TU_STR,description:'When this step is ready, in a few words'}},required:['ex','why']}},
+      pos:TU_INT,bpm:{...TU_INT,description:'box, tech, tones, prog: required. The tempo the exercise starts at, 30 to 260, no higher than goal, chosen from the source song\'s tempo'},goal:{...TU_INT,description:'box, tech, tones, prog: required. The tempo a clean run must reach, 30 to 260, at most 15% above the song\'s tempo'},a:TU_INT,b:TU_INT,from:TU_INT,to:TU_INT,step:TU_INT,why:{...TU_STR,description:'One or two sentences; notes only as {string,fret}'},
+      focus:{...TU_STR,description:'One sentence: what to pay attention to in this step'},move_on:{...TU_STR,description:'When this step is ready, in a few words'},tempo_why:{...TU_STR,description:'Required on every item: why this tempo, in a few words, naming the song\'s tempo ("song is at 120; half speed while the change is new")'}},required:['ex','why','tempo_why']}},
     newProgression:{type:'object',properties:{name:TU_STR,bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['name','bars']},
     claims:{type:'array',description:'Every theory fact the reply or the items state, for fretmap to check',items:{type:'object',properties:{
       kind:{type:'string',enum:['inScale','inPosition','interval','chord'],description:'inScale: notes are in the key and scale at the top. inPosition: notes sit in position pos. interval: from, up semitones, sounds as to. chord: frets spell the chord name.'},
@@ -11694,8 +11697,35 @@ tuChordErr.slashFix=function(name,frets){ // a chord named by its root over anot
   const fixed=`${c.name}/${noteName(b,c.root)}`; return tuChordErr(fixed,frets)?null:fixed;
 };
 function tuSongGp(){ const g=st.gp&&st.gp.tab?st.gp.keep:st.gp; return g&&g.song&&!g.off?g:null; } // the open song file, even while a tab plays in its place
-function tuCheck(P){
+// ---- every exercise the tutor creates carries its tempo, chosen from the source song (Evan, 2026-12-18): the song's tempo over the bars
+// involved, from the open file (its tempo changes too) or a saved song's tempo when its file isn't open; null with no song
+function tuSongTempoOf(sid,a,b){
+  const g=tuSongGp(), open=(()=>{try{return tuSongOpen();}catch(e){return null;}})();
+  if(g&&(!sid||sid===open)){ const s=g.song, B=s.bars||[], T=(s.tempos||[]).filter(x=>x.bpm>0); if(!B.length||!(s.tempo>0)) return null;
+    const A=Math.max(1,Math.min(B.length,a||1)), Z=Math.max(A,Math.min(B.length,b||B.length)), at=t=>{let v=s.tempo; for(const x of T) if(x.t<=t) v=x.bpm; return v;}, vs=[];
+    for(let i=A-1;i<Z;i++){ const h=B[i]; vs.push(at(h.start)); for(const x of T) if(x.t>h.start&&x.t<h.start+(h.len||0)) vs.push(x.bpm); }
+    return {lo:Math.round(Math.min(...vs)),hi:Math.round(Math.max(...vs)),bars:a!=null||b!=null?(A===Z?`bar ${A}`:`bars ${A}–${Z}`):''}; }
+  const sk=sid&&LOG.skills[sid]; if(!sk||!(sk.tempo>0)) return null;
+  const L=[sk.tempo,...((sk.gp&&sk.gp.tempos)||[])].filter(x=>x>0).map(Math.round); return {lo:Math.min(...L),hi:Math.max(...L),bars:''};
+}
+const tuTempoSay=T=>T?`the song is at ${T.lo===T.hi?T.lo:`${T.lo}–${T.hi}`} bpm${T.bars?` in ${T.bars}`:''}`:'';
+const TU_OVER=1.15; // how far above the song's own tempo a goal (or a loop's top speed) may go
+function tuTempoErrs(it,n,sid){ // what's wrong with an item's tempo against the song it's for
+  const out=[], lim=T=>Math.round(T.hi*TU_OVER);
+  if(it.ex==='gploop'){ const T=tuSongTempoOf(sid,it.a,it.b); if(Number.isInteger(it.to)&&it.to>Math.round(TU_OVER*100)) out.push(`${n}: to ${it.to}% is far above the song's own speed${T?` (${tuTempoSay(T)})`:''}. Go up to ${Math.round(TU_OVER*100)}% at most, usually 100% or under.`); return out; }
+  const T=tuSongTempoOf(sid); if(!T) return out;
+  if(it.ex==='tab'){ if(!Number.isInteger(it.tempo)) return out;
+    if(it.tempo>lim(T)) out.push(`${n}: tempo ${it.tempo} bpm is far above the song's own tempo (${tuTempoSay(T)}). Write the tab at the song's tempo or under it, at most ${lim(T)}.`);
+    else if(Number.isInteger(it.to)&&Math.round(it.tempo*it.to/100)>lim(T)) out.push(`${n}: to ${it.to}% of ${it.tempo} bpm is ${Math.round(it.tempo*it.to/100)} bpm, far above the song's own tempo (${tuTempoSay(T)}); at most ${lim(T)}.`);
+    return out; }
+  if(Number.isInteger(it.goal)&&it.goal>lim(T)) out.push(`${n}: goal ${it.goal} bpm is far above the song's own tempo (${tuTempoSay(T)}). Aim at the song's tempo or under it, at most ${lim(T)}.`);
+  if(Number.isInteger(it.bpm)&&it.bpm>T.hi) out.push(`${n}: bpm ${it.bpm} starts faster than the song itself (${tuTempoSay(T)}). Start under the song's tempo and work up to it.`);
+  return out;
+}
+function tuCheck(P,opt={}){ // opt.link: a page link's drill (opened, not saved: no tempo needed); opt.sid: the song it's for (else tuPropSong)
   const errs=[], checks=[], pos=positions(cur.key), sg=tuSongGp(), file=!!sg;
+  const sid=opt.link?null:opt.sid!==undefined?opt.sid:(()=>{try{return tuPropSong(P);}catch(e){return null;}})();
+  const tw=(it,n)=>{ if(opt.link) return; if(typeof it.tempo_why!=='string'||!it.tempo_why.trim()) errs.push(`${n}: tempo_why is missing: say in a few words why this tempo, from the song's${(()=>{const T=tuSongTempoOf(sid); return T?` (${tuTempoSay(T)})`:'';})()}.`); errs.push(...tuTempoErrs(it,n,sid)); };
   if(!P||typeof P!=='object') return {errs:['No proposal.'],checks};
   if(typeof P.name!=='string'||!P.name.trim()) errs.push('name is missing.');
   const items=Array.isArray(P.items)?P.items:[]; if(items.length<1||items.length>6) errs.push('A session needs 1 to 6 items.');
@@ -11710,7 +11740,7 @@ function tuCheck(P){
       if(!iv('from',30,100)) errs.push(`${n}: from must be 30 to 100.`);
       if(!iv('to',it.from||30,150)) errs.push(`${n}: to must be from ${it.from||30} to 150.`);
       if(!iv('step',1,20)) errs.push(`${n}: step must be 1 to 20.`);
-      return; }
+      tw(it,n); return; }
     if(it.ex==='gploop'){
       if(!file){errs.push(`${n}: gploop needs a Guitar Pro file open on the highway, and none is.`); return;}
       const B=sg.song.bars.length, iv=(k,lo,hi)=>Number.isInteger(it[k])&&it[k]>=lo&&it[k]<=hi;
@@ -11718,7 +11748,7 @@ function tuCheck(P){
       if(!iv('from',30,100)) errs.push(`${n}: from must be 30 to 100.`);
       if(!iv('to',it.from||30,150)) errs.push(`${n}: to must be from ${it.from||30} to 150.`);
       if(!iv('step',1,20)) errs.push(`${n}: step must be 1 to 20.`);
-      return;
+      tw(it,n); return;
     }
     for(const k of f){ if(it[k]==null) continue; const L=tuAllowed(it.ex,k,it);
       if(L&&!L.some(([v])=>String(v)===String(it[k]))) errs.push(`${n} (${it.ex}): ${k} "${it[k]}" isn't one of: ${L.map(x=>x[0]).join(', ')}.`); }
@@ -11730,6 +11760,13 @@ function tuCheck(P){
       if(it.pattern!=null&&!isLinePlan(s.plan)) errs.push(`${n}: pattern only applies with plan line or tones (this plan is ${s.plan}).`); }
     if(it.pos!=null&&!posOk(it.pos)) errs.push(`${n}: pos ${it.pos} isn't a position in ${keyName()} ${modeName()}; use ${pos.map(p=>p.lo).join(', ')} or -1.`);
     if(it.goal!=null&&!(Number.isInteger(it.goal)&&it.goal>=30&&it.goal<=260)) errs.push(`${n}: goal must be a tempo from 30 to 260 bpm.`);
+    if(!opt.link){ const T=tuSongTempoOf(sid), from=T?`, chosen from the source song's tempo (${tuTempoSay(T)})`:', chosen from the source song\'s tempo';
+      if(it.bpm==null) errs.push(`${n} (${it.ex}): bpm is missing. Every new exercise needs bpm, the tempo it starts at (30 to 260)${from}.`);
+      else if(!(Number.isInteger(it.bpm)&&it.bpm>=30&&it.bpm<=260)) errs.push(`${n}: bpm must be a whole number from 30 to 260, the tempo it starts at${from}.`);
+      if(it.goal==null) errs.push(`${n} (${it.ex}): goal is missing. Every new exercise needs goal, the tempo a clean run must reach (30 to 260)${from}.`);
+      if(Number.isInteger(it.bpm)&&Number.isInteger(it.goal)&&it.bpm>it.goal) errs.push(`${n}: bpm ${it.bpm} is above its goal ${it.goal}; start at the goal or under it.`);
+      tw(it,n); }
+    else if(it.bpm!=null&&!(Number.isInteger(it.bpm)&&it.bpm>=30&&it.bpm<=260)) errs.push(`${n}: bpm must be a whole number from 30 to 260.`);
     if(it.prog==='new'&&!P.newProgression) errs.push(`${n}: prog is "new", but there's no newProgression.`);
     if(it.chords!=null){ const NB=P.newProgression&&Array.isArray(P.newProgression.bars)?P.newProgression.bars.length:0;
       if(it.prog!=='new') errs.push(`${n}: chords picks bars of newProgression, so it needs prog "new".`);
@@ -11752,9 +11789,9 @@ function tuCheck(P){
     const used=new Set(built.map(s=>s.sbg==='boom'?'boom':s.rpat)), nm=id=>id==='boom'?'boom-chuck':RPAT[id]?RPAT[id].name.toLowerCase():id;
     const said=[['boom',/boom[- ]?chuck/],['eighths',/straight (8ths|eighths)/],...Object.values(RPAT).filter(x=>x.name.length>14).map(x=>[x.id,new RegExp(x.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))])];
     for(const [id,re] of said) if(re.test(R)&&!used.has(id)){errs.push(`The reply says ${nm(id)}, but ${used.size?`the session strums ${[...used].map(nm).join(' and ')}`:'no item strums'}. Don't describe the session's settings in the reply: the player's card shows them, built by fretmap.`); break;}
-    const tempos=new Set([...items.flatMap(it=>it&&it.ex==='tab'&&it.tempo?[it.tempo,...[it.from,it.to].map(p=>Math.round(it.tempo*p/100))]:[]),...items.map(it=>it&&it.goal).filter(Boolean),saved.bpm,...(gpOn()?[st.gp.song.tempo]:[]),...(sg?[sg.song.tempo]:[])]);
+    const tempos=new Set([...items.flatMap(it=>it&&it.ex==='tab'&&it.tempo?[it.tempo,...[it.from,it.to].map(p=>Math.round(it.tempo*p/100))]:[]),...items.flatMap(it=>it?[it.goal,it.bpm]:[]).filter(Boolean),...(()=>{const T=sid&&tuSongTempoOf(sid); return T?[T.lo,T.hi]:[];})(),...(sg?(sg.song.tempos||[]).map(x=>Math.round(x.bpm)):[]),saved.bpm,...(gpOn()?[st.gp.song.tempo]:[]),...(sg?[sg.song.tempo]:[])]);
     const bad=[...R.matchAll(/(\d{2,3})\s*bpm/g)].map(m=>+m[1]).filter(v=>!tempos.has(v));
-    if(bad.length) errs.push(`The reply says ${bad[0]} bpm, but no item's goal is ${bad[0]}. Leave tempos and goals to the card.`);
+    if(bad.length) errs.push(`The reply says ${bad[0]} bpm, but no item's bpm or goal is ${bad[0]}, nor the song's tempo. Leave tempos and goals to the card.`);
     const pct=new Set([...items.flatMap(it=>it&&(it.ex==='gploop'||it.ex==='tab')?[it.from,it.to,it.step]:[]),...(gpOn()?[Math.round(saved.gpSpeed*100)]:[])]);
     const badP=[...R.matchAll(/(\d{1,3})\s*%/g)].map(m=>+m[1]).filter(v=>!pct.has(v)&&v!==100);
     if(badP.length) errs.push(`The reply says ${badP[0]}%, but the song loop doesn't use that speed. Leave speeds to the card.`); }
@@ -11790,7 +11827,7 @@ function tuClaims(claims,errs,checks,pos){
 }
 /* src/js/tutor/kinds.js */
 // ---- what kind of work an item is, so chord work and lead work stay apart and the card groups them
-const TU_TALK=['why','focus','move_on'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
+const TU_TALK=['why','focus','move_on','tempo_why'], TU_KIND={chords:'Chords',lead:'Lead',bridge:'Lead over the chords',song:'The song'};
 function tuKind(it){
   if(!it) return '';
   if(it.ex==='gploop') return 'song';
@@ -11812,7 +11849,7 @@ function tuGuideErrs(P,itemsOnly){ // the session's commentary: how to work thro
 function tuItems(P){
   const t=now(), key=cur.key, fam=F.fam, mode=F.mode, g=tuSongGp();
   return P.items.map((it,i)=>{
-    const talk={kind:tuKind(it),focus:it.focus||'',moveOn:it.move_on||''};
+    const talk={kind:tuKind(it),focus:it.focus||'',moveOn:it.move_on||'',tempoWhy:it.tempo_why||''};
     if(it.ex==='gploop'){const tr=g?(g.acc&&g.accTr?g.accTr:g.song.tracks[g.ti]):{}; return {uid:'t'+i,ex:'gploop',why:it.why,...talk,set:{file:g?g.name:'',track:tr.name||'',ti:g?g.ti:0,a:it.a,b:it.b,from:it.from,to:it.to,step:it.step,now:it.from}};}
     return {uid:'t'+i,ex:it.ex,why:it.why,...talk,set:tuSetOf(it,key,fam,mode)};
   });
@@ -11822,7 +11859,15 @@ function tuChips(it,np0){
   if(it.ex==='gploop'){const s=it.set; return [`${s.file}${s.track?', '+s.track:''}`,`Bars ${s.a}–${s.b}`,`${s.from}% → ${s.to}%, +${s.step}% a clean stretch`];}
   const E=exOf(it.ex), s=fillSet(it.ex,it.set), np=np0!==undefined?np0:st.tu.prop&&st.tu.prop.P.newProgression;
   const L=sumList(E,{...s,prog:s.prog==='new'?'one':s.prog}); if(s.prog==='new'&&np) L[0]=s.chords&&Array.isArray(np.bars)?s.chords.map(x=>(np.bars[x-1]||{}).name).join(' → '):`${np.name||'New progression'}: ${(np.bars||[]).map(b=>b.name).join(' → ')}`;
-  return [...L,`goal ${s.goal} bpm`];
+  return [...L,it.set&&it.set.bpm?`${it.set.bpm} → ${s.goal} bpm`:`goal ${s.goal} bpm`];
+}
+// ---- an item's tempo in words, beside the song's (the card, edit_draft's answer): "Starts at 55 bpm, goal 80 · the song is at 96 bpm in bars 5–8"
+function tuItemTempo(it,sid){
+  const s=it.set||{}; let a='';
+  if(it.ex==='gploop'){ const T=tuSongTempoOf(sid,s.a,s.b), b=T&&T.lo===T.hi?T.lo:null; a=`${s.from}% to ${s.to}% of the file's tempo${b?` (${Math.round(b*s.from/100)} to ${Math.round(b*s.to/100)} bpm)`:''}`; return {a,song:tuTempoSay(T)}; }
+  if(it.ex==='tab'){ const t=s.tab&&s.tab.tempo; a=t?`Written at ${t} bpm, played ${s.from}% to ${s.to}% (${Math.round(t*s.from/100)} to ${Math.round(t*s.to/100)} bpm)`:''; return {a,song:tuTempoSay(tuSongTempoOf(sid))}; }
+  if(s.bpm) a=`Starts at ${s.bpm} bpm, goal ${s.goal} bpm`; else if(s.goal) a=`Goal ${s.goal} bpm`;
+  return {a,song:tuTempoSay(tuSongTempoOf(sid))};
 }
 /* src/js/tutor/set-of.js */
 // ---- one place that turns a tutor item into the settings fretmap builds, so the check, the card and the session agree
@@ -12374,6 +12419,7 @@ const tuOwnProg=v=>!!(mineProg(v)||/^song:/.test(v||'')&&LOG.skills[v]&&!LOG.ski
 function tuSeItem(it){ // a saved item as a tutor item (propose_session's fields), for the check and the answer
   const s=it.set||{}, tip=it.tip||{}, o={ex:it.ex};
   if(tip.why) o.why=tip.why; if(tip.focus) o.focus=tip.focus; if(tip.moveOn) o.move_on=tip.moveOn;
+  if(tip.tempoWhy) o.tempo_why=tip.tempoWhy;
   if(it.ex==='tab'){const T=s.tab||{}; Object.assign(o,{title:T.name,tempo:T.tempo,time:T.time,bars:T.bars,...(T.chords?{chord_names:T.chords}:{}),from:s.from,to:s.to,step:s.step}); return o;}
   if(it.ex==='gploop'){['a','b','from','to','step'].forEach(k=>{if(s[k]!=null) o[k]=s[k];}); return o;}
   const f=TU_FIELDS[it.ex]; if(!f){if(s.goal!=null) o.goal=s.goal; return o;} // Your songs, the quiz, a setup of yours: the goal only
@@ -12390,19 +12436,21 @@ function tuSeIn(set,fn){ // run fn in the item's own key and scale (positions an
   if(k===F.key&&fam===F.fam&&md===F.mode) return fn();
   const b=tuPgSnap(); try{F.key=k; F.fam=fam; F.mode=md; refresh(); return fn();} finally{tuPgPut(b);}
 }
-function tuSeErrs(o,set){ // what's wrong with one item, in fretmap's words
+function tuSeErrs(o,set,sid){ // what's wrong with one item, in fretmap's words
   const n='That', iv=(k,lo,hi)=>Number.isInteger(o[k])&&o[k]>=lo&&o[k]<=hi, E=exOf(o.ex);
   if(!TU_FIELDS[o.ex]){ const e=[], bad=Object.keys(o).filter(k=>!['ex','goal',...TU_TALK].includes(k)); if(bad.length) e.push(`${E?E.name:o.ex} has no ${bad.join(', ')} the tutor can change: only goal, why, focus and move_on.`);
     if(o.goal!=null&&(E&&isQuiz(E)?!iv('goal',10,100):!iv('goal',30,260))) e.push(E&&isQuiz(E)?'goal must be a score from 10 to 100%.':'goal must be a tempo from 30 to 260 bpm.'); return e; }
   if(o.ex==='gploop'){ const e=[], g=tuSongGp(), B=g&&set&&g.name===set.file?g.song.bars.length:999; // its own file's bars when that file is open
     if(!iv('a',1,B)||!iv('b',o.a||1,B)) e.push(`a and b must be bar numbers${B<999?` from 1 to ${B}`:''}, a no later than b.`);
     if(!iv('from',30,100)) e.push('from must be 30 to 100.'); if(!iv('to',o.from||30,150)) e.push(`to must be from ${o.from||30} to 150.`); if(!iv('step',1,20)) e.push('step must be 1 to 20.');
-    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`)); return e; }
+    Object.keys(o).filter(k=>!['ex','a','b','from','to','step',...TU_TALK].includes(k)).forEach(k=>e.push(`${k} isn't one of gploop's fields (a, b, from, to, step).`));
+    if(typeof o.tempo_why!=='string'||!o.tempo_why.trim()) e.push('tempo_why is missing: say in a few words why these speeds, from the song\'s tempo in those bars.');
+    e.push(...tuTempoErrs(o,'That',sid??null).map(x=>x.replace(/^That: /,''))); return e; }
   const v={...o,why:o.why||'x'}; if(tuOwnProg(v.prog)) v.prog='pop'; // the player's own progressions are fine here: they're saved already
-  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
+  return tuSeIn(set,()=>tuCheck({name:'x',items:[v],claims:[]},sid!==undefined?{sid}:{}).errs).map(e=>e.replace(/^Item 1( \(\w+\))?:?/,n+':'));
 }
 function tuSeSet(it,o){ // the tutor item back onto the saved item, keeping what it doesn't cover (key, scale, where, timer…)
-  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
+  const tip={...(it.tip||{})}; tip.why=o.why||''; tip.focus=o.focus||''; tip.moveOn=o.move_on||''; if(o.tempo_why||tip.tempoWhy) tip.tempoWhy=o.tempo_why||''; if(TU_FIELDS[o.ex]) try{tip.kind=tuKind(o);}catch(e){}
   if(Object.values(tip).some(Boolean)||it.tip) it.tip=tip;
   const s=it.set||{};
   if(o.ex==='gploop'||o.ex==='tab'){ const n=Math.min(o.to,Math.max(o.from,s.now??o.from)); // the speed reached stays, inside the new range
@@ -12444,7 +12492,7 @@ function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's 
         if(o1.ex==='prog'){ const S=fillSet('prog',tuSetOf(o1)); // a new plan drops the fields it doesn't use (a strum for a picked plan…)
           if(!strums(S)&&!('rpat' in ch)) delete o1.rpat; if(!picks(S)&&!('pick' in ch)) delete o1.pick;
           if(!isLinePlan(S.plan)) ['pattern','tech'].forEach(k=>{if(!(k in ch)) delete o1[k];}); }
-        const before=tuSeErrs(o0,it.set), fresh=tuSeErrs(o1,it.set).filter(e=>!before.includes(e));
+        const before=tuSeErrs(o0,it.set,sid), fresh=tuSeErrs(o1,it.set,sid).filter(e=>!before.includes(e));
         if('prog' in ch||'title' in ch){const se=('prog' in ch)&&tuSeSongErr(sid,{ex:o1.ex,prog:o1.prog},null); if(se) fresh.push(se); if(o1.ex==='tab') fresh.push(...tuSongNameErrs([['The title',o1.title]],sid));}
         if(now!=null&&!(Number.isInteger(now)&&now>=(o1.from||30)&&now<=(o1.to||150))) fresh.push(`now must be from ${o1.from} to ${o1.to} (percent).`);
         if(fresh.length){r={ok:false,errors:fresh}; break;}
@@ -12454,9 +12502,9 @@ function tuSeOps(items,ops,openAt,head,drill,sid=null,r0=null){ // edit_draft's 
         if(it.prog==='new'||it.chords!=null){r={ok:false,errors:['A new progression can\'t be added to a saved session; use one of the built-in progressions or the player\'s own (practice_history "known" lists them), or propose a new session.']}; break;}
         {const se=tuSeSongErr(sid,it,r0), ne=it.ex==='tab'?tuSongNameErrs([['The title',it.title]],sid):[]; if(se||ne.length){r={ok:false,errors:[se,...ne].filter(Boolean)}; break;}}
         const v={...it}; if(tuOwnProg(v.prog)) v.prog='pop';
-        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name}).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuSeIn(tuSongKeySet(sid),()=>tuCheck({name:'x',items:[v],claims:[]}).errs).map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
+        const e=it.ex==='gploop'?tuSeErrs(it,{file:(tuSongGp()||{}).name},sid).concat(tuSongGp()?[]:['gploop needs a Guitar Pro file open on the highway, and none is.']):tuSeIn(tuSongKeySet(sid),()=>tuCheck({name:'x',items:[v],claims:[]},{sid}).errs).map(x=>x.replace(/^Item 1( \(\w+\))?:?/,'That:'));
         if(e.length){r={ok:false,errors:e}; break;}
-        const t=tuSeIn(tuSongKeySet(sid),()=>tuItems({items:[it]}))[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200)}});
+        const t=tuSeIn(tuSongKeySet(sid),()=>tuItems({items:[it]}))[0], {chords,...set}=t.set; items.push({uid:rid('i')+items.length,ex:t.ex,set,tip:{kind:t.kind||'',why:String(t.why||'').slice(0,400),focus:String(t.focus||'').slice(0,300),moveOn:String(t.moveOn||'').slice(0,200),tempoWhy:String(t.tempoWhy||'').slice(0,200)}});
         what.push(`added item ${items.length}`); r={ok:true,item:items.length}; break; }
       case 'remove': { const i=idx(o.item); if(i<0){r={ok:false,errors:[noItem]}; break;} if(items.length<2){r={ok:false,errors:['That\'s the session\'s only item.']}; break;}
         items.splice(i,1); what.push(`removed item ${i+1}`); r={ok:true}; break; }
@@ -12844,7 +12892,7 @@ const TU_TOOLS_MORE=[
     input_schema:{type:'object',properties:{ex:{type:'string',enum:['box','tech','tones','prog','gploop','tab']}},required:['ex']}},
   {name:'edit_draft',description:'Build the session to propose, step by step. Each op is checked straight away: one that would make an item invalid is not applied and its error is returned. Every answer shows the whole draft exactly as fretmap will build it (the same text the player\'s card will show), and what still stops it from being proposed. When it\'s ready, call propose_session with use_draft true.',
     input_schema:{type:'object',properties:{ops:{type:'array',items:{type:'object',properties:{
-      op:{type:'string',enum:['name','progression_from_song','progression','add','set','unset','remove','move','clear'],description:'name: value is the session name. progression_from_song: from_bar, to_bar: the new progression becomes each distinct chord of those bars once, in song order, with fretmap\'s names and frets; the answer gives the song order as bar numbers of it, for an item\'s chords. progression: bars [{name,frets}], name. add: ex and fields (all of the item\'s fields, with why). set: item (1-based), field, value. unset: item, field. remove: item. move: item, to. clear: start again.'},
+      op:{type:'string',enum:['name','progression_from_song','progression','add','set','unset','remove','move','clear'],description:'name: value is the session name. progression_from_song: from_bar, to_bar: the new progression becomes each distinct chord of those bars once, in song order, with fretmap\'s names and frets; the answer gives the song order as bar numbers of it, for an item\'s chords. progression: bars [{name,frets}], name. add: ex and fields (all of the item\'s fields, with why and tempo_why, and bpm and goal for box, tech, tones and prog, chosen from the song\'s tempo). set: item (1-based), field, value. unset: item, field. remove: item. move: item, to. clear: start again.'},
       value:{},ex:TU_STR,fields:{type:'object'},item:TU_INT,field:TU_STR,to:TU_INT,from_bar:TU_INT,to_bar:TU_INT,name:TU_STR,
       bars:{type:'array',items:{type:'object',properties:{name:TU_STR,frets:TU_STR},required:['name','frets']}}},required:['op']}}},required:['ops']}},
   {name:'practice_history',description:'The player\'s practice record, worked out by fretmap from the practice log and your past conversations. what: recent (the last results, each with the conversation it came from and what you noted there, and song loop steps), tempo_trend (per drill: times played, minutes, first and last clean tempo, faster or slower), stale (drills played before but not for days, best clean tempo; song loops left unfinished), hardest_changes (chord changes in the progressions practiced, slowest to get clean first, with your notes about them, and the open song\'s changes by finger movement), known (everything they have practiced, ever: each drill with how often, when last and its best clean tempo, the progressions played with their chords, and your Notes; for building an explanation on what they already know), quizzes (the questions you asked with quiz, by topic, the ones last missed first, and the last ten: what was asked, what they answered, right or missed; about filters by topic). Each result has its exact local start and stop times, its length in seconds, the mark and the player\'s comment; a highway result also has its start and stop bars, whole and partial passes, its runs, the file\'s tempo changes inside it, and Listen\'s check when a take was recorded. about filters by a drill or song name, a chord or a key (text); days is the window (default 60, stale 14).',
@@ -12855,7 +12903,7 @@ const TU_TOOLS_MORE=[
     input_schema:{type:'object',properties:{claims:TU_TOOL.input_schema.properties.claims},required:['claims']}},
   {name:'set_tempo',description:'Change the tempo of what Play plays now, straight away (also while playing): Drill\'s tempo in bpm (30 to 260) and its ramp (bpm added after each full pass: 0, 2, 4 or 8), or, with a Guitar Pro file or tab on the highway, its speed as percent of the file\'s tempo (30 to 150; bpm is turned into the percent at the bar it\'s on). fretmap checks the value, shows the player the change with an Undo button, and answers with the tempo before and after. Use it when the player asks for a tempo or agrees to one you suggested.',
     input_schema:{type:'object',properties:{bpm:TU_INT,percent:TU_INT,ramp:{type:'integer',enum:[0,2,4,8]},why:{type:'string',description:'A few words the player sees beside the change, like "slower until the F change is clean".'}},required:['why']}},
-  {name:'edit_session',description:'Change what the player already has instead of making something new: a saved practice session (its items\' settings, goals, speeds, bars, focus and move_on, its name and how_to_use; add, remove or reorder items) or, with no session open, the setup open in Drill now. session: the saved session\'s name or id; leave it out for the one open now. With no ops, fretmap answers with the session\'s items as the card shows them (with none open and none named: the saved sessions, and Drill\'s setup). ops are edit_draft\'s, on the saved session: set (item, 1-based, left out for the item open now; field and value, or fields to change several together, as in propose_session; for a song loop or tab also now, the speed in percent it plays at next), unset (item, field), add (ex, fields), remove (item), move (item, to), name (value), how_to_use (value). Each op is checked as it\'s made, and one that would make an item invalid isn\'t applied. Changes are saved at once; the open exercise plays them straight away, and the player sees them with an Undo button.',
+  {name:'edit_session',description:'Change what the player already has instead of making something new: a saved practice session (its items\' settings, goals, speeds, bars, focus and move_on, its name and how_to_use; add, remove or reorder items) or, with no session open, the setup open in Drill now. session: the saved session\'s name or id; leave it out for the one open now. With no ops, fretmap answers with the session\'s items as the card shows them (with none open and none named: the saved sessions, and Drill\'s setup). ops are edit_draft\'s, on the saved session: set (item, 1-based, left out for the item open now; field and value, or fields to change several together, as in propose_session; for a song loop or tab also now, the speed in percent it plays at next), unset (item, field), add (ex, fields, which need bpm, goal and tempo_why as in propose_session), remove (item), move (item, to), name (value), how_to_use (value). Each op is checked as it\'s made, and one that would make an item invalid isn\'t applied. Changes are saved at once; the open exercise plays them straight away, and the player sees them with an Undo button.',
     input_schema:{type:'object',properties:{session:TU_STR,ops:{type:'array',items:{type:'object',properties:{op:{type:'string',enum:TU_SE_OPS},item:TU_INT,field:TU_STR,value:{},fields:{type:'object'},ex:TU_STR,to:TU_INT},required:['op']}},why:{type:'string',description:'A few words the player sees beside the change, like "smaller steps up to the F change".'}},required:['why']}},
   {name:'gear_info',description:'Facts about guitar gear from fretmap\'s own notes: the Boss GT-1000 multi-effects (condensed from Boss\'s Owner\'s Manual, Parameter Guide, Sound List and BOSS TONE STUDIO guide: its blocks, every parameter\'s name and range, menu paths, outputs and USB audio, SEND/RETURN, footswitch and pedal assigns, the presets) and general signal-chain practice. topic gives one whole topic; search gives the lines that match some words (a block, parameter, preset name or idea), each with its topic. With neither, the list of topics.',
     input_schema:{type:'object',properties:{topic:{type:'string',enum:TU_GEAR.map(t=>t.id)},search:TU_STR}}},
@@ -12983,7 +13031,7 @@ const tuDraftNew=()=>({name:'',items:[],newProgression:null});
 function tuDraftP(d){return {name:d.name||'Draft',items:d.items,...(d.newProgression?{newProgression:d.newProgression}:{}),claims:[]};}
 function tuDraftView(d){ // the draft as fretmap will build it: the card's own text for each item
   const P=tuDraftP(d), k=tuCheck(P), np=d.newProgression;
-  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. [${TU_KIND[it.kind]||'?'}] ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.focus?` · focus: ${it.focus}`:''}${it.moveOn?` · move on: ${it.moveOn}`:''}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
+  const items=tuItems({items:P.items.filter(it=>it&&TU_FIELDS[it.ex])}).map((it,i)=>{const s=fillSet(it.ex,it.set), E=exOf(it.ex), st_=tuStrumText(s); return `${i+1}. [${TU_KIND[it.kind]||'?'}] ${E?E.name:it.ex}: ${tuChips(it,np).join(' · ')}${st_?` · strum ${st_}`:''}${it.focus?` · focus: ${it.focus}`:''}${it.moveOn?` · move on: ${it.moveOn}`:''}${(()=>{const T=tuItemTempo(it,tuPropSong(P)); return T.song?` · ${T.song}`:'';})()}${it.ex==='tab'?`\n${tabAscii(it.set.tab)}`:''}`;});
   const todo=[...k.errs,...tuGuideErrs(P,true)];
   return {name:d.name||'(none yet)',progression:np?np.bars.map((b,i)=>`${i+1}: ${b.name} (${b.frets})`):'none',items:items.length?items:'none',
     stillToFix:todo.length?todo:'nothing: ready for propose_session with use_draft true (give how_to_use there)'};
@@ -13197,7 +13245,7 @@ function tuLogSent(m){ if(!m||m.role!=='user') return null; const c=Array.isArra
 // ---- the developer log (opt-in): one JSON object per line about every call and every answer to a proposal, appended to a
 // .jsonl file picked once (File System Access), or kept in this browser to download where files can't be written. Never in
 // Gist sync, a backup or the repo; never the API key, the system prompt's text or the song's notes (a version, hash and size).
-const TU_PROMPT_V=37, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
+const TU_PROMPT_V=38, TU_LKEY='fret-tutor-log-v1', TU_LMAX=4e6;
 const tuL={h:null,ok:false,err:'',q:Promise.resolve(),bytes:0};
 function tuHash(t){let h=0x811c9dc5; for(let i=0;i<t.length;i++){h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(16).padStart(8,'0');}
 const tuLogOn=()=>!!(tuL.h&&tuL.ok)||saved.tuLog==='mem';
@@ -13366,7 +13414,7 @@ function tuAccept(){
       bars:np.bars.map(b=>({name:parseChord(b.name).name,frets:fretText(parseFrets(b.frets))}))};}
   const subs={}, sub=ch=>{const k=ch.join(','); if(!subs[k]){const sid='mine-'+rid('t'), B=LOG.progs[pid].bars, names=[...new Set(ch.map(x=>B[x-1].name))];
       LOG.progs[sid]={...LOG.progs[pid],id:sid,name:`${LOG.progs[pid].name}: ${names.length===2&&ch.length<=4?names.join(' ↔ '):`in song order`}`.slice(0,60),bars:ch.map(x=>({...B[x-1]}))}; subs[k]=sid;} return subs[k];};
-  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200)}};});
+  const items=p.items.map((it,i)=>{const {chords,...set}=it.set; return {uid:rid('i')+i,ex:it.ex,set:{...set,...(set.prog==='new'?{prog:pid&&chords?sub(chords):pid}:{})},tip:{kind:it.kind||'',why:String(it.why||'').slice(0,400),focus:String(it.focus||'').slice(0,300),moveOn:String(it.moveOn||'').slice(0,200),...(it.tempoWhy?{tempoWhy:String(it.tempoWhy).slice(0,200)}:{})}};});
   const song=p.song&&isSong(p.song)?p.song:null; // the song the proposal was made for (tuPropSong), not whatever is open as Accept is pressed
   LOG.routines[id]={id,name:String(p.P.name).trim().slice(0,60),created:t,updated:t,items,from:'tutor',...(song?{song}:{}),...(p.P.how_to_use?{how:String(p.P.how_to_use).slice(0,800)}:{})};
   saved.rid=id; save(); tuLog({kind:'player',action:T.edited?'accepted after editing':'accepted',proposal:p.id,session:{name:LOG.routines[id].name,items:items.map(it=>({ex:it.ex,...it.set}))}}); tuHSet('p'+p.id,{out:T.edited?'accepted after editing':'accepted',rid:id}); saveLog();
@@ -13386,7 +13434,7 @@ function tuPropHTML(){
     const adj=!ed?'':lp?`<span class="tu-adj">Start ${step('from',-5,'Start 5% slower')}<b>${s.from}%</b>${step('from',5,'Start 5% faster')} Up to ${step('to',-5,'Stop 5% lower')}<b>${s.to}%</b>${step('to',5,'Go 5% higher')}</span>`
       :`<span class="tu-adj">Goal ${step('goal',-5,'Lower the goal by 5 bpm')}<b>${fillSet(it.ex,s).goal} bpm</b>${step('goal',5,'Raise the goal by 5 bpm')}</span>`;
     return `${grp}<div class="tu-item"><div class="tu-ih"><span class="tu-n">${i+1}</span><b>${esc(E?E.name:it.ex)}</b>${ed?`<button class="icon sm" data-tu="rm" data-i="${i}" aria-label="Remove" data-tip="Remove this exercise from the session.">✕</button>`:''}</div>
-      <span class="sumc">${tuChips(it).map(c=>`<span class="chip sm">${esc(c)}</span>`).join('')}</span>${(()=>{const t=lp?'':tuStrumText(fillSet(it.ex,s)); return t?`<p class="hint tu-strum">${esc(t)}</p>`:'';})()}${it.ex==='tab'?`<pre class="tu-tab" aria-label="The tab">${esc(tabAscii(s.tab))}</pre>`:''}${adj}<p class="hint">${tuText(it.why)}</p>${it.focus?`<p class="tu-tip"><b>Focus:</b> ${tuText(it.focus)}</p>`:''}${it.moveOn?`<p class="tu-tip"><b>Move on when:</b> ${tuText(it.moveOn)}</p>`:''}</div>`;}).join('');
+      <span class="sumc">${tuChips(it).map(c=>`<span class="chip sm">${esc(c)}</span>`).join('')}</span>${(()=>{const t=lp?'':tuStrumText(fillSet(it.ex,s)); return t?`<p class="hint tu-strum">${esc(t)}</p>`:'';})()}${it.ex==='tab'?`<pre class="tu-tab" aria-label="The tab">${esc(tabAscii(s.tab))}</pre>`:''}${adj}${(()=>{const T=tuItemTempo(it,p.song); return T.a||T.song?`<p class="hint tu-bpm"><b>${esc(T.a)}</b>${T.song?` · ${esc(T.song)}`:''}${it.tempoWhy?` · ${tuText(it.tempoWhy)}`:''}</p>`:'';})()}<p class="hint">${tuText(it.why)}</p>${it.focus?`<p class="tu-tip"><b>Focus:</b> ${tuText(it.focus)}</p>`:''}${it.moveOn?`<p class="tu-tip"><b>Move on when:</b> ${tuText(it.moveOn)}</p>`:''}</div>`;}).join('');
   return `<div class="tu-prop"><div class="tu-ph"><b>${esc(p.P.name)}</b><small>${p.items.length} exercise${p.items.length===1?'':'s'}${p.P.minutes?` · about ${+p.P.minutes} min`:''}</small></div>
     <p class="hint tu-for" data-tip="The song this session is filed under in Exercises.">${p.song?`For <b>${esc(tuSongName(p.song))}</b>${p.songKey?`, in ${esc(tuKeyLabel(p.songKey))}`:''}${tuSongOpen()&&tuSongOpen()!==p.song?` <span class="tu-forx">(not ${esc(tuSongName(tuSongOpen()))}, the song open)</span>`:''}`:'Not filed under a song'}</p>${p.warn?`<p class="hint tu-warn">⚠ ${esc(p.warn)}</p>`:''}
     ${p.P.how_to_use?`<p class="tu-how"><b>How to use it:</b> ${tuText(p.P.how_to_use)}</p>`:''}<span class="tu-ok">✓ fretmap checked it: ${p.checks.length} check${p.checks.length===1?'':'s'} pass</span>${items}
@@ -13577,7 +13625,7 @@ const tuClick=e=>{
     case 'edit': T.edit=true; break;
     case 'edok': T.edit=false; break;
     case 'rm': p.items.splice(i,1); T.edited=true; if(!p.items.length){T.pending={id:p.id,out:'The player removed every exercise, so nothing was saved.'}; tuHSet('p'+p.id,{out:'every item removed, nothing saved'}); tuLog({kind:'player',action:'removed every item',proposal:p.id}); T.prop=null; T.edit=false; T.msgs=T.msgs.filter(m=>m.who!=='prop');} break;
-    case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); T.edited=true; break;}
+    case 'goal':{const s=p.items[i].set; s.goal=Math.max(30,Math.min(260,fillSet(p.items[i].ex,s).goal+(+b.dataset.v))); if(s.bpm>s.goal) s.bpm=s.goal; T.edited=true; break;}
     case 'from': case 'to':{const s=p.items[i].set; s[a]=Math.max(30,Math.min(150,s[a]+(+b.dataset.v))); if(s.from>s.to) a==='from'?s.to=s.from:s.from=s.to; s.now=s.from; T.edited=true; break;}
     case 'accept': tuAccept(); return;
     case 'qz':{const q=tuQzOpen(); if(q) tuQzAnswer(q.choices[i]); return;}
